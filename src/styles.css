@@ -684,14 +684,17 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .col-title:focus-visible { outline: 2px solid var(--accent); }
 .col-btn { width: 30px; height: 30px; font-size: 18px; line-height: 1; color: var(--muted); }
 .col-btn:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
-.col-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.col-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+/* A column's views, one on top of another: the ones underneath keep their place. */
+.col-layer { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: var(--surface); }
+.col-layer.under { visibility: hidden; }
 .empty-col { background: color-mix(in srgb, var(--surface) 30%, transparent); border-color: transparent; }
 /* A column's right edge: drag (or focus and use the arrow keys) to resize. */
 .resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; z-index: 2; }
 .resizer:hover, .resizer:focus-visible, html.resizing .resizer:active { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 html.resizing, html.resizing * { cursor: col-resize !important; user-select: none; }
 /* Scrollbars: full width, a solid thumb on a clear track, so the backdrop shows through. */
-.deck, .col-body, .menu-col { scrollbar-color: color-mix(in srgb, var(--fg) 45%, transparent) transparent; }
+.deck, .col-layer, .menu-col { scrollbar-color: color-mix(in srgb, var(--fg) 45%, transparent) transparent; }
 .drag-ghost {
   position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; max-width: 260px; padding: 6px 12px; border-radius: 8px;
   background: var(--accent); color: var(--accent-ink); font-weight: 600; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);

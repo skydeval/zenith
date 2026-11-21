@@ -156,7 +156,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/starter-pack/:name/:rkey" component={StarterPack} />
         <Route path="/start/:name/:rkey" component={StarterPack} />
         <Route path="/moderation/modlists" component={() => <MyLists kind="mod" />} />
-        <Route path="/profile/:actor" component={Profile} />
+        <Route path="/profile/:actor" component={() => <Profile />} />
         <Route path="/profile/:actor/post/:rkey" component={() => <Thread />} />
         <Route path="/profile/:actor/ppost/:rkey/liked-by" component={() => <People kind="liked-by" kryphocron />} />
         <Route path="/profile/:actor/ppost/:rkey/reposted-by" component={() => <People kind="reposted-by" kryphocron />} />

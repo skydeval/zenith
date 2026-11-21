@@ -5,6 +5,7 @@ import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, MENU, type Slot} from '../lib/deck'
 import {isKryphocron, postUri} from '../lib/paths'
 import {Welcome} from '../screens/Home'
+import {Profile} from '../screens/Profile'
 import {Thread} from '../screens/Thread'
 import {useApp} from '../state/api-context'
 import {accountPrefs} from '../state/account-prefs'
@@ -285,73 +286,152 @@ function EmptyColumn(props: {index: number}) {
   )
 }
 
-function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => number; page: () => JSX.Element; pageTitle: () => string}) {
-  const navigate = useNavigate()
-  let body: HTMLDivElement | undefined
-  const [info, setInfo] = createSignal(false)
-  const [width, setWidth] = createSignal(props.slot.width ?? COL.initial)
-  const [live, setLive] = createSignal(!!props.slot.live)
-  /* Notifications and posts open the posts in them in the next column, not in place. */
-  const opensBeside = props.slot.kind === 'notifications' || props.slot.kind === 'post'
-  const openPost = (uri: string) => openPostNext(props.slot.id, uri)
-  const onBodyClick = (e: MouseEvent) => {
-    if (!opensBeside || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]')
-    if (!a || a.target === '_blank') return
-    const uri = postUriFromHref(a.getAttribute('href')!, (k) => postUri('x', 'x', k).split('/')[3]!)
-    if (!uri) return
-    e.preventDefault()
-    e.stopPropagation()
-    openPost(uri)
-  }
-  /* Caught on the way down, before the router's own link handling sees it. */
-  onMount(() => {
-    if (!opensBeside || !body) return
-    body.addEventListener('click', onBodyClick, true)
-    onCleanup(() => body?.removeEventListener('click', onBodyClick, true))
-  })
-  const name = () => nameOf(props.slot, props.pageTitle())
-  const titleId = `col-${props.slot.id}`
-  const held = () => {
-    const h = dragHeld()
-    return !!h && 'from' in h.what && h.what.from === props.index()
-  }
+/*
+ * What a column shows on top of its own content after a click inside it:
+ * a post's thread or a profile. Each stays mounted underneath the next, so
+ * Back returns to exactly where you were, scroll and all, without reloading.
+ */
+type ViewTarget = {kind: 'post'; uri: string} | {kind: 'profile'; actor: string}
+type View = ViewTarget & {id: number}
+let viewIds = 0
 
-  /* A moved column is taken out and put back, which loses its scroll; put it back too. */
+const PROFILE_HREF = /^\/profile\/([^/?#]+)$/
+const postCollection = (kryphocron: boolean) => postUri('x', 'x', kryphocron).split('/')[3]!
+
+/** The view an in-app link opens in a column, if it's one a column can show. */
+function viewFromHref(href: string): ViewTarget | undefined {
+  const uri = postUriFromHref(href, postCollection)
+  if (uri) return {kind: 'post', uri}
+  try {
+    const u = new URL(href, location.origin)
+    const m = u.origin === location.origin ? PROFILE_HREF.exec(u.pathname) : null
+    if (m) return {kind: 'profile', actor: decodeURIComponent(m[1]!)}
+  } catch {
+    /* Not a link we read. */
+  }
+  return undefined
+}
+
+const viewName = (v: View) => (v.kind === 'post' ? 'Post' : v.actor.startsWith('did:') ? 'Profile' : `@${v.actor}`)
+
+/*
+ * One scrolling layer of a column. Layers under the top one keep their
+ * place (hidden, not removed), and a column that's moved gets its scroll
+ * back.
+ */
+function Layer(props: {index: () => number; under: boolean; children: JSX.Element}) {
+  let el: HTMLDivElement | undefined
   let top = 0
   createEffect(
     on(
       props.index,
       () =>
         requestAnimationFrame(() => {
-          if (body && body.scrollTop !== top) body.scrollTop = top
+          if (el && el.scrollTop !== top) el.scrollTop = top
         }),
       {defer: true},
     ),
   )
+  return (
+    <div class="col-layer" classList={{under: props.under}} ref={el} inert={props.under} onScroll={() => (top = el!.scrollTop)}>
+      <ScrollRoot.Provider value={() => el}>{props.children}</ScrollRoot.Provider>
+    </div>
+  )
+}
 
-  const close = () => (props.slot.kind === 'page' ? navigate('/') : closeInDeck(props.index()))
+function PostView(props: {uri: string}) {
+  return (
+    <Show when={isKryphocron(props.uri)} fallback={<Thread uri={props.uri} />}>
+      <Suspense fallback={<p class="muted pad">Loading…</p>}>
+        <KryphocronThread uri={props.uri} />
+      </Suspense>
+    </Show>
+  )
+}
+
+function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => number; page: () => JSX.Element; pageTitle: () => string}) {
+  const navigate = useNavigate()
+  let body: HTMLDivElement | undefined
+  let titleEl: HTMLHeadingElement | undefined
+  const [info, setInfo] = createSignal(false)
+  const [width, setWidth] = createSignal(props.slot.width ?? COL.initial)
+  const [live, setLive] = createSignal(!!props.slot.live)
+  const [stack, setStack] = createSignal<View[]>([])
+  const isPage = props.slot.kind === 'page'
+  /* Only Notifications opens posts in the next column; every other column opens them in itself. */
+  const beside = props.slot.kind === 'notifications'
+
+  const push = (v: ViewTarget) => {
+    setStack((s) => [...s, {...v, id: ++viewIds} as View])
+    requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
+  }
+  const back = () => {
+    setStack((s) => s.slice(0, -1))
+    requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
+  }
+  const openPost = (uri: string) => (beside ? openPostNext(props.slot.id, uri) : push({kind: 'post', uri}))
+
+  /* Links inside the column, caught on the way down, before the router's own link handling. */
+  const onBodyClick = (e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]')
+    if (!a || a.target === '_blank') return
+    const v = viewFromHref(a.getAttribute('href')!)
+    if (!v) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (v.kind === 'post') openPost(v.uri)
+    else push(v)
+  }
+  onMount(() => {
+    if (isPage || !body) return
+    body.addEventListener('click', onBodyClick, true)
+    onCleanup(() => body?.removeEventListener('click', onBodyClick, true))
+  })
+
+  const baseName = () => nameOf(props.slot, props.pageTitle())
+  const name = () => {
+    const s = stack()
+    return s.length ? viewName(s[s.length - 1]!) : baseName()
+  }
+  const below = () => {
+    const s = stack()
+    return s.length > 1 ? viewName(s[s.length - 2]!) : baseName()
+  }
+  const titleId = `col-${props.slot.id}`
+  const held = () => {
+    const h = dragHeld()
+    return !!h && 'from' in h.what && h.what.from === props.index()
+  }
+
+  const close = () => (isPage ? navigate('/') : closeInDeck(props.index()))
 
   return (
     <section
       class="column"
-      classList={{over: dragOver() === props.index() && !held(), held: held(), page: props.slot.kind === 'page'}}
+      classList={{over: dragOver() === props.index() && !held(), held: held(), page: isPage}}
       data-slot={props.index()}
       data-box-id={props.slot.id}
       aria-labelledby={titleId}
       style={{'--w': `${width()}px`}}
     >
-      <header class="col-head" onPointerDown={(e) => startDrag(e, {from: props.index()}, name())}>
-        <Show when={props.slot.kind === 'page'}>
+      <header class="col-head" onPointerDown={(e) => startDrag(e, {from: props.index()}, baseName())}>
+        <Show when={isPage}>
           <button type="button" class="btn icon-btn" onClick={() => (history.length > 1 ? history.back() : navigate('/'))}>
             <BackIcon />
             <span class="sr">Back</span>
           </button>
         </Show>
-        <h2 id={titleId} class="col-title" tabIndex={-1}>
+        <Show when={stack().length > 0}>
+          <button type="button" class="btn icon-btn" data-back onClick={back}>
+            <BackIcon />
+            <span class="sr">Back to {below()}</span>
+          </button>
+        </Show>
+        <h2 id={titleId} class="col-title" tabIndex={-1} ref={titleEl}>
           {name()}
         </h2>
-        <Show when={props.slot.kind === 'feed'}>
+        <Show when={props.slot.kind === 'feed' && stack().length === 0}>
           <button type="button" class="btn icon-btn col-btn" aria-expanded={info()} aria-label={`About ${name()}`} onClick={() => setInfo((v) => !v)}>
             <span aria-hidden="true">ⓘ</span>
           </button>
@@ -374,7 +454,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
           type="button"
           class="btn icon-btn col-btn"
           data-move="left"
-          aria-label={`Move ${name()} left`}
+          aria-label={`Move ${baseName()} left`}
           disabled={props.index() === 0}
           onClick={() => moveInDeck(props.index(), props.index() - 1, '[data-move="left"]')}
         >
@@ -384,46 +464,47 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
           type="button"
           class="btn icon-btn col-btn"
           data-move="right"
-          aria-label={`Move ${name()} right`}
+          aria-label={`Move ${baseName()} right`}
           onClick={() => moveInDeck(props.index(), props.index() + 1, '[data-move="right"]')}
         >
           <span aria-hidden="true">›</span>
         </button>
-        <button type="button" class="btn icon-btn col-btn" aria-label={`Close ${name()}`} onClick={close}>
+        <button type="button" class="btn icon-btn col-btn" aria-label={`Close ${baseName()}`} onClick={close}>
           <span aria-hidden="true">×</span>
         </button>
       </header>
-      <div class="col-body" ref={body} onScroll={() => (top = body!.scrollTop)}>
-        <ScrollRoot.Provider value={() => body}>
-        <PostOpener.Provider value={opensBeside ? openPost : undefined}>
-          <Switch>
-            <Match when={props.slot.kind === 'page'}>{props.page()}</Match>
-            <Match when={props.slot.kind === 'following'}>
-              <FollowingBody />
-            </Match>
-            <Match when={props.slot.kind === 'notifications'}>
-              <Suspense fallback={<p class="muted pad">Loading…</p>}>
-                <Notifications inColumn live={live} />
-              </Suspense>
-            </Match>
-            <Match when={props.slot.kind === 'post' && (props.slot as {uri: string}).uri}>
-              {(uri) => (
-                <Show when={isKryphocron(uri())} fallback={<Thread uri={uri()} />}>
-                  <Suspense fallback={<p class="muted pad">Loading…</p>}>
-                    <KryphocronThread uri={uri()} />
-                  </Suspense>
+      <div class="col-body" ref={body}>
+        <PostOpener.Provider value={isPage ? undefined : openPost}>
+          <Layer index={props.index} under={stack().length > 0}>
+            <Switch>
+              <Match when={isPage}>{props.page()}</Match>
+              <Match when={props.slot.kind === 'following'}>
+                <FollowingBody />
+              </Match>
+              <Match when={props.slot.kind === 'notifications'}>
+                <Suspense fallback={<p class="muted pad">Loading…</p>}>
+                  <Notifications inColumn live={live} />
+                </Suspense>
+              </Match>
+              <Match when={props.slot.kind === 'post' && (props.slot as {uri: string}).uri}>{(uri) => <PostView uri={uri()} />}</Match>
+              <Match when={props.slot.kind === 'feed' || props.slot.kind === 'list'}>
+                <FeedBody c={props.slot as Extract<BoxContent, {kind: 'feed' | 'list'}>} info={info()} />
+              </Match>
+            </Switch>
+          </Layer>
+          <For each={stack()}>
+            {(v, i) => (
+              <Layer index={props.index} under={i() < stack().length - 1}>
+                <Show when={v.kind === 'post'} fallback={<Profile actor={(v as {actor: string}).actor} />}>
+                  <PostView uri={(v as {uri: string}).uri} />
                 </Show>
-              )}
-            </Match>
-            <Match when={props.slot.kind === 'feed' || props.slot.kind === 'list'}>
-              <FeedBody c={props.slot as Extract<BoxContent, {kind: 'feed' | 'list'}>} info={info()} />
-            </Match>
-          </Switch>
+              </Layer>
+            )}
+          </For>
         </PostOpener.Provider>
-        </ScrollRoot.Provider>
       </div>
       <Resizer
-        label={`Resize ${name()}`}
+        label={`Resize ${baseName()}`}
         range={COL}
         width={width}
         onWidth={(w) => {

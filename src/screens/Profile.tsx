@@ -42,10 +42,11 @@ const TAB_LABEL: Record<Tab, string> = {
  * profile, since whether the owner is a member isn't knowable.
  * The tabs are an ARIA tablist: arrow keys move between them.
  */
-export function Profile() {
+/** `actor`: the account to show, when it's in a column rather than at the address. */
+export function Profile(props: {actor?: string}) {
   const params = useParams<{actor: string}>()
   const {api, bridge} = useApp()
-  const actor = () => decodeURIComponent(params.actor)
+  const actor = () => props.actor ?? decodeURIComponent(params.actor)
   const [profile, {refetch}] = createResource(actor, (a) => api.profile(a))
   const [editing, setEditing] = createSignal(false)
   const loaded = () => (profile.error ? undefined : profile())
@@ -72,7 +73,7 @@ export function Profile() {
 
   createEffect(() => {
     const p = loaded()
-    if (p) document.title = `${displayName(p)} · Horizon`
+    if (p && !props.actor) document.title = `${displayName(p)} · Horizon`
   })
 
   const feed = createMemo(() => {
