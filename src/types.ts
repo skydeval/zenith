@@ -1,0 +1,121 @@
+/*
+ * Hand-written subsets of the app.bsky view types: only the fields this shell
+ * reads. Anything unknown is ignored.
+ */
+
+export type Label = {val: string; src: string}
+
+export type ProfileBasic = {
+  did: string
+  handle: string
+  displayName?: string
+  avatar?: string
+  labels?: Label[]
+}
+
+export type ProfileDetailed = ProfileBasic & {
+  description?: string
+  banner?: string
+  followersCount?: number
+  followsCount?: number
+  postsCount?: number
+}
+
+export type Facet = {
+  index: {byteStart: number; byteEnd: number}
+  features: Array<
+    | {$type: 'app.bsky.richtext.facet#link'; uri: string}
+    | {$type: 'app.bsky.richtext.facet#mention'; did: string}
+    | {$type: 'app.bsky.richtext.facet#tag'; tag: string}
+    | {$type: string}
+  >
+}
+
+export type PostRecord = {
+  text: string
+  createdAt: string
+  facets?: Facet[]
+}
+
+export type ImageView = {
+  thumb: string
+  fullsize: string
+  alt: string
+  aspectRatio?: {width: number; height: number}
+}
+
+export type EmbedView =
+  | {$type: 'app.bsky.embed.images#view'; images: ImageView[]}
+  | {
+      $type: 'app.bsky.embed.external#view'
+      external: {uri: string; title: string; description: string; thumb?: string}
+    }
+  | {$type: 'app.bsky.embed.record#view'; record: EmbeddedRecord}
+  | {
+      $type: 'app.bsky.embed.recordWithMedia#view'
+      record: {record: EmbeddedRecord}
+      media: EmbedView
+    }
+  | {
+      $type: 'app.bsky.embed.video#view'
+      thumbnail?: string
+      alt?: string
+      aspectRatio?: {width: number; height: number}
+    }
+
+export type EmbeddedRecord =
+  | {
+      $type: 'app.bsky.embed.record#viewRecord'
+      uri: string
+      cid: string
+      author: ProfileBasic
+      value: PostRecord
+      indexedAt: string
+      labels?: Label[]
+      embeds?: EmbedView[]
+    }
+  | {$type: 'app.bsky.embed.record#viewNotFound'; uri: string}
+  | {$type: 'app.bsky.embed.record#viewBlocked'; uri: string}
+  | {$type: 'app.bsky.embed.record#viewDetached'; uri: string}
+  | {$type: string; uri?: string}
+
+export type PostView = {
+  uri: string
+  cid: string
+  author: ProfileBasic
+  record: PostRecord
+  embed?: EmbedView
+  replyCount?: number
+  repostCount?: number
+  likeCount?: number
+  quoteCount?: number
+  indexedAt: string
+  labels?: Label[]
+  viewer?: {like?: string; repost?: string}
+}
+
+export type FeedItem = {
+  post: PostView
+  reply?: {parent?: PostView | {$type: string}; root?: PostView | {$type: string}}
+  reason?: {$type: string; by?: ProfileBasic}
+}
+
+export type ThreadNode =
+  | {
+      $type: 'app.bsky.feed.defs#threadViewPost'
+      post: PostView
+      parent?: ThreadNode
+      replies?: ThreadNode[]
+    }
+  | {$type: 'app.bsky.feed.defs#notFoundPost'; uri: string}
+  | {$type: 'app.bsky.feed.defs#blockedPost'; uri: string}
+
+export function isPostView(x: unknown): x is PostView {
+  return !!x && typeof x === 'object' && 'uri' in x && 'record' in x && 'author' in x
+}
+
+export function isThreadPost(
+  x: ThreadNode | undefined,
+): x is Extract<ThreadNode, {$type: 'app.bsky.feed.defs#threadViewPost'}> {
+  return x?.$type === 'app.bsky.feed.defs#threadViewPost'
+}

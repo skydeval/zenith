@@ -1,0 +1,14 @@
+import {createContext, useContext} from 'solid-js'
+
+import type {Api} from '../api'
+import type {OAuthSession} from '../auth'
+
+export type AppContext = {api: Api; session: OAuthSession; signOut: () => Promise<void>}
+
+export const ApiContext = createContext<AppContext>()
+
+export function useApp() {
+  const ctx = useContext(ApiContext)
+  if (!ctx) throw new Error('useApp outside ApiContext')
+  return ctx
+}

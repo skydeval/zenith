@@ -1,0 +1,144 @@
+import {A, useNavigate} from '@solidjs/router'
+import {createSignal, Show} from 'solid-js'
+
+import {moderate} from '../lib/moderation'
+import {displayName, postPath, profilePath} from '../lib/paths'
+import {ago, count, fullDate, now} from '../lib/time'
+import {useApp} from '../state/api-context'
+import {prewarmThread} from '../state/threads'
+import type {PostView, ProfileBasic} from '../types'
+import {Avatar} from './Avatar'
+import {Embed} from './Embed'
+import {HeartIcon, ReplyIcon, RepostIcon} from './Icons'
+import {RichText} from './RichText'
+
+type Variant = 'feed' | 'focus' | 'reply' | 'parent'
+
+/*
+ * Read-only for now: counts are shown as text, not buttons, so there are no
+ * controls that do nothing. Like, repost and reply arrive with the write path.
+ */
+export function PostCard(props: {
+  post: PostView
+  variant?: Variant
+  repostedBy?: ProfileBasic
+  replyTo?: ProfileBasic
+  /** Draws the line down to the next post in a thread. */
+  linked?: boolean
+}) {
+  const {api} = useApp()
+  const navigate = useNavigate()
+  const variant = () => props.variant ?? 'feed'
+  const mod = () => moderate(props.post.labels, props.post.author)
+  const [revealed, setRevealed] = createSignal(false)
+  const href = () => postPath(props.post.uri)
+  const nameId = () => `n-${variant()}-${props.post.cid}`
+
+  const warm = () => {
+    if (variant() !== 'focus') prewarmThread(api, props.post.uri)
+  }
+
+  /*
+   * The whole card opens the thread for pointer users. Keyboard and screen
+   * reader users get the timestamp link, a real <a>. Clicks on links, buttons
+   * or a text selection are left alone.
+   */
+  const onClick = (e: MouseEvent) => {
+    if (variant() === 'focus') return
+    const t = e.target as HTMLElement
+    if (t.closest('a, button, dialog')) return
+    if (window.getSelection()?.toString()) return
+    if (e.metaKey || e.ctrlKey) {
+      window.open(href(), '_blank', 'noopener')
+      return
+    }
+    navigate(href())
+  }
+
+  return (
+    <Show
+      when={!mod().hide || revealed()}
+      fallback={
+        <div class="post post-hidden">
+          <span>A moderation label hides this post.</span>
+          <button type="button" class="btn" onClick={() => setRevealed(true)}>
+            Show anyway
+          </button>
+        </div>
+      }
+    >
+      <article
+        class={`post post-${variant()}`}
+        classList={{linked: !!props.linked}}
+        aria-labelledby={nameId()}
+        onClick={onClick}
+        onPointerEnter={warm}
+        onFocusIn={warm}
+        onPointerDown={warm}
+      >
+        <Show when={props.repostedBy}>
+          {(by) => (
+            <div class="post-context">
+              <RepostIcon />
+              <A href={profilePath(by().handle)}>Reposted by {displayName(by())}</A>
+            </div>
+          )}
+        </Show>
+        <div class="post-grid">
+          <A class="post-avatar" href={profilePath(props.post.author.handle)} tabIndex={-1} aria-hidden="true">
+            <Avatar profile={props.post.author} size={variant() === 'focus' ? 48 : 40} />
+          </A>
+          <div class="post-body">
+            <div class="post-meta">
+              <A class="post-name" id={nameId()} href={profilePath(props.post.author.handle)}>
+                {displayName(props.post.author)}
+              </A>
+              <span class="handle">@{props.post.author.handle}</span>
+              <Show when={variant() !== 'focus'}>
+                <span class="dot" aria-hidden="true">
+                  ·
+                </span>
+                <A class="post-time" href={href()} title={fullDate(props.post.record.createdAt)}>
+                  <time datetime={props.post.record.createdAt}>{ago(props.post.record.createdAt, now())}</time>
+                  <span class="sr">, open thread</span>
+                </A>
+              </Show>
+            </div>
+            <Show when={props.replyTo}>
+              {(to) => <div class="post-replyto">Replying to {displayName(to())}</div>}
+            </Show>
+            <Show when={mod().warn}>
+              <div class="post-warn">This post has a content warning.</div>
+            </Show>
+            <Show when={props.post.record.text}>
+              <RichText text={props.post.record.text} facets={props.post.record.facets} />
+            </Show>
+            <Show when={props.post.embed}>{(e) => <Embed embed={e()} blurMedia={mod().blurMedia} />}</Show>
+            <Show when={variant() === 'focus'}>
+              <p class="post-fulltime">
+                <time datetime={props.post.record.createdAt}>{fullDate(props.post.record.createdAt)}</time>
+              </p>
+            </Show>
+            <ul class="post-counts" aria-label="Counts">
+              <li>
+                <ReplyIcon />
+                <span>{count(props.post.replyCount)}</span>
+                <span class="sr"> replies</span>
+              </li>
+              <li classList={{on: !!props.post.viewer?.repost}}>
+                <RepostIcon />
+                <span>{count(props.post.repostCount)}</span>
+                <span class="sr"> reposts{props.post.viewer?.repost ? ', including yours' : ''}</span>
+              </li>
+              <li classList={{on: !!props.post.viewer?.like, like: true}}>
+                <HeartIcon />
+                <span>{count(props.post.likeCount)}</span>
+                <span class="sr"> likes{props.post.viewer?.like ? ', including yours' : ''}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </article>
+    </Show>
+  )
+}

@@ -1,0 +1,33 @@
+import {A} from '@solidjs/router'
+import {For, Match, Switch} from 'solid-js'
+
+import {safeHref, segments} from '../lib/richtext'
+import {profilePath} from '../lib/paths'
+import type {Facet} from '../types'
+
+export function RichText(props: {text: string; facets?: Facet[]; class?: string}) {
+  const parts = () => segments(props.text, props.facets)
+  return (
+    <p class={props.class ?? 'post-text'}>
+      <For each={parts()}>
+        {(s) => (
+          <Switch fallback={s.text}>
+            <Match when={s.kind === 'link' && safeHref((s as {uri: string}).uri)}>
+              {(href) => (
+                <a href={href()} target="_blank" rel="noopener noreferrer nofollow">
+                  {s.text}
+                </a>
+              )}
+            </Match>
+            <Match when={s.kind === 'mention' && s}>
+              {(m) => <A href={profilePath((m() as {did: string}).did)}>{s.text}</A>}
+            </Match>
+            <Match when={s.kind === 'tag'}>
+              <span class="tag">{s.text}</span>
+            </Match>
+          </Switch>
+        )}
+      </For>
+    </p>
+  )
+}
