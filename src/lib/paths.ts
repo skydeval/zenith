@@ -1,14 +1,21 @@
-const POST_URI = /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/
+import {isPrivatePostUri, PP_COLLECTION} from '#/horizon/private/uri'
+
+const AT = /^at:\/\/([^/]+)\/([^/]+)\/([^/]+)$/
 
 /*
  * Post paths carry the author's DID, not the handle, so opening a thread never
- * waits on a handle lookup.
+ * waits on a handle lookup. Kryphocron posts use the shared `ppost` segment.
  */
-/** at://did/app.bsky.feed.post/rkey -> /profile/<did>/post/<rkey> */
+/** at://did/<collection>/rkey -> /profile/<did>/post/<rkey> (or /ppost/) */
 export function postPath(uri: string) {
-  const m = POST_URI.exec(uri)
+  const m = AT.exec(uri)
   if (!m) return '/'
-  return `/profile/${encodeURIComponent(m[1]!)}/post/${encodeURIComponent(m[2]!)}`
+  const segment = m[2] === PP_COLLECTION ? 'ppost' : 'post'
+  return `/profile/${encodeURIComponent(m[1]!)}/${segment}/${encodeURIComponent(m[3]!)}`
+}
+
+export function isKryphocron(uri: string) {
+  return isPrivatePostUri(uri)
 }
 
 export function profilePath(actor: string) {

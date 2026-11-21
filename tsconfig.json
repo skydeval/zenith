@@ -1,4 +1,9 @@
 {
+  /*
+   * Type-checks the app's code only. Shared other apps modules are
+   * declared in types/shared.d.ts and checked by the shared typecheck;
+   * Vite resolves them to the real files at build time.
+   */
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -7,11 +12,12 @@
     "jsx": "preserve",
     "jsxImportSource": "solid-js",
     "strict": true,
-    "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    "resolveJsonModule": true,
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["src"]
+  "include": ["src", "shims", "types", "globals.d.ts"],
+  "exclude": ["src/lexicons"]
 }

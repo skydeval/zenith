@@ -1,0 +1,101 @@
+import {type Client} from '@atproto/lex'
+import {QueryClient} from '@tanstack/query-core'
+import {createSignal, type Accessor} from 'solid-js'
+
+import {FollowingFeedAPI} from '#/features/followingV2/home/api/following'
+import {type FeedAPI} from '#/features/followingV2/home/api/types'
+import {withPrivateTimeline} from '#/horizon/private/feed/timeline-merge'
+import {type PrivateFeedSource} from '#/horizon/private/membership'
+import {
+  clearCurrentClients,
+  type CurrentClients,
+  publishCurrentClients,
+} from '#/horizon/routing/current-clients'
+import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
+import {isPrivateMember, startMembershipProbe, subscribeMembership} from '#/horizon/routing/membership'
+import {getPrismClient} from '#/horizon/routing/prism'
+import {PRIVATE_READING} from '#/horizon/switches'
+import {createLexClient} from '#/lib/lexClient'
+
+import type {OAuthSession} from '../auth'
+
+/*
+ * The bridge between Zenith and the shared shared modules.
+ * It builds the account's lex clients from the OAuth session, publishes them
+ * where the shared code looks for them (current-clients), starts prism's
+ * membership probe, and exposes the kryphocron feed source as a signal.
+ *
+ * Not yet matched with the shared code: its AppView client also merges a member's
+ * labelers' labels and prism's block state into answers. Here it is a plain
+ * proxied client.
+ */
+const APPVIEW_SERVICE = 'did:web:api.bsky.app#bsky_appview'
+
+export type Bridge = {
+  clients: CurrentClients
+  /** The kryphocron source, once the account is a member and prism serves it. */
+  source: Accessor<PrivateFeedSource | undefined>
+  /** The Following feed, kryphocron posts merged in when there is a source. */
+  followingApi: () => FeedAPI
+  dispose: () => void
+}
+
+export async function startBridge(session: OAuthSession): Promise<Bridge> {
+  const did = session.did
+  const agent = {
+    did: did as `did:${string}:${string}`,
+    fetchHandler: (path: string, init: RequestInit) => session.fetchHandler(path, init),
+  }
+  const pdsClient: Client = createLexClient(agent, {appLabelers: null})
+  const appviewClient: Client = createLexClient(agent, {service: APPVIEW_SERVICE})
+  const prismClient = getPrismClient(pdsClient)
+
+  let pdsUrl: string | undefined
+  let handle: string = did
+  try {
+    pdsUrl = (await session.getTokenInfo()).aud
+  } catch {
+    /* Not fatal: shared code falls back to resolving the PDS. */
+  }
+  try {
+    const res = await session.fetchHandler(`/xrpc/com.atproto.server.getSession`)
+    if (res.ok) handle = ((await res.json()) as {handle?: string}).handle ?? did
+  } catch {
+    /* Handle stays the DID. */
+  }
+
+  const clients: CurrentClients = {
+    did,
+    handle,
+    pdsUrl,
+    pdsClient,
+    prismClient,
+    appviewClient,
+    queryClient: new QueryClient(),
+  }
+  publishCurrentClients(clients)
+
+  const read = (): PrivateFeedSource | undefined =>
+    PRIVATE_READING && isPrivateMember(did) && servesFeature('private', did)
+      ? {did, prism: prismClient, appview: appviewClient}
+      : undefined
+  const [source, setSource] = createSignal(read(), {
+    equals: (a, b) => !!a === !!b,
+  })
+  const update = () => setSource(read())
+  const unsubMembership = subscribeMembership(update)
+  const unsubFeatures = subscribePrismFeatures(update)
+  const stopProbe = startMembershipProbe(did, prismClient)
+
+  return {
+    clients,
+    source,
+    followingApi: () => withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient})),
+    dispose() {
+      stopProbe()
+      unsubMembership()
+      unsubFeatures()
+      clearCurrentClients(clients)
+    },
+  }
+}

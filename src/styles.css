@@ -130,6 +130,8 @@ main:focus { outline: none; }
 .handle, .dot, .post-time { color: var(--muted); font-size: 14px; }
 .handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .post-time { font-variant-numeric: tabular-nums; }
+.kryph-badge { font-size: 11px; font-weight: 600; color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 0 7px; line-height: 17px; align-self: center; }
+.screen-title { font-family: var(--display); font-size: 20px; margin: 0 0 8px; }
 .post-replyto { font-size: 13px; color: var(--muted); }
 .post-warn { font-size: 13px; color: var(--danger); margin-top: 2px; }
 .post-text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

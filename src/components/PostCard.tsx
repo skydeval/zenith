@@ -2,7 +2,7 @@ import {A, useNavigate} from '@solidjs/router'
 import {createSignal, Show} from 'solid-js'
 
 import {moderate} from '../lib/moderation'
-import {displayName, postPath, profilePath} from '../lib/paths'
+import {displayName, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {prewarmThread} from '../state/threads'
@@ -35,7 +35,7 @@ export function PostCard(props: {
   const nameId = () => `n-${variant()}-${props.post.cid}`
 
   const warm = () => {
-    if (variant() !== 'focus') prewarmThread(api, props.post.uri)
+    if (variant() !== 'focus' && !isKryphocron(props.post.uri)) prewarmThread(api, props.post.uri)
   }
 
   /*
@@ -94,6 +94,12 @@ export function PostCard(props: {
                 {displayName(props.post.author)}
               </A>
               <span class="handle">@{props.post.author.handle}</span>
+              <Show when={isKryphocron(props.post.uri)}>
+                <span class="kryph-badge" title="Only its audience can see this post">
+                  Kryphocron
+                  <span class="sr">. Only its audience can see this post.</span>
+                </span>
+              </Show>
               <Show when={variant() !== 'focus'}>
                 <span class="dot" aria-hidden="true">
                   ·
