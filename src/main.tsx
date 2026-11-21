@@ -1,5 +1,5 @@
 import {Route, Router} from '@solidjs/router'
-import {createResource, Match, onCleanup, Switch} from 'solid-js'
+import {createResource, lazy, Match, onCleanup, Switch} from 'solid-js'
 import {render} from 'solid-js/web'
 
 import {makeApi} from './api'
@@ -8,13 +8,19 @@ import {startBridge} from './horizon/bridge'
 import {FeedScreen} from './screens/FeedScreen'
 import {Feeds} from './screens/Feeds'
 import {Home} from './screens/Home'
-import {KryphocronThread} from './screens/KryphocronThread'
-import {Notifications} from './screens/Notifications'
-import {People} from './screens/People'
-import {Saved} from './screens/Saved'
-import {Search} from './screens/Search'
-import {Settings} from './screens/Settings'
 import {Profile} from './screens/Profile'
+
+/*
+ * Screens away from the feeds load as their own chunks. Each starts loading
+ * when its route is first matched; the feeds, threads and profiles are in the
+ * first chunk so the first paint never waits.
+ */
+const KryphocronThread = lazy(() => import('./screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
+const Notifications = lazy(() => import('./screens/Notifications').then((m) => ({default: m.Notifications})))
+const People = lazy(() => import('./screens/People').then((m) => ({default: m.People})))
+const Saved = lazy(() => import('./screens/Saved').then((m) => ({default: m.Saved})))
+const Search = lazy(() => import('./screens/Search').then((m) => ({default: m.Search})))
+const Settings = lazy(() => import('./screens/Settings').then((m) => ({default: m.Settings})))
 import {Shell} from './screens/Shell'
 import {SignIn} from './screens/SignIn'
 import {Thread} from './screens/Thread'

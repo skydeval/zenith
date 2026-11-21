@@ -1,9 +1,10 @@
 import {A, useLocation, useNavigate} from '@solidjs/router'
-import {createResource, onCleanup, Show, type JSX} from 'solid-js'
+import {createResource, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {Backdrop} from '../components/Backdrop'
-import {Composer} from '../components/Composer'
+/* Its own chunk (the posting path): the feed paints without waiting for it. */
+const Composer = lazy(() => import('../components/Composer').then((m) => ({default: m.Composer})))
 import {openComposer} from '../state/reply'
 import {BackIcon, BellIcon, BookmarkIcon, GearIcon, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
@@ -82,7 +83,9 @@ export function Shell(props: {children?: JSX.Element}) {
       <main id="main" tabIndex={-1}>
         {props.children}
       </main>
-      <Composer />
+      <Suspense>
+        <Composer />
+      </Suspense>
       <div class="toast-region" role="status" aria-live="polite">
         <Show when={interactionError()}>
           {(msg) => (

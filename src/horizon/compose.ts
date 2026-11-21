@@ -80,10 +80,7 @@ export function chooseVisibility(change: Partial<Pick<ComposeVisibility, 'visibi
 
 export const currentVisibility = getComposeVisibility
 
-/** Whether this account can post to kryphocron at all. */
-export function canPostKryphocron(bridge: Bridge) {
-  return PRIVATE_POSTING && !!bridge.source()
-}
+export {canPostKryphocron} from './posting'
 
 export function listAudiences(bridge: Bridge): Promise<AudienceEntry[]> {
   const {did, pdsClient, prismClient} = bridge.clients

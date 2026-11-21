@@ -23,7 +23,7 @@ import {getPublicAppviewService} from '#/horizon/routing/public-appview'
 
 import type {OAuthSession} from '../auth'
 import {showMessage} from '../state/interactions'
-import {startOutbox} from './compose'
+import {loadPosting} from './posting'
 import {startModeration} from './moderation'
 
 /*
@@ -103,8 +103,17 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
 
   /* Labeler headers go on before the first read; options fill in as they load. */
   const stopModeration = await startModeration({did, handle, pdsClient, appviewClient})
-  /* Kryphocron composes waiting in the outbox are picked up. */
-  const stopOutbox = startOutbox(did, showMessage)
+  /*
+   * Kryphocron composes waiting in the outbox are picked up.
+   * The posting path loads after first paint, off the critical path.
+   */
+  let stopOutbox = () => {}
+  let disposed = false
+  setTimeout(() => {
+    void loadPosting().then((m) => {
+      if (!disposed) stopOutbox = m.startOutbox(did, showMessage)
+    })
+  }, 1500)
 
   return {
     clients,
@@ -112,6 +121,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     source,
     followingApi: () => withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient})),
     dispose() {
+      disposed = true
       stopOutbox()
       stopModeration()
       stopProbe()
