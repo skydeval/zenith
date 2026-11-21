@@ -285,6 +285,39 @@ declare module '#/horizon/private/defaults/query' {
   export function fetchPostingDefaults(client: Client, did: string): Promise<unknown>
 }
 
+declare module '#/horizon/notifications/grouped-fallback' {
+  import type {Client} from '@atproto/lex'
+  export function fetchFallbackPage(args: {
+    client: Client
+    feed: 'all' | 'people-i-follow' | 'conversations' | 'followers' | 'activity'
+    cursor: string | undefined
+    viewerDid: string | undefined
+    requestedAt: number
+    listCursor: string | undefined
+    before?: number
+  }): Promise<unknown>
+}
+
+declare module '#/horizon/private/notifications/page' {
+  import type {PrivateFeedSource} from '#/horizon/private/membership'
+  export function fetchPrivateNotificationsPage(args: {
+    source: PrivateFeedSource
+    tab: 'all' | 'replies' | 'activity'
+    cursor: string | undefined
+    viewerDid: string | undefined
+    requestedAt: number
+  }): Promise<unknown>
+}
+
+declare module '#/horizon/private/notifications/unread' {
+  import type {Client} from '@atproto/lex'
+  export function countPrivateOnlyUnread(prism: Client, opts?: {activity?: boolean}): Promise<Array<{author: string}>>
+  export function markPrivateNotificationsSeen(
+    queryClient: never,
+    args: {prism: Client; did: string; requestedAt: number},
+  ): Promise<boolean>
+}
+
 declare module '#/horizon/private/outbox' {
   export function outboxNextUse(did: string): Promise<void>
   export function subscribeOutboxNotices(listener: (notice: {text: string; type?: string}) => void): () => void

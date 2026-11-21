@@ -1,6 +1,7 @@
+import {existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 
-import {defineConfig} from 'vite'
+import {defineConfig, type Plugin} from 'vite'
 import solid from 'vite-plugin-solid'
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
@@ -9,32 +10,73 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
  * the shared React-free modules are imported in place from
  * ./src through the `#/` alias, never copied. A few app-wide
  * modules they touch are swapped for small app-side stand-ins in shims/.
- * Exact-match aliases come first so they win over the general `#/` one.
  */
 const SHARED_SRC = here('./src/')
+
+/*
+ * the shared code modules swapped for stand-ins, by their path under src/ (no
+ * extension). The swap applies however a file is reached: through `#/`, or
+ * by a relative import inside the shared code (`../profile`), which an alias alone
+ * would miss.
+ */
+const SWAPS: Record<string, string> = {
+  logger: 'shims/logger.ts',
+  'alf/themes': 'shims/alf-themes.ts',
+  'state/session': 'shims/session.ts',
+  'state/session/index': 'shims/session.ts',
+  'state/session/network': 'shims/session.ts',
+  'state/queries/pds-detection': 'shims/pds-detection.ts',
+  'features/followingV2/home/api/home': 'shims/home-feed-api.ts',
+  storage: 'shims/storage.ts',
+  'storage/index': 'shims/storage.ts',
+  'state/persisted': 'shims/persisted.ts',
+  'state/persisted/index': 'shims/persisted.ts',
+  'horizon/private/encoder': 'shims/encoder.ts',
+  'horizon/private/encoder/index': 'shims/encoder.ts',
+  'state/gallery': 'shims/gallery.ts',
+  'components/Toast': 'shims/toast.ts',
+  'components/Toast/index': 'shims/toast.ts',
+  'state/queries/threadgate': 'shims/threadgate.ts',
+  'state/queries/threadgate/index': 'shims/threadgate.ts',
+  'state/queries/post-feed': 'shims/query-keys.ts',
+  'state/queries/profile': 'shims/profile-query.ts',
+}
+
+const EXTS = ['.web.ts', '.web.tsx', '.ts', '.tsx', '.mjs', '.js', '.json']
+
+function sharedSwaps(): Plugin {
+  const swapFor = (path: string) => {
+    if (!path.startsWith(SHARED_SRC)) return undefined
+    let rel = path.slice(SHARED_SRC.length)
+    for (const ext of EXTS) if (rel.endsWith(ext)) rel = rel.slice(0, -ext.length)
+    if (rel === 'lexicons' || rel === 'lexicons/index') return here('src/lexicons/index.ts')
+    const shim = SWAPS[rel]
+    return shim ? here(shim) : undefined
+  }
+  return {
+    name: 'horizon-shared-swaps',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      /* Vite applies the `#/` alias first, so shared imports arrive as absolute paths. */
+      if (source.startsWith(SHARED_SRC)) return swapFor(source) ?? null
+      if (source.startsWith('#/')) return swapFor(SHARED_SRC + source.slice(2)) ?? null
+      if (!importer || !source.startsWith('.') || !importer.startsWith(SHARED_SRC)) return null
+      const resolved = await this.resolve(source, importer, {...options, skipSelf: true})
+      const shim = resolved && swapFor(resolved.id.split('?')[0]!)
+      return shim && existsSync(shim) ? shim : null
+    },
+  }
+}
 
 const exact = (from: string, to: string) => ({find: new RegExp(`^${from.replace(/[/.]/g, '\\$&')}$`), replacement: to})
 
 export default defineConfig(({mode}) => {
   const dev = mode === 'development'
   return {
-    plugins: [solid()],
+    plugins: [sharedSwaps(), solid()],
     resolve: {
       alias: [
-        exact('#/logger', here('shims/logger.ts')),
-        exact('#/alf/themes', here('shims/alf-themes.ts')),
-        exact('#/state/session', here('shims/session.ts')),
-        exact('#/state/session/network', here('shims/session.ts')),
-        exact('#/state/queries/pds-detection', here('shims/pds-detection.ts')),
-        exact('#/features/followingV2/home/api/home', here('shims/home-feed-api.ts')),
-        exact('#/storage', here('shims/storage.ts')),
-        exact('#/state/persisted', here('shims/persisted.ts')),
-        exact('#/horizon/private/encoder', here('shims/encoder.ts')),
-        exact('#/state/gallery', here('shims/gallery.ts')),
-        exact('#/components/Toast', here('shims/toast.ts')),
-        exact('#/state/queries/threadgate', here('shims/threadgate.ts')),
-        exact('#/state/queries/post-feed', here('shims/query-keys.ts')),
-        exact('#/state/queries/profile', here('shims/profile-query.ts')),
+        /* The app's app generates its own lexicons; exact match before the general `#/`. */
         exact('#/lexicons', here('src/lexicons/index.ts')),
         {find: /^#\/(.*)$/, replacement: `${SHARED_SRC}$1`},
         exact('react', here('shims/react.ts')),
@@ -58,6 +100,7 @@ export default defineConfig(({mode}) => {
         '@ipld/dag-cbor',
         'idb-keyval',
         'js-sha256',
+        'lodash.chunk',
         'multiformats',
         'nanoid',
         '@tanstack/query-core',
@@ -66,7 +109,7 @@ export default defineConfig(({mode}) => {
         'unicode-segmenter',
       ],
       /* the shared platform files: the web variant wins, as in its own web build. */
-      extensions: ['.web.ts', '.web.tsx', '.ts', '.tsx', '.mjs', '.js', '.json'],
+      extensions: EXTS,
     },
     /*
      * esbuild would read the shared tsconfig beside the shared files, which

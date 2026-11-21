@@ -1,0 +1,89 @@
+import {fetchFallbackPage} from '#/horizon/notifications/grouped-fallback'
+import {fetchPrivateNotificationsPage} from '#/horizon/private/notifications/page'
+import {countPrivateOnlyUnread, markPrivateNotificationsSeen} from '#/horizon/private/notifications/unread'
+
+import {app} from '../lexicons'
+import type {PostView, ProfileBasic} from '../types'
+import type {Bridge} from './bridge'
+
+/*
+ * Notifications, read the ways the shared code reads them, in the shared grouped shape:
+ * - Public: the shared `fetchFallbackPage`, which reads listNotifications and
+ *   groups and hydrates on the client with the stock grouping.
+ * - Kryphocron: the shared `fetchPrivateNotificationsPage` from prism (replies,
+ *   quotes, mentions on kryphocron posts, and likes and reposts of them).
+ * Marking seen and the unread count follow the shared code too.
+ */
+export type ParentPost = {type: 'post'; post: PostView} | {type: 'blocked'} | {type: 'notFound'}
+
+export type NotificationView = {
+  id: string
+  isRead: boolean
+  indexedAt: string
+  type: string
+  count?: number
+  actors?: ProfileBasic[]
+  actor?: ProfileBasic
+  post?: PostView
+  posts?: PostView[]
+  parent?: ParentPost
+  items?: Array<{actor: ProfileBasic; post: PostView; parent?: ParentPost}>
+  generator?: {displayName: string; uri: string}
+  starterPack?: {record?: {name?: string}}
+}
+
+export type NotificationsPage = {notifications: NotificationView[]; cursor?: string; seenAt?: string; requestedAt: number}
+
+export type NotificationsMode = 'public' | 'kryphocron'
+
+export async function fetchNotificationsPage(bridge: Bridge, mode: NotificationsMode, cursor?: string): Promise<NotificationsPage> {
+  const requestedAt = Date.now()
+  const viewerDid = bridge.clients.did
+  if (mode === 'kryphocron') {
+    const source = bridge.source()
+    if (!source) return {notifications: [], requestedAt}
+    const page = await fetchPrivateNotificationsPage({source, tab: 'all', cursor, viewerDid, requestedAt})
+    return page as unknown as NotificationsPage
+  }
+  const page = await fetchFallbackPage({
+    client: bridge.clients.appviewClient,
+    feed: 'all',
+    viewerDid,
+    requestedAt,
+    cursor,
+    /* The page's cursor carries the shared fallback prefix; listNotifications takes the bare one. */
+    listCursor: cursor?.replace(/^horizon-list:/, ''),
+  })
+  return page as unknown as NotificationsPage
+}
+
+/** Mark notifications seen up to a first page's request time. */
+export async function markSeen(bridge: Bridge, mode: NotificationsMode, requestedAt: number) {
+  const {appviewClient, prismClient, did, queryClient} = bridge.clients
+  if (mode === 'kryphocron') {
+    await markPrivateNotificationsSeen(queryClient as never, {prism: prismClient, did, requestedAt})
+    return
+  }
+  try {
+    await appviewClient.call(app.bsky.notification.updateSeen, {seenAt: new Date(requestedAt).toISOString()} as never)
+  } catch {
+    /* The badge stays until the next open. */
+  }
+}
+
+/** Unread counts for the nav badge: public from the AppView, kryphocron-only from prism. */
+export async function unreadCounts(bridge: Bridge): Promise<{public: number; kryphocron: number}> {
+  const {appviewClient} = bridge.clients
+  const [pub, kryph] = await Promise.all([
+    appviewClient
+      .call(app.bsky.notification.getUnreadCount, {})
+      .then((r) => (r as {count: number}).count)
+      .catch(() => 0),
+    bridge.source()
+      ? countPrivateOnlyUnread(bridge.source()!.prism)
+          .then((items) => items.length)
+          .catch(() => 0)
+      : Promise.resolve(0),
+  ])
+  return {public: pub, kryphocron: kryph}
+}

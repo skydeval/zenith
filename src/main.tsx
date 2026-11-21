@@ -9,6 +9,7 @@ import {FeedScreen} from './screens/FeedScreen'
 import {Feeds} from './screens/Feeds'
 import {Home} from './screens/Home'
 import {KryphocronThread} from './screens/KryphocronThread'
+import {Notifications} from './screens/Notifications'
 import {Profile} from './screens/Profile'
 import {Shell} from './screens/Shell'
 import {SignIn} from './screens/SignIn'
@@ -49,6 +50,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
       <Router root={Shell}>
         <Route path="/" component={Home} />
         <Route path="/feeds" component={Feeds} />
+        <Route path="/notifications" component={Notifications} />
         <Route path="/feed/:did/:rkey" component={() => <FeedScreen kind="feed" />} />
         <Route path="/list/:did/:rkey" component={() => <FeedScreen kind="list" />} />
         <Route path="/profile/:actor" component={Profile} />

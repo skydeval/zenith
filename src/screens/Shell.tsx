@@ -1,22 +1,24 @@
 import {A, useLocation, useNavigate} from '@solidjs/router'
-import {createResource, Show, type JSX} from 'solid-js'
+import {createResource, onCleanup, Show, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {Backdrop} from '../components/Backdrop'
 import {Composer} from '../components/Composer'
 import {openComposer} from '../state/reply'
-import {BackIcon} from '../components/Icons'
+import {BackIcon, BellIcon, BookmarkIcon, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {clearInteractionError, interactionError} from '../state/interactions'
+import {startUnreadPolling, unreadCount} from '../state/unread'
 
 export function Shell(props: {children?: JSX.Element}) {
-  const {api, signOut} = useApp()
+  const {api, bridge, signOut} = useApp()
+  onCleanup(startUnreadPolling(bridge))
   const [me] = createResource(() => api.profile(api.did))
   const location = useLocation()
   const navigate = useNavigate()
   /* Feed pages are top level: no Back button there. */
-  const atHome = () => /^\/($|feeds$|feed\/|list\/)/.test(location.pathname)
+  const atHome = () => /^\/($|feeds$|feed\/|list\/|notifications$|search|saved$|settings$)/.test(location.pathname)
 
   return (
     <div class="shell">
@@ -28,7 +30,7 @@ export function Shell(props: {children?: JSX.Element}) {
         <Show
           when={!atHome()}
           fallback={
-            <A href="/" class="brand" aria-current="page">
+            <A href="/" class="brand" end>
               Horizon
             </A>
           }
@@ -41,7 +43,25 @@ export function Shell(props: {children?: JSX.Element}) {
             Horizon
           </A>
         </Show>
-        <nav class="topnav" aria-label="Account">
+        <nav class="topnav" aria-label="Main">
+          <A href="/notifications" class="navlink" activeClass="active">
+            <BellIcon />
+            <span class="sr">Notifications</span>
+            <Show when={unreadCount() > 0}>
+              <span class="badge" aria-hidden="true">
+                {unreadCount() > 99 ? '99+' : unreadCount()}
+              </span>
+              <span class="sr">, {unreadCount()} unread</span>
+            </Show>
+          </A>
+          <A href="/search" class="navlink" activeClass="active">
+            <SearchIcon />
+            <span class="sr">Search</span>
+          </A>
+          <A href="/saved" class="navlink" activeClass="active">
+            <BookmarkIcon />
+            <span class="sr">Saved posts</span>
+          </A>
           <button type="button" class="btn primary" onClick={() => openComposer({})}>
             New post
           </button>
