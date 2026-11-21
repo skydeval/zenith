@@ -613,3 +613,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .compose-gif img { max-width: 220px; height: auto; border-radius: 8px; }
 .compose-video video { max-width: 260px; max-height: 200px; border-radius: 8px; background: #000; }
 .compose-video progress { width: 100%; }
+.draft-row { display: flex; align-items: center; gap: 8px; }
+.draft-row .pick-row { flex: 1; }
+.draft-text { display: grid; gap: 2px; min-width: 0; }
+.draft-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

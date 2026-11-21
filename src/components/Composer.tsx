@@ -31,7 +31,9 @@ import {accountPrefs} from '../state/account-prefs'
 import {closeComposer, composer, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {settings} from '../state/settings'
 import {Dialog} from './Dialog'
+import {DraftsDialog} from './DraftsDialog'
 import {GifPicker} from './GifPicker'
+import {deleteDraft, type DraftSummary, restoreDraftVisibility, saveDraft} from '../horizon/drafts'
 import type {Gif} from '../horizon/gifs'
 import {gifPreviewUrl} from '../horizon/gifs'
 import {createVideoState, processVideo, type VideoState, videoReducer} from '#/view/com/composer/state/video'
@@ -84,6 +86,13 @@ export function Composer() {
   /* A GIF in the first post, in place of images, with its alt text. */
   const [gif, setGif] = createSignal<{gif: Gif; alt: string}>()
   const [pickingGif, setPickingGif] = createSignal(false)
+  /* Saved drafts: the one being edited, the list, and the shared "Save draft?" before opening the list. */
+  const [draftId, setDraftId] = createSignal<string>()
+  const [draftsOpen, setDraftsOpen] = createSignal(false)
+  const [askSave, setAskSave] = createSignal(false)
+  const [savingDraft, setSavingDraft] = createSignal(false)
+  const [draftNote, setDraftNote] = createSignal<string>()
+  const DRAFT_MAX = 1000
   /* A video in the first post, through the shared pipeline: compress, upload, process. */
   const [video, setVideo] = createSignal<VideoState>()
   const videoDone = () => video()?.status === 'done'
@@ -162,6 +171,52 @@ export function Composer() {
   const canSend = () =>
     (!!text().trim() || images().length > 0 || !!gif() || videoDone()) && !videoBusy() && video()?.status !== 'error' && left() >= 0 && !missingAltAll() && moreOk()
 
+  const draftPosts = () => [{text: text(), labels: labels()}, ...more().map((p) => ({text: p.text, labels: p.labels}))]
+  const canSaveDraft = () => draftPosts().some((p) => p.text.trim()) && draftPosts().every((p) => p.text.length <= DRAFT_MAX)
+  const showDraftNote = (note: string) => {
+    setDraftNote(note)
+    setTimeout(() => setDraftNote(undefined), 3000)
+  }
+  const doSaveDraft = async () => {
+    const t = composer.target()
+    if (!t || savingDraft()) return false
+    setSavingDraft(true)
+    try {
+      const g = gate()
+      const id = await saveDraft(bridge, {
+        posts: draftPosts(),
+        threadgateAllow: t.replyTo || !g ? undefined : (allowFrom(g) as unknown[]),
+        quotesOff: !t.replyTo && quotes() === false,
+        id: draftId(),
+      })
+      setDraftId(id)
+      showDraftNote('Draft saved')
+      return true
+    } catch {
+      composer.setError('Couldn’t save the draft. Please try again.')
+      return false
+    } finally {
+      setSavingDraft(false)
+    }
+  }
+  const openDraft = (d: DraftSummary) => {
+    setDraftsOpen(false)
+    const [first, ...rest] = d.posts
+    setText(first?.text ?? '')
+    setLabels(first?.labels ?? [])
+    setMore(rest.map((p) => ({id: nanoid(), text: p.text, images: [], labels: p.labels})))
+    setImages([])
+    setGif(undefined)
+    setDraftId(d.id)
+    restoreDraftVisibility(d.id)
+    setVis(currentVisibility())
+    requestAnimationFrame(() => field?.focus())
+  }
+  const openDrafts = () => {
+    if (draftPosts().some((p) => p.text.trim())) setAskSave(true)
+    else setDraftsOpen(true)
+  }
+
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return
     const room = MAX_IMAGES - images().length
@@ -215,6 +270,9 @@ export function Composer() {
         setImages([])
         setGif(undefined)
         setPickingGif(false)
+        setDraftId(undefined)
+        setDraftsOpen(false)
+        setAskSave(false)
         /* Untracked: reading the video here would make this effect clear every video as it's added. */
         untrack(video)?.abortController.abort()
         setVideo(undefined)
@@ -279,6 +337,8 @@ export function Composer() {
     const wasEditing = editing
     const atOpen = opens
     editing = false
+    /* A draft that was posted is deleted, as the shared cleanup does. */
+    const postedDraft = draftId()
     void submitCompose(
       {
         clients: {did: c.did, appviewClient: c.appviewClient},
@@ -304,10 +364,14 @@ export function Composer() {
       },
       t,
       text(),
-    ).finally(() => {
-      /* Only if no other composer has opened since (it took its own edit). */
-      if (wasEditing && opens === atOpen) clearComposerEdit()
-    })
+    )
+      .then((ok) => {
+        if (ok && postedDraft) void deleteDraft(bridge, postedDraft).catch(() => {})
+      })
+      .finally(() => {
+        /* Only if no other composer has opened since (it took its own edit). */
+        if (wasEditing && opens === atOpen) clearComposerEdit()
+      })
   }
 
   const title = () => {
@@ -495,6 +559,71 @@ export function Composer() {
               )}
             </For>
             <div class="compose-tools" role="toolbar" aria-label="Post options">
+              <button type="button" class="btn" onClick={openDrafts}>
+                Drafts
+              </button>
+              <button
+                type="button"
+                class="btn"
+                disabled={!canSaveDraft() || savingDraft()}
+                title={draftPosts().some((p) => p.text.length > DRAFT_MAX) ? 'You can only save drafts up to 1000 characters.' : undefined}
+                onClick={() => void doSaveDraft()}
+              >
+                {savingDraft() ? 'Saving…' : draftId() ? 'Save changes' : 'Save draft'}
+              </button>
+              <Show when={draftNote()}>
+                <span class="muted" role="status">
+                  {draftNote()}
+                </span>
+              </Show>
+              <Show when={draftsOpen()}>
+                <DraftsDialog onOpen={openDraft} onClose={() => setDraftsOpen(false)} />
+              </Show>
+              <Show when={askSave()}>
+                <Dialog
+                  open
+                  onClose={() => setAskSave(false)}
+                  title={canSaveDraft() ? (draftId() ? 'Save changes?' : 'Save draft?') : 'Discard draft?'}
+                  description={
+                    canSaveDraft()
+                      ? draftId()
+                        ? 'You have unsaved changes. Would you like to save them before viewing your drafts?'
+                        : 'Would you like to save this as a draft before viewing your drafts?'
+                      : 'You can only save drafts up to 1000 characters. Would you like to discard this post before viewing your drafts?'
+                  }
+                >
+                  <div class="dialog-actions">
+                    <Show when={canSaveDraft()}>
+                      <button
+                        type="button"
+                        class="btn primary"
+                        onClick={() =>
+                          void doSaveDraft().then((ok) => {
+                            if (!ok) return
+                            setAskSave(false)
+                            setDraftsOpen(true)
+                          })
+                        }
+                      >
+                        {draftId() ? 'Save changes' : 'Save draft'}
+                      </button>
+                    </Show>
+                    <button type="button" class="btn" onClick={() => setAskSave(false)}>
+                      Keep editing
+                    </button>
+                    <button
+                      type="button"
+                      class="btn danger"
+                      onClick={() => {
+                        setAskSave(false)
+                        setDraftsOpen(true)
+                      }}
+                    >
+                      Discard
+                    </button>
+                  </div>
+                </Dialog>
+              </Show>
               <Show when={!images().length && !gif() && !video()}>
                 <button type="button" class="btn" onClick={() => setPickingGif(true)}>
                   Add GIF

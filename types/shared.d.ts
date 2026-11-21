@@ -834,3 +834,11 @@ declare module '#/view/com/composer/videos/metadata' {
   import type {VideoAsset} from '#/view/com/composer/state/video'
   export function getVideoMetadata(file: File): Promise<VideoAsset>
 }
+
+declare module '#/horizon/private/composer/drafts' {
+  export type CapturedDraftVisibility = {did: string; visibility: unknown}
+  export function captureDraftVisibility(): CapturedDraftVisibility | undefined
+  export function recordDraftVisibility(draftId: string, captured: CapturedDraftVisibility | undefined): void
+  export function applyDraftVisibility(draftId: string): void
+  export function isPrivateDraft(draftId: string): boolean
+}
