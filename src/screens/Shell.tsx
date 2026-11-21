@@ -13,15 +13,17 @@ import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {clearInteractionError, interactionError} from '../state/interactions'
 import {startUnreadPolling, unreadCount} from '../state/unread'
+import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
 
 export function Shell(props: {children?: JSX.Element}) {
   const {api, bridge} = useApp()
   onCleanup(startUnreadPolling(bridge))
+  onCleanup(startChatUnreadPolling(bridge))
   const [me] = createResource(() => api.profile(api.did))
   const location = useLocation()
   const navigate = useNavigate()
   /* Feed pages are top level: no Back button there. */
-  const atHome = () => /^\/($|feeds$|feed\/|list\/|lists$|notifications$|search|saved$|settings$)/.test(location.pathname)
+  const atHome = () => /^\/($|feeds$|feed\/|list\/|lists$|messages$|notifications$|search|saved$|settings$)/.test(location.pathname)
 
   /*
    * the shared compose intent: /intent/compose?text=… opens the composer
@@ -85,6 +87,16 @@ export function Shell(props: {children?: JSX.Element}) {
                 {unreadCount() > 99 ? '99+' : unreadCount()}
               </span>
               <span class="sr">, {unreadCount()} unread</span>
+            </Show>
+          </A>
+          <A href="/messages" class="navlink" activeClass="active">
+            <span aria-hidden="true" class="nav-glyph">💬</span>
+            <span class="sr">Chats</span>
+            <Show when={chatUnread() > 0}>
+              <span class="badge" aria-hidden="true">
+                {chatUnread() > 99 ? '99+' : chatUnread()}
+              </span>
+              <span class="sr">, {chatUnread()} unread</span>
             </Show>
           </A>
           <A href="/search" class="navlink" activeClass="active">

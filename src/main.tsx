@@ -55,6 +55,9 @@ const Hashtag = lazy(() => import('./screens/Hashtag').then((m) => ({default: m.
 const listPages = () => import('./screens/Lists')
 const ListScreen = lazy(() => listPages().then((m) => ({default: m.ListScreen})))
 const MyLists = lazy(() => listPages().then((m) => ({default: m.MyLists})))
+const chatPages = () => import('./screens/Messages')
+const Messages = lazy(() => chatPages().then((m) => ({default: m.Messages})))
+const Conversation = lazy(() => chatPages().then((m) => ({default: m.Conversation})))
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Shell} from './screens/Shell'
@@ -114,6 +117,8 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/about/support/tos" component={TermsOfService} />
         <Route path="/settings/notifications" component={NotificationSettings} />
         <Route path="/messages/settings" component={ChatSettings} />
+        <Route path="/messages" component={Messages} />
+        <Route path="/messages/:convoId" component={Conversation} />
         <Route path="/settings/privacy-and-security" component={PrivacySettings} />
         <Route path="/settings/app-passwords" component={AppPasswordsSettings} />
         <Route path="/settings/accessibility" component={AccessibilitySettings} />
