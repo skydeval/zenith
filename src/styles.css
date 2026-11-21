@@ -295,6 +295,10 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .spoiler-drawer.cw { border-left-color: var(--danger); }
 .spoiler-drawer-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cw-line { font-weight: 500; }
+.image.covered img, .video.covered video { filter: blur(40px); transform: scale(1.1); }
+.image.covered { cursor: pointer; }
+.media-pill { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 6px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.media-cover { background: transparent; }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }

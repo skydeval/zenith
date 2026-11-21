@@ -1,5 +1,7 @@
 import {A} from '@solidjs/router'
-import {createSignal, Match, Show, Switch, type JSX} from 'solid-js'
+import {createMemo, createSignal, Match, Show, Switch, type JSX} from 'solid-js'
+
+import {mediaItemKeys, mediaSpoilerState} from '#/horizon/media-spoilers/read'
 
 import {moderateQuoted} from '../lib/moderation'
 import {displayName, postPath, profilePath} from '../lib/paths'
@@ -40,6 +42,8 @@ export function MediaGate(props: {blur: boolean; reasons?: string[]; noOverride?
 
 export function Embed(props: {
   embed: EmbedView
+  /** The post's record, for Horizon's media spoiler flags. */
+  record?: unknown
   blurMedia: boolean
   mediaReasons?: string[]
   mediaNoOverride?: boolean
@@ -49,16 +53,32 @@ export function Embed(props: {
   return (
     <Switch>
       <Match when={props.embed.$type === 'app.bsky.embed.images#view' && (props.embed as Of<'app.bsky.embed.images#view'>)}>
-        {(e) => (
-          <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
-            <Images images={e().images} />
-          </MediaGate>
-        )}
+        {(e) => {
+          const spoil = createMemo(() => mediaSpoilerState(props.record, e() as never))
+          const keys = () => mediaItemKeys(e() as never)
+          const [revealed, setRevealed] = createSignal(new Set<string>(), {equals: false})
+          return (
+            <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
+              <Images
+                images={e().images}
+                covered={spoil().flags.map((f, i) => f && !revealed().has(keys()[i]!))}
+                contentWarning={spoil().contentWarning}
+                onReveal={(i) => setRevealed((r) => (r.add(keys()[i]!), r))}
+              />
+            </MediaGate>
+          )
+        }}
       </Match>
       <Match when={props.embed.$type === 'app.bsky.embed.video#view' && (props.embed as Of<'app.bsky.embed.video#view'>)}>
         {(e) => (
           <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
-            <Video playlist={e().playlist} thumbnail={e().thumbnail} alt={e().alt} aspectRatio={e().aspectRatio} />
+            <Video
+              playlist={e().playlist}
+              thumbnail={e().thumbnail}
+              alt={e().alt}
+              aspectRatio={e().aspectRatio}
+              spoiler={mediaSpoilerState(props.record, e() as never).flags[0] ? (mediaSpoilerState(props.record, e() as never).contentWarning ? 'Content warning' : 'Spoiler') : undefined}
+            />
           </MediaGate>
         )}
       </Match>
@@ -73,7 +93,7 @@ export function Embed(props: {
       >
         {(e) => (
           <>
-            <Embed embed={e().media} blurMedia={props.blurMedia} depth={depth()} />
+            <Embed embed={e().media} record={props.record} blurMedia={props.blurMedia} depth={depth()} />
             <Quote record={e().record.record} depth={depth()} />
           </>
         )}
@@ -206,6 +226,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
             {(inner) => (
               <Embed
                 embed={inner()}
+                record={r().value}
                 blurMedia={!!mod()?.blurMedia}
                 mediaReasons={mod()?.reasons}
                 mediaNoOverride={mod()?.noOverride}

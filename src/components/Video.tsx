@@ -14,7 +14,9 @@ import {PlayIcon} from './Icons'
  */
 type HlsLike = {loadSource(url: string): void; attachMedia(el: HTMLVideoElement): void; destroy(): void; subtitleDisplay: boolean}
 
-export function Video(props: {playlist: string; thumbnail?: string; alt?: string; aspectRatio?: {width: number; height: number}}) {
+export function Video(props: {playlist: string; thumbnail?: string; alt?: string; aspectRatio?: {width: number; height: number}; spoiler?: string}) {
+  const [uncovered, setUncovered] = createSignal(false)
+  const covered = () => !!props.spoiler && !uncovered()
   let el: HTMLVideoElement | undefined
   let hls: HlsLike | undefined
   const [started, setStarted] = createSignal(false)
@@ -43,7 +45,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   }
 
   onMount(() => {
-    if (settings.disableAutoplay || !el) return
+    if (settings.disableAutoplay || !el || props.spoiler) return
     const io = new IntersectionObserver(
       (es) => {
         const visible = es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.6)
@@ -64,7 +66,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
 
   const ratio = () => (props.aspectRatio ? `${props.aspectRatio.width} / ${props.aspectRatio.height}` : '16 / 9')
   return (
-    <div class="video" style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
+    <div class="video" classList={{covered: covered()}} style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
       <video
         ref={el}
         controls={started()}
@@ -73,7 +75,15 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
         poster={props.thumbnail}
         aria-label={props.alt || 'Video'}
       />
-      <Show when={!started()}>
+      <Show when={covered()}>
+        <button type="button" class="video-play media-cover" onClick={() => setUncovered(true)}>
+          <span class="media-pill">
+            {props.spoiler}
+            <span class="sr">, click to reveal the video</span>
+          </span>
+        </button>
+      </Show>
+      <Show when={!started() && !covered()}>
         <button
           type="button"
           class="video-play"

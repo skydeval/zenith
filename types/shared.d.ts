@@ -656,3 +656,8 @@ declare module '#/horizon/spoilers/layout' {
   export function rendersSpoilers(richText: RichTextAPI): boolean
   export function buildSpoilerLayout(richText: RichTextAPI, opts: {compact: boolean}): SpoilerLayout
 }
+
+declare module '#/horizon/media-spoilers/read' {
+  export function mediaSpoilerState(record: unknown, view: never): {flags: boolean[]; contentWarning: boolean}
+  export function mediaItemKeys(view: never): string[]
+}
