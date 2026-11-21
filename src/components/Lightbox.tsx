@@ -72,10 +72,35 @@ export function Lightbox() {
             Next
           </button>
         </Show>
+        <Show when={current()}>
+          {(img) => (
+            <button type="button" class="btn" onClick={() => void saveImage(img().src)}>
+              Save image
+            </button>
+          )}
+        </Show>
         <button type="button" class="btn" onClick={() => dialog?.close()}>
           Close
         </button>
       </div>
     </dialog>
   )
+}
+
+/** Download the full-size image, named for its blob, as the browser's own save would. */
+async function saveImage(src: string) {
+  try {
+    const res = await fetch(src)
+    const blob = await res.blob()
+    const ext = (blob.type.split('/')[1] ?? 'jpeg').replace('jpeg', 'jpg')
+    const name = (src.split('/').pop()?.split('@')[0] ?? 'image').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'image'
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${name}.${ext}`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  } catch {
+    window.open(src, '_blank', 'noopener')
+  }
 }
