@@ -147,6 +147,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/profile/:actor/post/:rkey/liked-by" component={() => <People kind="liked-by" />} />
         <Route path="/profile/:actor/post/:rkey/reposted-by" component={() => <People kind="reposted-by" />} />
         <Route path="/profile/:actor/post/:rkey/quotes" component={() => <Quotes />} />
+        <Route path="/feed/:did/:rkey/liked-by" component={() => <People kind="feed-liked-by" />} />
         <Route path="/feed/:did/:rkey" component={() => <FeedScreen kind="feed" />} />
         <Route path="/list/:did/:rkey" component={ListScreen} />
         <Route path="/lists" component={() => <MyLists kind="all" />} />
