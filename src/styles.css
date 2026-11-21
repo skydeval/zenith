@@ -318,6 +318,9 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .hover-card-bio { margin: 4px 0 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .hover-card-stats { margin: 4px 0 0; color: var(--muted); }
 .hover-card-stats b { color: var(--fg); }
+.images.carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 6px; border-radius: 12px; }
+.images.carousel .image { flex: 0 0 auto; height: 320px; width: auto; max-width: 85%; scroll-snap-align: start; border-radius: 12px; }
+.images.carousel .image img { height: 100%; width: auto; object-fit: cover; }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }

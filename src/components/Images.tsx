@@ -9,7 +9,7 @@ import {openLightbox} from './Lightbox'
  * marked as a spoiler (Horizon's media spoilers) stays blurred under a
  * "Spoiler" or "Content warning" pill until it's revealed.
  */
-export function Images(props: {images: ImageView[]; covered?: boolean[]; contentWarning?: boolean; onReveal?: (i: number) => void}) {
+export function Images(props: {images: ImageView[]; covered?: boolean[]; contentWarning?: boolean; onReveal?: (i: number) => void; carousel?: boolean}) {
   const single = () => props.images.length === 1
   const ratio = (img: ImageView) =>
     img.aspectRatio && img.aspectRatio.width > 0 && img.aspectRatio.height > 0
@@ -17,23 +17,31 @@ export function Images(props: {images: ImageView[]; covered?: boolean[]; content
       : '4 / 3'
 
   return (
-    <div class="images" classList={{single: single()}} data-count={props.images.length}>
+    <div
+      class="images"
+      classList={{single: single(), carousel: !!props.carousel && !single()}}
+      data-count={props.images.length}
+      role={props.carousel && !single() ? 'group' : undefined}
+      aria-label={props.carousel && !single() ? `Carousel of ${props.images.length} images` : undefined}
+    >
       <For each={props.images}>
         {(img, i) => (
           <button
             type="button"
             class="image"
             classList={{covered: !!props.covered?.[i()]}}
-            style={single() ? {'aspect-ratio': ratio(img)} : undefined}
+            style={single() || (props.carousel && !single()) ? {'aspect-ratio': ratio(img)} : undefined}
             onClick={(e) => {
               e.stopPropagation()
               if (props.covered?.[i()]) {
                 props.onReveal?.(i())
                 return
               }
+              /* Covered images are left out of the lightbox. */
+              const shown = props.images.map((x, k) => ({x, k})).filter(({k}) => !props.covered?.[k])
               openLightbox(
-                props.images.map((x) => ({src: x.fullsize, alt: x.alt})),
-                i(),
+                shown.map(({x}) => ({src: x.fullsize, alt: x.alt})),
+                Math.max(0, shown.findIndex(({k}) => k === i())),
               )
             }}
           >

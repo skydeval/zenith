@@ -15,6 +15,10 @@ import {RichText} from './RichText'
 import {Video} from './Video'
 
 type Of<T extends EmbedView['$type']> = Extract<EmbedView, {$type: T}>
+type GalleryView = {
+  $type: 'app.bsky.embed.gallery#view'
+  items: Array<{$type: string; thumbnail: string; fullsize: string; alt: string; aspectRatio?: {width: number; height: number}}>
+}
 
 /** Media behind a labelled cover until the reader chooses to show it. */
 export function MediaGate(props: {blur: boolean; reasons?: string[]; noOverride?: boolean; children: JSX.Element}) {
@@ -61,6 +65,29 @@ export function Embed(props: {
             <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
               <Images
                 images={e().images}
+                covered={spoil().flags.map((f, i) => f && !revealed().has(keys()[i]!))}
+                contentWarning={spoil().contentWarning}
+                onReveal={(i) => setRevealed((r) => (r.add(keys()[i]!), r))}
+              />
+            </MediaGate>
+          )
+        }}
+      </Match>
+      <Match when={(props.embed.$type as string) === 'app.bsky.embed.gallery#view' && (props.embed as unknown as GalleryView)}>
+        {(e) => {
+          /* Every gallery is a carousel; only its image items show. */
+          const images = () =>
+            e()
+              .items.filter((it) => it.$type === 'app.bsky.embed.gallery#viewImage')
+              .map((it) => ({thumb: it.thumbnail, fullsize: it.fullsize, alt: it.alt, aspectRatio: it.aspectRatio}))
+          const spoil = createMemo(() => mediaSpoilerState(props.record, e() as never))
+          const keys = () => mediaItemKeys(e() as never)
+          const [revealed, setRevealed] = createSignal(new Set<string>(), {equals: false})
+          return (
+            <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
+              <Images
+                images={images()}
+                carousel
                 covered={spoil().flags.map((f, i) => f && !revealed().has(keys()[i]!))}
                 contentWarning={spoil().contentWarning}
                 onReveal={(i) => setRevealed((r) => (r.add(keys()[i]!), r))}
