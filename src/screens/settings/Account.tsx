@@ -1,9 +1,10 @@
 import {setPersonalDetails} from '@bsky/sdk'
-import {createResource, createSignal, For, type JSX, Show} from 'solid-js'
+import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
 
+import {Field, Gate, StepForm} from '../../components/AccountForms'
 import {Dialog} from '../../components/Dialog'
 import {Group, SettingsPage} from '../../components/settings'
-import {NeedsTwoFactor, type OpenSession, openPasswordSession} from '../../horizon/password-session'
+import {type OpenSession} from '../../horizon/password-session'
 import {chat, com} from '../../lexicons'
 import {formatCode} from '../../lib/settings-edits'
 import {accountPrefs, changeAccountPrefs} from '../../state/account-prefs'
@@ -19,65 +20,6 @@ import {useApp} from '../../state/api-context'
  */
 type Flow = 'verify' | 'email' | 'password' | 'handle' | 'birthday' | 'export' | 'deactivate' | 'delete' | undefined
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message : String(e)
-}
-
-/** One step's form: fields, an error, and a primary action with a pending state. */
-function StepForm(props: {children: JSX.Element; action: string; onSubmit: () => Promise<void>; onCancel: () => void; danger?: boolean}) {
-  const [busy, setBusy] = createSignal(false)
-  const [error, setError] = createSignal<string>()
-  const submit = async (e: Event) => {
-    e.preventDefault()
-    if (busy()) return
-    setBusy(true)
-    setError(undefined)
-    try {
-      await props.onSubmit()
-    } catch (err) {
-      setError(message(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <form class="dialog-form" onSubmit={submit}>
-      {props.children}
-      <Show when={error()}>
-        <p class="setting-error-inline" role="alert">
-          {error()}
-        </p>
-      </Show>
-      <div class="dialog-actions">
-        <button type="button" class="btn" onClick={() => props.onCancel()}>
-          Cancel
-        </button>
-        <button type="submit" class="btn" classList={{primary: !props.danger, danger: !!props.danger}} disabled={busy()} aria-busy={busy()}>
-          {busy() ? 'Working…' : props.action}
-        </button>
-      </div>
-    </form>
-  )
-}
-
-function Field(props: {id: string; label: string; value: string; onInput: (v: string) => void; type?: string; autocomplete?: string}) {
-  return (
-    <>
-      <label for={props.id} class="field-label">
-        {props.label}
-      </label>
-      <input
-        id={props.id}
-        class="input"
-        type={props.type ?? 'text'}
-        value={props.value}
-        autocomplete={props.autocomplete ?? 'off'}
-        onInput={(e) => props.onInput(e.currentTarget.value)}
-      />
-    </>
-  )
-}
-
 export function AccountSettings() {
   const {bridge, signOut} = useApp()
   const pds = bridge.clients.pdsClient
@@ -85,6 +27,7 @@ export function AccountSettings() {
   const [notice, setNotice] = createSignal<string>()
   /* The password session for the open dialog, if it needs one. */
   const [gate, setGate] = createSignal<OpenSession>()
+  onCleanup(() => void gate()?.close())
   const close = () => {
     void gate()?.close()
     setGate(undefined)
@@ -456,46 +399,6 @@ export function AccountSettings() {
         </Gate>
       </Dialog>
     </SettingsPage>
-  )
-}
-
-/** Asks for the password (and a sign-in code if the account uses one), then shows the flow. */
-function Gate(props: {
-  open: () => OpenSession | undefined
-  onOpen: (s: OpenSession) => void
-  onCancel: () => void
-  account: {did: string; pdsUrl?: string}
-  children: JSX.Element
-}) {
-  const [password, setPassword] = createSignal('')
-  const [code, setCode] = createSignal('')
-  const [needsCode, setNeedsCode] = createSignal(false)
-  return (
-    <Show
-      when={props.open()}
-      fallback={
-        <StepForm
-          action="Continue"
-          onCancel={props.onCancel}
-          onSubmit={async () => {
-            try {
-              props.onOpen(await openPasswordSession(props.account, {password: password(), authFactorToken: needsCode() ? code() : undefined}))
-            } catch (e) {
-              if (e instanceof NeedsTwoFactor) setNeedsCode(true)
-              throw e
-            }
-          }}
-        >
-          <p>For your security, enter your account password to continue. It’s used only for this and isn’t kept.</p>
-          <Field id="gate-password" label="Password" type="password" value={password()} onInput={setPassword} autocomplete="current-password" />
-          <Show when={needsCode()}>
-            <Field id="gate-code" label="Sign-in code" value={code()} onInput={setCode} autocomplete="one-time-code" />
-          </Show>
-        </StepForm>
-      }
-    >
-      {props.children}
-    </Show>
   )
 }
 

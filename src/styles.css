@@ -230,6 +230,7 @@ main:focus { outline: none; }
 .account-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .account-value { display: block; font-size: 13px; overflow-wrap: anywhere; }
 .account-danger { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-password-value { font-size: 18px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; user-select: all; }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }
