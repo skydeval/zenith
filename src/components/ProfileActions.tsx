@@ -18,7 +18,8 @@ import {BellIcon} from './Icons'
  * The profile header's round buttons: the post-alerts bell
  * (when the account allows it) and Message (when you can chat with them).
  */
-export function ProfileActions(props: {profile: ProfileDetailed}) {
+/** `bellOnly`: just the bell, for a list of the accounts you get alerts for (no Message, no follow check). */
+export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: boolean}) {
   const {bridge} = useApp()
   const navigate = useNavigate()
   const c = bridge.clients
@@ -46,7 +47,7 @@ export function ProfileActions(props: {profile: ProfileDetailed}) {
   const ringing = () => pub().post || pub().reply || kryphFlags().post || kryphFlags().reply
 
   const [availability] = createResource(
-    () => props.profile.did,
+    () => (props.bellOnly ? undefined : props.profile.did),
     async (did) =>
       (await bridge.chatClient.call(chat.bsky.convo.getConvoAvailability, {members: [did]} as never)) as unknown as {canChat: boolean; convo?: {id: string}},
   )
@@ -63,7 +64,7 @@ export function ProfileActions(props: {profile: ProfileDetailed}) {
 
   return (
     <>
-      <Show when={bellAllowed(props.profile)}>
+      <Show when={props.bellOnly || bellAllowed(props.profile)}>
         <button
           type="button"
           class="btn round-btn"
@@ -75,7 +76,7 @@ export function ProfileActions(props: {profile: ProfileDetailed}) {
           <BellIcon />
         </button>
       </Show>
-      <Show when={!availability.error && availability()?.canChat}>
+      <Show when={!props.bellOnly && !availability.error && availability()?.canChat}>
         <button type="button" class="btn round-btn" aria-label={`Message ${props.profile.handle}`} onClick={() => void message()}>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 5h16v11H9l-5 4z" />

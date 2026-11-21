@@ -52,6 +52,7 @@ const ChatSettings = lazy(() => import('./screens/settings/Chat').then((m) => ({
 const AudiencesSettings = lazy(() => import('./screens/settings/Audiences').then((m) => ({default: m.AudiencesSettings})))
 const Topic = lazy(() => import('./screens/Topic').then((m) => ({default: m.Topic})))
 const StarterPack = lazy(() => import('./screens/StarterPack').then((m) => ({default: m.StarterPack})))
+const ActivityFromSettings = lazy(() => import('./screens/settings/ActivityFrom').then((m) => ({default: m.ActivityFromSettings})))
 const UnsentSettings = lazy(() => import('./screens/settings/Unsent').then((m) => ({default: m.UnsentSettings})))
 const Quotes = lazy(() => import('./screens/Quotes').then((m) => ({default: m.Quotes})))
 const Hashtag = lazy(() => import('./screens/Hashtag').then((m) => ({default: m.Hashtag})))
@@ -119,6 +120,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/about/support" component={Support} />
         <Route path="/about/support/privacy-policy" component={PrivacyPolicy} />
         <Route path="/about/support/tos" component={TermsOfService} />
+        <Route path="/settings/notifications/activity" component={ActivityFromSettings} />
         <Route path="/settings/notifications" component={NotificationSettings} />
         <Route path="/messages/settings" component={ChatSettings} />
         <Route path="/messages" component={Messages} />

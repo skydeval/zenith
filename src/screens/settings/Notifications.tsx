@@ -6,7 +6,7 @@ import {
 } from '#/horizon/private/notifications/preferences'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
 
-import {Choice, Group, SettingsPage, Toggle} from '../../components/settings'
+import {Choice, Group, LinkRows, SettingsPage, Toggle} from '../../components/settings'
 import {app, chat} from '../../lexicons'
 import {useApp} from '../../state/api-context'
 
@@ -200,6 +200,10 @@ export function NotificationSettings() {
   return (
     <SettingsPage title="Notifications">
       <p class="setting-tip">Push notifications in this client are on the way. Your push choices here are saved to your account and used by the apps that send them.</p>
+      <LinkRows
+        label="Activity from others"
+        rows={[{href: '/settings/notifications/activity', label: 'Activity from others', detail: 'Accounts whose posts and replies notify you'}]}
+      />
       <Show when={bridge.source()}>
         <div class="settings-group">
           <Choice
