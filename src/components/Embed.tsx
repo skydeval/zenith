@@ -4,7 +4,7 @@ import {createMemo, createSignal, Match, Show, Switch, type JSX} from 'solid-js'
 import {mediaItemKeys, mediaSpoilerState} from '#/horizon/media-spoilers/read'
 
 import {moderateQuoted} from '../lib/moderation'
-import {displayName, postPath, profilePath} from '../lib/paths'
+import {displayName, postPath, profilePath, starterPackPath} from '../lib/paths'
 import {feedPath} from '../state/saved-feeds'
 import {ago, now} from '../lib/time'
 import type {EmbeddedRecord, EmbedView} from '../types'
@@ -159,7 +159,7 @@ function RecordCard(props: {view: CardView}) {
           href: feedPath('list', v().uri),
         }
       case 'app.bsky.graph.defs#starterPackViewBasic':
-        return {label: 'Starter pack', title: v().record?.name ?? 'Starter pack', href: undefined}
+        return {label: 'Starter pack', title: v().record?.name ?? 'Starter pack', href: starterPackPath(v().uri)}
       case 'app.bsky.labeler.defs#labelerView':
         return {label: 'Labeler', title: v().creator.displayName || `@${v().creator.handle}`, href: profilePath(v().creator.handle)}
       default:

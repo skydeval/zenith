@@ -50,6 +50,7 @@ const Support = lazy(() => aboutPages().then((m) => ({default: m.Support})))
 const AppViewSettings = lazy(() => aboutPages().then((m) => ({default: m.AppViewSettings})))
 const ChatSettings = lazy(() => import('./screens/settings/Chat').then((m) => ({default: m.ChatSettings})))
 const AudiencesSettings = lazy(() => import('./screens/settings/Audiences').then((m) => ({default: m.AudiencesSettings})))
+const StarterPack = lazy(() => import('./screens/StarterPack').then((m) => ({default: m.StarterPack})))
 const UnsentSettings = lazy(() => import('./screens/settings/Unsent').then((m) => ({default: m.UnsentSettings})))
 const Quotes = lazy(() => import('./screens/Quotes').then((m) => ({default: m.Quotes})))
 const Hashtag = lazy(() => import('./screens/Hashtag').then((m) => ({default: m.Hashtag})))
@@ -147,6 +148,8 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/feed/:did/:rkey" component={() => <FeedScreen kind="feed" />} />
         <Route path="/list/:did/:rkey" component={ListScreen} />
         <Route path="/lists" component={() => <MyLists kind="all" />} />
+        <Route path="/starter-pack/:name/:rkey" component={StarterPack} />
+        <Route path="/start/:name/:rkey" component={StarterPack} />
         <Route path="/moderation/modlists" component={() => <MyLists kind="mod" />} />
         <Route path="/profile/:actor" component={Profile} />
         <Route path="/profile/:actor/post/:rkey" component={Thread} />

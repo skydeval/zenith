@@ -20,7 +20,7 @@ const LABEL: Record<Tab, string> = {top: 'Top', latest: 'Latest', people: 'Peopl
 type FeedView = {uri: string; displayName: string; avatar?: string; description?: string; likeCount?: number; creator: {handle: string}}
 
 /** Feeds as the shared code lists them in Search and Explore: open, or save to your feeds. */
-function FeedResults(props: {load: () => Promise<FeedView[]>; label: string; empty: string}) {
+export function FeedResults(props: {load: () => Promise<FeedView[]>; label: string; empty: string}) {
   const {bridge} = useApp()
   const pdsClient = bridge.clients.pdsClient
   const [feeds] = createResource(props.load)

@@ -82,3 +82,19 @@ export function toggleFollow(client: Client, p: ProfileDetailed) {
   })
   void sync(client, p.did)
 }
+
+/** Accounts followed by a write made elsewhere (Follow all): shown as followed, with the record to unfollow. */
+export function markFollowed(did: string, record: string) {
+  state.setOverrides(
+    produce((all) => {
+      const o = all[did]
+      if (o) {
+        if (!o.want) o.delta += 1
+        o.want = true
+        o.record = record
+      } else {
+        all[did] = {record, want: true, delta: 1, busy: false}
+      }
+    }),
+  )
+}

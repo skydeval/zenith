@@ -793,3 +793,8 @@ declare module '#/horizon/private/api/interactions' {
 declare module '#/horizon/private/activity-subscriptions/common' {
   export const ACTIVITY_FEATURE: 'private.activitySubscriptions'
 }
+
+declare module '#/screens/Onboarding/util' {
+  import type {Client} from '@atproto/lex'
+  export function bulkWriteFollows(pdsClient: Client, appviewClient: Client, dids: string[], via?: {uri: string; cid: string}): Promise<Map<string, string>>
+}

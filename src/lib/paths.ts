@@ -29,3 +29,9 @@ export function postUri(actorDid: string, rkey: string, kryphocron = false) {
 export function displayName(p: {displayName?: string; handle: string}) {
   return p.displayName?.trim() || p.handle
 }
+
+/** at://did/app.bsky.graph.starterpack/rkey -> /starter-pack/did/rkey */
+export function starterPackPath(uri: string) {
+  const m = AT.exec(uri)
+  return m ? `/starter-pack/${encodeURIComponent(m[1]!)}/${encodeURIComponent(m[3]!)}` : '/'
+}

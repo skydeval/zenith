@@ -2,6 +2,7 @@ import {A} from '@solidjs/router'
 import {createSignal, For, onCleanup, onMount, Show} from 'solid-js'
 
 import {app} from '../lexicons'
+import {starterPackPath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {feedPath} from '../state/saved-feeds'
 import {Avatar} from './Avatar'
@@ -62,6 +63,7 @@ export function ProfileCollection(props: {kind: Kind; did: string}) {
       items: r.starterPacks.map((sp) => ({
         uri: sp.uri,
         name: sp.record.name ?? 'Starter pack',
+        href: starterPackPath(sp.uri),
         detail: [sp.record.description, sp.joinedAllTimeCount ? `${sp.joinedAllTimeCount} joined` : undefined].filter(Boolean).join(' · '),
       })),
     }
