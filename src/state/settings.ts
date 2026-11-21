@@ -36,6 +36,8 @@ export type AppSettings = {
   subtitlesEnabled: boolean
   /** "Use Bluesky's moderation" turned off (only takes effect for adults). */
   bskyModerationOff: boolean
+  /** Posts hidden with "Hide post for me", as the shared code keeps them: on this device. */
+  hiddenPosts: string[]
 }
 
 export type LanguageSettings = {
@@ -93,6 +95,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   disableAutoplay: prefersReducedMotion(),
   subtitlesEnabled: true,
   bskyModerationOff: false,
+  hiddenPosts: [],
 }
 
 const key = (did: string) => `horizon-solid:settings:${did}`

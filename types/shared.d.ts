@@ -471,6 +471,7 @@ declare module '#/horizon/private/uri' {
   export function isPrivatePostUri(uri: string | undefined): boolean
   export function privatePostPath(handleOrDid: string, rkey: string): string
   export function privateShareUrl(path: string): string
+  export function isPrivateRead(uri: string | undefined): boolean
 }
 
 declare module '#/locale/languages' {
@@ -486,6 +487,7 @@ declare module '#/locale/languages' {
 
 declare module '#/locale/helpers' {
   export function isPostInLanguage(post: never, targetLangs: string[]): boolean
+  export function getTranslatorLink(text: string, targetLangCode: string, sourceLanguage?: string): string
 }
 
 declare module '#/lib/strings/embed-player' {
@@ -624,4 +626,14 @@ declare module '#/horizon/report/kryphocron-report' {
   export function isKryphocronReportSubject(nsid: string | undefined): boolean
   export function reportPostCollection(uri: string): string
   export function canReceiveKryphocronReport(input: {did: string; collections: string[] | undefined; nsid: string; bskyModerationDid: string}): boolean
+}
+
+declare module '#/horizon/private/api/writes' {
+  import type {Client} from '@atproto/lex'
+  export function deletePrivatePost(pdsClient: Client, uri: string): Promise<void>
+}
+
+declare module '#/horizon/private/api/thread-mute' {
+  export function muteThreadOnPrism(rootUri: string, mute: boolean): Promise<{}>
+  export function mirrorThreadMute(rootUri: string | undefined, mute: boolean): void
 }

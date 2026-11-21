@@ -1,6 +1,7 @@
 import {type ModerationCause, type ModerationDecision, moderatePost, moderateProfile} from '@bsky/sdk/moderation'
 
-import {moderationOpts} from '../horizon/moderation'
+import {moderationOpts as baseOpts} from '../horizon/moderation'
+import {settings} from '../state/settings'
 import type {EmbeddedRecord, Label, PostView, ProfileBasic} from '../types'
 
 /*
@@ -22,6 +23,13 @@ export type Decision = {
   reasons: string[]
   /** Labels to show as small notes. */
   notes: string[]
+}
+
+/** The viewer's options with the posts they hid on this device. */
+function moderationOpts() {
+  const o = baseOpts()
+  if (!o || !settings.hiddenPosts.length) return o
+  return {...o, prefs: {...o.prefs, hiddenPosts: [...settings.hiddenPosts] as typeof o.prefs.hiddenPosts}}
 }
 
 const FALLBACK_HIDE = new Set(['!hide', '!takedown', '!suspend'])

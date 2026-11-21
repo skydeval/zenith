@@ -262,6 +262,8 @@ main:focus { outline: none; }
 .identity-badge { cursor: pointer; border: 1px solid var(--line); background: none; color: inherit; font: inherit; }
 .fronting { margin: 0; width: 100%; }
 .member-swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.post-menu { margin-left: auto; }
+.post-menu .menu-btn { border: 0; background: none; padding: 4px 8px; color: var(--muted); }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }

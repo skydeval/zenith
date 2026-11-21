@@ -8,12 +8,14 @@ import {useApp} from '../state/api-context'
 import {isOn, shownCount, toggle} from '../state/interactions'
 import {canPostKryphocron} from '../horizon/posting'
 import {openComposer, openReply, replyBlockedReason} from '../state/reply'
+import {isDeleted} from '../state/post-actions'
 import {isSaved, toggleSaved} from '../state/saved'
 import {prewarmThread} from '../state/threads'
 import type {PostView, ProfileBasic} from '../types'
 import {Avatar} from './Avatar'
 import {Embed} from './Embed'
 import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
+import {PostMenu} from './PostMenu'
 import {RichText} from './RichText'
 
 type Variant = 'feed' | 'focus' | 'reply' | 'parent'
@@ -62,6 +64,7 @@ export function PostCard(props: {
   }
 
   return (
+    <Show when={!isDeleted(props.post.uri)} fallback={<Show when={variant() === 'focus'}><p class="muted pad">This post has been deleted.</p></Show>}>
     <Show when={!(mod().filter && variant() !== 'focus')}>
     <Show
       when={!mod().blur || revealed()}
@@ -204,10 +207,12 @@ export function PostCard(props: {
                 <span>{count(shownCount(props.post, 'like'))}</span>
                 <span class="sr"> likes</span>
               </button>
+              <PostMenu post={props.post} />
             </div>
           </div>
         </div>
       </article>
+    </Show>
     </Show>
     </Show>
   )
