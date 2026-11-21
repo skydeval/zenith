@@ -2,6 +2,7 @@ import {A, useLocation, useNavigate} from '@solidjs/router'
 import {createResource, Show, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
+import {Backdrop} from '../components/Backdrop'
 import {BackIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
@@ -16,6 +17,7 @@ export function Shell(props: {children?: JSX.Element}) {
 
   return (
     <div class="shell">
+      <Backdrop />
       <a class="skip" href="#main">
         Skip to content
       </a>

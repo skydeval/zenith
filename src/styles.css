@@ -15,8 +15,12 @@
   --col: 600px;
   color-scheme: light;
 }
+/*
+ * The account's synced theme choice sets data-theme (light, dark, dim) on
+ * the root; without one, the system setting decides.
+ */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0e1117;
     --surface: #151a23;
     --fg: #e6e9f0;
@@ -30,6 +34,35 @@
     color-scheme: dark;
   }
 }
+:root[data-theme="dark"] {
+  --bg: #0e1117;
+  --surface: #151a23;
+  --fg: #e6e9f0;
+  --muted: #9aa3b6;
+  --line: #252c39;
+  --accent: #4bc0d4;
+  --accent-ink: #06222a;
+  --like: #ff6f98;
+  --repost: #62d27c;
+  --danger: #ff8a7a;
+  color-scheme: dark;
+}
+:root[data-theme="dim"] {
+  --bg: #161e27;
+  --surface: #1c2631;
+  --fg: #e8edf2;
+  --muted: #a0acba;
+  --line: #2c3a48;
+  --accent: #5cc8da;
+  --accent-ink: #06222a;
+  --like: #ff7aa0;
+  --repost: #6ad884;
+  --danger: #ff917f;
+  color-scheme: dark;
+}
+
+/* The account's backdrop, fixed behind everything; the reading column stays solid. */
+.backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }

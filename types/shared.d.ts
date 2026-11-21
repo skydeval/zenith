@@ -81,6 +81,71 @@ declare module '#/horizon/routing/prism' {
 
 declare module '#/horizon/switches' {
   export const PRIVATE_READING: boolean
+  export const BACKDROPS: boolean
+}
+
+declare module '#/horizon/appearance/model' {
+  export type Appearance = {
+    backdrop: string
+    custom: unknown
+    presets: unknown[]
+    colorMode?: 'system' | 'light' | 'dark'
+    darkTheme?: 'dim' | 'dark'
+    font?: 'system' | 'theme'
+    fontSize?: 'smaller' | 'default' | 'larger'
+  }
+}
+
+declare module '#/horizon/appearance/prism' {
+  import type {Client} from '@atproto/lex'
+  import type {Appearance} from '#/horizon/appearance/model'
+  export type AnswerBody = {store?: string; appearance?: unknown; rev?: string; retainedUntil?: string}
+  export type PrismAppearanceAnswer =
+    | {row: false; retained?: unknown}
+    | {row: true; store: 'private' | 'public' | 'device'; rev: string; value: {appearance: Appearance; raw: Record<string, unknown>} | null}
+  export function appearanceMode(did: string): {mode: 'member' | 'non-member' | 'unresolved'; removed: boolean}
+  export function getPrismAppearance(prism: Client, did: string): Promise<AnswerBody>
+  export function readPrismAnswer(body: AnswerBody): PrismAppearanceAnswer | undefined
+}
+
+declare module '#/horizon/appearance/repo' {
+  import type {Client} from '@atproto/lex'
+  import type {Appearance} from '#/horizon/appearance/model'
+  export function readAppearanceRecord(
+    client: Client,
+    did: string,
+  ): Promise<{kind: 'record'; appearance: Appearance; raw: Record<string, unknown>; cid: string} | {kind: 'none'} | undefined>
+}
+
+declare module '#/horizon/backdrops/registry' {
+  import type {Appearance} from '#/horizon/appearance/model'
+  /** A BackdropDef; opaque to the app's code. */
+  export type BackdropDef = {id: string; [k: string]: unknown}
+  export function resolveBackdrop(
+    appearance: Appearance,
+    hour?: number,
+    season?: {month: number; southern: boolean},
+  ): BackdropDef | null
+}
+
+declare module '#/horizon/backdrops/compile' {
+  import type {BackdropDef} from '#/horizon/backdrops/registry'
+  export type Frame = {width: number; height: number}
+  /** Opaque to the app's code; passed straight to the painter. */
+  export type Compiled = {readonly __compiled: unique symbol}
+  export function compileBackdrop(def: BackdropDef, theme: 'light' | 'dim' | 'dark', frame: Frame): Compiled | null
+}
+
+declare module '#/horizon/backdrops/css' {
+  import type {Compiled, Frame} from '#/horizon/backdrops/compile'
+  export type WebBackgroundStyle = {
+    backgroundImage: string
+    backgroundSize: string
+    backgroundPosition: string
+    backgroundRepeat: string
+    backgroundColor: string
+  }
+  export function cssLayers(compiled: Compiled, frame: Frame): WebBackgroundStyle
 }
 
 declare module '#/horizon/private/uri' {
