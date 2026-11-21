@@ -52,3 +52,41 @@ export function expiryFor(duration: Duration, now = Date.now()): string | undefi
   const days = DAYS[duration]
   return days ? toDatetimeString(new Date(now + days * DAY)) : undefined
 }
+
+/* ---------- Who can reply ---------- */
+
+/** the shared ThreadgateAllowUISetting (state/queries/threadgate/types). */
+export type AllowSetting =
+  | {type: 'everybody'}
+  | {type: 'nobody'}
+  | {type: 'mention'}
+  | {type: 'following'}
+  | {type: 'followers'}
+  | {type: 'list'; list: string}
+
+export type ReplyChoice = {mode: 'everybody' | 'nobody' | 'some'; some: string[]}
+
+/** the shared form: Anyone, Nobody, or a set of groups and lists ('list:<uri>'). */
+export function replyChoice(allow: AllowSetting[]): ReplyChoice {
+  if (!allow.length || allow.some((a) => a.type === 'everybody')) return {mode: 'everybody', some: []}
+  if (allow.some((a) => a.type === 'nobody')) return {mode: 'nobody', some: []}
+  return {mode: 'some', some: allow.map((a) => (a.type === 'list' ? `list:${a.list}` : a.type))}
+}
+
+/** Back to settings; ticking no groups at all means anyone. */
+export function allowFrom(choice: ReplyChoice): AllowSetting[] {
+  if (choice.mode === 'nobody') return [{type: 'nobody'}]
+  if (choice.mode === 'everybody' || !choice.some.length) return [{type: 'everybody'}]
+  return choice.some.map((v) =>
+    v.startsWith('list:') ? {type: 'list', list: v.slice(5)} : ({type: v} as AllowSetting),
+  )
+}
+
+/** Toggle one group or list in the "some" set; the result never mixes in Anyone or Nobody. */
+export function toggleReplyGroup(choice: ReplyChoice, value: string, on: boolean): ReplyChoice {
+  const base = choice.mode === 'some' ? choice.some : []
+  const some = on ? [...new Set([...base, value])] : base.filter((v) => v !== value)
+  return some.length ? {mode: 'some', some} : {mode: 'everybody', some: []}
+}
+
+export const QUOTES_DISABLED = 'app.bsky.feed.postgate#disableRule'

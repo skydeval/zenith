@@ -21,6 +21,7 @@ import {createPostgateRecord} from '#/state/queries/postgate/util'
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {PRIVATE_POSTING} from '#/horizon/switches'
 
+import {accountPrefs} from '../state/account-prefs'
 import {settings} from '../state/settings'
 import type {PostView} from '../types'
 import type {Bridge} from './bridge'
@@ -112,6 +113,8 @@ export function imageFromFile(file: File): Promise<ComposeImage> {
   })
 }
 
+const interaction = () => accountPrefs()?.postInteractionSettings as {threadgateAllowRules?: unknown[]; postgateEmbeddingRules?: unknown[]} | undefined
+
 function buildThread(text: string, quote: PostView | undefined, images: ComposeImage[] = []) {
   const richtext = new RichText({text})
   return {
@@ -128,12 +131,13 @@ function buildThread(text: string, quote: PostView | undefined, images: ComposeI
         },
       },
     ],
-    postgate: createPostgateRecord({post: '', embeddingRules: []}),
+    /* The account's interaction defaults (Moderation > Interaction settings), as the shared composer starts with. */
+    postgate: createPostgateRecord({post: '', embeddingRules: interaction()?.postgateEmbeddingRules ?? []}),
     threadgate: threadgateRecordToAllowUISetting({
       $type: 'app.bsky.feed.threadgate',
       post: '' as never,
       createdAt: toDatetimeString(new Date()),
-      allow: undefined,
+      allow: interaction()?.threadgateAllowRules,
     }),
   }
 }

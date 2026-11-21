@@ -36,6 +36,7 @@ const moderationPeople = () => import('./screens/settings/ModerationPeople')
 const MutedWordsSettings = lazy(() => moderationPeople().then((m) => ({default: m.MutedWordsSettings})))
 const MutedAccounts = lazy(() => moderationPeople().then((m) => ({default: m.MutedAccounts})))
 const BlockedAccounts = lazy(() => moderationPeople().then((m) => ({default: m.BlockedAccounts})))
+const InteractionSettings = lazy(() => import('./screens/settings/Interaction').then((m) => ({default: m.InteractionSettings})))
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Shell} from './screens/Shell'
@@ -96,6 +97,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/moderation" component={ModerationSettings} />
         <Route path="/moderation/verification-settings" component={VerificationSettings} />
         <Route path="/moderation/muted-words" component={MutedWordsSettings} />
+        <Route path="/moderation/interaction-settings" component={InteractionSettings} />
         <Route path="/moderation/muted-accounts" component={MutedAccounts} />
         <Route path="/moderation/blocked-accounts" component={BlockedAccounts} />
         <Route path="/profile/:actor/followers" component={() => <People kind="followers" />} />

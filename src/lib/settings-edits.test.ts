@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {SavedFeed} from '../types'
-import {editSaved, expiryFor, normalizeSort} from './settings-edits'
+import {allowFrom, editSaved, expiryFor, normalizeSort, replyChoice, toggleReplyGroup} from './settings-edits'
 
 const f = (id: string, pinned: boolean): SavedFeed => ({id, type: 'feed', value: `at://x/app.bsky.feed.generator/${id}`, pinned}) as SavedFeed
 const ids = (l: SavedFeed[]) => l.map((s) => `${s.id}${s.pinned ? '*' : ''}`).join(' ')
@@ -42,5 +42,22 @@ describe('muted word durations', () => {
     expect(expiryFor('forever', now)).toBeUndefined()
     expect(new Date(expiryFor('24_hours', now)!).getTime() - now).toBe(24 * 3600_000)
     expect(new Date(expiryFor('30_days', now)!).getTime() - now).toBe(30 * 24 * 3600_000)
+  })
+})
+
+describe('who can reply', () => {
+  it('reads Anyone, Nobody and groups from the settings', () => {
+    expect(replyChoice([])).toEqual({mode: 'everybody', some: []})
+    expect(replyChoice([{type: 'nobody'}]).mode).toBe('nobody')
+    expect(replyChoice([{type: 'followers'}, {type: 'list', list: 'at://l'}])).toEqual({mode: 'some', some: ['followers', 'list:at://l']})
+  })
+
+  it('ticking a group leaves Anyone; unticking the last one goes back to it', () => {
+    const one = toggleReplyGroup({mode: 'everybody', some: []}, 'mention', true)
+    expect(allowFrom(one)).toEqual([{type: 'mention'}])
+    const two = toggleReplyGroup(one, 'list:at://l', true)
+    expect(allowFrom(two)).toEqual([{type: 'mention'}, {type: 'list', list: 'at://l'}])
+    const back = toggleReplyGroup(toggleReplyGroup(two, 'mention', false), 'list:at://l', false)
+    expect(allowFrom(back)).toEqual([{type: 'everybody'}])
   })
 })
