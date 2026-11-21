@@ -2,14 +2,15 @@ import {useParams} from '@solidjs/router'
 import {onMount, Show} from 'solid-js'
 
 import {PeopleList} from '../components/PeopleList'
-import {followers, follows, likedBy, repostedBy} from '../horizon/extras'
+import {followers, follows, knownFollowers, likedBy, repostedBy} from '../horizon/extras'
 import {postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 
-type Kind = 'followers' | 'follows' | 'liked-by' | 'reposted-by'
+type Kind = 'followers' | 'follows' | 'known-followers' | 'liked-by' | 'reposted-by'
 const TITLE: Record<Kind, string> = {
   followers: 'Followers',
   follows: 'Following',
+  'known-followers': 'Followers you know',
   'liked-by': 'Liked by',
   'reposted-by': 'Reposted by',
 }
@@ -28,6 +29,8 @@ export function People(props: {kind: Kind}) {
         return followers(bridge, actor(), cursor)
       case 'follows':
         return follows(bridge, actor(), cursor)
+      case 'known-followers':
+        return knownFollowers(bridge, actor(), cursor)
       case 'liked-by':
         return likedBy(bridge, postUri(actor(), decodeURIComponent(params.rkey!)), cursor)
       case 'reposted-by':

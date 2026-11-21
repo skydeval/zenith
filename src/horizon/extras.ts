@@ -44,6 +44,12 @@ export async function searchPeople(bridge: Bridge, q: string, cursor?: string): 
   return {items: r.actors, cursor: r.cursor}
 }
 
+/** Followers of `actor` whom you follow ("Followed by …"). */
+export async function knownFollowers(bridge: Bridge, actor: string, cursor?: string): Promise<Page<ProfileDetailed>> {
+  const r = await call<{followers: ProfileDetailed[]; cursor?: string}>(bridge, app.bsky.graph.getKnownFollowers, {actor, limit: 50, cursor})
+  return {items: r.followers, cursor: r.cursor}
+}
+
 export async function followers(bridge: Bridge, actor: string, cursor?: string): Promise<Page<ProfileDetailed>> {
   const r = await call<{followers: ProfileDetailed[]; cursor?: string}>(bridge, app.bsky.graph.getFollowers, {actor, limit: 50, cursor})
   return {items: r.followers, cursor: r.cursor}

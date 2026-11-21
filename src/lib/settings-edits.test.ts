@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {SavedFeed} from '../types'
-import {allowFrom, editSaved, formatCode, expiryFor, normalizeSort, replyChoice, toggleReplyGroup} from './settings-edits'
+import {allowFrom, editSaved, formatCode, knownFollowersLine, withSelfLabel, expiryFor, normalizeSort, replyChoice, toggleReplyGroup} from './settings-edits'
 
 const f = (id: string, pinned: boolean): SavedFeed => ({id, type: 'feed', value: `at://x/app.bsky.feed.generator/${id}`, pinned}) as SavedFeed
 const ids = (l: SavedFeed[]) => l.map((s) => `${s.id}${s.pinned ? '*' : ''}`).join(' ')
@@ -68,5 +68,28 @@ describe('email codes', () => {
     expect(formatCode('abcde-fghij')).toBe('ABCDE-FGHIJ')
     expect(formatCode('12345')).toBe('12345')
     expect(formatCode('ab_cd')).toBe('ab_cd')
+  })
+})
+
+describe('profile self-labels', () => {
+  it('adds and removes one label, keeping the record and other labels', () => {
+    const on = withSelfLabel({displayName: 'Me', labels: {$type: 'com.atproto.label.defs#selfLabels', values: [{val: 'porn'}]}}, 'bot', true)
+    expect(on).toEqual({displayName: 'Me', labels: {$type: 'com.atproto.label.defs#selfLabels', values: [{val: 'porn'}, {val: 'bot'}]}})
+    const off = withSelfLabel(on, 'porn', false)
+    expect((off.labels as {values: unknown[]}).values).toEqual([{val: 'bot'}])
+    expect(withSelfLabel(off, 'bot', false)).toEqual({displayName: 'Me'})
+    expect(withSelfLabel(undefined, '!no-unauthenticated', true)).toEqual({labels: {$type: 'com.atproto.label.defs#selfLabels', values: [{val: '!no-unauthenticated'}]}})
+  })
+})
+
+describe('followed by', () => {
+  const f = (n: string) => ({handle: `${n}.test`, displayName: n})
+  const v = (count: number, followers: ReturnType<typeof f>[]) => ({viewer: {knownFollowers: {count, followers}}})
+  it("reads as the shared line", () => {
+    expect(knownFollowersLine({})).toBeUndefined()
+    expect(knownFollowersLine(v(1, [f('Ann')]))).toBe('Followed by Ann')
+    expect(knownFollowersLine(v(2, [f('Ann'), f('Bo')]))).toBe('Followed by Ann and Bo')
+    expect(knownFollowersLine(v(3, [f('Ann'), f('Bo')]))).toBe('Followed by Ann, Bo, and 1 other')
+    expect(knownFollowersLine(v(9, [f('Ann'), f('Bo')]))).toBe('Followed by Ann, Bo, and 7 others')
   })
 })

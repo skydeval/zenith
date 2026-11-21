@@ -5,7 +5,9 @@ import {Avatar} from '../components/Avatar'
 import {FeedList} from '../components/FeedList'
 import {EditProfile} from '../components/EditProfile'
 import {openLightbox} from '../components/Lightbox'
+import {ProfileCollection} from '../components/ProfileCollection'
 import {ProfileMenu} from '../components/ProfileMenu'
+import {knownFollowersLine} from '../lib/settings-edits'
 import {RichText} from '../components/RichText'
 import type {ProfileTab} from '../horizon/feeds'
 import {displayName, profilePath} from '../lib/paths'
@@ -14,11 +16,20 @@ import {useApp} from '../state/api-context'
 import {followerCount, isFollowing, toggleFollow} from '../state/follows'
 import {profileFeed} from '../state/home'
 
-const TAB_LABEL: Record<ProfileTab, string> = {
+/** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
+type CollectionTab = 'feeds' | 'starterpacks' | 'lists'
+type Tab = ProfileTab | CollectionTab
+const isCollection = (t: Tab): t is CollectionTab => t === 'feeds' || t === 'starterpacks' || t === 'lists'
+
+const TAB_LABEL: Record<Tab, string> = {
   posts: 'Posts',
   replies: 'Replies',
   media: 'Media',
+  videos: 'Videos',
   likes: 'Likes',
+  feeds: 'Feeds',
+  starterpacks: 'Starter Packs',
+  lists: 'Lists',
   kryphocron: 'Kryphocron',
 }
 
@@ -35,12 +46,17 @@ export function Profile() {
   const [profile, {refetch}] = createResource(actor, (a) => api.profile(a))
   const [editing, setEditing] = createSignal(false)
   const loaded = () => (profile.error ? undefined : profile())
-  const [tab, setTab] = createSignal<ProfileTab>('posts')
+  const [tab, setTab] = createSignal<Tab>('posts')
 
-  const tabs = createMemo<ProfileTab[]>(() => {
+  /* the shared order; Feeds, Starter Packs and Lists only when the account has some. */
+  const tabs = createMemo<Tab[]>(() => {
     const p = loaded()
-    const out: ProfileTab[] = ['posts', 'replies', 'media']
+    const out: Tab[] = ['posts', 'replies', 'media', 'videos']
     if (p && p.did === bridge.clients.did) out.push('likes')
+    const a = (p?.associated ?? {}) as {feedgens?: number; starterPacks?: number; lists?: number}
+    if (a.feedgens) out.push('feeds')
+    if (a.starterPacks) out.push('starterpacks')
+    if (a.lists) out.push('lists')
     if (bridge.source()) out.push('kryphocron')
     return out
   })
@@ -58,7 +74,8 @@ export function Profile() {
 
   const feed = createMemo(() => {
     const p = loaded()
-    return p ? profileFeed(api, bridge, p.did, tabs().includes(tab()) ? tab() : 'posts') : undefined
+    const t = tabs().includes(tab()) ? tab() : 'posts'
+    return p && !isCollection(t) ? profileFeed(api, bridge, p.did, t) : undefined
   })
 
   let tabRefs: HTMLButtonElement[] = []
@@ -150,6 +167,13 @@ export function Profile() {
               <p class="profile-block-note">{p().viewer?.blocking ? 'You blocked this account.' : 'This account blocked you.'}</p>
             </Show>
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
+            <Show when={knownFollowersLine(p())}>
+              {(line) => (
+                <A href={`${profilePath(p().handle)}/known-followers`} class="known-followers">
+                  {line()}
+                </A>
+              )}
+            </Show>
             <ul class="profile-stats">
               <li>
                 <A href={`${profilePath(p().handle)}/followers`}>
@@ -191,6 +215,9 @@ export function Profile() {
           </For>
         </div>
         <div id="ptab-panel" role="tabpanel" aria-labelledby={`ptab-${tab()}`}>
+          <Show when={isCollection(tab()) && loaded()}>
+            {(p) => <ProfileCollection kind={tab() as CollectionTab} did={p().did} />}
+          </Show>
           <Show when={feed()} keyed>
             {(f) => (
               <FeedList

@@ -106,3 +106,37 @@ export function formatCode(raw: string): string {
   if (!RESET_CODE.test(fixed)) return stripped
   return fixed.length === 10 ? `${fixed.slice(0, 5)}-${fixed.slice(5)}` : fixed
 }
+
+/* ---------- Profile self-labels ---------- */
+
+/**
+ * Turn one of the account's own profile self-labels on or off, keeping the
+ * rest of the record and any other self-labels, as the shared PwiOptOut and
+ * automation label do.
+ */
+export function withSelfLabel(existing: Record<string, unknown> | undefined, val: string, on: boolean): Record<string, unknown> {
+  const rec = {...(existing ?? {})} as {labels?: {$type: string; values: Array<{val: string}>}}
+  const labels =
+    rec.labels?.$type === 'com.atproto.label.defs#selfLabels'
+      ? {...rec.labels, values: rec.labels.values.filter((l) => l.val !== val)}
+      : {$type: 'com.atproto.label.defs#selfLabels', values: [] as Array<{val: string}>}
+  if (on) labels.values.push({val})
+  if (labels.values.length) rec.labels = labels
+  else delete rec.labels
+  return rec as Record<string, unknown>
+}
+
+/* ---------- Profiles ---------- */
+
+/**
+ * the shared "Followed by" line: up to two names, then how many more. Shown
+ * on others' profiles when some of your follows follow them.
+ */
+export function knownFollowersLine(p: {viewer?: unknown}): string | undefined {
+  const kf = (p.viewer as {knownFollowers?: {count: number; followers: Array<{displayName?: string; handle: string}>}} | undefined)?.knownFollowers
+  if (!kf || kf.count === 0 || !kf.followers.length) return undefined
+  const names = kf.followers.slice(0, 2).map((f) => f.displayName || `@${f.handle}`)
+  const others = kf.count - names.length
+  if (others <= 0) return `Followed by ${names.join(' and ')}`
+  return `Followed by ${names.join(', ')}, and ${others} ${others === 1 ? 'other' : 'others'}`
+}

@@ -44,12 +44,13 @@ export function wrappedFeed(
 
 export const kryphocronTabDesc = privateTabDescriptor
 
-export type ProfileTab = 'posts' | 'replies' | 'media' | 'likes' | 'kryphocron'
+export type ProfileTab = 'posts' | 'replies' | 'media' | 'videos' | 'likes' | 'kryphocron'
 
 export const AUTHOR_FILTER: Record<Exclude<ProfileTab, 'likes' | 'kryphocron'>, string> = {
   posts: 'posts_and_author_threads',
   replies: 'posts_with_replies',
   media: 'posts_with_media',
+  videos: 'posts_with_video',
 }
 
 export function profileTabDesc(did: string, tab: ProfileTab) {

@@ -126,6 +126,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/moderation/blocked-accounts" component={BlockedAccounts} />
         <Route path="/profile/:actor/followers" component={() => <People kind="followers" />} />
         <Route path="/profile/:actor/follows" component={() => <People kind="follows" />} />
+        <Route path="/profile/:actor/known-followers" component={() => <People kind="known-followers" />} />
         <Route path="/profile/:actor/post/:rkey/liked-by" component={() => <People kind="liked-by" />} />
         <Route path="/profile/:actor/post/:rkey/reposted-by" component={() => <People kind="reposted-by" />} />
         <Route path="/feed/:did/:rkey" component={() => <FeedScreen kind="feed" />} />

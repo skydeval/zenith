@@ -9,6 +9,7 @@ import {fetchProfileAlt, type ProfileAltAnswer} from '#/horizon/profile-alt/quer
 import {readOwnProfileImageCids, saveProfileAlt} from '#/horizon/profile-alt/write'
 
 import {app} from '../lexicons'
+import {withSelfLabel} from '../lib/settings-edits'
 
 /*
  * Edit profile's reads and writes, in the order the shared dialog runs them
@@ -93,4 +94,8 @@ export async function saveProfileEdit(c: EditClients, before: {avatar?: string; 
     }
     await new Promise((r) => setTimeout(r, 1_000))
   }
+}
+
+export function setSelfLabel(pdsClient: Client, val: string, on: boolean) {
+  return pdsClient.call(upsertProfile, (existing) => withSelfLabel(existing as never, val, on) as never)
 }

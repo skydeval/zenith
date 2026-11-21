@@ -3,9 +3,10 @@ import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
 
 import {Field, Gate, StepForm} from '../../components/AccountForms'
 import {Dialog} from '../../components/Dialog'
-import {Group, SettingsPage} from '../../components/settings'
+import {Group, SettingsPage, Toggle} from '../../components/settings'
 import {type OpenSession} from '../../horizon/password-session'
-import {chat, com} from '../../lexicons'
+import {setSelfLabel} from '../../horizon/profile-edit'
+import {app, chat, com} from '../../lexicons'
 import {formatCode} from '../../lib/settings-edits'
 import {accountPrefs, changeAccountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
@@ -138,6 +139,7 @@ export function AccountSettings() {
           </For>
         </ul>
       </Group>
+      <AutomationLabel />
       <Group title="Your data">
         <button type="button" class="btn" onClick={() => open('export')}>
           Export my data
@@ -399,6 +401,50 @@ export function AccountSettings() {
         </Gate>
       </Dialog>
     </SettingsPage>
+  )
+}
+
+/** the shared Automation label: the 'bot' self-label on your profile. */
+function AutomationLabel() {
+  const {bridge} = useApp()
+  const c = bridge.clients
+  const [on, setOn] = createSignal<boolean>()
+  const [busy, setBusy] = createSignal(false)
+  const [error, setError] = createSignal<string>()
+  const [profile] = createResource(async () => {
+    const p = (await c.appviewClient.call(app.bsky.actor.getProfile, {actor: c.did as never})) as unknown as {labels?: Array<{val: string; src?: string}>}
+    return !!p.labels?.some((l) => l.val === 'bot' && l.src === c.did)
+  })
+  const shown = () => on() ?? (profile.error ? undefined : profile())
+  return (
+    <Group
+      title="Automation label"
+      description="This label lets the world know that this account is automated. If turned on, this label appears next to the account's name on their profile and posts. It can be turned on or off at any time."
+    >
+      <Toggle
+        id="automation-label"
+        label="Show automation label"
+        checked={!!shown()}
+        disabled={shown() === undefined || busy()}
+        onChange={(v) => {
+          const before = shown()
+          setOn(v)
+          setBusy(true)
+          setError(undefined)
+          void setSelfLabel(c.pdsClient, 'bot', v)
+            .catch((e) => {
+              setOn(before)
+              setError(e instanceof Error ? e.message : String(e))
+            })
+            .finally(() => setBusy(false))
+        }}
+      />
+      <Show when={error()}>
+        <p class="setting-error-inline" role="alert">
+          {error()}
+        </p>
+      </Show>
+    </Group>
   )
 }
 

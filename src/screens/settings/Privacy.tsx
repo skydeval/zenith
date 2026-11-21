@@ -1,10 +1,10 @@
-import {upsertProfile} from '@bsky/sdk'
 import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
 
 import {Field, Gate, StepForm} from '../../components/AccountForms'
 import {Dialog} from '../../components/Dialog'
 import {Choice, Group, LinkRows, SettingsPage, Toggle} from '../../components/settings'
 import {type OpenSession} from '../../horizon/password-session'
+import {setSelfLabel} from '../../horizon/profile-edit'
 import {app, com} from '../../lexicons'
 import {formatCode} from '../../lib/settings-edits'
 import {useApp} from '../../state/api-context'
@@ -119,16 +119,7 @@ export function PrivacySettings() {
     const before = pwiShown()
     setPwi(on)
     setPwiBusy(true)
-    void pds
-      .call(upsertProfile, (existing) => {
-        const rec = {...(existing ?? {})} as {labels?: {$type: string; values: Array<{val: string}>}}
-        const labels = rec.labels?.$type === 'com.atproto.label.defs#selfLabels' ? {...rec.labels, values: [...rec.labels.values]} : {$type: 'com.atproto.label.defs#selfLabels', values: []}
-        labels.values = labels.values.filter((l) => l.val !== NO_UNAUTH)
-        if (on) labels.values.push({val: NO_UNAUTH})
-        if (labels.values.length) rec.labels = labels
-        else delete rec.labels
-        return rec as never
-      })
+    void setSelfLabel(pds, NO_UNAUTH, on)
       .catch(() => {
         setPwi(before)
         setNotice('Couldn’t update your profile.')
