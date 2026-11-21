@@ -1,0 +1,352 @@
+import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
+
+import {
+  audienceEditAvailable,
+  type AudienceEntry,
+  audienceLabel,
+  createListAudience,
+  deleteAudience,
+  isEditableAudience,
+  MAX_MEMBERS,
+  orderAudiences,
+  updateListAudience,
+} from '#/horizon/private/api/audiences'
+import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
+import {getWriteRoute, subscribeWriteRoutes} from '#/horizon/routing/write-route'
+
+import {Avatar} from '../../components/Avatar'
+import {Dialog} from '../../components/Dialog'
+import {Group, SettingsPage} from '../../components/settings'
+import {listAudiences} from '../../horizon/compose'
+import {canPostKryphocron} from '../../horizon/posting'
+import {app} from '../../lexicons'
+import {displayName} from '../../lib/paths'
+import {useApp} from '../../state/api-context'
+import type {ProfileBasic} from '../../types'
+
+/*
+ * Audiences, as the shared (horizon/private/audiences): your audiences,
+ * standing ones first, then your lists, each list's people, and New list,
+ * Edit and Delete where the shared code offers them. Every write is the shared
+ * (createListAudience, updateListAudience, deleteAudience).
+ */
+function useTick(subscribe: (l: () => void) => () => void) {
+  const [tick, setTick] = createSignal(0)
+  onCleanup(subscribe(() => setTick((t) => t + 1)))
+  return tick
+}
+
+export function AudiencesSettings() {
+  const {bridge} = useApp()
+  const c = bridge.clients
+  const clients = () => ({did: c.did, pdsClient: c.pdsClient, prismClient: c.prismClient})
+  const features = useTick(subscribePrismFeatures)
+  const routes = useTick(subscribeWriteRoutes)
+  const onPrism = () => (features(), servesFeature('private.audiences', c.did))
+  const editable = () => (routes(), audienceEditAvailable(getWriteRoute(c.did).repoRoute, onPrism()))
+  const offered = () => canPostKryphocron(bridge)
+
+  const [audiences, {refetch, mutate}] = createResource(() => listAudiences(bridge))
+  const ordered = () => orderAudiences(audiences.error ? [] : (audiences() ?? []))
+  const label = (e: AudienceEntry) => audienceLabel(e, {isSelf: true})
+
+  const [editing, setEditing] = createSignal<AudienceEntry | 'new'>()
+  const [deleting, setDeleting] = createSignal<AudienceEntry>()
+  const [showing, setShowing] = createSignal<AudienceEntry>()
+  const [error, setError] = createSignal<string>()
+
+  const remove = async (entry: AudienceEntry) => {
+    setError(undefined)
+    try {
+      await deleteAudience(c.queryClient as never, clients(), entry.uri)
+      mutate((list) => list?.filter((e) => e.uri !== entry.uri))
+      void refetch()
+      setDeleting(undefined)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const Row = (props: {entry: AudienceEntry}) => (
+    <li class="account-row">
+      <span>
+        <b>{label(props.entry)}</b>
+        <Show when={props.entry.mode === 'list'}>
+          <span class="muted account-value">
+            {props.entry.members.length} {props.entry.members.length === 1 ? 'person' : 'people'}
+          </span>
+        </Show>
+      </span>
+      <span class="saved-feed-actions">
+        <Show when={props.entry.mode === 'list'}>
+          <button type="button" class="btn" onClick={() => setShowing(props.entry)}>
+            People<span class="sr"> on {label(props.entry)}</span>
+          </button>
+        </Show>
+        <Show when={editable() && isEditableAudience(props.entry)}>
+          <button type="button" class="btn" onClick={() => setEditing(props.entry)}>
+            Edit<span class="sr"> {label(props.entry)}</span>
+          </button>
+        </Show>
+        <Show when={editable()}>
+          <button type="button" class="btn danger" onClick={() => setDeleting(props.entry)}>
+            Delete<span class="sr"> {label(props.entry)}</span>
+          </button>
+        </Show>
+      </span>
+    </li>
+  )
+
+  return (
+    <SettingsPage title="Audiences" back={{href: '/moderation/interaction-settings', label: 'Interaction settings'}}>
+      <Show
+        when={offered()}
+        fallback={<p class="setting-tip">Kryphocron posting isn’t available right now, so new lists can’t be made. Your audiences are still listed here.</p>}
+      >
+        <div class="settings-group">
+          <p class="muted setting-desc">Audiences are the people your kryphocron posts can be shown to. Make a list to share posts with just those people.</p>
+          <button type="button" class="btn primary" onClick={() => setEditing('new')}>
+            New list
+          </button>
+        </div>
+      </Show>
+      <Show when={error()}>
+        <p class="setting-error" role="alert">
+          {error()}
+        </p>
+      </Show>
+      <Show
+        when={!audiences.error}
+        fallback={
+          <div class="settings-group">
+            <p>Your audiences couldn’t be loaded.</p>
+            <button type="button" class="btn" onClick={() => void refetch()}>
+              Try again
+            </button>
+          </div>
+        }
+      >
+        <Show when={!audiences.loading} fallback={<p class="muted pad">Loading…</p>}>
+          <Show when={ordered().standing.length || ordered().lists.length} fallback={<p class="muted pad">You haven’t used any audiences yet.</p>}>
+            <Show when={ordered().standing.length}>
+              <Group title="Standing audiences">
+                <ul class="account-rows">
+                  <For each={ordered().standing}>{(e) => <Row entry={e} />}</For>
+                </ul>
+              </Group>
+            </Show>
+            <Show when={ordered().lists.length}>
+              <Group title="Lists">
+                <ul class="account-rows">
+                  <For each={ordered().lists}>{(e) => <Row entry={e} />}</For>
+                </ul>
+              </Group>
+            </Show>
+          </Show>
+        </Show>
+      </Show>
+
+      <Dialog
+        open={!!deleting()}
+        onClose={() => setDeleting(undefined)}
+        title={`Delete ${deleting() ? label(deleting()!) : ''}?`}
+        description="Kryphocron posts shared with this audience will be visible only to you. This can’t be undone."
+      >
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setDeleting(undefined)}>
+            Cancel
+          </button>
+          <button type="button" class="btn danger" onClick={() => void remove(deleting()!)}>
+            Delete
+          </button>
+        </div>
+      </Dialog>
+
+      <Dialog open={!!showing()} onClose={() => setShowing(undefined)} title={showing() ? label(showing()!) : ''}>
+        <Show when={showing()}>{(e) => <MemberList entry={e()} onPrism={onPrism()} />}</Show>
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setShowing(undefined)}>
+            Close
+          </button>
+        </div>
+      </Dialog>
+
+      <Dialog open={!!editing()} onClose={() => setEditing(undefined)} title={editing() === 'new' ? 'New list' : 'Edit list'}>
+        <Show when={editing()} keyed>
+          {(target) => (
+            <ListEditor
+              entry={target === 'new' ? undefined : target}
+              onCancel={() => setEditing(undefined)}
+              onSave={async (name, members) => {
+                if (target === 'new') await createListAudience(c.queryClient as never, clients(), {name, members})
+                else await updateListAudience(c.queryClient as never, clients(), {entry: target, name, members})
+                setEditing(undefined)
+                void refetch()
+              }}
+            />
+          )}
+        </Show>
+      </Dialog>
+    </SettingsPage>
+  )
+}
+
+function useProfiles(dids: () => string[]) {
+  const {bridge} = useApp()
+  return createResource(
+    () => dids().join(' '),
+    async () => {
+      const all = dids()
+      const out: ProfileBasic[] = []
+      for (let i = 0; i < all.length; i += 25) {
+        const res = (await bridge.clients.appviewClient.call(app.bsky.actor.getProfiles, {actors: all.slice(i, i + 25) as never})) as unknown as {
+          profiles: ProfileBasic[]
+        }
+        out.push(...res.profiles)
+      }
+      return out
+    },
+  )[0]
+}
+
+function MemberList(props: {entry: AudienceEntry; onPrism: boolean}) {
+  const people = useProfiles(() => props.entry.members)
+  return (
+    <>
+      <p class="muted">{props.onPrism ? 'Only you can see who is on this list.' : 'Anyone can see who is on this list.'}</p>
+      <Show when={props.entry.members.length} fallback={<p class="muted">No one is on this list.</p>}>
+        <Show when={!people.error} fallback={<p class="muted">Couldn’t load the people on this list.</p>}>
+          <ul class="member-list">
+            <For each={people()}>
+              {(p) => (
+                <li class="member">
+                  <Avatar profile={p} size={32} />
+                  <span>
+                    <b>{displayName(p)}</b> <span class="muted">@{p.handle}</span>
+                  </span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+      </Show>
+    </>
+  )
+}
+
+function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; onSave: (name: string, members: string[]) => Promise<void>}) {
+  const {bridge} = useApp()
+  const [name, setName] = createSignal(props.entry?.name ?? '')
+  const [members, setMembers] = createSignal<string[]>([...(props.entry?.members ?? [])])
+  const [query, setQuery] = createSignal('')
+  const [error, setError] = createSignal<string>()
+  const [busy, setBusy] = createSignal(false)
+  const people = useProfiles(members)
+  /* People added from search are already known, so they show by name at once. */
+  const [added, setAdded] = createSignal(new Map<string, ProfileBasic>(), {equals: false})
+  const [results] = createResource(
+    () => query().trim() || undefined,
+    async (q) => {
+      const res = (await bridge.clients.appviewClient.call(app.bsky.actor.searchActorsTypeahead, {q, limit: 8})) as unknown as {actors: ProfileBasic[]}
+      return res.actors.filter((a) => a.did !== bridge.clients.did)
+    },
+  )
+  const add = (p: ProfileBasic) => {
+    if (members().includes(p.did)) return
+    if (members().length >= MAX_MEMBERS) {
+      setError(`A list can have at most ${MAX_MEMBERS} people.`)
+      return
+    }
+    setAdded((m) => m.set(p.did, p))
+    setMembers((m) => [...m, p.did])
+    setQuery('')
+  }
+  const known = () => {
+    const map = new Map(added())
+    for (const p of people.error ? [] : (people() ?? [])) map.set(p.did, p)
+    return map
+  }
+  return (
+    <form
+      class="dialog-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (busy()) return
+        setBusy(true)
+        setError(undefined)
+        props.onSave(name(), members()).then(
+          () => setBusy(false),
+          (err) => {
+            setBusy(false)
+            setError(err instanceof Error ? err.message : String(err))
+          },
+        )
+      }}
+    >
+      <label for="audience-name" class="field-label">
+        List name
+      </label>
+      <input id="audience-name" class="input" value={name()} onInput={(e) => setName(e.currentTarget.value)} autocomplete="off" />
+      <label for="audience-search" class="field-label">
+        Add people
+      </label>
+      <input
+        id="audience-search"
+        class="input"
+        type="search"
+        value={query()}
+        onInput={(e) => setQuery(e.currentTarget.value)}
+        autocomplete="off"
+        aria-controls="audience-results"
+      />
+      <ul id="audience-results" class="member-list" aria-label="Search results" aria-live="polite">
+        <For each={results.error ? [] : (results() ?? [])}>
+          {(p) => (
+            <li class="member">
+              <Avatar profile={p} size={28} />
+              <span class="member-name">
+                {displayName(p)} <span class="muted">@{p.handle}</span>
+              </span>
+              <button type="button" class="btn" disabled={members().includes(p.did)} onClick={() => add(p)}>
+                {members().includes(p.did) ? 'Added' : 'Add'}
+                <span class="sr"> {displayName(p)}</span>
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+      <p class="field-label">
+        On this list ({members().length})
+      </p>
+      <ul class="member-list" aria-label="People on this list">
+        <For each={members()}>
+          {(did) => {
+            const p = () => known().get(did)
+            return (
+              <li class="member">
+                <Show when={p()}>{(pp) => <Avatar profile={pp()} size={28} />}</Show>
+                <span class="member-name">{p() ? `${displayName(p()!)} @${p()!.handle}` : did}</span>
+                <button type="button" class="btn" onClick={() => setMembers((m) => m.filter((x) => x !== did))}>
+                  Remove<span class="sr"> {p() ? displayName(p()!) : did}</span>
+                </button>
+              </li>
+            )
+          }}
+        </For>
+      </ul>
+      <Show when={error()}>
+        <p class="setting-error-inline" role="alert">
+          {error()}
+        </p>
+      </Show>
+      <div class="dialog-actions">
+        <button type="button" class="btn" onClick={() => props.onCancel()}>
+          Cancel
+        </button>
+        <button type="submit" class="btn primary" disabled={busy()} aria-busy={busy()}>
+          {busy() ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </form>
+  )
+}

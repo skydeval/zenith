@@ -322,8 +322,22 @@ declare module '#/lib/strings/url-helpers' {
 
 declare module '#/horizon/private/api/audiences' {
   import type {Client} from '@atproto/lex'
-  export type AudienceEntry = {uri: string; rkey: string; mode: string; name?: string; members: string[]}
-  export function loadAudiences(clients: {did: string; pdsClient: Client; prismClient: Client}): Promise<AudienceEntry[]>
+  export type AudienceEntry = {uri: string; rkey: string; mode: string; name?: string; members: string[]; cid?: string; createdAt?: string}
+  type Clients = {did: string; pdsClient: Client; prismClient: Client}
+  export function loadAudiences(clients: Clients): Promise<AudienceEntry[]>
+  export const MAX_MEMBERS: number
+  export function orderAudiences(entries: readonly AudienceEntry[]): {standing: AudienceEntry[]; lists: AudienceEntry[]}
+  export function audienceEditAvailable(repoRoute: 'locus' | 'stock', onPrism?: boolean): boolean
+  export function isEditableAudience(entry: AudienceEntry): boolean
+  export function audienceLabel(entry: AudienceEntry, owner: {isSelf: true} | {isSelf: false; handle: string}): string
+  export function createListAudience(queryClient: never, clients: Clients, input: {name: string; members: readonly string[]}): Promise<string>
+  export function updateListAudience(queryClient: never, clients: Clients, input: {entry: AudienceEntry; name: string; members: readonly string[]}): Promise<void>
+  export function deleteAudience(queryClient: never, clients: Clients, uri: string): Promise<void>
+}
+
+declare module '#/horizon/routing/write-route' {
+  export function getWriteRoute(did: string | undefined): {repoRoute: 'locus' | 'stock'; [k: string]: unknown}
+  export function subscribeWriteRoutes(listener: () => void): () => void
 }
 
 declare module '#/horizon/private/composer/state' {

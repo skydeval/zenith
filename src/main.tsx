@@ -48,6 +48,7 @@ const PrivacyPolicy = lazy(() => aboutPages().then((m) => ({default: m.PrivacyPo
 const TermsOfService = lazy(() => aboutPages().then((m) => ({default: m.TermsOfService})))
 const AppViewSettings = lazy(() => aboutPages().then((m) => ({default: m.AppViewSettings})))
 const ChatSettings = lazy(() => import('./screens/settings/Chat').then((m) => ({default: m.ChatSettings})))
+const AudiencesSettings = lazy(() => import('./screens/settings/Audiences').then((m) => ({default: m.AudiencesSettings})))
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Shell} from './screens/Shell'
@@ -118,6 +119,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/moderation/verification-settings" component={VerificationSettings} />
         <Route path="/moderation/muted-words" component={MutedWordsSettings} />
         <Route path="/moderation/interaction-settings" component={InteractionSettings} />
+        <Route path="/settings/audiences" component={AudiencesSettings} />
         <Route path="/moderation/muted-accounts" component={MutedAccounts} />
         <Route path="/moderation/blocked-accounts" component={BlockedAccounts} />
         <Route path="/profile/:actor/followers" component={() => <People kind="followers" />} />

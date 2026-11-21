@@ -4,7 +4,7 @@ import {createEffect, createResource, createSignal, For, on, Show} from 'solid-j
 import {threadgateAllowUISettingToAllowRecordValue, threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 
 import {InteractionForm} from '../../components/InteractionForm'
-import {Choice, Group, PrefsStatus, SettingsPage} from '../../components/settings'
+import {Choice, Group, LinkRows, PrefsStatus, SettingsPage} from '../../components/settings'
 import {canPostKryphocron} from '../../horizon/posting'
 import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice} from '../../lib/settings-edits'
 import {accountPrefs, accountPrefsError, changeAccountPrefs} from '../../state/account-prefs'
@@ -108,6 +108,7 @@ function KryphocronDefaults() {
       <p class="muted setting-desc">
         Kryphocron posts start with the same reply and quote settings as public posts, set above. You can change them for each post in the composer.
       </p>
+      <LinkRows label="Audiences" rows={[{href: '/settings/audiences', label: 'Audiences', detail: 'The people your kryphocron posts can be shown to'}]} />
     </Group>
   )
 }
