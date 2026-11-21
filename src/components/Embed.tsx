@@ -2,14 +2,15 @@ import {A} from '@solidjs/router'
 import {createSignal, Match, Show, Switch, type JSX} from 'solid-js'
 
 import {moderateQuoted} from '../lib/moderation'
-import {displayName, postPath} from '../lib/paths'
-import {safeHref, shortUrl} from '../lib/richtext'
+import {displayName, postPath, profilePath} from '../lib/paths'
+import {feedPath} from '../state/saved-feeds'
 import {ago, now} from '../lib/time'
 import type {EmbeddedRecord, EmbedView} from '../types'
 import {Avatar} from './Avatar'
-import {PlayIcon} from './Icons'
+import {ExternalEmbed} from './ExternalEmbed'
 import {Images} from './Images'
 import {RichText} from './RichText'
+import {Video} from './Video'
 
 type Of<T extends EmbedView['$type']> = Extract<EmbedView, {$type: T}>
 
@@ -57,36 +58,12 @@ export function Embed(props: {
       <Match when={props.embed.$type === 'app.bsky.embed.video#view' && (props.embed as Of<'app.bsky.embed.video#view'>)}>
         {(e) => (
           <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
-            <div class="video" style={{'aspect-ratio': e().aspectRatio ? `${e().aspectRatio!.width} / ${e().aspectRatio!.height}` : '16 / 9'}}>
-              <Show when={e().thumbnail}>{(src) => <img src={src()} alt={e().alt ?? ''} loading="lazy" />}</Show>
-              <span class="video-badge">
-                <PlayIcon /> Video
-              </span>
-            </div>
+            <Video playlist={e().playlist} thumbnail={e().thumbnail} alt={e().alt} aspectRatio={e().aspectRatio} />
           </MediaGate>
         )}
       </Match>
       <Match when={props.embed.$type === 'app.bsky.embed.external#view' && (props.embed as Of<'app.bsky.embed.external#view'>)}>
-        {(e) => (
-          <Show when={safeHref(e().external.uri)}>
-            {(href) => (
-              <a class="external" href={href()} target="_blank" rel="noopener noreferrer nofollow" onClick={(ev) => ev.stopPropagation()}>
-                <Show when={e().external.thumb && !props.blurMedia}>
-                  <img src={e().external.thumb} alt="" loading="lazy" />
-                </Show>
-                <span class="external-body">
-                  <span class="external-host">{shortUrl(e().external.uri)}</span>
-                  <Show when={e().external.title}>
-                    <span class="external-title">{e().external.title}</span>
-                  </Show>
-                  <Show when={e().external.description}>
-                    <span class="external-desc">{e().external.description}</span>
-                  </Show>
-                </span>
-              </a>
-            )}
-          </Show>
-        )}
+        {(e) => <ExternalEmbed external={e().external} blurMedia={props.blurMedia} />}
       </Match>
       <Match when={props.embed.$type === 'app.bsky.embed.record#view' && (props.embed as Of<'app.bsky.embed.record#view'>)}>
         {(e) => <Quote record={e().record} depth={depth()} />}
@@ -105,7 +82,80 @@ export function Embed(props: {
   )
 }
 
+/*
+ * Embedded feeds, lists, starter packs and labelers:
+ * a feed or list opens in this client; a labeler opens its profile.
+ */
+type CardView = {
+  $type: string
+  uri: string
+  displayName?: string
+  name?: string
+  description?: string
+  avatar?: string
+  purpose?: string
+  likeCount?: number
+  creator: {did: string; handle: string; displayName?: string; avatar?: string}
+  record?: {name?: string; description?: string}
+}
+
+function RecordCard(props: {view: CardView}) {
+  const v = () => props.view
+  const kind = () => {
+    switch (v().$type) {
+      case 'app.bsky.feed.defs#generatorView':
+        return {label: 'Feed', title: v().displayName ?? 'Feed', href: feedPath('feed', v().uri)}
+      case 'app.bsky.graph.defs#listView':
+        return {
+          label: v().purpose?.endsWith('#modlist') ? 'Moderation list' : 'User list',
+          title: v().name ?? 'List',
+          href: feedPath('list', v().uri),
+        }
+      case 'app.bsky.graph.defs#starterPackViewBasic':
+        return {label: 'Starter pack', title: v().record?.name ?? 'Starter pack', href: undefined}
+      case 'app.bsky.labeler.defs#labelerView':
+        return {label: 'Labeler', title: v().creator.displayName || `@${v().creator.handle}`, href: profilePath(v().creator.handle)}
+      default:
+        return undefined
+    }
+  }
+  return (
+    <Show when={kind()}>
+      {(k) => {
+        const body = (
+          <>
+            <Avatar profile={{did: v().uri, handle: k().title, avatar: v().avatar ?? (v().$type === 'app.bsky.labeler.defs#labelerView' ? v().creator.avatar : undefined)}} size={36} />
+            <span class="record-card-body">
+              <b>{k().title}</b>
+              <span class="muted">
+                {k().label} by @{v().creator.handle}
+                {v().likeCount ? ` · Liked by ${v().likeCount}` : ''}
+              </span>
+              <Show when={v().description ?? v().record?.description}>{(d) => <span class="record-card-desc">{d()}</span>}</Show>
+            </span>
+          </>
+        )
+        return (
+          <Show when={k().href} fallback={<div class="record-card">{body}</div>}>
+            <A class="record-card" href={k().href!} onClick={(e) => e.stopPropagation()}>
+              {body}
+            </A>
+          </Show>
+        )
+      }}
+    </Show>
+  )
+}
+
+const CARD_TYPES = new Set([
+  'app.bsky.feed.defs#generatorView',
+  'app.bsky.graph.defs#listView',
+  'app.bsky.graph.defs#starterPackViewBasic',
+  'app.bsky.labeler.defs#labelerView',
+])
+
 function Quote(props: {record: EmbeddedRecord; depth: number}) {
+  if (CARD_TYPES.has(props.record.$type)) return <RecordCard view={props.record as unknown as CardView} />
   type ViewRecord = Extract<EmbeddedRecord, {$type: 'app.bsky.embed.record#viewRecord'}>
   const rec = () => (props.record.$type === 'app.bsky.embed.record#viewRecord' ? (props.record as ViewRecord) : undefined)
   const mod = () => {

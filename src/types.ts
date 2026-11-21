@@ -66,6 +66,8 @@ export type EmbedView =
     }
   | {
       $type: 'app.bsky.embed.video#view'
+      cid?: string
+      playlist: string
       thumbnail?: string
       alt?: string
       aspectRatio?: {width: number; height: number}

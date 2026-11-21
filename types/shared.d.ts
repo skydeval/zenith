@@ -491,6 +491,9 @@ declare module '#/locale/helpers' {
 }
 
 declare module '#/lib/strings/embed-player' {
+  export type EmbedPlayerParams = {type: string; playerUri: string; isGif?: boolean; source: string; metaUri?: string; hideDetails?: boolean; dimensions?: {height: number; width: number}}
+  export function parseEmbedPlayerFromUrl(url: string): EmbedPlayerParams | undefined
+  export function getPlayerAspect(input: {type: string; hasThumb: boolean; width: number}): {aspectRatio?: number; height?: number}
   export const embedPlayerSources: readonly string[]
   export const externalEmbedLabels: Record<string, string>
   export const exemptExternalEmbedSources: Set<string>
@@ -636,4 +639,10 @@ declare module '#/horizon/private/api/writes' {
 declare module '#/horizon/private/api/thread-mute' {
   export function muteThreadOnPrism(rootUri: string, mute: boolean): Promise<{}>
   export function mirrorThreadMute(rootUri: string | undefined, mute: boolean): void
+}
+
+declare module '#/horizon/video/playback' {
+  export function playsAsDirectSource(playlist: string): boolean
+  export function directSourceUrl(playlist: string): string
+  export function videoPreload(embed: {playlist: string; thumbnail?: string}): 'metadata' | 'none'
 }
