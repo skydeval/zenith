@@ -50,6 +50,7 @@ const Support = lazy(() => aboutPages().then((m) => ({default: m.Support})))
 const AppViewSettings = lazy(() => aboutPages().then((m) => ({default: m.AppViewSettings})))
 const ChatSettings = lazy(() => import('./screens/settings/Chat').then((m) => ({default: m.ChatSettings})))
 const AudiencesSettings = lazy(() => import('./screens/settings/Audiences').then((m) => ({default: m.AudiencesSettings})))
+const Topic = lazy(() => import('./screens/Topic').then((m) => ({default: m.Topic})))
 const StarterPack = lazy(() => import('./screens/StarterPack').then((m) => ({default: m.StarterPack})))
 const UnsentSettings = lazy(() => import('./screens/settings/Unsent').then((m) => ({default: m.UnsentSettings})))
 const Quotes = lazy(() => import('./screens/Quotes').then((m) => ({default: m.Quotes})))
@@ -106,6 +107,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/feeds" component={Feeds} />
         <Route path="/intent/compose" component={Home} />
         <Route path="/hashtag/:tag" component={Hashtag} />
+        <Route path="/topic/:topic" component={Topic} />
         <Route path="/notifications" component={Notifications} />
         <Route path="/search" component={Search} />
         <Route path="/saved" component={Saved} />
