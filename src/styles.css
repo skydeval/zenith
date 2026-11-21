@@ -589,3 +589,6 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .unsent-text { overflow-wrap: anywhere; }
 .unsent-note { font-size: 0.875rem; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.pending-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; }
+.pending-status .outbox-actions { display: grid; gap: 4px; flex: 1; }
+.pending-status p { margin: 0; }

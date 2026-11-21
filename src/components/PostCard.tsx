@@ -23,6 +23,7 @@ import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons
 import {HoverCard} from './HoverCard'
 import {NameBadges} from './NameBadges'
 import {PostMenu} from './PostMenu'
+import {PendingStatus, usePendingStatus} from './Unsent'
 import {AuthorPronouns, useFronterNames} from './PostIdentity'
 import {RichText} from './RichText'
 import {hasSpoilers, SpoilerText} from './SpoilerText'
@@ -50,6 +51,9 @@ export function PostCard(props: {
   const coverId = () => `cover-${variant()}-${props.post.cid}`
   const href = () => postPath(props.post.uri)
   const nameId = () => `n-${variant()}-${props.post.cid}`
+
+  /* Your kryphocron post while it is still sending, or after it failed: its status in place of the action row. */
+  const pending = usePendingStatus(() => props.post.uri, bridge.clients.did)
 
   const fronters = useFronterNames(
     () => props.post.author.did,
@@ -196,66 +200,73 @@ export function PostCard(props: {
               </p>
               <Show when={replyRules()}>{(text) => <p class="who-can-reply muted">{text()}</p>}</Show>
             </Show>
-            <div class="post-actions" role="group" aria-label="Post actions">
-              <button
-                type="button"
-                class="act reply"
-                aria-disabled={!!replyBlockedReason(props.post, canPostKryphocron(bridge))}
-                aria-describedby={replyBlockedReason(props.post, canPostKryphocron(bridge)) ? `rb-${nameId()}` : undefined}
-                title={replyBlockedReason(props.post, canPostKryphocron(bridge))}
-                onClick={() => {
-                  if (!replyBlockedReason(props.post, canPostKryphocron(bridge))) openReply(props.post)
-                }}
-              >
-                <ReplyIcon />
-                <span class="sr">Reply, </span>
-                <span>{count(props.post.replyCount)}</span>
-                <span class="sr"> replies</span>
-              </button>
-              <Show when={replyBlockedReason(props.post, canPostKryphocron(bridge))}>
-                {(why) => (
-                  <span id={`rb-${nameId()}`} class="sr">
-                    {why()}
-                  </span>
-                )}
-              </Show>
-              <button
-                type="button"
-                class="act repost"
-                aria-pressed={isOn(props.post, 'repost')}
-                onClick={() => toggle(bridge.clients.pdsClient, props.post, 'repost')}
-              >
-                <RepostIcon />
-                <span class="sr">Repost, </span>
-                <span>{count(shownCount(props.post, 'repost'))}</span>
-                <span class="sr"> reposts</span>
-              </button>
-              <button type="button" class="act quote" onClick={() => openComposer({quote: props.post})}>
-                <QuoteIcon />
-                <span class="sr">Quote post</span>
-              </button>
-              <button
-                type="button"
-                class="act save"
-                aria-pressed={isSaved(props.post)}
-                onClick={() => toggleSaved(bridge, props.post)}
-              >
-                <BookmarkIcon />
-                <span class="sr">Save post</span>
-              </button>
-              <button
-                type="button"
-                class="act like"
-                aria-pressed={isOn(props.post, 'like')}
-                onClick={() => toggle(bridge.clients.pdsClient, props.post, 'like')}
-              >
-                <HeartIcon />
-                <span class="sr">Like, </span>
-                <span>{count(shownCount(props.post, 'like'))}</span>
-                <span class="sr"> likes</span>
-              </button>
-              <PostMenu post={props.post} />
-            </div>
+            <Show
+              when={pending()}
+              fallback={
+              <div class="post-actions" role="group" aria-label="Post actions">
+                <button
+                  type="button"
+                  class="act reply"
+                  aria-disabled={!!replyBlockedReason(props.post, canPostKryphocron(bridge))}
+                  aria-describedby={replyBlockedReason(props.post, canPostKryphocron(bridge)) ? `rb-${nameId()}` : undefined}
+                  title={replyBlockedReason(props.post, canPostKryphocron(bridge))}
+                  onClick={() => {
+                    if (!replyBlockedReason(props.post, canPostKryphocron(bridge))) openReply(props.post)
+                  }}
+                >
+                  <ReplyIcon />
+                  <span class="sr">Reply, </span>
+                  <span>{count(props.post.replyCount)}</span>
+                  <span class="sr"> replies</span>
+                </button>
+                <Show when={replyBlockedReason(props.post, canPostKryphocron(bridge))}>
+                  {(why) => (
+                    <span id={`rb-${nameId()}`} class="sr">
+                      {why()}
+                    </span>
+                  )}
+                </Show>
+                <button
+                  type="button"
+                  class="act repost"
+                  aria-pressed={isOn(props.post, 'repost')}
+                  onClick={() => toggle(bridge.clients.pdsClient, props.post, 'repost')}
+                >
+                  <RepostIcon />
+                  <span class="sr">Repost, </span>
+                  <span>{count(shownCount(props.post, 'repost'))}</span>
+                  <span class="sr"> reposts</span>
+                </button>
+                <button type="button" class="act quote" onClick={() => openComposer({quote: props.post})}>
+                  <QuoteIcon />
+                  <span class="sr">Quote post</span>
+                </button>
+                <button
+                  type="button"
+                  class="act save"
+                  aria-pressed={isSaved(props.post)}
+                  onClick={() => toggleSaved(bridge, props.post)}
+                >
+                  <BookmarkIcon />
+                  <span class="sr">Save post</span>
+                </button>
+                <button
+                  type="button"
+                  class="act like"
+                  aria-pressed={isOn(props.post, 'like')}
+                  onClick={() => toggle(bridge.clients.pdsClient, props.post, 'like')}
+                >
+                  <HeartIcon />
+                  <span class="sr">Like, </span>
+                  <span>{count(shownCount(props.post, 'like'))}</span>
+                  <span class="sr"> likes</span>
+                </button>
+                <PostMenu post={props.post} />
+              </div>
+              }
+            >
+              {(st) => <PendingStatus status={st()} did={bridge.clients.did} onReply={() => openReply(props.post)} />}
+            </Show>
           </div>
         </div>
       </article>

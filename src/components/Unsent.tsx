@@ -9,6 +9,7 @@ import {
   getOutboxVersion,
   heldLockNames,
   listUnsent,
+  outboxViewForUri,
   type OutboxSeen,
   type OutboxView,
   outboxNextUse,
@@ -19,6 +20,8 @@ import {
 } from '#/horizon/private/outbox'
 import {outboxEntryActions} from '#/horizon/private/outbox/actions'
 import {getWriteRoute, subscribeWriteRoutes} from '#/horizon/routing/write-route'
+import {getPendingPost, pendingPhase, subscribePrivateStores} from '#/horizon/private/store'
+import {sendingText, undecidedText} from '#/horizon/private/outbox/texts'
 
 import {openComposer} from '../state/reply'
 import type {PostView} from '../types'
@@ -72,13 +75,29 @@ function seenOf(view: OutboxView): OutboxSeen {
 type Ask = {title: string; body: string; cta: string; run: () => Promise<void>}
 
 function UnsentRow(props: {view: OutboxView; did: string}) {
-  const routes = useTick(subscribeWriteRoutes)
-  const route = () => (routes(), getWriteRoute(props.did))
-  const actions = () => outboxEntryActions(props.view, route(), {inUnsent: true})
-  const seen = () => seenOf(props.view)
-  const [ask, setAsk] = createSignal<Ask>()
   const text = () => firstLine(props.view.record.posts[0]?.text ?? '') || '(No text)'
   const when = () => new Date(props.view.record.pressedAt).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})
+  return (
+    <li class="unsent-row" aria-label={text()}>
+      <p class="unsent-text">{text()}</p>
+      <p class="muted unsent-note">
+        <time datetime={new Date(props.view.record.pressedAt).toISOString()}>{when()}</time>
+      </p>
+      <OutboxActions view={props.view} did={props.did} inUnsent />
+    </li>
+  )
+}
+
+/**
+ * An entry's state and buttons, in Unsent and on
+ * the failed post itself. `inUnsent` adds Remove from this device.
+ */
+export function OutboxActions(props: {view: OutboxView; did: string; inUnsent?: boolean}) {
+  const routes = useTick(subscribeWriteRoutes)
+  const route = () => (routes(), getWriteRoute(props.did))
+  const actions = () => outboxEntryActions(props.view, route(), {inUnsent: !!props.inUnsent})
+  const seen = () => seenOf(props.view)
+  const [ask, setAsk] = createSignal<Ask>()
   const onEdit = async () => {
     const staged = await beginOutboxEdit(seen())
     if (!staged) return
@@ -99,11 +118,7 @@ function UnsentRow(props: {view: OutboxView; did: string}) {
     )
   }
   return (
-    <li class="unsent-row" aria-label={text()}>
-      <p class="unsent-text">{text()}</p>
-      <p class="muted unsent-note">
-        <time datetime={new Date(props.view.record.pressedAt).toISOString()}>{when()}</time>
-      </p>
+    <div class="outbox-actions">
       <p class="unsent-state">
         <b>{actions().label}</b>
       </p>
@@ -197,7 +212,7 @@ function UnsentRow(props: {view: OutboxView; did: string}) {
           </button>
         </div>
       </Dialog>
-    </li>
+    </div>
   )
 }
 
@@ -212,5 +227,47 @@ export function UnsentList(props: {did: string; showEmpty?: boolean}) {
         <For each={views()}>{(v) => <UnsentRow view={v} did={props.did} />}</For>
       </ul>
     </Show>
+  )
+}
+
+/**
+ * A kryphocron post of yours that is still sending or failed
+ * PendingPostStatus: in place of its action row, "Posting..." with Reply, or
+ * its failed state and buttons. `undefined` once it is written (or for any
+ * other post), so the usual row shows.
+ */
+export function usePendingStatus(uri: () => string, did: string) {
+  const stores = useTick(subscribePrivateStores)
+  const outbox = useTick(subscribeOutbox)
+  return () => {
+    stores()
+    const entry = getPendingPost(uri(), did)
+    if (!entry) return undefined
+    const phase = pendingPhase(entry)
+    if (phase === 'written') return undefined
+    outbox()
+    return {phase, view: phase === 'failed' ? outboxViewForUri(did, uri(), new Set()) : undefined}
+  }
+}
+
+export function PendingStatus(props: {status: {phase: string; view?: OutboxView}; did: string; onReply: () => void}) {
+  return (
+    <div class="pending-status" role="group" aria-label="Post status">
+      <Show
+        when={props.status.phase === 'sending'}
+        fallback={
+          <Show when={props.status.view} fallback={<p class="muted unsent-note">{undecidedText()}</p>}>
+            {(v) => <OutboxActions view={v()} did={props.did} />}
+          </Show>
+        }
+      >
+        <p class="muted unsent-note" role="status">
+          {sendingText()}
+        </p>
+        <button type="button" class="btn" onClick={() => props.onReply()}>
+          Reply
+        </button>
+      </Show>
+    </div>
   )
 }

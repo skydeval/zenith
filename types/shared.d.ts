@@ -352,6 +352,10 @@ declare module '#/horizon/private/store' {
   export type PrivatePostFacts = {audienceUri?: string; isPending: boolean; servedAudience?: ServedAudience; [k: string]: unknown}
   export function getPrivatePostFacts(uri: string): PrivatePostFacts | undefined
   export function subscribePrivateStores(listener: () => void): () => void
+  export type PendingPhase = 'sending' | 'failed' | 'written'
+  export type PendingPost = {uri: string; cid: string; did: string; phase?: PendingPhase; outboxId?: string; [k: string]: unknown}
+  export function getPendingPost(uri: string, did?: string): PendingPost | undefined
+  export function pendingPhase(entry: PendingPost): PendingPhase
 }
 
 declare module '#/state/queries/pds-detection' {
@@ -461,6 +465,7 @@ declare module '#/horizon/private/outbox' {
   export function heldLockNames(): Promise<ReadonlySet<string>>
   export function watchOutboxRecords(did: string): void
   export function listUnsent(did: string, held: ReadonlySet<string>): OutboxView[]
+  export function outboxViewForUri(did: string, uri: string, held: ReadonlySet<string>): OutboxView | undefined
   export function retryOutboxEntry(seen: OutboxSeen): Promise<void>
   export function checkOutboxEntry(seen: OutboxSeen): Promise<void>
   export function beginOutboxEdit(seen: OutboxSeen): Promise<{replyTo: StoredReplyRef | undefined} | undefined>
@@ -497,6 +502,8 @@ declare module '#/horizon/private/outbox/record' {
 
 declare module '#/horizon/private/outbox/texts' {
   export function mediaDroppedText(flagged: boolean): string
+  export function sendingText(): string
+  export function undecidedText(): string
 }
 
 declare module '#/horizon/private/composer/blockers' {
