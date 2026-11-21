@@ -12,6 +12,7 @@ import {useApp} from '../state/api-context'
 type Row = {href: string; label: string; detail?: string}
 
 const ROWS: Row[] = [
+  {href: '/moderation', label: 'Moderation', detail: 'Content filters, moderation services'},
   {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
   {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops'},
   {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text'},

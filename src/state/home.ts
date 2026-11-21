@@ -45,6 +45,11 @@ export function homeFeed(bridge: Bridge) {
   })
 }
 
+/** After moderation changes (Bluesky's labeler on or off): read every shown feed again. */
+export function reloadAllFeeds() {
+  for (const f of feeds.values()) f.reload()
+}
+
 /** After the Following preferences change: load the Following feed again with them. */
 export function refreshHomeFeeds() {
   for (const [key, f] of feeds) if (key.startsWith('following:')) void f.refresh()

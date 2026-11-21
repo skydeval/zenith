@@ -22,6 +22,9 @@ import {applyLabelersToClient, configureModerationForAccount, saveLabelers} from
 
 import {app} from '../lexicons'
 import {accountPrefs, loadAccountPrefs} from '../state/account-prefs'
+import {reloadAllFeeds} from '../state/home'
+import {settings} from '../state/settings'
+import {syncBskyModeration} from './bsky-moderation'
 
 /*
  * Moderation as the shared code sets it up:
@@ -172,6 +175,18 @@ export async function startModeration(c: Clients, waitMs = 4_000): Promise<() =>
         })
       }),
     )
+    /*
+     * "Use Bluesky's moderation": keep requests in step with the choice and
+     * the account's age. When that changes them, read the preferences (the
+     * SDK lists the app labelers in them) and every shown feed again.
+     */
+    createEffect(() => {
+      const prefs = accountPrefs()
+      void settings.bskyModerationOff
+      if (!syncBskyModeration(prefs)) return
+      void loadAccountPrefs(c.pdsClient).catch(() => {})
+      reloadAllFeeds()
+    })
     return dispose
   })
 

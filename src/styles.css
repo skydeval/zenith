@@ -201,6 +201,13 @@ main:focus { outline: none; }
 .field-label { display: block; font-size: 13px; font-weight: 600; margin: 6px 0 4px; }
 .lang-list { border: 0; padding: 0; margin: 8px 0 0; max-height: 320px; overflow-y: auto; display: grid; gap: 2px; }
 .lang-opt { display: flex; align-items: center; gap: 8px; padding: 4px 2px; cursor: pointer; }
+.setting-tip-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.labelers { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.labeler { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 10px; color: inherit; }
+.labeler:hover { text-decoration: none; background: color-mix(in srgb, var(--fg) 4%, transparent); }
+.labeler-text { display: grid; gap: 2px; font-size: 14px; min-width: 0; }
+.labeler-text .muted { font-size: 13px; overflow-wrap: anywhere; }
+.bsky-moderation { margin-bottom: 8px; }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }

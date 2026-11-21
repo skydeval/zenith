@@ -29,6 +29,9 @@ const ContentAndMediaSettings = lazy(() => contentMedia().then((m) => ({default:
 const ThreadPreferences = lazy(() => contentMedia().then((m) => ({default: m.ThreadPreferences})))
 const FollowingFeedPreferences = lazy(() => contentMedia().then((m) => ({default: m.FollowingFeedPreferences})))
 const ExternalMediaPreferences = lazy(() => contentMedia().then((m) => ({default: m.ExternalMediaPreferences})))
+const moderationPages = () => import('./screens/settings/Moderation')
+const ModerationSettings = lazy(() => moderationPages().then((m) => ({default: m.ModerationSettings})))
+const VerificationSettings = lazy(() => moderationPages().then((m) => ({default: m.VerificationSettings})))
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Shell} from './screens/Shell'
@@ -86,6 +89,8 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/settings/external-embeds" component={ExternalMediaPreferences} />
         <Route path="/settings/interests" component={InterestsSettings} />
         <Route path="/settings/saved-feeds" component={SavedFeedsSettings} />
+        <Route path="/moderation" component={ModerationSettings} />
+        <Route path="/moderation/verification-settings" component={VerificationSettings} />
         <Route path="/profile/:actor/followers" component={() => <People kind="followers" />} />
         <Route path="/profile/:actor/follows" component={() => <People kind="follows" />} />
         <Route path="/profile/:actor/post/:rkey/liked-by" component={() => <People kind="liked-by" />} />

@@ -34,6 +34,8 @@ export type AppSettings = {
   externalEmbeds: Partial<Record<string, 'show' | 'hide'>>
   disableAutoplay: boolean
   subtitlesEnabled: boolean
+  /** "Use Bluesky's moderation" turned off (only takes effect for adults). */
+  bskyModerationOff: boolean
 }
 
 export type LanguageSettings = {
@@ -90,6 +92,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   externalEmbeds: {},
   disableAutoplay: prefersReducedMotion(),
   subtitlesEnabled: true,
+  bskyModerationOff: false,
 }
 
 const key = (did: string) => `horizon-solid:settings:${did}`

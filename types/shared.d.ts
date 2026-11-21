@@ -475,3 +475,18 @@ declare module '#/lib/strings/embed-player' {
   export const externalEmbedLabels: Record<string, string>
   export const exemptExternalEmbedSources: Set<string>
 }
+
+declare module '#/horizon/bsky-moderation/lock' {
+  export type BskyModerationLock = 'underAge' | 'noAge' | 'ageCheck' | null
+  export function bskyModerationLock(input: {age: number | undefined; declaredAdult: boolean; ageCheckLocks: boolean}): BskyModerationLock
+}
+
+declare module '#/horizon/bsky-moderation/apply' {
+  export const BSKY_MODERATION_DID: string
+  export function bskyModerationApplied(): boolean
+  export function applyBskyModeration(on: boolean): boolean
+}
+
+declare module '#/state/session/additional-moderation-authorities' {
+  export function isNonConfigurableModerationAuthority(did: string): boolean
+}

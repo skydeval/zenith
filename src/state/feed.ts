@@ -74,6 +74,10 @@ export function createFeed(fetchPage: (cursor?: string) => Promise<FeedPage>) {
       started = true
       void more()
     },
+    /** Read again from the top, if it has been shown at all. */
+    reload() {
+      if (started) void refresh()
+    },
     saveScroll(y: number) {
       scrollY = y
     },
