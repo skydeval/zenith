@@ -24,7 +24,7 @@ export function SignIn(props: {error?: string}) {
   return (
     <main class="signin">
       <h1>Horizon</h1>
-      <p class="muted">Sign in with your account to see your home feed. This preview only reads.</p>
+      <p class="muted">Sign in with your account to see your feeds.</p>
       <form onSubmit={submit} class="signin-form">
         <label for="handle">Handle</label>
         <input

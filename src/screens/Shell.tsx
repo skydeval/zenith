@@ -6,6 +6,7 @@ import {Backdrop} from '../components/Backdrop'
 import {BackIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
+import {clearInteractionError, interactionError} from '../state/interactions'
 
 export function Shell(props: {children?: JSX.Element}) {
   const {api, signOut} = useApp()
@@ -55,6 +56,18 @@ export function Shell(props: {children?: JSX.Element}) {
       <main id="main" tabIndex={-1}>
         {props.children}
       </main>
+      <div class="toast-region" role="status" aria-live="polite">
+        <Show when={interactionError()}>
+          {(msg) => (
+            <div class="toast">
+              <span>{msg()}</span>
+              <button type="button" class="btn" onClick={clearInteractionError}>
+                Dismiss
+              </button>
+            </div>
+          )}
+        </Show>
+      </div>
     </div>
   )
 }

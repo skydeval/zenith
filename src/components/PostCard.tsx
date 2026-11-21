@@ -5,6 +5,7 @@ import {moderate} from '../lib/moderation'
 import {displayName, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
+import {isOn, shownCount, toggle} from '../state/interactions'
 import {prewarmThread} from '../state/threads'
 import type {PostView, ProfileBasic} from '../types'
 import {Avatar} from './Avatar'
@@ -15,8 +16,8 @@ import {RichText} from './RichText'
 type Variant = 'feed' | 'focus' | 'reply' | 'parent'
 
 /*
- * Read-only for now: counts are shown as text, not buttons, so there are no
- * controls that do nothing. Like, repost and reply arrive with the write path.
+ * Like and repost are real buttons that update at once (state/interactions).
+ * The reply count is text until the reply composer arrives.
  */
 export function PostCard(props: {
   post: PostView
@@ -26,7 +27,7 @@ export function PostCard(props: {
   /** Draws the line down to the next post in a thread. */
   linked?: boolean
 }) {
-  const {api} = useApp()
+  const {api, bridge} = useApp()
   const navigate = useNavigate()
   const variant = () => props.variant ?? 'feed'
   const mod = () => moderate(props.post.labels, props.post.author)
@@ -125,23 +126,35 @@ export function PostCard(props: {
                 <time datetime={props.post.record.createdAt}>{fullDate(props.post.record.createdAt)}</time>
               </p>
             </Show>
-            <ul class="post-counts" aria-label="Counts">
-              <li>
+            <div class="post-actions" role="group" aria-label="Post actions">
+              <span class="post-stat">
                 <ReplyIcon />
                 <span>{count(props.post.replyCount)}</span>
                 <span class="sr"> replies</span>
-              </li>
-              <li classList={{on: !!props.post.viewer?.repost}}>
+              </span>
+              <button
+                type="button"
+                class="act repost"
+                aria-pressed={isOn(props.post, 'repost')}
+                onClick={() => toggle(bridge.clients.pdsClient, props.post, 'repost')}
+              >
                 <RepostIcon />
-                <span>{count(props.post.repostCount)}</span>
-                <span class="sr"> reposts{props.post.viewer?.repost ? ', including yours' : ''}</span>
-              </li>
-              <li classList={{on: !!props.post.viewer?.like, like: true}}>
+                <span class="sr">Repost, </span>
+                <span>{count(shownCount(props.post, 'repost'))}</span>
+                <span class="sr"> reposts</span>
+              </button>
+              <button
+                type="button"
+                class="act like"
+                aria-pressed={isOn(props.post, 'like')}
+                onClick={() => toggle(bridge.clients.pdsClient, props.post, 'like')}
+              >
                 <HeartIcon />
-                <span>{count(props.post.likeCount)}</span>
-                <span class="sr"> likes{props.post.viewer?.like ? ', including yours' : ''}</span>
-              </li>
-            </ul>
+                <span class="sr">Like, </span>
+                <span>{count(shownCount(props.post, 'like'))}</span>
+                <span class="sr"> likes</span>
+              </button>
+            </div>
           </div>
         </div>
       </article>

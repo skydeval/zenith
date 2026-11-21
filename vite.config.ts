@@ -73,6 +73,8 @@ export default defineConfig(({mode}) => {
       fs: {allow: [here('.'), SHARED_SRC]},
     },
     preview: {host: '127.0.0.1', port: 5180, strictPort: true},
+    /* State tests need no DOM; vite-plugin-solid would default to jsdom. */
+    test: {environment: 'node'},
     build: {target: 'es2022'},
   }
 })

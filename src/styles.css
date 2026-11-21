@@ -178,6 +178,23 @@ main:focus { outline: none; }
 .post-counts li.like.on { color: var(--like); }
 .post-counts li.like.on .icon { fill: currentColor; }
 
+.post-actions { display: flex; align-items: center; gap: 12px; margin: 6px 0 0 -8px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.post-stat { display: inline-flex; align-items: center; gap: 6px; min-width: 56px; padding: 6px 8px; }
+.act {
+  font: inherit; display: inline-flex; align-items: center; gap: 6px; min-width: 56px;
+  border: 0; background: transparent; color: inherit; padding: 6px 8px; border-radius: 999px; cursor: pointer;
+}
+.act:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.act.repost[aria-pressed="true"] { color: var(--repost); }
+.act.like[aria-pressed="true"] { color: var(--like); }
+.act.like[aria-pressed="true"] .icon { fill: currentColor; animation: pop 180ms ease-out; }
+@keyframes pop { 50% { transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .act .icon { animation: none !important; } }
+
+.toast-region { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30; width: min(560px, calc(100vw - 32px)); }
+.toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--fg); color: var(--bg); box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); font-size: 14px; }
+.toast .btn { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--bg) 40%, transparent); }
+
 .images { display: grid; gap: 4px; margin-top: 8px; border-radius: 12px; overflow: hidden; }
 .images[data-count="2"], .images[data-count="4"] { grid-template-columns: 1fr 1fr; }
 .images[data-count="3"] { grid-template-columns: 1fr 1fr; }

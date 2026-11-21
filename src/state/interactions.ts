@@ -1,0 +1,130 @@
+import {type Client} from '@atproto/lex'
+import {type AtUriString} from '@atproto/syntax'
+import {deleteLike, deleteRepost, like, repost} from '@bsky/sdk'
+import {createRoot, createSignal} from 'solid-js'
+import {createStore, produce} from 'solid-js/store'
+
+import type {PostView} from '../types'
+
+/*
+ * Likes and reposts, shown the moment they're tapped. Each post has a small
+ * override over what the server last said: the tap flips it at once, the
+ * write runs behind it, and taps that arrive while a write is running are
+ * folded into one more write at the end, so the account always ends in the
+ * last tapped state. A failed write rolls back to what the server holds.
+ *
+ * Kryphocron posts are liked and reposted with the same records as public
+ * ones; prism indexes them.
+ */
+
+type Kind = 'like' | 'repost'
+
+type Override = {
+  /** The record URI the server holds, 'pending' while a create runs, or undefined. */
+  record: string | undefined
+  /** What the viewer last asked for. */
+  want: boolean
+  /** Count change relative to the post view the feed holds. */
+  delta: number
+  busy: boolean
+}
+
+type PostOverrides = Partial<Record<Kind, Override>>
+
+const state = createRoot(() => {
+  const [overrides, setOverrides] = createStore<Record<string, PostOverrides>>({})
+  const [error, setError] = createSignal<string>()
+  return {overrides, setOverrides, error, setError}
+})
+
+export const interactionError = state.error
+export const clearInteractionError = () => state.setError(undefined)
+
+function base(post: PostView, kind: Kind) {
+  return kind === 'like' ? post.viewer?.like : post.viewer?.repost
+}
+
+/** Whether the viewer has liked or reposted, as shown. Reactive. */
+export function isOn(post: PostView, kind: Kind): boolean {
+  const o = state.overrides[post.uri]?.[kind]
+  return o ? o.want : !!base(post, kind)
+}
+
+/** The count to show, including the viewer's pending change. Reactive. */
+export function shownCount(post: PostView, kind: Kind): number {
+  const n = (kind === 'like' ? post.likeCount : post.repostCount) ?? 0
+  return Math.max(0, n + (state.overrides[post.uri]?.[kind]?.delta ?? 0))
+}
+
+function set(uri: string, kind: Kind, fn: (o: Override) => void) {
+  state.setOverrides(
+    produce((all) => {
+      all[uri] ??= {}
+      fn(all[uri]![kind]!)
+    }),
+  )
+}
+
+async function sync(client: Client, post: PostView, kind: Kind) {
+  const uri = post.uri
+  for (;;) {
+    const o = state.overrides[uri]?.[kind]
+    if (!o || o.busy) return
+    /* `o` is a live store proxy: read what's wanted now, before any write changes it. */
+    const wanted = o.want
+    const record = o.record
+    const has = !!record
+    if (wanted === has) return
+    set(uri, kind, (x) => {
+      x.busy = true
+    })
+    try {
+      if (wanted) {
+        const subject = {uri: post.uri as AtUriString, cid: post.cid}
+        const res = kind === 'like' ? await client.call(like, subject) : await client.call(repost, subject)
+        set(uri, kind, (x) => {
+          x.record = res.uri
+          x.busy = false
+        })
+      } else {
+        const rec = record as AtUriString
+        if (kind === 'like') await client.call(deleteLike, rec)
+        else await client.call(deleteRepost, rec)
+        set(uri, kind, (x) => {
+          x.record = undefined
+          x.busy = false
+        })
+      }
+    } catch (e) {
+      /* Roll the shown state back to what the server holds. */
+      set(uri, kind, (x) => {
+        x.busy = false
+        const had = !!x.record
+        if (x.want !== had) x.delta += had ? 1 : -1
+        x.want = had
+      })
+      const what = wanted ? `${kind} that post` : `undo that ${kind}`
+      const why = e instanceof Error && e.message ? ` ${e.message}` : ''
+      state.setError(`Couldn't ${what}.${why}`)
+      return
+    }
+  }
+}
+
+/** Flip like or repost on a post, optimistically. */
+export function toggle(client: Client, post: PostView, kind: Kind) {
+  const uri = post.uri
+  if (!state.overrides[uri]?.[kind]) {
+    state.setOverrides(
+      produce((all) => {
+        all[uri] ??= {}
+        all[uri]![kind] = {record: base(post, kind), want: !!base(post, kind), delta: 0, busy: false}
+      }),
+    )
+  }
+  set(uri, kind, (x) => {
+    x.want = !x.want
+    x.delta += x.want ? 1 : -1
+  })
+  void sync(client, post, kind)
+}
