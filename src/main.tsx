@@ -51,6 +51,10 @@ const AppViewSettings = lazy(() => aboutPages().then((m) => ({default: m.AppView
 const ChatSettings = lazy(() => import('./screens/settings/Chat').then((m) => ({default: m.ChatSettings})))
 const AudiencesSettings = lazy(() => import('./screens/settings/Audiences').then((m) => ({default: m.AudiencesSettings})))
 const Quotes = lazy(() => import('./screens/Quotes').then((m) => ({default: m.Quotes})))
+const Hashtag = lazy(() => import('./screens/Hashtag').then((m) => ({default: m.Hashtag})))
+const listPages = () => import('./screens/Lists')
+const ListScreen = lazy(() => listPages().then((m) => ({default: m.ListScreen})))
+const MyLists = lazy(() => listPages().then((m) => ({default: m.MyLists})))
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Shell} from './screens/Shell'
@@ -95,6 +99,8 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
       <Router root={Shell}>
         <Route path="/" component={Home} />
         <Route path="/feeds" component={Feeds} />
+        <Route path="/intent/compose" component={Home} />
+        <Route path="/hashtag/:tag" component={Hashtag} />
         <Route path="/notifications" component={Notifications} />
         <Route path="/search" component={Search} />
         <Route path="/saved" component={Saved} />
@@ -132,7 +138,9 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/profile/:actor/post/:rkey/reposted-by" component={() => <People kind="reposted-by" />} />
         <Route path="/profile/:actor/post/:rkey/quotes" component={Quotes} />
         <Route path="/feed/:did/:rkey" component={() => <FeedScreen kind="feed" />} />
-        <Route path="/list/:did/:rkey" component={() => <FeedScreen kind="list" />} />
+        <Route path="/list/:did/:rkey" component={ListScreen} />
+        <Route path="/lists" component={() => <MyLists kind="all" />} />
+        <Route path="/moderation/modlists" component={() => <MyLists kind="mod" />} />
         <Route path="/profile/:actor" component={Profile} />
         <Route path="/profile/:actor/post/:rkey" component={Thread} />
         <Route path="/profile/:actor/ppost/:rkey" component={KryphocronThread} />

@@ -1,0 +1,480 @@
+import {type AtUriString, type DidString} from '@atproto/syntax'
+import {addSavedFeeds, blockActorList, muteActorList, unblockActorList, unmuteActorList} from '@bsky/sdk'
+import {A, useNavigate, useParams} from '@solidjs/router'
+import {createMemo, createResource, createSignal, For, onMount, Show} from 'solid-js'
+
+import {forgetBlockList} from '#/horizon/blocks/state'
+import {withListMuteNoted} from '#/horizon/mutes/track'
+
+import {Avatar} from '../components/Avatar'
+import {Dialog} from '../components/Dialog'
+import {FeedList} from '../components/FeedList'
+import {PeopleList} from '../components/PeopleList'
+import {Choice} from '../components/settings'
+import {app, com} from '../lexicons'
+import {displayName, profilePath} from '../lib/paths'
+import {accountPrefs, changeAccountPrefs} from '../state/account-prefs'
+import {useApp} from '../state/api-context'
+import {listFeed} from '../state/home'
+import {showMessage} from '../state/interactions'
+import {feedPath, listUri} from '../state/saved-feeds'
+import type {ProfileBasic, ProfileDetailed} from '../types'
+
+/*
+ * Lists, ModerationModlists and ProfileList screens:
+ * your user lists and moderation lists, making new ones, and a list's own
+ * page with its posts and people. The owner edits, deletes, adds and
+ * removes people; anyone can save a user list as a feed, and mute or block
+ * through a moderation list (the shared writes, Horizon's mute and block
+ * bookkeeping included).
+ */
+const CURATE = 'app.bsky.graph.defs#curatelist'
+const MOD = 'app.bsky.graph.defs#modlist'
+
+type ListView = {
+  uri: string
+  cid: string
+  name: string
+  purpose: string
+  description?: string
+  avatar?: string
+  listItemCount?: number
+  creator: ProfileBasic
+  viewer?: {muted?: boolean; blocked?: string}
+}
+
+function ListRow(props: {list: ListView}) {
+  return (
+    <li class="person">
+      <A href={feedPath('list', props.list.uri)} class="person-link">
+        <Avatar profile={{did: props.list.uri, handle: props.list.name, avatar: props.list.avatar}} size={40} />
+        <span class="person-names">
+          <b>{props.list.name}</b>
+          <span class="handle">
+            {props.list.purpose === MOD ? 'Moderation list' : 'User list'} · {props.list.listItemCount ?? 0} {props.list.listItemCount === 1 ? 'person' : 'people'}
+          </span>
+          <Show when={props.list.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
+        </span>
+      </A>
+    </li>
+  )
+}
+
+function ListEditor(props: {list?: ListView; purpose: string; onClose: () => void; onSaved: (uri: string) => void}) {
+  const {bridge} = useApp()
+  const c = bridge.clients
+  const [name, setName] = createSignal(props.list?.name ?? '')
+  const [description, setDescription] = createSignal(props.list?.description ?? '')
+  const [purpose, setPurpose] = createSignal(props.list?.purpose ?? props.purpose)
+  const [busy, setBusy] = createSignal(false)
+  const [error, setError] = createSignal<string>()
+  const save = async (e: Event) => {
+    e.preventDefault()
+    if (!name().trim()) return setError('Please give your list a name.')
+    setBusy(true)
+    setError(undefined)
+    try {
+      if (props.list) {
+        const rkey = props.list.uri.split('/').pop()!
+        const got = (await c.pdsClient.call(com.atproto.repo.getRecord, {repo: c.did as never, collection: 'app.bsky.graph.list' as never, rkey})) as unknown as {
+          value: Record<string, unknown>
+        }
+        const record = {...got.value, name: name().trim(), description: description().trim() || undefined, descriptionFacets: undefined}
+        await c.pdsClient.call(com.atproto.repo.putRecord, {repo: c.did as never, collection: 'app.bsky.graph.list' as never, rkey, record: record as never})
+        props.onSaved(props.list.uri)
+      } else {
+        const res = (await c.pdsClient.call(com.atproto.repo.createRecord, {
+          repo: c.did as never,
+          collection: 'app.bsky.graph.list' as never,
+          record: {$type: 'app.bsky.graph.list', purpose: purpose(), name: name().trim(), description: description().trim() || undefined, createdAt: new Date().toISOString()} as never,
+        })) as unknown as {uri: string}
+        props.onSaved(res.uri)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open onClose={props.onClose} title={props.list ? 'Edit list details' : purpose() === MOD ? 'Create moderation list' : 'Create user list'}>
+      <form class="dialog-form" onSubmit={save}>
+        <Show when={!props.list}>
+          <Choice
+            legend="List type"
+            name="list-purpose"
+            value={purpose()}
+            options={[
+              {value: CURATE, label: 'User list'},
+              {value: MOD, label: 'Moderation list'},
+            ]}
+            onChange={setPurpose}
+          />
+        </Show>
+        <label for="list-name" class="field-label">
+          List name
+        </label>
+        <input id="list-name" class="input" maxLength={64} value={name()} onInput={(e) => setName(e.currentTarget.value)} />
+        <label for="list-description" class="field-label">
+          Description
+        </label>
+        <textarea id="list-description" class="input" rows={3} maxLength={300} value={description()} onInput={(e) => setDescription(e.currentTarget.value)} />
+        <Show when={error()}>
+          <p class="setting-error-inline" role="alert">
+            {error()}
+          </p>
+        </Show>
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={props.onClose}>
+            Cancel
+          </button>
+          <button type="submit" class="btn primary" disabled={busy()} aria-busy={busy()}>
+            {busy() ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+/** Your lists: user lists, or moderation lists only. */
+export function MyLists(props: {kind: 'all' | 'mod'}) {
+  const {bridge} = useApp()
+  const navigate = useNavigate()
+  const [creating, setCreating] = createSignal(false)
+  const [lists, {refetch}] = createResource(async () => {
+    const out: ListView[] = []
+    let cursor: string | undefined
+    for (let i = 0; i < 10; i++) {
+      const r = (await bridge.clients.appviewClient.call(app.bsky.graph.getLists, {actor: bridge.clients.did as never, limit: 100, cursor} as never)) as unknown as {
+        lists: ListView[]
+        cursor?: string
+      }
+      out.push(...r.lists)
+      cursor = r.cursor
+      if (!cursor) break
+    }
+    return out
+  })
+  const shown = () => (lists.error ? [] : (lists() ?? []).filter((l) => (props.kind === 'mod' ? l.purpose === MOD : l.purpose === CURATE)))
+  const title = () => (props.kind === 'mod' ? 'Moderation lists' : 'Lists')
+  onMount(() => {
+    document.title = `${title()} · Horizon`
+  })
+  return (
+    <section aria-labelledby="lists-title">
+      <div class="screen-head">
+        <h1 id="lists-title">{title()}</h1>
+        <button type="button" class="btn primary" onClick={() => setCreating(true)}>
+          New
+        </button>
+      </div>
+      <p class="muted pad">
+        {props.kind === 'mod'
+          ? 'Public, shareable lists of users to mute or block in bulk.'
+          : 'Public, shareable lists which can be used to drive feeds.'}
+      </p>
+      <Show when={!lists.loading} fallback={<p class="muted pad">Loading…</p>}>
+        <Show when={shown().length} fallback={<p class="muted pad">{lists.error ? 'Couldn’t load your lists.' : 'You have no lists.'}</p>}>
+          <ul class="people" aria-label={title()}>
+            <For each={shown()}>{(l) => <ListRow list={l} />}</For>
+          </ul>
+        </Show>
+      </Show>
+      <Show when={creating()}>
+        <ListEditor
+          purpose={props.kind === 'mod' ? MOD : CURATE}
+          onClose={() => setCreating(false)}
+          onSaved={(uri) => {
+            setCreating(false)
+            void refetch()
+            navigate(feedPath('list', uri))
+          }}
+        />
+      </Show>
+    </section>
+  )
+}
+
+/** A list's page: its posts (user lists) and people, and what you can do with it. */
+export function ListScreen() {
+  const params = useParams<{did: string; rkey: string}>()
+  const {api, bridge} = useApp()
+  const navigate = useNavigate()
+  const c = bridge.clients
+  const uri = () => listUri(decodeURIComponent(params.did), decodeURIComponent(params.rkey))
+  const [list, {refetch}] = createResource(uri, async (u) => {
+    const r = (await c.appviewClient.call(app.bsky.graph.getList, {list: u as never, limit: 1} as never)) as unknown as {list: ListView}
+    return r.list
+  })
+  const l = () => (list.error ? undefined : list())
+  const owner = () => l()?.creator.did === c.did
+  const [tab, setTab] = createSignal<'posts' | 'people'>('posts')
+  const effectiveTab = () => (l()?.purpose === MOD ? 'people' : tab())
+  const feed = createMemo(() => listFeed(api, bridge, uri()))
+  const [editing, setEditing] = createSignal(false)
+  const [confirmDelete, setConfirmDelete] = createSignal(false)
+  const [adding, setAdding] = createSignal(false)
+  const [viewer, setViewer] = createSignal<ListView['viewer']>()
+  const v = () => viewer() ?? l()?.viewer ?? {}
+  const [peopleKey, setPeopleKey] = createSignal(0)
+  const [removed, setRemoved] = createSignal(new Set<string>(), {equals: false})
+  /* listitem record by member DID, for removing people. */
+  const items = new Map<string, string>()
+
+  const saved = () => (accountPrefs()?.savedFeeds ?? []).some((s) => s.value === uri())
+  const save = () =>
+    void changeAccountPrefs(
+      (p) => p,
+      (pds) => pds.call(addSavedFeeds, [{type: 'list', value: uri() as never, pinned: true}]),
+    ).then(
+      () => showMessage('Saved to your feeds'),
+      () => showMessage('Couldn’t save this list.'),
+    )
+
+  const mute = async (on: boolean) => {
+    setViewer({...v(), muted: on})
+    try {
+      await withListMuteNoted(uri(), on, c.appviewClient, () => c.appviewClient.call(on ? muteActorList : unmuteActorList, {list: uri() as AtUriString}))
+      showMessage(on ? 'List muted' : 'List unmuted')
+    } catch (e) {
+      setViewer({...v(), muted: !on})
+      showMessage(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  const block = async (on: boolean) => {
+    const before = v()
+    setViewer({...before, blocked: on ? 'pending' : undefined})
+    try {
+      if (on) await c.pdsClient.call(blockActorList, {list: uri() as AtUriString})
+      else {
+        /* prism's cached copy of this list's blocks no longer applies. */
+        forgetBlockList(c.did, uri())
+        await c.pdsClient.call(unblockActorList, {list: uri() as AtUriString})
+      }
+      showMessage(on ? 'List blocked' : 'List unblocked')
+    } catch (e) {
+      setViewer(before)
+      showMessage(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  const remove = async () => {
+    setConfirmDelete(false)
+    try {
+      /* the shared code deletes the list and every listitem record that names it, in one applyWrites. */
+      const writes: unknown[] = []
+      let cursor: string | undefined
+      for (let i = 0; i < 100; i++) {
+        const r = (await c.pdsClient.call(com.atproto.repo.listRecords, {repo: c.did as never, collection: 'app.bsky.graph.listitem' as never, limit: 100, cursor} as never)) as unknown as {
+          records: Array<{uri: string; value: {list?: string}}>
+          cursor?: string
+        }
+        for (const rec of r.records) if (rec.value.list === uri()) writes.push({$type: 'com.atproto.repo.applyWrites#delete', collection: 'app.bsky.graph.listitem', rkey: rec.uri.split('/').pop()})
+        cursor = r.cursor
+        if (!cursor) break
+      }
+      writes.push({$type: 'com.atproto.repo.applyWrites#delete', collection: 'app.bsky.graph.list', rkey: uri().split('/').pop()})
+      for (let i = 0; i < writes.length; i += 200) {
+        await c.pdsClient.call(com.atproto.repo.applyWrites, {repo: c.did as never, writes: writes.slice(i, i + 200) as never})
+      }
+      showMessage('List deleted')
+      navigate(l()?.purpose === MOD ? '/moderation/modlists' : '/lists')
+    } catch (e) {
+      showMessage(`Couldn’t delete the list: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  const removePerson = async (p: ProfileDetailed) => {
+    const item = items.get(p.did)
+    if (!item) return
+    try {
+      await c.pdsClient.call(com.atproto.repo.deleteRecord, {repo: c.did as DidString, collection: 'app.bsky.graph.listitem' as never, rkey: item.split('/').pop()!})
+      setRemoved((s) => (s.add(p.did), s))
+    } catch (e) {
+      showMessage(`Couldn’t remove: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
+  return (
+    <section aria-labelledby="list-title">
+      <Show when={list.error}>
+        <div class="notice" role="alert">
+          <span>Couldn't load this list.</span>
+        </div>
+      </Show>
+      <Show when={l()}>
+        {(lv) => (
+          <>
+            <header class="list-head">
+              <Avatar profile={{did: lv().uri, handle: lv().name, avatar: lv().avatar}} size={64} />
+              <div>
+                <h1 id="list-title">{lv().name}</h1>
+                <p class="muted">
+                  {lv().purpose === MOD ? 'Moderation list' : 'User list'} by <A href={profilePath(lv().creator.handle)}>{owner() ? 'you' : displayName(lv().creator)}</A>
+                </p>
+                <Show when={lv().description}>
+                  <p class="profile-bio">{lv().description}</p>
+                </Show>
+              </div>
+              <div class="profile-actions">
+                <Show when={lv().purpose === CURATE && !saved()}>
+                  <button type="button" class="btn primary" onClick={save}>
+                    Save as a feed
+                  </button>
+                </Show>
+                <Show when={lv().purpose === MOD}>
+                  <button type="button" class="btn" aria-pressed={!!v().muted} onClick={() => void mute(!v().muted)}>
+                    {v().muted ? 'Unmute list' : 'Mute list'}
+                  </button>
+                  <button type="button" class="btn danger" aria-pressed={!!v().blocked} onClick={() => void block(!v().blocked)}>
+                    {v().blocked ? 'Unblock list' : 'Block list'}
+                  </button>
+                </Show>
+                <Show when={owner()}>
+                  <button type="button" class="btn" onClick={() => setEditing(true)}>
+                    Edit
+                  </button>
+                  <button type="button" class="btn danger" onClick={() => setConfirmDelete(true)}>
+                    Delete
+                  </button>
+                </Show>
+              </div>
+            </header>
+            <Show when={lv().purpose === CURATE}>
+              <div class="feed-tabs" role="tablist" aria-label="List sections">
+                <button type="button" role="tab" class="feed-tab" classList={{active: effectiveTab() === 'posts'}} aria-selected={effectiveTab() === 'posts'} onClick={() => setTab('posts')}>
+                  Posts
+                </button>
+                <button type="button" role="tab" class="feed-tab" classList={{active: effectiveTab() === 'people'}} aria-selected={effectiveTab() === 'people'} onClick={() => setTab('people')}>
+                  People
+                </button>
+              </div>
+            </Show>
+            <Show when={effectiveTab() === 'posts'}>
+              <Show when={feed()} keyed>
+                {(f) => <FeedList feed={f} label={`Posts from ${lv().name}`} empty="This feed is empty. You may need to add people to this list." />}
+              </Show>
+            </Show>
+            <Show when={effectiveTab() === 'people'}>
+              <Show when={owner()}>
+                <div class="pad">
+                  <button type="button" class="btn" onClick={() => setAdding(true)}>
+                    Add people
+                  </button>
+                </div>
+              </Show>
+              <Show when={peopleKey() + 1} keyed>
+                {(_key) => (
+                  <PeopleList
+                    label={`People in ${lv().name}`}
+                    empty="This list is empty."
+                    load={async (cursor) => {
+                      const r = (await c.appviewClient.call(app.bsky.graph.getList, {list: uri() as never, limit: 50, cursor} as never)) as unknown as {
+                        items: Array<{uri: string; subject: ProfileDetailed}>
+                        cursor?: string
+                      }
+                      for (const it of r.items) items.set(it.subject.did, it.uri)
+                      return {items: r.items.map((it) => it.subject), cursor: r.cursor}
+                    }}
+                    action={
+                      owner()
+                        ? (p) => (
+                            <button type="button" class="btn" disabled={removed().has(p.did)} onClick={() => void removePerson(p)}>
+                              {removed().has(p.did) ? 'Removed' : 'Remove'}
+                              <span class="sr"> {displayName(p)}</span>
+                            </button>
+                          )
+                        : undefined
+                    }
+                  />
+                )}
+              </Show>
+            </Show>
+            <Show when={editing()}>
+              <ListEditor
+                list={lv()}
+                purpose={lv().purpose}
+                onClose={() => setEditing(false)}
+                onSaved={() => {
+                  setEditing(false)
+                  void refetch()
+                }}
+              />
+            </Show>
+            <Dialog open={confirmDelete()} onClose={() => setConfirmDelete(false)} title="Delete this list?" description="If you delete this list, you won't be able to recover it.">
+              <div class="dialog-actions">
+                <button type="button" class="btn" onClick={() => setConfirmDelete(false)}>
+                  Cancel
+                </button>
+                <button type="button" class="btn danger" onClick={() => void remove()}>
+                  Delete
+                </button>
+              </div>
+            </Dialog>
+            <Show when={adding()}>
+              <AddPeople
+                list={lv()}
+                onClose={() => {
+                  setAdding(false)
+                  setPeopleKey((k) => k + 1)
+                }}
+              />
+            </Show>
+          </>
+        )}
+      </Show>
+    </section>
+  )
+}
+
+function AddPeople(props: {list: ListView; onClose: () => void}) {
+  const {bridge} = useApp()
+  const c = bridge.clients
+  const [q, setQ] = createSignal('')
+  const [added, setAdded] = createSignal(new Set<string>(), {equals: false})
+  const [results] = createResource(
+    () => q().trim() || undefined,
+    async (term) =>
+      ((await c.appviewClient.call(app.bsky.actor.searchActorsTypeahead, {q: term, limit: 8} as never)) as unknown as {actors: ProfileBasic[]}).actors,
+  )
+  const add = async (p: ProfileBasic) => {
+    try {
+      await c.pdsClient.call(com.atproto.repo.createRecord, {
+        repo: c.did as never,
+        collection: 'app.bsky.graph.listitem' as never,
+        record: {$type: 'app.bsky.graph.listitem', subject: p.did, list: props.list.uri, createdAt: new Date().toISOString()} as never,
+      })
+      setAdded((s) => (s.add(p.did), s))
+    } catch (e) {
+      showMessage(`Couldn’t add: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  return (
+    <Dialog open onClose={props.onClose} title={`Add people to ${props.list.name}`}>
+      <label for="add-people" class="field-label">
+        Search for people
+      </label>
+      <input id="add-people" class="input" type="search" autocomplete="off" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+      <ul class="member-list" aria-live="polite">
+        <For each={results.error ? [] : (results() ?? [])}>
+          {(p) => (
+            <li class="member">
+              <Avatar profile={p} size={28} />
+              <span class="member-name">
+                {displayName(p)} <span class="muted">@{p.handle}</span>
+              </span>
+              <button type="button" class="btn" disabled={added().has(p.did)} onClick={() => void add(p)}>
+                {added().has(p.did) ? 'Added' : 'Add'}
+                <span class="sr"> {displayName(p)}</span>
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+      <div class="dialog-actions">
+        <button type="button" class="btn primary" onClick={props.onClose}>
+          Done
+        </button>
+      </div>
+    </Dialog>
+  )
+}

@@ -36,6 +36,7 @@ type Visibility = 'ignore' | 'warn' | 'hide'
 export const MODERATION_TOOLS: LinkRowDef[] = [
   {href: '/moderation/interaction-settings', label: 'Interaction settings'},
   {href: '/moderation/muted-words', label: 'Muted words & tags'},
+  {href: '/moderation/modlists', label: 'Moderation lists'},
   {href: '/moderation/muted-accounts', label: 'Muted accounts'},
   {href: '/moderation/blocked-accounts', label: 'Blocked accounts'},
   {href: '/moderation/verification-settings', label: 'Verification settings'},

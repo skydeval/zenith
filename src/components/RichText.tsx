@@ -24,8 +24,12 @@ export function RichText(props: {text: string; facets?: Facet[]; class?: string;
             <Match when={s.kind === 'mention' && s}>
               {(m) => <A href={profilePath((m() as {did: string}).did)}>{s.text}</A>}
             </Match>
-            <Match when={s.kind === 'tag'}>
-              <span class="tag">{s.text}</span>
+            <Match when={s.kind === 'tag' && s}>
+              {(t) => (
+                <A class="tag" href={`/hashtag/${encodeURIComponent((t() as {tag: string}).tag)}`} onClick={(e) => e.stopPropagation()}>
+                  {s.text}
+                </A>
+              )}
             </Match>
           </Switch>
         )}

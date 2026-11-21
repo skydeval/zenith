@@ -430,6 +430,7 @@ declare module '#/horizon/blocks/state' {
   import type {Agent} from '@atproto/lex'
   export function withBlockState(agent: Agent): Agent
   export function forgetBlock(viewer: string, other: string): void
+  export function forgetBlockList(viewer: string, list: string): void
 }
 
 declare module '#/horizon/member-labelers/labels' {
@@ -515,7 +516,9 @@ declare module '#/state/session/additional-moderation-authorities' {
 }
 
 declare module '#/horizon/mutes/track' {
+  import type {Client} from '@atproto/lex'
   export function withAccountMuteNoted<T>(did: string, muted: boolean, write: () => Promise<T>): Promise<T>
+  export function withListMuteNoted<T>(uri: string, muted: boolean, appview: Client, write: () => Promise<T>): Promise<T>
 }
 
 declare module '#/horizon/private/notifications/preferences' {

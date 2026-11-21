@@ -41,8 +41,14 @@ export const interactionError = state.error
 export const clearInteractionError = () => state.setError(undefined)
 
 /** Show any message in the shared message area. */
+/* Messages clear themselves after a few seconds, as the shared toasts do. */
+let clearTimer: ReturnType<typeof setTimeout> | undefined
+const TOAST_MS = 4_000
+
 export function showMessage(text: string) {
   state.setError(text)
+  if (clearTimer) clearTimeout(clearTimer)
+  clearTimer = setTimeout(() => state.setError(undefined), TOAST_MS)
 }
 
 /** Show a write failure in the shared message area. */

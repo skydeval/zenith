@@ -1,12 +1,13 @@
 import {A, useLocation, useNavigate} from '@solidjs/router'
-import {createResource, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
+import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {Backdrop} from '../components/Backdrop'
 import {Lightbox} from '../components/Lightbox'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 const Composer = lazy(() => import('../components/Composer').then((m) => ({default: m.Composer})))
-import {openComposer} from '../state/reply'
+import {Menu} from '../components/Menu'
+import {composer, draftKey, openComposer} from '../state/reply'
 import {BackIcon, BellIcon, BookmarkIcon, GearIcon, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
@@ -20,7 +21,37 @@ export function Shell(props: {children?: JSX.Element}) {
   const location = useLocation()
   const navigate = useNavigate()
   /* Feed pages are top level: no Back button there. */
-  const atHome = () => /^\/($|feeds$|feed\/|list\/|notifications$|search|saved$|settings$)/.test(location.pathname)
+  const atHome = () => /^\/($|feeds$|feed\/|list\/|lists$|notifications$|search|saved$|settings$)/.test(location.pathname)
+
+  /*
+   * the shared compose intent: /intent/compose?text=… opens the composer
+   * with that text, from the Home feed.
+   */
+  createEffect(() => {
+    if (location.pathname !== '/intent/compose') return
+    const text = new URLSearchParams(location.search).get('text') ?? ''
+    composer.drafts.set(draftKey({}), text)
+    navigate('/', {replace: true})
+    openComposer({})
+  })
+
+  /* Hotkeys, as the shared web app: n for a new post, / for search. Not while typing. */
+  const onKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+    const t = e.target as HTMLElement | null
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+    if (document.querySelector('dialog[open]')) return
+    if (e.key === 'n') {
+      e.preventDefault()
+      openComposer({})
+    } else if (e.key === '/') {
+      e.preventDefault()
+      navigate('/search')
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('input[type="search"]')?.focus())
+    }
+  }
+  document.addEventListener('keydown', onKey)
+  onCleanup(() => document.removeEventListener('keydown', onKey))
 
   return (
     <div class="shell">
@@ -79,6 +110,19 @@ export function Shell(props: {children?: JSX.Element}) {
             <GearIcon />
             <span class="sr">Settings</span>
           </A>
+          <Menu
+            label="More"
+            items={[
+              {label: 'Home', onSelect: () => navigate('/')},
+              {label: 'Feeds', onSelect: () => navigate('/feeds')},
+              {label: 'Lists', onSelect: () => navigate('/lists')},
+              {label: 'Saved posts', onSelect: () => navigate('/saved')},
+              'divider',
+              {label: 'Moderation', onSelect: () => navigate('/moderation')},
+              {label: 'Settings', onSelect: () => navigate('/settings')},
+              {label: 'Help', onSelect: () => navigate('/about/support')},
+            ]}
+          />
         </nav>
       </header>
       <main id="main" tabIndex={-1}>
