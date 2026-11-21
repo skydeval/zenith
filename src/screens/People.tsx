@@ -1,0 +1,47 @@
+import {useParams} from '@solidjs/router'
+import {onMount, Show} from 'solid-js'
+
+import {PeopleList} from '../components/PeopleList'
+import {followers, follows, likedBy, repostedBy} from '../horizon/extras'
+import {postUri} from '../lib/paths'
+import {useApp} from '../state/api-context'
+
+type Kind = 'followers' | 'follows' | 'liked-by' | 'reposted-by'
+const TITLE: Record<Kind, string> = {
+  followers: 'Followers',
+  follows: 'Following',
+  'liked-by': 'Liked by',
+  'reposted-by': 'Reposted by',
+}
+
+/** Followers and following of a profile, or who liked or reposted a post. */
+export function People(props: {kind: Kind}) {
+  const params = useParams<{actor: string; rkey?: string}>()
+  const {bridge} = useApp()
+  const actor = () => decodeURIComponent(params.actor)
+  onMount(() => {
+    document.title = `${TITLE[props.kind]} · Horizon`
+  })
+  const load = (cursor?: string) => {
+    switch (props.kind) {
+      case 'followers':
+        return followers(bridge, actor(), cursor)
+      case 'follows':
+        return follows(bridge, actor(), cursor)
+      case 'liked-by':
+        return likedBy(bridge, postUri(actor(), decodeURIComponent(params.rkey!)), cursor)
+      case 'reposted-by':
+        return repostedBy(bridge, postUri(actor(), decodeURIComponent(params.rkey!)), cursor)
+    }
+  }
+  return (
+    <section aria-labelledby="people-title">
+      <div class="screen-head">
+        <h1 id="people-title">{TITLE[props.kind]}</h1>
+      </div>
+      <Show when={`${props.kind}:${params.actor}:${params.rkey ?? ''}`} keyed>
+        <PeopleList label={TITLE[props.kind]} load={load} />
+      </Show>
+    </section>
+  )
+}

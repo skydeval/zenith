@@ -48,6 +48,14 @@ export function BookmarkIcon() {
   )
 }
 
+export function GearIcon() {
+  return (
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L6 7.3 4 7l-1 3 2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z" />
+    </svg>
+  )
+}
+
 export function QuoteIcon() {
   return (
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">

@@ -1,0 +1,48 @@
+import {createRoot} from 'solid-js'
+import {createStore} from 'solid-js/store'
+
+import type {Bridge} from '../horizon/bridge'
+import {setSaved} from '../horizon/extras'
+import type {PostView} from '../types'
+import {reportWriteError} from './interactions'
+
+/*
+ * Saving posts, shown at once. Kryphocron posts are saved with prism, as in
+ * the shared code; public ones with the AppView. A failure rolls back. Taps during a
+ * write wait for it, then one more write settles on the last tap.
+ */
+type Entry = {want: boolean; server: boolean; busy: boolean}
+
+const state = createRoot(() => {
+  const [entries, setEntries] = createStore<Record<string, Entry>>({})
+  return {entries, setEntries}
+})
+
+const base = (post: PostView) => !!(post.viewer as {bookmarked?: boolean} | undefined)?.bookmarked
+
+export function isSaved(post: PostView) {
+  return state.entries[post.uri]?.want ?? base(post)
+}
+
+async function sync(bridge: Bridge, post: PostView) {
+  for (;;) {
+    const e = state.entries[post.uri]
+    if (!e || e.busy || e.want === e.server) return
+    const want = e.want
+    state.setEntries(post.uri, 'busy', true)
+    try {
+      await setSaved(bridge, post, want)
+      state.setEntries(post.uri, {server: want, busy: false})
+    } catch (err) {
+      state.setEntries(post.uri, (x) => ({...x, want: x.server, busy: false}))
+      reportWriteError(want ? 'save that post' : 'remove that post from saved', err)
+      return
+    }
+  }
+}
+
+export function toggleSaved(bridge: Bridge, post: PostView) {
+  if (!state.entries[post.uri]) state.setEntries(post.uri, {want: base(post), server: base(post), busy: false})
+  state.setEntries(post.uri, 'want', (w) => !w)
+  void sync(bridge, post)
+}

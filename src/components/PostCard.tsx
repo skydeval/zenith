@@ -8,11 +8,12 @@ import {useApp} from '../state/api-context'
 import {isOn, shownCount, toggle} from '../state/interactions'
 import {canPostKryphocron} from '../horizon/compose'
 import {openComposer, openReply, replyBlockedReason} from '../state/reply'
+import {isSaved, toggleSaved} from '../state/saved'
 import {prewarmThread} from '../state/threads'
 import type {PostView, ProfileBasic} from '../types'
 import {Avatar} from './Avatar'
 import {Embed} from './Embed'
-import {HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
+import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
 import {RichText} from './RichText'
 
 type Variant = 'feed' | 'focus' | 'reply' | 'parent'
@@ -138,6 +139,12 @@ export function PostCard(props: {
               <p class="post-fulltime">
                 <time datetime={props.post.record.createdAt}>{fullDate(props.post.record.createdAt)}</time>
               </p>
+              <Show when={!isKryphocron(props.post.uri)}>
+                <p class="post-who">
+                  <A href={`${href()}/liked-by`}>See who liked this</A>
+                  <A href={`${href()}/reposted-by`}>See who reposted this</A>
+                </p>
+              </Show>
             </Show>
             <div class="post-actions" role="group" aria-label="Post actions">
               <button
@@ -176,6 +183,15 @@ export function PostCard(props: {
               <button type="button" class="act quote" onClick={() => openComposer({quote: props.post})}>
                 <QuoteIcon />
                 <span class="sr">Quote post</span>
+              </button>
+              <button
+                type="button"
+                class="act save"
+                aria-pressed={isSaved(props.post)}
+                onClick={() => toggleSaved(bridge, props.post)}
+              >
+                <BookmarkIcon />
+                <span class="sr">Save post</span>
               </button>
               <button
                 type="button"

@@ -10,6 +10,10 @@ import {Feeds} from './screens/Feeds'
 import {Home} from './screens/Home'
 import {KryphocronThread} from './screens/KryphocronThread'
 import {Notifications} from './screens/Notifications'
+import {People} from './screens/People'
+import {Saved} from './screens/Saved'
+import {Search} from './screens/Search'
+import {Settings} from './screens/Settings'
 import {Profile} from './screens/Profile'
 import {Shell} from './screens/Shell'
 import {SignIn} from './screens/SignIn'
@@ -51,6 +55,13 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/" component={Home} />
         <Route path="/feeds" component={Feeds} />
         <Route path="/notifications" component={Notifications} />
+        <Route path="/search" component={Search} />
+        <Route path="/saved" component={Saved} />
+        <Route path="/settings" component={Settings} />
+        <Route path="/profile/:actor/followers" component={() => <People kind="followers" />} />
+        <Route path="/profile/:actor/follows" component={() => <People kind="follows" />} />
+        <Route path="/profile/:actor/post/:rkey/liked-by" component={() => <People kind="liked-by" />} />
+        <Route path="/profile/:actor/post/:rkey/reposted-by" component={() => <People kind="reposted-by" />} />
         <Route path="/feed/:did/:rkey" component={() => <FeedScreen kind="feed" />} />
         <Route path="/list/:did/:rkey" component={() => <FeedScreen kind="list" />} />
         <Route path="/profile/:actor" component={Profile} />

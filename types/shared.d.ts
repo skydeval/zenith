@@ -318,6 +318,22 @@ declare module '#/horizon/private/notifications/unread' {
   ): Promise<boolean>
 }
 
+declare module '#/horizon/private/api/bookmarks' {
+  import type {Client} from '@atproto/lex'
+  import type {PrivateFeedSource} from '#/horizon/private/membership'
+  export function createPrivateBookmark(prism: Client, args: {uri: string; cid: string}): Promise<void>
+  export function deletePrivateBookmark(prism: Client, args: {uri: string}): Promise<void>
+  export function fetchPrivateBookmarksPage(
+    source: PrivateFeedSource,
+    cursor: string | undefined,
+  ): Promise<{bookmarks: Array<{item: unknown}>; cursor?: string}>
+}
+
+declare module '#/horizon/private/search/fetch' {
+  import type {PrivateFeedSource} from '#/horizon/private/membership'
+  export function fetchPrivateSearchLoad(source: PrivateFeedSource, q: string, cursor: string | undefined): Promise<{posts: unknown[]; cursor?: string}>
+}
+
 declare module '#/horizon/private/outbox' {
   export function outboxNextUse(did: string): Promise<void>
   export function subscribeOutboxNotices(listener: (notice: {text: string; type?: string}) => void): () => void

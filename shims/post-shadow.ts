@@ -1,0 +1,9 @@
+/*
+ * `#/state/cache/post-shadow` for the shared modules: the shared React Query
+ * post shadow. Zenith keeps its own optimistic overrides
+ * (state/interactions.ts, state/saved.ts), so these are no-ops here.
+ */
+export function updatePostShadow(): void {}
+export function findShadowPosts(): never[] {
+  return []
+}

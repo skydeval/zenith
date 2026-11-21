@@ -5,14 +5,14 @@ import {Avatar} from '../components/Avatar'
 import {Backdrop} from '../components/Backdrop'
 import {Composer} from '../components/Composer'
 import {openComposer} from '../state/reply'
-import {BackIcon, BellIcon, BookmarkIcon, SearchIcon} from '../components/Icons'
+import {BackIcon, BellIcon, BookmarkIcon, GearIcon, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {clearInteractionError, interactionError} from '../state/interactions'
 import {startUnreadPolling, unreadCount} from '../state/unread'
 
 export function Shell(props: {children?: JSX.Element}) {
-  const {api, bridge, signOut} = useApp()
+  const {api, bridge} = useApp()
   onCleanup(startUnreadPolling(bridge))
   const [me] = createResource(() => api.profile(api.did))
   const location = useLocation()
@@ -73,9 +73,10 @@ export function Shell(props: {children?: JSX.Element}) {
               </A>
             )}
           </Show>
-          <button type="button" class="btn" onClick={() => void signOut()}>
-            Sign out
-          </button>
+          <A href="/settings" class="navlink" activeClass="active">
+            <GearIcon />
+            <span class="sr">Settings</span>
+          </A>
         </nav>
       </header>
       <main id="main" tabIndex={-1}>

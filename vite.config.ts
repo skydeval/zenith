@@ -40,6 +40,7 @@ const SWAPS: Record<string, string> = {
   'state/queries/threadgate/index': 'shims/threadgate.ts',
   'state/queries/post-feed': 'shims/query-keys.ts',
   'state/queries/profile': 'shims/profile-query.ts',
+  'state/cache/post-shadow': 'shims/post-shadow.ts',
 }
 
 const EXTS = ['.web.ts', '.web.tsx', '.ts', '.tsx', '.mjs', '.js', '.json']

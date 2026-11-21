@@ -1,0 +1,99 @@
+import {type AtUriString} from '@atproto/syntax'
+
+import {
+  createPrivateBookmark,
+  deletePrivateBookmark,
+  fetchPrivateBookmarksPage,
+} from '#/horizon/private/api/bookmarks'
+import {fetchPrivateSearchLoad} from '#/horizon/private/search/fetch'
+import {isPrivatePostUri} from '#/horizon/private/uri'
+
+import {app} from '../lexicons'
+import type {FeedItem, PostView, ProfileDetailed} from '../types'
+import type {Bridge} from './bridge'
+
+/*
+ * Search, saved posts and people lists. Public reads go through the AppView
+ * client; kryphocron search and saved posts go through the shared
+ * functions (prism, adapted posts, quoted kryphocron posts resolved).
+ */
+type Page<T> = {items: T[]; cursor?: string}
+
+const call = <T>(bridge: Bridge, method: unknown, params: Record<string, unknown>) => {
+  const clean: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(params)) if (v !== undefined) clean[k] = v
+  return (bridge.clients.appviewClient.call as unknown as (m: unknown, p: unknown) => Promise<T>)(method, clean)
+}
+
+const asFeed = (posts: PostView[]): FeedItem[] => posts.map((post) => ({post}))
+
+export async function searchPosts(bridge: Bridge, q: string, sort: 'top' | 'latest', cursor?: string) {
+  const r = await call<{posts: PostView[]; cursor?: string}>(bridge, app.bsky.feed.searchPosts, {q, sort, limit: 25, cursor})
+  return {feed: asFeed(r.posts), cursor: r.cursor}
+}
+
+export async function searchKryphocron(bridge: Bridge, q: string, cursor?: string) {
+  const source = bridge.source()
+  if (!source) return {feed: [] as FeedItem[]}
+  const r = await fetchPrivateSearchLoad(source, q, cursor)
+  return {feed: asFeed(r.posts as unknown as PostView[]), cursor: r.cursor}
+}
+
+export async function searchPeople(bridge: Bridge, q: string, cursor?: string): Promise<Page<ProfileDetailed>> {
+  const r = await call<{actors: ProfileDetailed[]; cursor?: string}>(bridge, app.bsky.actor.searchActors, {q, limit: 25, cursor})
+  return {items: r.actors, cursor: r.cursor}
+}
+
+export async function followers(bridge: Bridge, actor: string, cursor?: string): Promise<Page<ProfileDetailed>> {
+  const r = await call<{followers: ProfileDetailed[]; cursor?: string}>(bridge, app.bsky.graph.getFollowers, {actor, limit: 50, cursor})
+  return {items: r.followers, cursor: r.cursor}
+}
+
+export async function follows(bridge: Bridge, actor: string, cursor?: string): Promise<Page<ProfileDetailed>> {
+  const r = await call<{follows: ProfileDetailed[]; cursor?: string}>(bridge, app.bsky.graph.getFollows, {actor, limit: 50, cursor})
+  return {items: r.follows, cursor: r.cursor}
+}
+
+export async function likedBy(bridge: Bridge, uri: string, cursor?: string): Promise<Page<ProfileDetailed>> {
+  const r = await call<{likes: Array<{actor: ProfileDetailed}>; cursor?: string}>(bridge, app.bsky.feed.getLikes, {uri, limit: 50, cursor})
+  return {items: r.likes.map((l) => l.actor), cursor: r.cursor}
+}
+
+export async function repostedBy(bridge: Bridge, uri: string, cursor?: string): Promise<Page<ProfileDetailed>> {
+  const r = await call<{repostedBy: ProfileDetailed[]; cursor?: string}>(bridge, app.bsky.feed.getRepostedBy, {uri, limit: 50, cursor})
+  return {items: r.repostedBy, cursor: r.cursor}
+}
+
+/* Saved posts. */
+export async function savedPublic(bridge: Bridge, cursor?: string) {
+  const r = await call<{bookmarks: Array<{item: PostView | {$type: string}}>; cursor?: string}>(bridge, app.bsky.bookmark.getBookmarks, {
+    limit: 30,
+    cursor,
+  })
+  const posts = r.bookmarks.map((b) => b.item).filter((i): i is PostView => 'uri' in i && 'record' in i)
+  return {feed: asFeed(posts), cursor: r.cursor}
+}
+
+export async function savedKryphocron(bridge: Bridge, cursor?: string) {
+  const source = bridge.source()
+  if (!source) return {feed: [] as FeedItem[]}
+  const r = await fetchPrivateBookmarksPage(source, cursor)
+  return {feed: asFeed(r.bookmarks.map((b) => b.item as unknown as PostView)), cursor: r.cursor}
+}
+
+/**
+ * Save or unsave a post: kryphocron posts with prism; public
+ * ones with the AppView. Decided from the post's own URI, so no caller can
+ * send a kryphocron post to the public AppView.
+ */
+export async function setSaved(bridge: Bridge, post: PostView, saved: boolean) {
+  if (isPrivatePostUri(post.uri)) {
+    const prism = bridge.clients.prismClient
+    if (saved) await createPrivateBookmark(prism, {uri: post.uri, cid: post.cid})
+    else await deletePrivateBookmark(prism, {uri: post.uri})
+    return
+  }
+  const av = bridge.clients.appviewClient as unknown as {call: (m: unknown, b: unknown) => Promise<unknown>}
+  if (saved) await av.call(app.bsky.bookmark.createBookmark, {uri: post.uri as AtUriString, cid: post.cid})
+  else await av.call(app.bsky.bookmark.deleteBookmark, {uri: post.uri as AtUriString})
+}

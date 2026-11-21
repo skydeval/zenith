@@ -1,11 +1,11 @@
-import {useParams} from '@solidjs/router'
+import {A, useParams} from '@solidjs/router'
 import {createEffect, createMemo, createResource, createSignal, For, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {FeedList} from '../components/FeedList'
 import {RichText} from '../components/RichText'
 import type {ProfileTab} from '../horizon/feeds'
-import {displayName} from '../lib/paths'
+import {displayName, profilePath} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {followerCount, isFollowing, toggleFollow} from '../state/follows'
@@ -112,10 +112,14 @@ export function Profile() {
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
             <ul class="profile-stats">
               <li>
-                <b>{count(followerCount(p()))}</b> followers
+                <A href={`${profilePath(p().handle)}/followers`}>
+                  <b>{count(followerCount(p()))}</b> followers
+                </A>
               </li>
               <li>
-                <b>{count(p().followsCount)}</b> following
+                <A href={`${profilePath(p().handle)}/follows`}>
+                  <b>{count(p().followsCount)}</b> following
+                </A>
               </li>
               <li>
                 <b>{count(p().postsCount)}</b> posts
