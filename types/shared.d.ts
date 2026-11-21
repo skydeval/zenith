@@ -434,8 +434,73 @@ declare module '#/horizon/private/search/fetch' {
 }
 
 declare module '#/horizon/private/outbox' {
+  import type {ComposeAudience} from '#/horizon/private/composer/state'
+  export type OutboxRecordPost = {text: string; facets?: unknown[]; labels: string[]; media: {images: number; video: boolean}; [k: string]: unknown}
+  export type OutboxRecord = {
+    id: string
+    did: string
+    state: string
+    failure?: string
+    present?: string[]
+    deleting?: unknown
+    pressedAt: number
+    posts: OutboxRecordPost[]
+    visibility: 'public' | 'private'
+    audience: ComposeAudience
+    locked: boolean
+    replyToUri?: string
+    [k: string]: unknown
+  }
+  export type OutboxView = {record: OutboxRecord; holdsCapture: boolean; runningHere: boolean; runningElsewhere: boolean}
+  export type OutboxSeen = Pick<OutboxRecord, 'id' | 'did' | 'state' | 'failure' | 'present' | 'deleting'>
+  export type StoredReplyRef = {uri: string; cid: string; text: string; author: {did: string; handle: string; [k: string]: unknown}; langs?: string[]; embed?: unknown}
   export function outboxNextUse(did: string): Promise<void>
   export function subscribeOutboxNotices(listener: (notice: {text: string; type?: string}) => void): () => void
+  export function subscribeOutbox(listener: () => void): () => void
+  export function getOutboxVersion(): number
+  export function heldLockNames(): Promise<ReadonlySet<string>>
+  export function watchOutboxRecords(did: string): void
+  export function listUnsent(did: string, held: ReadonlySet<string>): OutboxView[]
+  export function retryOutboxEntry(seen: OutboxSeen): Promise<void>
+  export function checkOutboxEntry(seen: OutboxSeen): Promise<void>
+  export function beginOutboxEdit(seen: OutboxSeen): Promise<{replyTo: StoredReplyRef | undefined} | undefined>
+  export function deletePostedOutboxEntry(seen: OutboxSeen): Promise<void>
+  export function discardOutboxEntry(seen: OutboxSeen): Promise<void>
+  export function removeOutboxEntryFromDevice(seen: OutboxSeen): Promise<void>
+  export function takeStagedOutboxEdit(): string | undefined
+  export function clearComposerEdit(): void
+  export function stageOutboxEdit(id: string): void
+  export function editRestoreFor(id: string): {record: OutboxRecord; posts: unknown[]; urls: string[]; withMedia: boolean} | undefined
+}
+
+declare module '#/horizon/private/outbox/actions' {
+  import type {OutboxView} from '#/horizon/private/outbox'
+  export type OutboxEntryActions = {
+    label: string
+    detail?: string
+    note?: string
+    retry?: {finish: boolean; disabled: boolean}
+    edit: boolean
+    discard: boolean
+    deletePosted: boolean
+    checkNow: boolean
+    remove: boolean
+  }
+  export function outboxEntryActions(view: OutboxView, routes: unknown, opts: {inUnsent: boolean}): OutboxEntryActions
+}
+
+declare module '#/horizon/private/outbox/record' {
+  import type {OutboxRecord} from '#/horizon/private/outbox'
+  export function recordHasMedia(record: OutboxRecord, postIndexes?: readonly number[]): boolean
+  export function recordHasMediaFlags(record: OutboxRecord): boolean
+}
+
+declare module '#/horizon/private/outbox/texts' {
+  export function mediaDroppedText(flagged: boolean): string
+}
+
+declare module '#/horizon/private/composer/blockers' {
+  export function privateRouteNote(routes: unknown): string | undefined
 }
 
 declare module '#/state/queries/postgate/util' {

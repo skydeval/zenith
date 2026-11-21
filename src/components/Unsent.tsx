@@ -1,0 +1,216 @@
+import {createEffect, createSignal, For, onCleanup, Show} from 'solid-js'
+
+import {privateRouteNote} from '#/horizon/private/composer/blockers'
+import {
+  beginOutboxEdit,
+  checkOutboxEntry,
+  deletePostedOutboxEntry,
+  discardOutboxEntry,
+  getOutboxVersion,
+  heldLockNames,
+  listUnsent,
+  type OutboxSeen,
+  type OutboxView,
+  outboxNextUse,
+  removeOutboxEntryFromDevice,
+  retryOutboxEntry,
+  subscribeOutbox,
+  watchOutboxRecords,
+} from '#/horizon/private/outbox'
+import {outboxEntryActions} from '#/horizon/private/outbox/actions'
+import {getWriteRoute, subscribeWriteRoutes} from '#/horizon/routing/write-route'
+
+import {openComposer} from '../state/reply'
+import type {PostView} from '../types'
+import {Dialog} from './Dialog'
+
+/*
+ * Unsent: the account's kryphocron posts that
+ * weren't posted or were only partly posted, kept on this device only, with
+ * the shared table of what each row offers (`outboxEntryActions`) and
+ * the shared outbox doing every action. Opening it counts as the account's
+ * next use. Discard, Delete what was posted and Remove ask first.
+ */
+function useTick(subscribe: (l: () => void) => () => void) {
+  const [tick, setTick] = createSignal(0)
+  onCleanup(subscribe(() => setTick((t) => t + 1)))
+  return tick
+}
+
+/** The account's Unsent entries, kept current with the outbox and other tabs' run locks. */
+export function useUnsent(did: () => string | undefined) {
+  const outbox = useTick(subscribeOutbox)
+  const [held, setHeld] = createSignal<ReadonlySet<string>>(new Set())
+  createEffect(() => {
+    outbox()
+    let live = true
+    void heldLockNames().then((names) => live && setHeld(names))
+    onCleanup(() => (live = false))
+  })
+  createEffect(() => {
+    const d = did()
+    if (d) watchOutboxRecords(d)
+  })
+  return () => {
+    outbox()
+    getOutboxVersion()
+    const d = did()
+    return d ? listUnsent(d, held()) : []
+  }
+}
+
+function firstLine(text: string): string {
+  const line = text.split('\n').find((part) => part.trim().length > 0) ?? ''
+  return line.length > 120 ? `${line.slice(0, 119)}…` : line
+}
+
+function seenOf(view: OutboxView): OutboxSeen {
+  const {id, did, state, failure, present, deleting} = view.record
+  return {id, did, state, failure, present, deleting}
+}
+
+type Ask = {title: string; body: string; cta: string; run: () => Promise<void>}
+
+function UnsentRow(props: {view: OutboxView; did: string}) {
+  const routes = useTick(subscribeWriteRoutes)
+  const route = () => (routes(), getWriteRoute(props.did))
+  const actions = () => outboxEntryActions(props.view, route(), {inUnsent: true})
+  const seen = () => seenOf(props.view)
+  const [ask, setAsk] = createSignal<Ask>()
+  const text = () => firstLine(props.view.record.posts[0]?.text ?? '') || '(No text)'
+  const when = () => new Date(props.view.record.pressedAt).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})
+  const onEdit = async () => {
+    const staged = await beginOutboxEdit(seen())
+    if (!staged) return
+    const r = staged.replyTo
+    openComposer(
+      r
+        ? {
+            replyTo: {
+              uri: r.uri,
+              cid: r.cid,
+              author: r.author,
+              record: {text: r.text, createdAt: new Date().toISOString(), langs: r.langs},
+              embed: r.embed,
+              indexedAt: new Date().toISOString(),
+            } as PostView,
+          }
+        : {},
+    )
+  }
+  return (
+    <li class="unsent-row" aria-label={text()}>
+      <p class="unsent-text">{text()}</p>
+      <p class="muted unsent-note">
+        <time datetime={new Date(props.view.record.pressedAt).toISOString()}>{when()}</time>
+      </p>
+      <p class="unsent-state">
+        <b>{actions().label}</b>
+      </p>
+      <Show when={actions().detail}>{(d) => <p class="muted unsent-note">{d()}</p>}</Show>
+      <Show when={actions().note}>{(n) => <p class="muted unsent-note">{n()}</p>}</Show>
+      <Show when={actions().retry?.disabled}>
+        <p class="muted unsent-note">{privateRouteNote(route())}</p>
+      </Show>
+      <div class="row-actions">
+        <Show when={actions().retry}>
+          {(r) => (
+            <button type="button" class="btn primary" disabled={r().disabled} onClick={() => void retryOutboxEntry(seen())}>
+              {r().finish ? 'Finish posting' : 'Retry'}
+            </button>
+          )}
+        </Show>
+        <Show when={actions().checkNow}>
+          <button type="button" class="btn" onClick={() => void checkOutboxEntry(seen())}>
+            Check now
+          </button>
+        </Show>
+        <Show when={actions().edit}>
+          <button type="button" class="btn" onClick={() => void onEdit()}>
+            Edit
+          </button>
+        </Show>
+        <Show when={actions().deletePosted}>
+          <button
+            type="button"
+            class="btn danger"
+            onClick={() =>
+              setAsk({
+                title: 'Delete what was posted?',
+                body: 'Delete the posts that were posted? The text stays on this device in Unsent.',
+                cta: 'Delete',
+                run: () => deletePostedOutboxEntry(seen()),
+              })
+            }
+          >
+            Delete what was posted
+          </button>
+        </Show>
+        <Show when={actions().discard}>
+          <button
+            type="button"
+            class="btn danger"
+            onClick={() =>
+              setAsk({
+                title: 'Discard this post?',
+                body: 'Anything of it that was posted will be deleted, and it will be removed from this device.',
+                cta: 'Discard',
+                run: () => discardOutboxEntry(seen()),
+              })
+            }
+          >
+            Discard
+          </button>
+        </Show>
+        <Show when={actions().remove}>
+          <button
+            type="button"
+            class="btn"
+            onClick={() =>
+              setAsk({
+                title: 'Remove from this device?',
+                body: 'Remove this post from this device? Nothing on your server is deleted: any parts that were posted stay posted, and any reply or quote settings saved for it stay.',
+                cta: 'Remove',
+                run: () => removeOutboxEntryFromDevice(seen()),
+              })
+            }
+          >
+            Remove from this device
+          </button>
+        </Show>
+      </div>
+      <Dialog open={!!ask()} onClose={() => setAsk(undefined)} title={ask()?.title ?? ''} description={ask()?.body}>
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setAsk(undefined)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn danger"
+            onClick={() => {
+              const a = ask()
+              setAsk(undefined)
+              if (a) void a.run()
+            }}
+          >
+            {ask()?.cta}
+          </button>
+        </div>
+      </Dialog>
+    </li>
+  )
+}
+
+/** The Unsent list; nothing at all when it's empty unless `showEmpty`. */
+export function UnsentList(props: {did: string; showEmpty?: boolean}) {
+  const views = useUnsent(() => props.did)
+  createEffect(() => void outboxNextUse(props.did))
+  return (
+    <Show when={views().length > 0} fallback={props.showEmpty ? <p class="muted">Nothing unsent. Kryphocron posts that don’t get posted wait here.</p> : null}>
+      <p class="muted setting-desc">Kryphocron posts that weren’t posted, or were only partly posted. They’re kept only on this device.</p>
+      <ul class="unsent-list" aria-label="Unsent posts">
+        <For each={views()}>{(v) => <UnsentRow view={v} did={props.did} />}</For>
+      </ul>
+    </Show>
+  )
+}

@@ -581,3 +581,11 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .error { color: var(--danger); margin: 4px 0 0; font-size: 14px; }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* Unsent kryphocron posts (settings) */
+.unsent-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.unsent-row { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 4px; }
+.unsent-row p { margin: 0; }
+.unsent-text { overflow-wrap: anywhere; }
+.unsent-note { font-size: 0.875rem; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }

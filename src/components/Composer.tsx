@@ -2,6 +2,10 @@ import {nanoid} from 'nanoid'
 import {createEffect, createResource, createSignal, For, Show} from 'solid-js'
 
 import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
+import {chooseComposeVisibility} from '#/horizon/private/composer/state'
+import {clearComposerEdit, editRestoreFor, takeStagedOutboxEdit} from '#/horizon/private/outbox'
+import {recordHasMedia, recordHasMediaFlags} from '#/horizon/private/outbox/record'
+import {mediaDroppedText} from '#/horizon/private/outbox/texts'
 import {LANGUAGES_MAP_CODE2} from '#/locale/languages'
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 
@@ -126,10 +130,26 @@ export function Composer() {
   )
   const lists = () => (audiences.error ? [] : (audiences() ?? []).filter((a) => a.mode === 'list' && a.name))
 
+  /*
+   * Edit from Unsent: the composer that opens next takes the staged entry
+   * and restores its posts and who can see it
+   * (text only; images and video need adding again). the shared post() reads
+   * the entry's id at the press, so it replaces the old entry. The id is let
+   * go when the composer closes unsent, or once a send has settled.
+   */
+  let editing = false
+  let sending = false
+  let opens = 0
   createEffect(() => {
     const t = composer.target()
     if (!dialog) return
     if (t) {
+      opens++
+      const editId = takeStagedOutboxEdit()
+      const restore = editId ? editRestoreFor(editId) : undefined
+      if (editId && !restore) clearComposerEdit()
+      editing = !!restore
+      sending = false
       setText(composer.drafts.get(draftKey(t)) ?? '')
       setImages([])
       setFirstId(nanoid())
@@ -141,12 +161,30 @@ export function Composer() {
       setGate(undefined)
       setQuotes(undefined)
       replaceComposeSpoilers(EMPTY_COMPOSE_SPOILERS)
-      void startCompose(bridge, t).then(() => setVis(currentVisibility()))
+      if (restore) {
+        const [first, ...rest] = restore.record.posts
+        setText(first?.text ?? '')
+        setLabels(first?.labels ?? [])
+        setMore(rest.map((p) => ({id: nanoid(), text: p.text, images: [], labels: p.labels})))
+        if (recordHasMedia(restore.record)) composer.setError(mediaDroppedText(recordHasMediaFlags(restore.record)))
+      }
+      const r = restore?.record
+      /* After the defaults, even if they couldn't be read, so an Edit keeps its audience. */
+      void startCompose(bridge, t)
+        .catch(() => undefined)
+        .then(() => {
+          if (r) chooseComposeVisibility({visibility: r.visibility, audience: r.audience})
+          setVis(currentVisibility())
+        })
       setVis(currentVisibility())
       if (!dialog.open) dialog.showModal()
       requestAnimationFrame(() => field?.focus())
-    } else if (dialog.open) {
-      dialog.close()
+    } else {
+      if (editing && !sending) {
+        editing = false
+        clearComposerEdit()
+      }
+      if (dialog.open) dialog.close()
     }
   })
 
@@ -170,6 +208,10 @@ export function Composer() {
       return
     }
     const c = bridge.clients
+    sending = true
+    const wasEditing = editing
+    const atOpen = opens
+    editing = false
     void submitCompose(
       {
         clients: {did: c.did, appviewClient: c.appviewClient},
@@ -193,7 +235,10 @@ export function Composer() {
       },
       t,
       text(),
-    )
+    ).finally(() => {
+      /* Only if no other composer has opened since (it took its own edit). */
+      if (wasEditing && opens === atOpen) clearComposerEdit()
+    })
   }
 
   const title = () => {

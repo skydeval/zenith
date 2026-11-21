@@ -108,7 +108,13 @@ function KryphocronDefaults() {
       <p class="muted setting-desc">
         Kryphocron posts start with the same reply and quote settings as public posts, set above. You can change them for each post in the composer.
       </p>
-      <LinkRows label="Audiences" rows={[{href: '/settings/audiences', label: 'Audiences', detail: 'The people your kryphocron posts can be shown to'}]} />
+      <LinkRows
+        label="Kryphocron posts"
+        rows={[
+          {href: '/settings/audiences', label: 'Audiences', detail: 'The people your kryphocron posts can be shown to'},
+          {href: '/settings/unsent', label: 'Unsent', detail: 'Kryphocron posts that weren’t posted, kept on this device'},
+        ]}
+      />
     </Group>
   )
 }

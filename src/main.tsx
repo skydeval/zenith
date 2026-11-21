@@ -50,6 +50,7 @@ const Support = lazy(() => aboutPages().then((m) => ({default: m.Support})))
 const AppViewSettings = lazy(() => aboutPages().then((m) => ({default: m.AppViewSettings})))
 const ChatSettings = lazy(() => import('./screens/settings/Chat').then((m) => ({default: m.ChatSettings})))
 const AudiencesSettings = lazy(() => import('./screens/settings/Audiences').then((m) => ({default: m.AudiencesSettings})))
+const UnsentSettings = lazy(() => import('./screens/settings/Unsent').then((m) => ({default: m.UnsentSettings})))
 const Quotes = lazy(() => import('./screens/Quotes').then((m) => ({default: m.Quotes})))
 const Hashtag = lazy(() => import('./screens/Hashtag').then((m) => ({default: m.Hashtag})))
 const listPages = () => import('./screens/Lists')
@@ -134,6 +135,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/moderation/muted-words" component={MutedWordsSettings} />
         <Route path="/moderation/interaction-settings" component={InteractionSettings} />
         <Route path="/settings/audiences" component={AudiencesSettings} />
+        <Route path="/settings/unsent" component={UnsentSettings} />
         <Route path="/moderation/muted-accounts" component={MutedAccounts} />
         <Route path="/moderation/blocked-accounts" component={BlockedAccounts} />
         <Route path="/profile/:actor/followers" component={() => <People kind="followers" />} />
