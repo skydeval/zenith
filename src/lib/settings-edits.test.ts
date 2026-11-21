@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {SavedFeed} from '../types'
-import {allowFrom, editSaved, expiryFor, normalizeSort, replyChoice, toggleReplyGroup} from './settings-edits'
+import {allowFrom, editSaved, formatCode, expiryFor, normalizeSort, replyChoice, toggleReplyGroup} from './settings-edits'
 
 const f = (id: string, pinned: boolean): SavedFeed => ({id, type: 'feed', value: `at://x/app.bsky.feed.generator/${id}`, pinned}) as SavedFeed
 const ids = (l: SavedFeed[]) => l.map((s) => `${s.id}${s.pinned ? '*' : ''}`).join(' ')
@@ -59,5 +59,14 @@ describe('who can reply', () => {
     expect(allowFrom(two)).toEqual([{type: 'mention'}, {type: 'list', list: 'at://l'}])
     const back = toggleReplyGroup(toggleReplyGroup(two, 'mention', false), 'list:at://l', false)
     expect(allowFrom(back)).toEqual([{type: 'everybody'}])
+  })
+})
+
+describe('email codes', () => {
+  it("sends codes as the shared flows do", () => {
+    expect(formatCode(' abcde fghij ')).toBe('ABCDE-FGHIJ')
+    expect(formatCode('abcde-fghij')).toBe('ABCDE-FGHIJ')
+    expect(formatCode('12345')).toBe('12345')
+    expect(formatCode('ab_cd')).toBe('ab_cd')
   })
 })

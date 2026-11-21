@@ -90,3 +90,19 @@ export function toggleReplyGroup(choice: ReplyChoice, value: string, on: boolean
 }
 
 export const QUOTES_DISABLED = 'app.bsky.feed.postgate#disableRule'
+
+/* ---------- Email codes ---------- */
+
+const RESET_CODE = /^(?:[A-Z0-9]+|[A-Z0-9]{5}-[A-Z0-9]{5})$/i
+
+/**
+ * A code from an email, as the shared flows send it: whitespace dropped,
+ * then checkAndFormatResetCode (upper case, XXXXX-XXXXX for ten
+ * characters), or the stripped code as typed if it isn't that shape.
+ */
+export function formatCode(raw: string): string {
+  const stripped = raw.replace(/\s+/g, '')
+  const fixed = stripped.toUpperCase()
+  if (!RESET_CODE.test(fixed)) return stripped
+  return fixed.length === 10 ? `${fixed.slice(0, 5)}-${fixed.slice(5)}` : fixed
+}

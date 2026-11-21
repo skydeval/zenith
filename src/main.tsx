@@ -37,6 +37,7 @@ const MutedWordsSettings = lazy(() => moderationPeople().then((m) => ({default: 
 const MutedAccounts = lazy(() => moderationPeople().then((m) => ({default: m.MutedAccounts})))
 const BlockedAccounts = lazy(() => moderationPeople().then((m) => ({default: m.BlockedAccounts})))
 const InteractionSettings = lazy(() => import('./screens/settings/Interaction').then((m) => ({default: m.InteractionSettings})))
+const AccountSettings = lazy(() => import('./screens/settings/Account').then((m) => ({default: m.AccountSettings})))
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Shell} from './screens/Shell'
@@ -86,6 +87,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/saved" component={Saved} />
         <Route path="/settings" component={Settings} />
         <Route path="/settings/appearance" component={AppearanceSettings} />
+        <Route path="/settings/account" component={AccountSettings} />
         <Route path="/settings/accessibility" component={AccessibilitySettings} />
         <Route path="/settings/language" component={LanguageSettings} />
         <Route path="/settings/content-and-media" component={ContentAndMediaSettings} />
