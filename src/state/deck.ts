@@ -13,6 +13,7 @@ import {
   indexOf,
   moveBox,
   openBox,
+  openNext,
   placeBox,
   type Slot,
   toSaved,
@@ -108,7 +109,7 @@ export function setBoxLive(box: Slot, live: boolean) {
 }
 
 export const nameOf = (c: BoxContent | Slot, pageTitle = 'Page') =>
-  c.kind === 'following' ? 'Following' : c.kind === 'notifications' ? 'Notifications' : c.kind === 'page' ? pageTitle : c.kind === 'empty' ? 'Empty column' : c.name
+  c.kind === 'following' ? 'Following' : c.kind === 'notifications' ? 'Notifications' : c.kind === 'post' ? 'Post' : c.kind === 'page' ? pageTitle : c.kind === 'empty' ? 'Empty column' : c.name
 
 const say = (text: string) => {
   /* Same words twice still announce: clear first. */
@@ -127,6 +128,16 @@ export function openInDeck(c: BoxContent) {
   if (!already) commit(r.slots)
   store.setFocusId({id: r.slots[r.index]!.id})
   say(already ? `${nameOf(c)} is open in column ${r.index + 2}` : `Opened ${nameOf(c)} in column ${r.index + 2}`)
+}
+
+/** A post opened from the column with this box id, in the column after it. */
+export function openPostNext(fromId: string, uri: string) {
+  const from = store.slots().findIndex((s) => s.id === fromId)
+  if (from < 0) return
+  const r = openNext(store.slots(), from, {kind: 'post', uri})
+  if (r.slots !== store.slots()) commit(r.slots)
+  store.setFocusId({id: r.slots[r.index]!.id})
+  say(`Opened the post in column ${r.index + 2}`)
 }
 
 /** `sel`: the control inside the moved column to keep focus on (its Move buttons). */
@@ -195,7 +206,7 @@ function slotAt(x: number, y: number): number | undefined {
 
 /** Wire on a handle's pointerdown. Only primary-button presses, and only after a little movement. */
 export function startDrag(e: PointerEvent, what: Held, label: string) {
-  if (e.button !== 0 || (e.target as HTMLElement).closest('button:not([data-drag]), a:not([data-drag]), input, select, textarea')) return
+  if (e.button !== 0 || (e.target as HTMLElement).closest('button:not([data-drag]), a:not([data-drag]), label, input, select, textarea')) return
   const handle = e.currentTarget as HTMLElement
   const sx = e.clientX
   const sy = e.clientY

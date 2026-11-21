@@ -57,10 +57,11 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string}) {
   )
 }
 
-export function Thread() {
+/** `uri`: the post to show, when it's in a column rather than at the address. */
+export function Thread(props: {uri?: string}) {
   const params = useParams<{actor: string; rkey: string}>()
   const {bridge} = useApp()
-  const uri = () => postUri(decodeURIComponent(params.actor), decodeURIComponent(params.rkey))
+  const uri = () => props.uri ?? postUri(decodeURIComponent(params.actor), decodeURIComponent(params.rkey))
   const [thread] = createResource(
     () => `${uri()}|${threadParams().sort}|${threadParams().view}`,
     () => loadThread(bridge, uri()),
@@ -92,7 +93,7 @@ export function Thread() {
   createEffect(() => {
     const a = anchor()
     if (!a || !isPost(a)) return
-    document.title = `${displayName(a.value.post.author)}: “${a.value.post.record.text.slice(0, 40)}” · Horizon`
+    if (!props.uri) document.title = `${displayName(a.value.post.author)}: “${a.value.post.record.text.slice(0, 40)}” · Horizon`
     if (parents().length) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
   })
 

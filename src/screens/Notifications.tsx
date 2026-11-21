@@ -131,12 +131,12 @@ function Row(props: {n: NotificationView}) {
  * themselves while you're at the top of the list.
  *
  * `inColumn`: shown as a column of the deck, which has its own title.
- * `live` and `onLive`: the column's saved choice for loading new ones.
+ * `live`: the column's switch (in its title bar) for loading new ones as they come.
  */
-export function Notifications(props: {inColumn?: boolean; live?: boolean; onLive?: (live: boolean) => void}) {
+export function Notifications(props: {inColumn?: boolean; live?: () => boolean}) {
   const {bridge} = useApp()
   const scroll = useScrollRoot()
-  const [live, setLive] = createSignal(!!props.live)
+  const live = () => props.live?.() ?? false
   const [fresh, setFresh] = createSignal<NotificationsPage>()
   const pending = () => {
     const f = fresh()
@@ -210,13 +210,19 @@ export function Notifications(props: {inColumn?: boolean; live?: boolean; onLive
   onCleanup(() => clearInterval(timer))
   createEffect(on(unreadCount, (n, prev) => n > (prev ?? 0) && void check(), {defer: true}))
 
-  const toggleLive = (next: boolean) => {
-    setLive(next)
-    props.onLive?.(next)
-    const f = fresh()
-    if (next && f) apply(f)
-    else if (next) void check()
-  }
+  /* Turned on: what's waiting goes in now, or look for new ones. */
+  createEffect(
+    on(
+      live,
+      (next) => {
+        if (!next) return
+        const f = fresh()
+        if (f) apply(f)
+        else void check()
+      },
+      {defer: true},
+    ),
+  )
 
   createEffect(on(mode, () => setFilter('all'), {defer: true}))
   createEffect(
@@ -279,10 +285,6 @@ export function Notifications(props: {inColumn?: boolean; live?: boolean; onLive
           )}
         </For>
       </div>
-      <label class="check pad-x notif-live">
-        <input type="checkbox" checked={live()} onChange={(e) => toggleLive(e.currentTarget.checked)} />
-        <span>Load new ones as they come</span>
-      </label>
       <div class="notif-new" role="status">
         <Show when={pending() > 0}>
           <button type="button" class="btn primary notif-new-btn" onClick={() => fresh() && apply(fresh()!)}>

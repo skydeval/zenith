@@ -647,7 +647,9 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .menu-summary:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
 .menu-drawer-body { padding-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .menu-summary::before { transition: none; } }
-.notif-live { margin: 8px 16px; }
+.col-live { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; padding: 3px 6px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.col-live:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.col-live:has(input:checked) { color: var(--accent); }
 .notif-new { position: sticky; top: 0; z-index: 3; height: 0; display: flex; justify-content: center; overflow: visible; }
 .notif-new-btn { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
 .btn-plain { border: 0; background: transparent; padding: 0; font: inherit; cursor: pointer; }

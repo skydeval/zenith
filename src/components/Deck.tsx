@@ -1,9 +1,11 @@
 import {A, useNavigate} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, For, type JSX, lazy, Match, on, onCleanup, Show, Suspense, Switch} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, MENU, type Slot} from '../lib/deck'
+import {isKryphocron, postUri} from '../lib/paths'
 import {Welcome} from '../screens/Home'
+import {Thread} from '../screens/Thread'
 import {useApp} from '../state/api-context'
 import {accountPrefs} from '../state/account-prefs'
 import {
@@ -20,6 +22,7 @@ import {
   moveInDeck,
   nameOf,
   openInDeck,
+  openPostNext,
   sameContent,
   setBoxLive,
   setBoxWidth,
@@ -30,6 +33,7 @@ import {
 import {FeedFeedbackContext, takesFeedback} from '../state/feed-feedback'
 import {generatorFeed, homeFeed, listFeed} from '../state/home'
 import {type ResolvedFeed, savedFeeds} from '../state/saved-feeds'
+import {PostOpener, postUriFromHref} from '../state/open-post'
 import {ScrollRoot} from '../state/scroll-root'
 import {settings} from '../state/settings'
 import {Avatar} from './Avatar'
@@ -38,6 +42,7 @@ import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
 import {BackIcon} from './Icons'
 
+const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const Notifications = lazy(() => import('../screens/Notifications').then((m) => ({default: m.Notifications})))
 
 /*
@@ -285,6 +290,26 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   let body: HTMLDivElement | undefined
   const [info, setInfo] = createSignal(false)
   const [width, setWidth] = createSignal(props.slot.width ?? COL.initial)
+  const [live, setLive] = createSignal(!!props.slot.live)
+  /* Notifications and posts open the posts in them in the next column, not in place. */
+  const opensBeside = props.slot.kind === 'notifications' || props.slot.kind === 'post'
+  const openPost = (uri: string) => openPostNext(props.slot.id, uri)
+  const onBodyClick = (e: MouseEvent) => {
+    if (!opensBeside || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]')
+    if (!a || a.target === '_blank') return
+    const uri = postUriFromHref(a.getAttribute('href')!, (k) => postUri('x', 'x', k).split('/')[3]!)
+    if (!uri) return
+    e.preventDefault()
+    e.stopPropagation()
+    openPost(uri)
+  }
+  /* Caught on the way down, before the router's own link handling sees it. */
+  onMount(() => {
+    if (!opensBeside || !body) return
+    body.addEventListener('click', onBodyClick, true)
+    onCleanup(() => body?.removeEventListener('click', onBodyClick, true))
+  })
   const name = () => nameOf(props.slot, props.pageTitle())
   const titleId = `col-${props.slot.id}`
   const held = () => {
@@ -331,6 +356,20 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
             <span aria-hidden="true">ⓘ</span>
           </button>
         </Show>
+        <Show when={props.slot.kind === 'notifications'}>
+          <label class="col-live" title="Load new notifications as they come">
+            <input
+              type="checkbox"
+              checked={live()}
+              aria-label="Live: load new notifications as they come"
+              onChange={(e) => {
+                setLive(e.currentTarget.checked)
+                setBoxLive(props.slot, e.currentTarget.checked)
+              }}
+            />
+            <span aria-hidden="true">Live</span>
+          </label>
+        </Show>
         <button
           type="button"
           class="btn icon-btn col-btn"
@@ -356,6 +395,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
       </header>
       <div class="col-body" ref={body} onScroll={() => (top = body!.scrollTop)}>
         <ScrollRoot.Provider value={() => body}>
+        <PostOpener.Provider value={opensBeside ? openPost : undefined}>
           <Switch>
             <Match when={props.slot.kind === 'page'}>{props.page()}</Match>
             <Match when={props.slot.kind === 'following'}>
@@ -363,13 +403,23 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
             </Match>
             <Match when={props.slot.kind === 'notifications'}>
               <Suspense fallback={<p class="muted pad">Loading…</p>}>
-                <Notifications inColumn live={props.slot.live} onLive={(v) => setBoxLive(props.slot, v)} />
+                <Notifications inColumn live={live} />
               </Suspense>
             </Match>
+            <Match when={props.slot.kind === 'post' && (props.slot as {uri: string}).uri}>
+              {(uri) => (
+                <Show when={isKryphocron(uri())} fallback={<Thread uri={uri()} />}>
+                  <Suspense fallback={<p class="muted pad">Loading…</p>}>
+                    <KryphocronThread uri={uri()} />
+                  </Suspense>
+                </Show>
+              )}
+            </Match>
             <Match when={props.slot.kind === 'feed' || props.slot.kind === 'list'}>
-              <FeedBody c={props.slot as Extract<BoxContent, {uri: string}>} info={info()} />
+              <FeedBody c={props.slot as Extract<BoxContent, {kind: 'feed' | 'list'}>} info={info()} />
             </Match>
           </Switch>
+        </PostOpener.Provider>
         </ScrollRoot.Provider>
       </div>
       <Resizer
@@ -399,7 +449,7 @@ function FollowingBody() {
   )
 }
 
-function FeedBody(props: {c: Extract<BoxContent, {uri: string}>; info: boolean}) {
+function FeedBody(props: {c: Extract<BoxContent, {kind: 'feed' | 'list'}>; info: boolean}) {
   const {api, bridge} = useApp()
   const feed = createMemo(() => (props.c.kind === 'feed' ? generatorFeed(api, bridge, props.c.uri) : listFeed(api, bridge, props.c.uri)))
   /* The header loads the feed's own view, which says whether it takes feedback; it's shown on asking. */

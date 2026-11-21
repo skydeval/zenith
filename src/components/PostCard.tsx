@@ -30,6 +30,7 @@ import {PendingStatus, usePendingStatus} from './Unsent'
 import {AuthorPronouns, useFronterNames} from './PostIdentity'
 import {RichText} from './RichText'
 import {hasSpoilers, SpoilerText} from './SpoilerText'
+import {usePostOpener} from '../state/open-post'
 
 type Variant = 'feed' | 'focus' | 'reply' | 'parent'
 
@@ -51,6 +52,7 @@ export function PostCard(props: {
 }) {
   const {api, bridge} = useApp()
   const navigate = useNavigate()
+  const openPost = usePostOpener()
   const variant = () => props.variant ?? 'feed'
   const mod = createMemo(() => moderatePostView(props.post, variant() === 'focus' ? 'view' : 'list'))
   const [revealed, setRevealed] = createSignal(false)
@@ -101,7 +103,8 @@ export function PostCard(props: {
       window.open(href(), '_blank', 'noopener')
       return
     }
-    navigate(href())
+    if (openPost) openPost(props.post.uri)
+    else navigate(href())
   }
 
   return (

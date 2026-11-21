@@ -7,6 +7,8 @@
 export type BoxContent =
   | {kind: 'following'}
   | {kind: 'notifications'}
+  /** One post's thread, opened from another column (`from`: that column's box id). */
+  | {kind: 'post'; uri: string; from?: string}
   | {kind: 'feed' | 'list'; uri: string; name: string}
   /** Whatever page the address shows (a thread, a profile, settings…). */
   | {kind: 'page'}
@@ -32,7 +34,7 @@ export const makeBox = (c: BoxContent): Box => ({...c, id: newId('box')})
 
 /** Two boxes showing the same thing: one feed is never open twice. */
 export function contentKey(c: BoxContent | Slot): string {
-  if (c.kind === 'feed' || c.kind === 'list') return `${c.kind}|${c.uri}`
+  if (c.kind === 'feed' || c.kind === 'list' || c.kind === 'post') return `${c.kind}|${c.uri}`
   return c.kind
 }
 
@@ -89,6 +91,29 @@ export function placeBox(slots: Slot[], c: BoxContent, to: number): {slots: Slot
   return {slots: normalize(next), replaced: old.kind === 'empty' ? undefined : old}
 }
 
+/*
+ * A post opened from a column goes in the column right after it: there if
+ * that one is empty or holds a post opened from the same column before,
+ * else a new column is put in there and the rest move along. A post that's
+ * already open is shown where it is.
+ */
+export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {kind: 'post'}>): {slots: Slot[]; index: number} {
+  const at = indexOf(slots, c)
+  if (at >= 0) return {slots, index: at}
+  const source = slots[from]
+  const box = makeBox({...c, from: source?.id})
+  const to = from + 1
+  const next = [...slots]
+  const there = next[to]
+  if (!there || there.kind === 'empty' || (there.kind === 'post' && there.from === source?.id)) {
+    while (next.length < to) next.push(empty())
+    next[to] = box
+  } else {
+    next.splice(to, 0, box)
+  }
+  return {slots: normalize(next), index: to}
+}
+
 export function closeBox(slots: Slot[], i: number): Slot[] {
   if (!slots[i] || slots[i]!.kind === 'empty') return slots
   const next = [...slots]
@@ -124,6 +149,7 @@ export function fromSaved(saved: unknown): Slot[] {
       c &&
       (c.kind === 'following' ||
         c.kind === 'notifications' ||
+        (c.kind === 'post' && typeof c.uri === 'string' && c.uri.startsWith('at://')) ||
         ((c.kind === 'feed' || c.kind === 'list') && typeof c.uri === 'string' && c.uri.startsWith('at://') && typeof c.name === 'string'))
     if (!ok || seen.has(contentKey(c))) return empty()
     seen.add(contentKey(c))

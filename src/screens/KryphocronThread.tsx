@@ -34,9 +34,10 @@ function Unavailable(props: {item: V2Item}) {
   return <div class="post post-hidden">{text()}</div>
 }
 
-export function KryphocronThread() {
+/** `uri`: the post to show, when it's in a column rather than at the address. */
+export function KryphocronThread(props: {uri?: string}) {
   const params = useParams<{actor: string; rkey: string}>()
-  const anchor = () => `at://${decodeURIComponent(params.actor)}/${PP_COLLECTION}/${decodeURIComponent(params.rkey)}`
+  const anchor = () => props.uri ?? `at://${decodeURIComponent(params.actor)}/${PP_COLLECTION}/${decodeURIComponent(params.rkey)}`
   const [thread] = createResource(anchor, (a) => fetchPrivateThreadV2(a, {below: BELOW}))
   const items = () => (thread.error ? [] : ((thread()?.thread ?? []) as unknown as V2Item[]))
   const main = () => items().find((i) => i.depth === 0)
@@ -48,7 +49,7 @@ export function KryphocronThread() {
   createEffect(() => {
     const m = main()
     if (!m || !isPost(m)) return
-    document.title = `${displayName(m.value.post.author)}: “${m.value.post.record.text.slice(0, 40)}” · Horizon`
+    if (!props.uri) document.title = `${displayName(m.value.post.author)}: “${m.value.post.record.text.slice(0, 40)}” · Horizon`
     if (items().some((i) => i.depth < 0)) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
   })
 

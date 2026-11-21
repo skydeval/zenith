@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {closeBox, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
+import {closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
 
 const feed = (name: string) => ({kind: 'feed' as const, uri: `at://did:plc:x/app.bsky.feed.generator/${name}`, name})
 const kinds = (s: Slot[]) => s.map((x) => (x.kind === 'feed' ? x.name : x.kind))
@@ -123,5 +123,25 @@ describe('column deck', () => {
     expect(savedClosed(saved)).toEqual(['trending'])
     expect(savedClosed({v: 1, slots: [], closed: [3, 'about']})).toEqual(['about'])
     expect(toSaved(s).closed).toBeUndefined()
+  })
+
+  it('opens a post from a column in the column after it', () => {
+    const post = (r: string) => ({kind: 'post' as const, uri: `at://did:plc:x/app.bsky.feed.post/${r}`})
+    let s = openBox(fromSaved(undefined), {kind: 'notifications'}).slots
+    const notif = s[1]!.id
+    let r = openNext(s, 1, post('a'))
+    expect(r.index).toBe(2)
+    expect(r.slots[2]!.kind === 'post' && r.slots[2]!.from).toBe(notif)
+    s = r.slots
+    /* Another from the same column takes its place. */
+    r = openNext(s, 1, post('b'))
+    expect(r.slots.map((x) => (x.kind === 'post' ? x.uri.slice(-1) : x.kind))).toEqual(['following', 'notifications', 'b', 'empty'])
+    /* Already open: shown where it is. */
+    expect(openNext(r.slots, 0, post('b')).index).toBe(2)
+    /* From Following, whose next column is taken by something else: a new column goes in. */
+    r = openNext(r.slots, 0, post('c'))
+    expect(r.slots.map((x) => (x.kind === 'post' ? x.uri.slice(-1) : x.kind))).toEqual(['following', 'c', 'notifications', 'b', 'empty'])
+    /* Saved and read back. */
+    expect(fromSaved(toSaved(r.slots)).map((x) => x.kind)).toEqual(['following', 'post', 'notifications', 'post', 'empty'])
   })
 })
