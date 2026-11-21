@@ -1,31 +1,71 @@
-import {For, Show} from 'solid-js'
+import {createResource, For, Show} from 'solid-js'
 
-import {localRepliesTo} from '../state/reply'
+import {useApp} from '../state/api-context'
+import {localRepliesTo, type LocalReply} from '../state/reply'
+import type {PostView, ProfileBasic} from '../types'
+import {PostCard} from './PostCard'
 
 /*
- * Replies written in this session, shown at once under the post they answer.
- * A sent one stays until the thread is read again with it in.
+ * Replies written in this session, shown at once under the post they
+ * answer, as ordinary replies joined to it by the thread line. Until the
+ * thread is read again with the real one in, it's a stand-in built from
+ * what was written, which can't be acted on yet; then the real post takes
+ * its place, in the same spot, so nothing jumps or shows twice.
+ *
+ * `found`: the thread's own copy of a sent reply, once it has one.
  */
-export function LocalReplies(props: {parentUri: string}) {
+const profiles = new Map<string, Promise<ProfileBasic>>()
+
+export function LocalReplies(props: {parentUri: string; found?: (uri: string) => PostView | undefined}) {
+  const {api, bridge} = useApp()
+  const did = bridge.clients.did
+  const [me] = createResource(() => {
+    let p = profiles.get(did)
+    if (!p) {
+      p = api.profile(did).catch(() => ({did, handle: bridge.clients.handle ?? did}) as ProfileBasic)
+      profiles.set(did, p)
+    }
+    return p
+  })
+  const standIn = (r: LocalReply): PostView => ({
+    uri: r.uri ?? `at://${did}/app.bsky.feed.post/${r.key}`,
+    cid: r.key,
+    author: me() ?? ({did, handle: bridge.clients.handle ?? did} as ProfileBasic),
+    record: {$type: 'app.bsky.feed.post', text: r.text, createdAt: r.createdAt} as PostView['record'],
+    indexedAt: r.createdAt,
+    replyCount: 0,
+    repostCount: 0,
+    likeCount: 0,
+    viewer: {},
+  })
   return (
-    <For each={localRepliesTo(props.parentUri)}>
-      {(r) => (
-        <div class="post post-local" aria-busy={r.status === 'sending'}>
-          <div class="post-meta">
-            <b>You</b>
-            <Show when={r.kryphocron}>
-              <span class="kryph-badge">Kryphocron</span>
-            </Show>
-            <span class="dot" aria-hidden="true">
-              ·
-            </span>
-            <span class="muted" role="status">
-              {r.status === 'sending' ? 'Sending…' : r.kryphocron ? 'Sent to the outbox' : 'Sent'}
-            </span>
-          </div>
-          <p class="post-text">{r.text}</p>
-        </div>
-      )}
-    </For>
+    <Show when={localRepliesTo(props.parentUri).length}>
+      <ol class="local-replies" aria-label="Your replies">
+        <For each={localRepliesTo(props.parentUri)}>
+          {(r) => {
+            const real = () => (r.uri ? props.found?.(r.uri) : undefined)
+            return (
+              <li>
+                <Show
+                  when={real()}
+                  fallback={
+                    <>
+                      <div class="post-standin" inert classList={{sending: r.status === 'sending'}}>
+                        <PostCard post={standIn(r)} variant="reply" />
+                      </div>
+                      <span class="sr" role="status">
+                        {r.status === 'sending' ? 'Sending your reply' : 'Reply sent'}
+                      </span>
+                    </>
+                  }
+                >
+                  {(p) => <PostCard post={p()} variant="reply" />}
+                </Show>
+              </li>
+            )
+          }}
+        </For>
+      </ol>
+    </Show>
   )
 }

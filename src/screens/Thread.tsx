@@ -8,6 +8,7 @@ import {displayName, postPath, postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {noteHiddenReplies} from '../state/gates'
 import {share} from '../lib/keep-same'
+import {composer, localRepliesTo, localReplyUris} from '../state/reply'
 import {forgetThread, loadOtherReplies, loadThread, threadParams, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
@@ -92,6 +93,19 @@ export function Thread(props: {uri?: string}) {
   }
   const timer = setInterval(() => void refresh(), REFRESH_MS)
   onCleanup(() => clearInterval(timer))
+  /* A reply was just sent: read the thread again now, and again shortly, while the server catches up. */
+  const soon: ReturnType<typeof setTimeout>[] = []
+  createEffect(
+    on(
+      composer.sent,
+      () => {
+        void refresh()
+        soon.push(setTimeout(() => void refresh(), 2000), setTimeout(() => void refresh(), 6000))
+      },
+      {defer: true},
+    ),
+  )
+  onCleanup(() => soon.forEach(clearTimeout))
   const onVisible = () => document.visibilityState === 'visible' && void refresh()
   document.addEventListener('visibilitychange', onVisible)
   onCleanup(() => document.removeEventListener('visibilitychange', onVisible))
@@ -107,7 +121,15 @@ export function Thread(props: {uri?: string}) {
   createEffect(() => noteHidden(items()))
   const anchor = createMemo(() => items().find((i) => i.depth === 0))
   const parents = () => items().filter((i) => i.depth < 0)
-  const replies = () => items().filter((i) => i.depth > 0)
+  /* Replies you sent here show under the post, joined to it, so they're left out below. */
+  const replies = () => {
+    const mine = localReplyUris()
+    return items().filter((i) => i.depth > 0 && !mine.has(i.uri))
+  }
+  const found = (u: string) => {
+    const i = items().find((x) => x.uri === u)
+    return i && isPost(i) ? i.value.post : undefined
+  }
   const tree = () => threadParams().view === 'tree'
 
   const scroll = useScrollRoot()
@@ -184,11 +206,11 @@ export function Thread(props: {uri?: string}) {
                       )}
                     </KeyedFor>
                   </ol>
-                  <div ref={focus} class="focus-anchor">
+                  <div ref={focus} class="focus-anchor" classList={{chain: localRepliesTo(main().value.post.uri).length > 0}}>
                     <PostCard post={main().value.post} variant="focus" />
+                    <h2 class="sr">Replies</h2>
+                    <LocalReplies parentUri={main().value.post.uri} found={found} />
                   </div>
-                  <h2 class="sr">Replies</h2>
-                  <LocalReplies parentUri={main().value.post.uri} />
                   <ol class="replies" classList={{'tree-view': tree()}}>
                     <KeyedFor each={replies()} by={(r) => r.uri}>
                       {(r) => <Reply item={r()} tree={tree()} />}
@@ -208,7 +230,7 @@ export function Thread(props: {uri?: string}) {
                   </Show>
                   <Show when={others()?.length}>
                     <ol class="replies other-replies" aria-label="Other replies" classList={{'tree-view': tree()}}>
-                      <For each={others()}>{(r) => <Reply item={r} tree={tree()} note={otherNote(r)} />}</For>
+                      <For each={others()?.filter((r) => !localReplyUris().has(r.uri))}>{(r) => <Reply item={r} tree={tree()} note={otherNote(r)} />}</For>
                     </ol>
                   </Show>
                 </>

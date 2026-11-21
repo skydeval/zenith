@@ -9,6 +9,7 @@ import {LocalReplies} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
 import {share} from '../lib/keep-same'
 import {displayName} from '../lib/paths'
+import {composer, localRepliesTo, localReplyUris} from '../state/reply'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
 
@@ -60,10 +61,31 @@ export function KryphocronThread(props: {uri?: string}) {
   }
   const timer = setInterval(() => void refresh(), REFRESH_MS)
   onCleanup(() => clearInterval(timer))
+  const soon: ReturnType<typeof setTimeout>[] = []
+  createEffect(
+    on(
+      composer.sent,
+      () => {
+        void refresh()
+        soon.push(setTimeout(() => void refresh(), 2000), setTimeout(() => void refresh(), 6000))
+      },
+      {defer: true},
+    ),
+  )
+  onCleanup(() => soon.forEach(clearTimeout))
   const onVisible = () => document.visibilityState === 'visible' && void refresh()
   document.addEventListener('visibilitychange', onVisible)
   onCleanup(() => document.removeEventListener('visibilitychange', onVisible))
-  const items = () => (thread.error ? [] : ((thread()?.thread ?? []) as unknown as V2Item[]))
+  const all = () => (thread.error ? [] : ((thread()?.thread ?? []) as unknown as V2Item[]))
+  /* Replies you sent here show under the post, joined to it, so they're left out of the list. */
+  const items = () => {
+    const mine = localReplyUris()
+    return all().filter((i) => i.depth <= 0 || !mine.has(i.uri))
+  }
+  const found = (u: string) => {
+    const i = all().find((x) => x.uri === u)
+    return i && isPost(i) ? i.value.post : undefined
+  }
   const main = () => items().find((i) => i.depth === 0)
   let focus: HTMLDivElement | undefined
 
@@ -109,10 +131,14 @@ export function KryphocronThread(props: {uri?: string}) {
                         />
                       }
                     >
-                      <div ref={focus} class="focus-anchor">
+                      <div
+                        ref={focus}
+                        class="focus-anchor"
+                        classList={{chain: localRepliesTo((item().value as {post: PostView}).post.uri).length > 0}}
+                      >
                         <PostCard post={(item().value as {post: PostView}).post} variant="focus" />
+                        <LocalReplies parentUri={(item().value as {post: PostView}).post.uri} found={found} />
                       </div>
-                      <LocalReplies parentUri={(item().value as {post: PostView}).post.uri} />
                     </Show>
                   </Show>
                 </li>

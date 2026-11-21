@@ -108,6 +108,8 @@ export type LocalReply = {
   kryphocron: boolean
   status: 'sending' | 'sent'
   createdAt: string
+  /** The sent post's address, once the server gives it. */
+  uri?: string
 }
 
 export const composer = createRoot(() => {
@@ -116,7 +118,9 @@ export const composer = createRoot(() => {
   const [state, setState] = createSignal<string>()
   const drafts = new Map<string, string>()
   const [local, setLocal] = createStore<LocalReply[]>([])
-  return {target, setTarget, error, setError, state, setState, drafts, local, setLocal}
+  /* Goes up each time a reply is sent, so open threads read themselves again. */
+  const [sent, setSent] = createSignal(0)
+  return {target, setTarget, error, setError, state, setState, drafts, local, setLocal, sent, setSent}
 })
 
 export const draftKey = (t: Target) => t.replyTo?.uri ?? (t.quote ? `quote:${t.quote.uri}` : 'new')
@@ -137,6 +141,11 @@ export function closeComposer() {
 
 export function localRepliesTo(parentUri: string) {
   return composer.local.filter((r) => r.parentUri === parentUri)
+}
+
+/** Addresses of replies sent this session, which their thread shows under the post they answer. */
+export function localReplyUris(): Set<string> {
+  return new Set(composer.local.flatMap((r) => (r.uri ? [r.uri] : [])))
 }
 
 let seq = 0
@@ -162,11 +171,12 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
   composer.drafts.delete(draftKey(target))
   closeComposer()
   try {
-    await sendCompose(deps, target, text)
+    const uris = await sendCompose(deps, target, text)
     if (parent) {
-      composer.setLocal((r) => r.key === key, 'status', 'sent')
+      composer.setLocal((r) => r.key === key, {status: 'sent', uri: uris[0]})
       forgetThread(parent.uri)
       forgetThread(rootOf(parent).uri)
+      composer.setSent((n) => n + 1)
     }
     return true
   } catch (e) {

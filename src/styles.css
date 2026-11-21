@@ -448,8 +448,6 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .act.reply[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .act.reply[aria-disabled="true"]:hover { background: transparent; }
 
-.post-local { cursor: default; background: color-mix(in srgb, var(--accent) 6%, transparent); }
-.post-local[aria-busy="true"] .post-text { opacity: 0.7; }
 
 .composer-dialog {
   border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(560px, calc(100vw - 32px));
@@ -715,3 +713,11 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 @keyframes row-grow { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
 @keyframes row-clip { from, to { overflow: hidden; } }
 @media (prefers-reduced-motion: reduce) { .arrived, .arrived > .row-in { animation: none; } }
+
+/* Replies you just sent hang off the post they answer, joined by the thread line. */
+.local-replies { list-style: none; margin: 0; padding: 0; }
+.focus-anchor.chain > .post-focus { position: relative; border-bottom: 0; }
+.focus-anchor.chain > .post-focus::after { content: ""; position: absolute; left: 35px; top: 64px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
+.local-replies > li:not(:last-child) .post { position: relative; border-bottom: 0; }
+.local-replies > li:not(:last-child) .post::after { content: ""; position: absolute; left: 35px; top: 56px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
+.post-standin.sending { opacity: 0.7; }
