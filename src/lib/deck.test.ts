@@ -72,6 +72,16 @@ describe('column deck', () => {
     expect(kinds(s)).toEqual(['following', 'a', 'b', 'empty'])
   })
 
+  it('moves the columns to the right of a closed one over to fill its place', () => {
+    let s = openBox(fromSaved(undefined), feed('a')).slots
+    s = openBox(s, feed('b')).slots
+    s = openBox(s, feed('c')).slots
+    const c = s[3]
+    s = closeBox(s, 1)
+    expect(kinds(s)).toEqual(['following', 'b', 'c', 'empty'])
+    expect(s[2]).toBe(c)
+  })
+
   it('saves boxes without the page, and reads back only good entries', () => {
     let s = openBox(fromSaved(undefined), feed('a')).slots
     s = withPage(s, true)

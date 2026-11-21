@@ -160,7 +160,11 @@ export function placeInDeck(c: BoxContent, to: number) {
 export function closeInDeck(i: number) {
   const box = store.slots()[i]
   if (!box || box.kind === 'empty') return
-  commit(closeBox(store.slots(), i))
+  const next = closeBox(store.slots(), i)
+  commit(next)
+  /* Focus goes to the column that moved into its place, else the one before it. */
+  const land = [next[i], next[i - 1]].find((s) => s && s.kind !== 'empty')
+  if (land) store.setFocusId({id: land.id})
   say(`Closed ${nameOf(box)}`)
 }
 

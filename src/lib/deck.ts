@@ -114,10 +114,11 @@ export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {ki
   return {slots: normalize(next), index: to}
 }
 
+/** A closed box's column goes, and the ones to its right move over to fill the space. */
 export function closeBox(slots: Slot[], i: number): Slot[] {
   if (!slots[i] || slots[i]!.kind === 'empty') return slots
   const next = [...slots]
-  next[i] = empty()
+  next.splice(i, 1)
   return normalize(next)
 }
 
