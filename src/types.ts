@@ -20,6 +20,9 @@ export type ProfileDetailed = ProfileBasic & {
   followersCount?: number
   followsCount?: number
   postsCount?: number
+  /** Bluesky's short pronouns field. */
+  pronouns?: string
+  associated?: {chat?: {allowIncoming?: string; allowGroupInvites?: string}; labeler?: boolean; [k: string]: unknown}
   viewer?: {following?: string; followedBy?: string; blocking?: string; blockedBy?: boolean; muted?: boolean}
 }
 

@@ -3,6 +3,7 @@ import {createEffect, createMemo, createResource, createSignal, For, Show} from 
 
 import {Avatar} from '../components/Avatar'
 import {FeedList} from '../components/FeedList'
+import {EditProfile} from '../components/EditProfile'
 import {openLightbox} from '../components/Lightbox'
 import {RichText} from '../components/RichText'
 import type {ProfileTab} from '../horizon/feeds'
@@ -30,7 +31,8 @@ export function Profile() {
   const params = useParams<{actor: string}>()
   const {api, bridge} = useApp()
   const actor = () => decodeURIComponent(params.actor)
-  const [profile] = createResource(actor, (a) => api.profile(a))
+  const [profile, {refetch}] = createResource(actor, (a) => api.profile(a))
+  const [editing, setEditing] = createSignal(false)
   const loaded = () => (profile.error ? undefined : profile())
   const [tab, setTab] = createSignal<ProfileTab>('posts')
 
@@ -116,6 +118,11 @@ export function Profile() {
                   </Show>
                 </p>
               </div>
+              <Show when={p().did === bridge.clients.did}>
+                <button type="button" class="btn follow-btn" onClick={() => setEditing(true)}>
+                  Edit profile
+                </button>
+              </Show>
               <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
                 <button
                   type="button"
@@ -129,6 +136,9 @@ export function Profile() {
                 </button>
               </Show>
             </div>
+            <Show when={editing()}>
+              <EditProfile profile={p()} open={editing()} onClose={() => setEditing(false)} onSaved={() => void refetch()} />
+            </Show>
             <Show when={p().viewer?.blocking || p().viewer?.blockedBy}>
               <p class="profile-block-note">{p().viewer?.blocking ? 'You blocked this account.' : 'This account blocked you.'}</p>
             </Show>

@@ -536,3 +536,64 @@ declare module '#/horizon/support/content' {
   export const PRIVACY_SECTIONS: Section[]
   export const TERMS_SECTIONS: Section[]
 }
+
+declare module '#/horizon/identity/edit/pronoun-rows' {
+  export type PronounRow = {key: string; text: string; original?: string[]; from?: number}
+  export type PronounSetInput = {forms: string[]; from?: number}
+  export type PronounLimits = {sets: number; forms: number; graphemes: number; bytes: number}
+  export const ACCOUNT_PRONOUN_LIMITS: PronounLimits
+  export const PRONOUN_PRESETS: readonly string[]
+  export function rowsFromSets(sets: readonly (readonly string[])[]): PronounRow[]
+  export function newRow(text?: string): PronounRow
+  export function editRow(row: PronounRow, text: string): PronounRow
+  export function setsFromRows(rows: readonly PronounRow[]): PronounSetInput[]
+  export function sameSets(a: readonly unknown[], b: readonly unknown[]): boolean
+  export function rowProblem(row: PronounRow, limits: PronounLimits): {kind: 'formTooLong'; form: string} | {kind: 'tooManyForms'} | null
+  export function rowsValid(rows: readonly PronounRow[], limits: PronounLimits): boolean
+  export function moveRow(rows: readonly PronounRow[], index: number, delta: -1 | 1): PronounRow[]
+}
+
+declare module '#/horizon/identity/parse' {
+  export type DisplayMode = 'all' | 'firstOnly'
+  export type Pronouns = {sets: string[][]; displayMode?: DisplayMode; raw: Record<string, unknown>}
+}
+
+declare module '#/horizon/identity/format' {
+  export function blueskyPronouns(sets: readonly (readonly string[])[], displayMode?: 'all' | 'firstOnly'): string | undefined
+  export function formatPronouns(pronouns: unknown): string
+}
+
+declare module '#/horizon/identity/queries' {
+  export type IdentityAnswer<T> = {kind: 'record'; value: T; cid?: string} | {kind: 'none'}
+  export function identityQueryOptions(kind: string, args: unknown): Record<string, unknown>
+}
+
+declare module '#/horizon/identity/writes' {
+  import type {Client} from '@atproto/lex'
+  export function savePronouns(
+    w: {did: string; pdsClient: Client; queryClient: never},
+    previous: unknown,
+    input: {sets: Array<{forms: string[]; from?: number}>; displayMode: 'all' | 'firstOnly'},
+  ): Promise<void>
+}
+
+declare module '#/horizon/profile-alt/parse' {
+  export function altForImage(record: unknown, slot: 'avatar' | 'banner', url: string | undefined): string | undefined
+}
+
+declare module '#/horizon/profile-alt/query' {
+  export type ProfileAltAnswer = {record: unknown; cid?: string}
+  export function fetchProfileAlt(did: string, queryClient?: never): Promise<ProfileAltAnswer>
+}
+
+declare module '#/horizon/profile-alt/write' {
+  import type {Client} from '@atproto/lex'
+  type W = {did: string; pdsClient: Client; queryClient: never}
+  export function readOwnProfileImageCids(w: W): Promise<Partial<Record<'avatar' | 'banner', string>>>
+  export function saveProfileAlt(w: W, previous: unknown, texts: Record<'avatar' | 'banner', string>, cids: Partial<Record<'avatar' | 'banner', string>>): Promise<void>
+}
+
+declare module '#/lib/api/upload-blob' {
+  import type {Client} from '@atproto/lex'
+  export function uploadBlob(client: Client, input: string | Blob, encoding?: string): Promise<{blob: unknown}>
+}
