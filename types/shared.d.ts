@@ -852,3 +852,11 @@ declare module '#/horizon/push/config' {
   import type {Service} from '@atproto/lex'
   export const HORIZON_PUSH_SERVICE: Service
 }
+
+declare module '#/horizon/private/activity-subscriptions/api' {
+  import type {Client} from '@atproto/lex'
+  type Flags = {post: boolean; reply: boolean}
+  export function putBlueskySubscription(appview: Client, subject: string, flags: Flags): Promise<void>
+  export function putPrismSubscription(prism: Client, subject: string, flags: Flags): Promise<Flags>
+  export function listPrismSubscriptions(prism: Client, page: {limit: number; cursor?: string}, opts?: {shared?: boolean}): Promise<{rows: Array<{subject: string; flags: Flags}>; cursor?: string}>
+}

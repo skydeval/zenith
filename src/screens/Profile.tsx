@@ -8,6 +8,7 @@ import {openLightbox} from '../components/Lightbox'
 import {ProfileCollection} from '../components/ProfileCollection'
 import {ProfileIdentity} from '../components/ProfileIdentity'
 import {NameBadges} from '../components/NameBadges'
+import {ProfileActions} from '../components/ProfileActions'
 import {ProfileMenu} from '../components/ProfileMenu'
 import {knownFollowersLine} from '../lib/settings-edits'
 import {RichText} from '../components/RichText'
@@ -144,6 +145,9 @@ export function Profile() {
               </div>
               <div class="profile-actions">
                 <ProfileMenu profile={p()} onChanged={() => void refetch()} />
+                <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
+                  <ProfileActions profile={p()} />
+                </Show>
                 <Show when={p().did === bridge.clients.did}>
                   <button type="button" class="btn follow-btn" onClick={() => setEditing(true)}>
                     Edit profile
