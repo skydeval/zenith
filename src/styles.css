@@ -639,7 +639,18 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
   background: var(--surface); border-right: 1px solid var(--line);
 }
 .menu-wrap { position: relative; flex: 0 0 var(--w, 250px); min-height: 0; display: flex; }
-.menu-head { font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px 6px; }
+.menu-head { display: inline; font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.menu-summary { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 8px; cursor: pointer; list-style: none; user-select: none; }
+.menu-summary::-webkit-details-marker { display: none; }
+.menu-summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; flex: none; }
+.menu-drawer[open] > .menu-summary::before { transform: rotate(45deg); }
+.menu-summary:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.menu-drawer-body { padding-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .menu-summary::before { transition: none; } }
+.notif-live { margin: 8px 16px; }
+.notif-new { position: sticky; top: 0; z-index: 3; height: 0; display: flex; justify-content: center; overflow: visible; }
+.notif-new-btn { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
+.btn-plain { border: 0; background: transparent; padding: 0; font: inherit; cursor: pointer; }
 .menu-feeds, .menu-trends { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .menu-feed {
   width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 8px;
@@ -653,7 +664,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .menu-more { display: block; padding: 7px 8px; font-size: 14px; }
 .menu-trends a { display: block; padding: 5px 8px; border-radius: 8px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-trends a:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); text-decoration: none; }
-.menu-footer { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 8px; font-size: 13px; color: var(--muted); }
+.menu-footer { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 2px 8px; font-size: 13px; color: var(--muted); }
 .menu-footer a { color: inherit; }
 .deck { flex: 1; min-width: 0; display: flex; gap: 10px; padding: 10px; overflow-x: auto; overflow-y: hidden; }
 .column {
@@ -677,8 +688,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; z-index: 2; }
 .resizer:hover, .resizer:focus-visible, html.resizing .resizer:active { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 html.resizing, html.resizing * { cursor: col-resize !important; user-select: none; }
-/* Scrollbars: a soft thumb on a clear track, so the backdrop shows through. */
-.deck, .col-body, .menu-col { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 30%, transparent) transparent; }
+/* Scrollbars: full width, a solid thumb on a clear track, so the backdrop shows through. */
+.deck, .col-body, .menu-col { scrollbar-color: color-mix(in srgb, var(--fg) 45%, transparent) transparent; }
 .drag-ghost {
   position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; max-width: 260px; padding: 6px 12px; border-radius: 8px;
   background: var(--accent); color: var(--accent-ink); font-weight: 600; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);

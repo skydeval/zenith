@@ -1,5 +1,5 @@
 import {A, useNavigate} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, For, type JSX, Match, on, onCleanup, Show, Switch} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, For, type JSX, lazy, Match, on, onCleanup, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, MENU, type Slot} from '../lib/deck'
@@ -13,6 +13,7 @@ import {
   deckAnnouncement,
   deckFocusId,
   deckSlots,
+  drawerOpen,
   dragHeld,
   dragOver,
   menuWidth,
@@ -20,7 +21,9 @@ import {
   nameOf,
   openInDeck,
   sameContent,
+  setBoxLive,
   setBoxWidth,
+  setDrawerOpen,
   setMenuWidth,
   startDrag,
 } from '../state/deck'
@@ -34,6 +37,8 @@ import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
 import {BackIcon} from './Icons'
+
+const Notifications = lazy(() => import('../screens/Notifications').then((m) => ({default: m.Notifications})))
 
 /*
  * The column layout. On the far left, a menu column that never moves: your
@@ -70,10 +75,7 @@ export function MenuColumn() {
   return (
     <div class="menu-wrap" style={{'--w': `${menuWidth()}px`}}>
       <nav class="menu-col" aria-label="Menu">
-        <section aria-labelledby="menu-feeds">
-          <h2 id="menu-feeds" class="menu-head">
-            Feeds
-          </h2>
+        <Drawer name="feeds" title="Feeds">
           <p id="menu-feeds-tip" class="sr">
             Opens in the first empty column. You can also drag a feed onto a column.
           </p>
@@ -117,12 +119,9 @@ export function MenuColumn() {
               </A>
             </li>
           </ul>
-        </section>
+        </Drawer>
         <Show when={!settings.trendingDisabled && !trends.error && trends()?.length}>
-          <section aria-labelledby="menu-trending" class="menu-section">
-            <h2 id="menu-trending" class="menu-head">
-              Trending
-            </h2>
+          <Drawer name="trending" title="Trending">
             <ol class="menu-trends">
               <For each={trends()}>
                 {(t) => (
@@ -134,22 +133,39 @@ export function MenuColumn() {
                 )}
               </For>
             </ol>
-          </section>
+          </Drawer>
         </Show>
-        <div class="menu-section menu-footer">
-          <button type="button" class="linklike" onClick={() => setFeedback(true)}>
-            Feedback
-          </button>
-          <A href="/about/support/privacy-policy">Privacy</A>
-          <A href="/about/support/tos">Terms</A>
-          <A href="/about/support">Help</A>
-        </div>
+        <Drawer name="about" title="About">
+          <div class="menu-footer">
+            <button type="button" class="linklike" onClick={() => setFeedback(true)}>
+              Feedback
+            </button>
+            <A href="/about/support/privacy-policy">Privacy</A>
+            <A href="/about/support/tos">Terms</A>
+            <A href="/about/support">Help</A>
+          </div>
+        </Drawer>
         <Show when={feedback()}>
           <FeedbackDialog onClose={() => setFeedback(false)} />
         </Show>
       </nav>
       <Resizer label="Resize the menu" range={MENU} width={menuWidth} onWidth={setMenuWidth} />
     </div>
+  )
+}
+
+/*
+ * One of the menu's sections, as a drawer that opens and shuts (a native
+ * disclosure, so keyboards and screen readers know it). Remembered.
+ */
+function Drawer(props: {name: string; title: string; children: JSX.Element}) {
+  return (
+    <details class="menu-drawer" open={drawerOpen(props.name)} onToggle={(e) => setDrawerOpen(props.name, e.currentTarget.open)}>
+      <summary class="menu-summary">
+        <h2 class="menu-head">{props.title}</h2>
+      </summary>
+      <div class="menu-drawer-body">{props.children}</div>
+    </details>
   )
 }
 
@@ -344,6 +360,11 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
             <Match when={props.slot.kind === 'page'}>{props.page()}</Match>
             <Match when={props.slot.kind === 'following'}>
               <FollowingBody />
+            </Match>
+            <Match when={props.slot.kind === 'notifications'}>
+              <Suspense fallback={<p class="muted pad">Loading…</p>}>
+                <Notifications inColumn live={props.slot.live} onLive={(v) => setBoxLive(props.slot, v)} />
+              </Suspense>
             </Match>
             <Match when={props.slot.kind === 'feed' || props.slot.kind === 'list'}>
               <FeedBody c={props.slot as Extract<BoxContent, {uri: string}>} info={info()} />

@@ -2,6 +2,7 @@ import {A} from '@solidjs/router'
 import {createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
+import {BellIcon} from '../components/Icons'
 import {PostCard} from '../components/PostCard'
 import {ACTIVITY_FEATURE} from '#/horizon/private/activity-subscriptions/common'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
@@ -13,12 +14,19 @@ import {
   type NotificationsFilter,
   type NotificationView,
   type NotificationsMode,
+  type NotificationsPage,
   PUBLIC_FILTERS,
 } from '../horizon/notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
+import {AT_TOP_PX, countNew} from '../lib/notif-new'
 import {ago, now} from '../lib/time'
 import {useApp} from '../state/api-context'
-import {refreshUnread} from '../state/unread'
+import {openInDeck} from '../state/deck'
+import {useScrollRoot} from '../state/scroll-root'
+import {refreshUnread, unreadCount} from '../state/unread'
+
+/* How often a shown list checks for new notifications. */
+const CHECK_EVERY_MS = 30_000
 
 function useTick(subscribe: (l: () => void) => () => void) {
   const [tick, setTick] = createSignal(0)
@@ -116,9 +124,24 @@ function Row(props: {n: NotificationView}) {
  * Notifications, Public and (for a member) Kryphocron, as the shared code shows them:
  * grouped likes, reposts and follows; replies, quotes and mentions as posts.
  * Opening a mode marks it seen up to the first page's request time.
+ *
+ * While shown, it checks for new ones every half minute (and when the
+ * unread badge goes up). New ones wait behind a bell button at the top
+ * until it's pressed, or, with "Load new ones as they come" on, go in by
+ * themselves while you're at the top of the list.
+ *
+ * `inColumn`: shown as a column of the deck, which has its own title.
+ * `live` and `onLive`: the column's saved choice for loading new ones.
  */
-export function Notifications() {
+export function Notifications(props: {inColumn?: boolean; live?: boolean; onLive?: (live: boolean) => void}) {
   const {bridge} = useApp()
+  const scroll = useScrollRoot()
+  const [live, setLive] = createSignal(!!props.live)
+  const [fresh, setFresh] = createSignal<NotificationsPage>()
+  const pending = () => {
+    const f = fresh()
+    return f ? countNew(f.notifications, items()) : 0
+  }
   const [mode, setMode] = createSignal<NotificationsMode>('public')
   /* the shared pills within each view; a view starts on All. */
   const [filter, setFilter] = createSignal<NotificationsFilter>('all')
@@ -155,10 +178,51 @@ export function Notifications() {
     }
   }
 
+  /* Put a fresh first page in place of the list, and mark it seen as a first load does. */
+  const apply = (page: NotificationsPage) => {
+    generation++
+    setFresh(undefined)
+    setItems(page.notifications)
+    setCursor(page.cursor)
+    setDone(!page.cursor || page.notifications.length === 0)
+    setLoading(false)
+    scroll.scrollTo(0)
+    if (filter() === 'all') void markSeen(bridge, mode(), page.requestedAt).then(() => refreshUnread(bridge))
+  }
+
+  let checking = false
+  const check = async () => {
+    if (checking || loading() || document.visibilityState !== 'visible') return
+    checking = true
+    const gen = generation
+    try {
+      const page = await fetchNotificationsPage(bridge, mode(), undefined, filter())
+      if (gen !== generation || !countNew(page.notifications, items())) return
+      if (live() && scroll.top() < AT_TOP_PX) apply(page)
+      else setFresh(page)
+    } catch {
+      /* Try again at the next check. */
+    } finally {
+      checking = false
+    }
+  }
+  const timer = setInterval(() => void check(), CHECK_EVERY_MS)
+  onCleanup(() => clearInterval(timer))
+  createEffect(on(unreadCount, (n, prev) => n > (prev ?? 0) && void check(), {defer: true}))
+
+  const toggleLive = (next: boolean) => {
+    setLive(next)
+    props.onLive?.(next)
+    const f = fresh()
+    if (next && f) apply(f)
+    else if (next) void check()
+  }
+
   createEffect(on(mode, () => setFilter('all'), {defer: true}))
   createEffect(
     on([mode, filter], () => {
       generation++
+      setFresh(undefined)
       setItems([])
       setCursor(undefined)
       setDone(false)
@@ -168,8 +232,9 @@ export function Notifications() {
   )
 
   onMount(() => {
-    document.title = 'Notifications · Horizon'
+    if (!props.inColumn) document.title = 'Notifications · Horizon'
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void load(false), {
+      root: scroll.root() ?? null,
       rootMargin: '0px 0px 1200px 0px',
     })
     if (sentinel) io.observe(sentinel)
@@ -179,10 +244,15 @@ export function Notifications() {
   const modes = () => (bridge.source() ? (['public', 'kryphocron'] as const) : (['public'] as const))
 
   return (
-    <section aria-labelledby="notif-title">
-      <div class="screen-head">
-        <h1 id="notif-title">Notifications</h1>
-      </div>
+    <section aria-labelledby={props.inColumn ? undefined : 'notif-title'} aria-label={props.inColumn ? 'Notifications' : undefined}>
+      <Show when={!props.inColumn}>
+        <div class="screen-head">
+          <h1 id="notif-title">Notifications</h1>
+          <button type="button" class="btn" onClick={() => openInDeck({kind: 'notifications'})}>
+            Open as a column
+          </button>
+        </div>
+      </Show>
       <Show when={modes().length > 1}>
         <nav class="feed-tabs" aria-label="Notification kinds">
           <For each={modes()}>
@@ -208,6 +278,20 @@ export function Notifications() {
             </button>
           )}
         </For>
+      </div>
+      <label class="check pad-x notif-live">
+        <input type="checkbox" checked={live()} onChange={(e) => toggleLive(e.currentTarget.checked)} />
+        <span>Load new ones as they come</span>
+      </label>
+      <div class="notif-new" role="status">
+        <Show when={pending() > 0}>
+          <button type="button" class="btn primary notif-new-btn" onClick={() => fresh() && apply(fresh()!)}>
+            <BellIcon />
+            <span>
+              Show {pending()} new
+            </span>
+          </button>
+        </Show>
       </div>
       <ol
         class="notif-list"

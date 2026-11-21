@@ -109,7 +109,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/intent/compose" component={Home} />
         <Route path="/hashtag/:tag" component={Hashtag} />
         <Route path="/topic/:topic" component={Topic} />
-        <Route path="/notifications" component={Notifications} />
+        <Route path="/notifications" component={() => <Notifications />} />
         <Route path="/search" component={Search} />
         <Route path="/saved" component={Saved} />
         <Route path="/settings" component={Settings} />

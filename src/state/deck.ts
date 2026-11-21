@@ -5,6 +5,7 @@ import {
   clampWidth,
   COL,
   MENU,
+  savedClosed,
   savedMenuWidth,
   closeBox,
   contentKey,
@@ -30,8 +31,9 @@ const store = createRoot(() => {
   const [announce, setAnnounce] = createSignal('')
   /** Which column should take focus and scroll into view next. */
   const [menuWidth, setMenuWidth] = createSignal(MENU.initial)
+  const [closed, setClosed] = createSignal<string[]>([])
   const [focusId, setFocusId] = createSignal<{id: string; sel?: string}>()
-  return {slots, setSlots, announce, setAnnounce, focusId, setFocusId, menuWidth, setMenuWidth}
+  return {slots, setSlots, announce, setAnnounce, focusId, setFocusId, menuWidth, setMenuWidth, closed, setClosed}
 })
 
 let did: string | undefined
@@ -52,6 +54,15 @@ export function loadDeck(account: string) {
   }
   store.setSlots(fromSaved(saved))
   store.setMenuWidth(savedMenuWidth(saved))
+  store.setClosed(savedClosed(saved))
+}
+
+/** The menu's drawers: open unless shut. */
+export const drawerOpen = (name: string) => !store.closed().includes(name)
+export function setDrawerOpen(name: string, open: boolean) {
+  const rest = store.closed().filter((n) => n !== name)
+  store.setClosed(open ? rest : [...rest, name])
+  persist()
 }
 
 export const menuWidth = store.menuWidth
@@ -64,7 +75,7 @@ function commit(next: Slot[]) {
 function persist() {
   if (!did) return
   try {
-    localStorage.setItem(key(did), JSON.stringify(toSaved(store.slots(), store.menuWidth())))
+    localStorage.setItem(key(did), JSON.stringify(toSaved(store.slots(), store.menuWidth(), store.closed())))
   } catch {
     /* Storage full or blocked: the layout still works for this visit. */
   }
@@ -89,8 +100,15 @@ export function setBoxWidth(box: Slot, w: number) {
   persistSoon()
 }
 
+export function setBoxLive(box: Slot, live: boolean) {
+  if (box.kind === 'empty') return
+  if (live) box.live = true
+  else delete box.live
+  persist()
+}
+
 export const nameOf = (c: BoxContent | Slot, pageTitle = 'Page') =>
-  c.kind === 'following' ? 'Following' : c.kind === 'page' ? pageTitle : c.kind === 'empty' ? 'Empty column' : c.name
+  c.kind === 'following' ? 'Following' : c.kind === 'notifications' ? 'Notifications' : c.kind === 'page' ? pageTitle : c.kind === 'empty' ? 'Empty column' : c.name
 
 const say = (text: string) => {
   /* Same words twice still announce: clear first. */

@@ -6,12 +6,14 @@
  */
 export type BoxContent =
   | {kind: 'following'}
+  | {kind: 'notifications'}
   | {kind: 'feed' | 'list'; uri: string; name: string}
   /** Whatever page the address shows (a thread, a profile, settings…). */
   | {kind: 'page'}
 
-/** `width`: the column's own width in pixels, once resized. */
-export type Box = BoxContent & {id: string; width?: number}
+/** `width`: the column's own width in pixels, once resized. `live`: a notifications column shows new ones as they come. */
+export type Box = BoxContent & {id: string; width?: number; live?: boolean}
+type Kept = {width?: number; live?: boolean}
 export type Empty = {kind: 'empty'; id: string}
 export type Slot = Box | Empty
 
@@ -95,12 +97,14 @@ export function closeBox(slots: Slot[], i: number): Slot[] {
 }
 
 /** What's saved: the boxes in their places, without the page (which follows the address). */
-export type SavedDeck = {v: 1; slots: ((BoxContent & {width?: number}) | null)[]; menu?: number}
+/** `closed`: the menu's drawers that are shut. */
+export type SavedDeck = {v: 1; slots: ((BoxContent & Kept) | null)[]; menu?: number; closed?: string[]}
 
-export function toSaved(slots: Slot[], menu?: number): SavedDeck {
+export function toSaved(slots: Slot[], menu?: number, closed?: string[]): SavedDeck {
   return {
     v: 1,
     ...(menu === undefined ? {} : {menu}),
+    ...(closed?.length ? {closed} : {}),
     slots: slots.map((s) => {
       if (s.kind === 'empty' || s.kind === 'page') return null
       const {id: _id, ...content} = s
@@ -119,15 +123,22 @@ export function fromSaved(saved: unknown): Slot[] {
     const ok =
       c &&
       (c.kind === 'following' ||
+        c.kind === 'notifications' ||
         ((c.kind === 'feed' || c.kind === 'list') && typeof c.uri === 'string' && c.uri.startsWith('at://') && typeof c.name === 'string'))
     if (!ok || seen.has(contentKey(c))) return empty()
     seen.add(contentKey(c))
-    const {width, ...content} = c as BoxContent & {width?: number}
+    const {width, live, ...content} = c as BoxContent & Kept
     const box = makeBox(content as BoxContent)
     if (width !== undefined) box.width = clampWidth(width, COL)
+    if (live === true) box.live = true
     return box
   })
   return normalize(slots)
+}
+
+export const savedClosed = (saved: unknown): string[] => {
+  const c = (saved as Partial<SavedDeck> | null)?.closed
+  return Array.isArray(c) ? c.filter((x): x is string => typeof x === 'string') : []
 }
 
 export const savedMenuWidth = (saved: unknown) => clampWidth((saved as Partial<SavedDeck> | null)?.menu, MENU)

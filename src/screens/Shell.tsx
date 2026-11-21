@@ -14,7 +14,7 @@ import {composer, draftKey, openComposer} from '../state/reply'
 import {BellIcon, BookmarkIcon, GearIcon, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
-import {loadDeck, showPage} from '../state/deck'
+import {loadDeck, openInDeck, showPage} from '../state/deck'
 import {clearInteractionError, interactionError} from '../state/interactions'
 import {startUnreadPolling, unreadCount} from '../state/unread'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
@@ -74,7 +74,8 @@ export function Shell(props: {children?: JSX.Element}) {
           Horizon
         </A>
         <nav class="topnav" aria-label="Main">
-          <A href="/notifications" class="navlink" activeClass="active">
+          {/* Opens (or brings into view) the Notifications column. */}
+          <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'notifications'})}>
             <BellIcon />
             <span class="sr">Notifications</span>
             <Show when={unreadCount() > 0}>
@@ -83,7 +84,7 @@ export function Shell(props: {children?: JSX.Element}) {
               </span>
               <span class="sr">, {unreadCount()} unread</span>
             </Show>
-          </A>
+          </button>
           <A href="/messages" class="navlink" activeClass="active">
             <span aria-hidden="true" class="nav-glyph">💬</span>
             <span class="sr">Chats</span>
