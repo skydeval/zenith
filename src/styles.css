@@ -321,6 +321,12 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .images.carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 6px; border-radius: 12px; }
 .images.carousel .image { flex: 0 0 auto; height: 320px; width: auto; max-width: 85%; scroll-snap-align: start; border-radius: 12px; }
 .images.carousel .image img { height: 100%; width: auto; object-fit: cover; }
+.compose-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.compose-tools .btn, .compose-tools .select { font-size: 13px; padding: 4px 10px; }
+.compose-more { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin: 0; display: grid; gap: 6px; }
+.compose-more legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.compose-more textarea { font: inherit; width: 100%; border: 0; background: none; color: inherit; resize: vertical; }
+.compose-spoiler-check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }

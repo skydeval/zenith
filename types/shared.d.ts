@@ -673,3 +673,11 @@ declare module '#/horizon/private/thread/replies' {
 declare module '#/horizon/identity/fronters' {
   export function readFronters(record: unknown): string[] | null
 }
+
+declare module '#/horizon/media-spoilers/compose-store' {
+  export type ComposeSpoilers = {images: ReadonlySet<string>; videos: ReadonlySet<AbortController>; cw: ReadonlyMap<string, {line: string}>; pendingVideoPosts: ReadonlySet<string>}
+  export const EMPTY_COMPOSE_SPOILERS: ComposeSpoilers
+  export function replaceComposeSpoilers(next: ComposeSpoilers): void
+  export function setImageSpoiler(id: string, on: boolean): void
+  export function setContentWarning(postId: string, line: string | undefined): void
+}

@@ -115,30 +115,55 @@ export function imageFromFile(file: File): Promise<ComposeImage> {
 
 const interaction = () => accountPrefs()?.postInteractionSettings as {threadgateAllowRules?: unknown[]; postgateEmbeddingRules?: unknown[]} | undefined
 
-function buildThread(text: string, quote: PostView | undefined, images: ComposeImage[] = []) {
-  const richtext = new RichText({text})
-  return {
-    posts: [
-      {
-        id: nanoid(),
-        richtext,
-        shortenedGraphemeLength: richtext.graphemeLength,
-        labels: [],
-        embed: {
-          quote: quote ? quoteLink(quote) : undefined,
-          media: images.length ? {type: 'images' as const, images} : undefined,
-          link: undefined,
-        },
+/** One post of a thread being composed. `id` keys its content warning in the shared compose store. */
+export type DraftPost = {id: string; text: string; images: ComposeImage[]; labels?: string[]}
+
+/** What the composer chose beyond the first post's text and images. */
+export type ComposeExtra = {
+  /** The first post's id and labels, then the posts after it. */
+  firstId?: string
+  firstLabels?: string[]
+  more?: DraftPost[]
+  /** Who can reply; the account's default when left out. */
+  threadgate?: unknown[]
+  /** Quotes allowed; the account's default when left out. */
+  quotes?: boolean
+  langs?: string[]
+}
+
+function buildThread(text: string, quote: PostView | undefined, images: ComposeImage[] = [], extra: ComposeExtra = {}) {
+  const post = (p: DraftPost, withQuote: boolean) => {
+    const richtext = new RichText({text: p.text.trim()})
+    return {
+      id: p.id,
+      richtext,
+      shortenedGraphemeLength: richtext.graphemeLength,
+      labels: p.labels ?? [],
+      embed: {
+        quote: withQuote && quote ? quoteLink(quote) : undefined,
+        media: p.images.length ? {type: 'images' as const, images: p.images} : undefined,
+        link: undefined,
       },
-    ],
-    /* The account's interaction defaults (Moderation > Interaction settings), as the shared composer starts with. */
-    postgate: createPostgateRecord({post: '', embeddingRules: interaction()?.postgateEmbeddingRules ?? []}),
-    threadgate: threadgateRecordToAllowUISetting({
-      $type: 'app.bsky.feed.threadgate',
-      post: '' as never,
-      createdAt: toDatetimeString(new Date()),
-      allow: interaction()?.threadgateAllowRules,
-    }),
+    }
+  }
+  const first: DraftPost = {id: extra.firstId ?? nanoid(), text, images, labels: extra.firstLabels}
+  const quotesOff = extra.quotes === undefined ? undefined : !extra.quotes
+  return {
+    posts: [post(first, true), ...(extra.more ?? []).map((p) => post(p, false))],
+    /* The composer's choice, else the account's interaction defaults, as the shared composer starts with. */
+    postgate: createPostgateRecord({
+      post: '',
+      embeddingRules:
+        quotesOff === undefined ? (interaction()?.postgateEmbeddingRules ?? []) : quotesOff ? [{$type: 'app.bsky.feed.postgate#disableRule'}] : [],
+    } as never),
+    threadgate:
+      extra.threadgate ??
+      threadgateRecordToAllowUISetting({
+        $type: 'app.bsky.feed.threadgate',
+        post: '' as never,
+        createdAt: toDatetimeString(new Date()),
+        allow: interaction()?.threadgateAllowRules,
+      }),
   }
 }
 
@@ -151,12 +176,13 @@ export async function sendCompose(
   text: string,
   onStateChange?: (s: string) => void,
   images: ComposeImage[] = [],
+  extra: ComposeExtra = {},
 ): Promise<string[]> {
   const {pdsClient, appviewClient, queryClient} = bridge.clients
-  /* The post language(s) from Languages settings; comma-joined. */
-  const langs = settings.languages.postLanguage.split(',').map((l) => l.trim()).filter(Boolean)
+  /* The post language(s): the composer's choice, else Languages settings (comma-joined). */
+  const langs = extra.langs ?? settings.languages.postLanguage.split(',').map((l) => l.trim()).filter(Boolean)
   const res = await corePost(queryClient as never, {
-    thread: buildThread(text.trim(), target.quote, images) as never,
+    thread: buildThread(text.trim(), target.quote, images, extra) as never,
     replyTo: target.replyTo?.uri,
     langs: langs.length ? langs : undefined,
     appviewClient,

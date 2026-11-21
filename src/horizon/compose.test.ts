@@ -75,4 +75,21 @@ describe('kryphocron composes never go public', () => {
     expect(uris).toHaveLength(1)
     expect(f.publicPostWrites()).toBe(1)
   })
+
+  it('writes a thread of posts with the chosen gates, labels and language', async () => {
+    const f = fakes()
+    chooseVisibility({visibility: 'public', audience: {kind: 'mode', mode: 'everyone'}})
+    const uris = await sendCompose(f.bridge, {}, 'first', undefined, [], {
+      more: [{id: 'p2', text: 'second', images: []}],
+      threadgate: [{type: 'mention'}],
+      quotes: false,
+      langs: ['de'],
+    })
+    expect(uris).toHaveLength(2)
+    const all = JSON.stringify(f.writes)
+    expect(all).toContain('"text":"second"')
+    expect(all).toContain('app.bsky.feed.threadgate#mentionRule')
+    expect(all).toContain('app.bsky.feed.postgate#disableRule')
+    expect(all).toContain('"langs":["de"]')
+  })
 })

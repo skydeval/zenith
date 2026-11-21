@@ -1,4 +1,9 @@
+import {nanoid} from 'nanoid'
 import {createEffect, createResource, createSignal, For, Show} from 'solid-js'
+
+import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
+import {LANGUAGES_MAP_CODE2} from '#/locale/languages'
+import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 
 import {
   type AudienceEntry,
@@ -8,6 +13,7 @@ import {
   currentVisibility,
   endCompose,
   type ComposeImage,
+  type DraftPost,
   imageFromFile,
   listAudiences,
   MAX_IMAGES,
@@ -16,8 +22,12 @@ import {
 } from '../horizon/compose'
 import {displayName} from '../lib/paths'
 import {useApp} from '../state/api-context'
+import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice} from '../lib/settings-edits'
+import {accountPrefs} from '../state/account-prefs'
 import {closeComposer, composer, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {settings} from '../state/settings'
+import {Dialog} from './Dialog'
+import {InteractionForm} from './InteractionForm'
 
 const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : undefined
 function graphemes(s: string) {
@@ -58,9 +68,35 @@ export function Composer() {
   const [text, setText] = createSignal('')
   const [images, setImages] = createSignal<ComposeImage[]>([])
   const [vis, setVis] = createSignal(currentVisibility())
+  /* The thread's other posts, its first post's id (keys its content warning), and the choices beyond text. */
+  const [firstId, setFirstId] = createSignal(nanoid())
+  const [more, setMore] = createSignal<DraftPost[]>([])
+  const [spoilered, setSpoilered] = createSignal(new Set<string>(), {equals: false})
+  const [cw, setCw] = createSignal<string>()
+  const [labels, setLabels] = createSignal<string[]>([])
+  const [lang, setLang] = createSignal(settings.languages.postLanguage)
+  const [gate, setGate] = createSignal<ReplyChoice>()
+  const [quotes, setQuotes] = createSignal<boolean>()
+  const [gateOpen, setGateOpen] = createSignal(false)
+  const defaultGate = () => {
+    const pi = accountPrefs()?.postInteractionSettings as {threadgateAllowRules?: unknown[]; postgateEmbeddingRules?: Array<{$type: string}>} | undefined
+    return {
+      reply: replyChoice(threadgateRecordToAllowUISetting({$type: 'app.bsky.feed.threadgate', post: '', createdAt: '', allow: pi?.threadgateAllowRules}) as AllowSetting[]),
+      quotes: !(pi?.postgateEmbeddingRules ?? []).some((r) => r.$type === QUOTES_DISABLED),
+    }
+  }
+  const gateLabel = () => {
+    const g = gate() ?? defaultGate().reply
+    const q = quotes() ?? defaultGate().quotes
+    const who = g.mode === 'everybody' ? 'Anyone can interact' : g.mode === 'nobody' ? 'Replies disabled' : 'Some people can reply'
+    return q ? who : `${who}, quotes off`
+  }
+  let activeField: HTMLTextAreaElement | undefined
   /* Accessibility setting: "Require alt text before posting". */
   const missingAlt = () => settings.requireAltText && images().some((i) => !i.alt.trim())
-  const canSend = () => (!!text().trim() || images().length > 0) && left() >= 0 && !missingAlt()
+  const missingAltAll = () => missingAlt() || (settings.requireAltText && more().some((p) => p.images.some((i) => !i.alt.trim())))
+  const moreOk = () => more().every((p) => (p.text.trim() || p.images.length) && MAX_GRAPHEMES - graphemes(p.text) >= 0)
+  const canSend = () => (!!text().trim() || images().length > 0) && left() >= 0 && !missingAltAll() && moreOk()
 
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return
@@ -96,6 +132,15 @@ export function Composer() {
     if (t) {
       setText(composer.drafts.get(draftKey(t)) ?? '')
       setImages([])
+      setFirstId(nanoid())
+      setMore([])
+      setSpoilered(new Set<string>())
+      setCw(undefined)
+      setLabels([])
+      setLang(settings.languages.postLanguage)
+      setGate(undefined)
+      setQuotes(undefined)
+      replaceComposeSpoilers(EMPTY_COMPOSE_SPOILERS)
       void startCompose(bridge, t).then(() => setVis(currentVisibility()))
       setVis(currentVisibility())
       if (!dialog.open) dialog.showModal()
@@ -130,7 +175,21 @@ export function Composer() {
         clients: {did: c.did, appviewClient: c.appviewClient},
         canKryphocron: member(),
         composeIsKryphocron: () => currentVisibility().visibility === 'private',
-        send: (target: Target, body: string) => coreSend(bridge, target, body, (s) => composer.setState(s), attached),
+        send: (target: Target, body: string) => {
+          /* the shared compose store carries the content warning and image spoiler flags into post(). */
+          replaceComposeSpoilers(EMPTY_COMPOSE_SPOILERS)
+          if (cw() !== undefined) setContentWarning(firstId(), cw()!)
+          for (const id of spoilered()) setImageSpoiler(id, true)
+          const imageLabels = labels()
+          return coreSend(bridge, target, body, (s) => composer.setState(s), attached, {
+            firstId: firstId(),
+            firstLabels: attached.length ? imageLabels : [],
+            more: more().map((p) => ({...p, labels: p.images.length ? imageLabels : []})),
+            threadgate: t.replyTo || !gate() ? undefined : (allowFrom(gate()!) as unknown[]),
+            quotes: t.replyTo ? undefined : quotes(),
+            langs: lang() ? lang().split(',').filter(Boolean) : undefined,
+          })
+        },
       },
       t,
       text(),
@@ -157,7 +216,17 @@ export function Composer() {
     >
       <Show when={composer.target()}>
         {(t) => (
-          <form onSubmit={send} class="composer-form">
+          <form
+            onSubmit={send}
+            class="composer-form"
+            onKeyDown={(e) => {
+              /* Cmd or Ctrl + Enter posts. */
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                e.currentTarget.requestSubmit()
+              }
+            }}
+          >
             <h2 id="compose-title" class="composer-title">
               {title()}
             </h2>
@@ -179,6 +248,7 @@ export function Composer() {
               placeholder={t().replyTo ? 'Write your reply' : 'What’s up?'}
               value={text()}
               onInput={(e) => setText(e.currentTarget.value)}
+              onFocus={(e) => (activeField = e.currentTarget)}
               aria-describedby={composer.error() ? 'compose-error compose-count' : 'compose-count'}
               aria-invalid={left() < 0}
             />
@@ -198,6 +268,14 @@ export function Composer() {
                         placeholder="Describe the image for people who can’t see it"
                         onInput={(e) => setAlt(img.source.id, e.currentTarget.value)}
                       />
+                      <label class="compose-spoiler-check">
+                        <input
+                          type="checkbox"
+                          checked={spoilered().has(img.source.id)}
+                          onChange={(e) => setSpoilered((s) => (e.currentTarget.checked ? s.add(img.source.id) : s.delete(img.source.id), s))}
+                        />
+                        <span>Mark image {i() + 1} as a spoiler</span>
+                      </label>
                       <button type="button" class="btn" onClick={() => removeImage(img.source.id)}>
                         Remove image {i() + 1}
                       </button>
@@ -206,8 +284,50 @@ export function Composer() {
                 </For>
               </ul>
             </Show>
-            <Show when={images().length < MAX_IMAGES}>
-              <div class="compose-tools">
+            <Show when={cw() !== undefined}>
+              <label for="compose-cw" class="field-label">
+                Content warning
+              </label>
+              <input
+                id="compose-cw"
+                class="input"
+                maxLength={100}
+                placeholder="What should readers know first?"
+                value={cw()}
+                onInput={(e) => setCw(e.currentTarget.value)}
+              />
+            </Show>
+            <For each={more()}>
+              {(p, i) => (
+                <fieldset class="compose-more">
+                  <legend>Post {i() + 2} of the thread</legend>
+                  <label for={`compose-more-${p.id}`} class="sr">
+                    Post {i() + 2}
+                  </label>
+                  <textarea
+                    id={`compose-more-${p.id}`}
+                    rows={3}
+                    value={p.text}
+                    onFocus={(e) => (activeField = e.currentTarget)}
+                    onInput={(e) => {
+                      const v = e.currentTarget.value
+                      setMore((all) => all.map((x) => (x.id === p.id ? {...x, text: v} : x)))
+                    }}
+                  />
+                  <div class="composer-row">
+                    <span class="chars" classList={{over: MAX_GRAPHEMES - graphemes(p.text) < 0}}>
+                      {MAX_GRAPHEMES - graphemes(p.text)}
+                      <span class="sr"> characters left in post {i() + 2}</span>
+                    </span>
+                    <button type="button" class="btn" onClick={() => setMore((all) => all.filter((x) => x.id !== p.id))}>
+                      Remove post {i() + 2}
+                    </button>
+                  </div>
+                </fieldset>
+              )}
+            </For>
+            <div class="compose-tools" role="toolbar" aria-label="Post options">
+              <Show when={images().length < MAX_IMAGES}>
                 <label class="btn" for="compose-files">
                   Add images
                 </label>
@@ -222,8 +342,66 @@ export function Composer() {
                     e.currentTarget.value = ''
                   }}
                 />
-              </div>
-            </Show>
+              </Show>
+              <button
+                type="button"
+                class="btn"
+                title="Wrap the selected text in a spoiler"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  /* Wraps the selection in || markers; the shared post() writes them as spoiler facets. */
+                  const f = activeField ?? field
+                  if (!f) return
+                  const {selectionStart: a, selectionEnd: b, value} = f
+                  const next = `${value.slice(0, a)}||${value.slice(a, b)}||${value.slice(b)}`
+                  f.value = next
+                  f.dispatchEvent(new Event('input', {bubbles: true}))
+                  f.focus()
+                  f.setSelectionRange(a + 2, b + 2)
+                }}
+              >
+                Spoiler
+              </button>
+              <button type="button" class="btn" aria-pressed={cw() !== undefined} onClick={() => setCw(cw() === undefined ? '' : undefined)}>
+                Content warning
+              </button>
+              <Show when={images().length || more().some((p) => p.images.length)}>
+                <label class="sr" for="compose-labels">
+                  Content labels
+                </label>
+                <select
+                  id="compose-labels"
+                  class="select"
+                  value={labels()[0] ?? ''}
+                  onChange={(e) => setLabels(e.currentTarget.value ? [e.currentTarget.value] : [])}
+                >
+                  <option value="">No content labels</option>
+                  <option value="sexual">Adult: Suggestive</option>
+                  <option value="nudity">Adult: Nudity</option>
+                  <option value="porn">Adult: Porn</option>
+                  <option value="graphic-media">Graphic media</option>
+                </select>
+              </Show>
+              <label class="sr" for="compose-lang">
+                Post language
+              </label>
+              <select id="compose-lang" class="select" value={lang().split(',')[0]} onChange={(e) => setLang(e.currentTarget.value)}>
+                <Show when={!LANGUAGES_MAP_CODE2[lang().split(',')[0] ?? '']}>
+                  <option value={lang()}>{lang() || 'Language'}</option>
+                </Show>
+                <For each={[...new Set([lang().split(',')[0]!, ...settings.languages.postLanguageHistory.map((h) => h.split(',')[0]!)])].filter((c) => LANGUAGES_MAP_CODE2[c])}>
+                  {(c) => <option value={c}>{LANGUAGES_MAP_CODE2[c]!.name}</option>}
+                </For>
+              </select>
+              <Show when={!t().replyTo}>
+                <button type="button" class="btn" aria-haspopup="dialog" onClick={() => setGateOpen(true)}>
+                  {gateLabel()}
+                </button>
+              </Show>
+              <button type="button" class="btn" onClick={() => setMore((all) => [...all, {id: nanoid(), text: '', images: []}])}>
+                Add another post
+              </button>
+            </div>
             <Show when={member()}>
               <fieldset class="compose-vis" disabled={vis().locked}>
                 <legend>Who can see</legend>
@@ -284,6 +462,19 @@ export function Composer() {
                 {composer.error()}
               </p>
             </Show>
+            <Dialog open={gateOpen()} onClose={() => setGateOpen(false)} title="Post interaction settings">
+              <InteractionForm
+                reply={gate() ?? defaultGate().reply}
+                onReply={setGate}
+                quotes={quotes() ?? defaultGate().quotes}
+                onQuotes={setQuotes}
+              />
+              <div class="dialog-actions">
+                <button type="button" class="btn primary" onClick={() => setGateOpen(false)}>
+                  Done
+                </button>
+              </div>
+            </Dialog>
             <div class="composer-row">
               <span id="compose-count" class="chars" classList={{over: left() < 0}}>
                 {left()}
