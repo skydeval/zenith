@@ -31,6 +31,9 @@ import {accountPrefs} from '../state/account-prefs'
 import {closeComposer, composer, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {settings} from '../state/settings'
 import {Dialog} from './Dialog'
+import {GifPicker} from './GifPicker'
+import type {Gif} from '../horizon/gifs'
+import {gifPreviewUrl} from '../horizon/gifs'
 import {InteractionForm} from './InteractionForm'
 
 const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : undefined
@@ -71,6 +74,9 @@ export function Composer() {
   let field: HTMLTextAreaElement | undefined
   const [text, setText] = createSignal('')
   const [images, setImages] = createSignal<ComposeImage[]>([])
+  /* A GIF in the first post, in place of images, with its alt text. */
+  const [gif, setGif] = createSignal<{gif: Gif; alt: string}>()
+  const [pickingGif, setPickingGif] = createSignal(false)
   const [vis, setVis] = createSignal(currentVisibility())
   /* The thread's other posts, its first post's id (keys its content warning), and the choices beyond text. */
   const [firstId, setFirstId] = createSignal(nanoid())
@@ -97,10 +103,10 @@ export function Composer() {
   }
   let activeField: HTMLTextAreaElement | undefined
   /* Accessibility setting: "Require alt text before posting". */
-  const missingAlt = () => settings.requireAltText && images().some((i) => !i.alt.trim())
+  const missingAlt = () => settings.requireAltText && (images().some((i) => !i.alt.trim()) || (!!gif() && !gif()!.alt.trim()))
   const missingAltAll = () => missingAlt() || (settings.requireAltText && more().some((p) => p.images.some((i) => !i.alt.trim())))
   const moreOk = () => more().every((p) => (p.text.trim() || p.images.length) && MAX_GRAPHEMES - graphemes(p.text) >= 0)
-  const canSend = () => (!!text().trim() || images().length > 0) && left() >= 0 && !missingAltAll() && moreOk()
+  const canSend = () => (!!text().trim() || images().length > 0 || !!gif()) && left() >= 0 && !missingAltAll() && moreOk()
 
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return
@@ -152,6 +158,8 @@ export function Composer() {
       sending = false
       setText(composer.drafts.get(draftKey(t)) ?? '')
       setImages([])
+      setGif(undefined)
+      setPickingGif(false)
       setFirstId(nanoid())
       setMore([])
       setSpoilered(new Set<string>())
@@ -226,6 +234,7 @@ export function Composer() {
           return coreSend(bridge, target, body, (s) => composer.setState(s), attached, {
             firstId: firstId(),
             firstLabels: attached.length ? imageLabels : [],
+            firstGif: gif(),
             more: more().map((p) => ({...p, labels: p.images.length ? imageLabels : []})),
             threadgate: t.replyTo || !gate() ? undefined : (allowFrom(gate()!) as unknown[]),
             quotes: t.replyTo ? undefined : quotes(),
@@ -329,6 +338,30 @@ export function Composer() {
                 </For>
               </ul>
             </Show>
+            <Show when={gif()}>
+              {(g) => (
+                <div class="compose-image compose-gif">
+                  <img src={gifPreviewUrl(g().gif.media_formats.tinygif.url)} alt="" />
+                  <label for="alt-gif" class="compose-alt-label">
+                    Alt text for the GIF
+                  </label>
+                  <textarea
+                    id="alt-gif"
+                    rows={2}
+                    maxLength={2000}
+                    value={g().alt}
+                    placeholder={g().gif.content_description || g().gif.title || 'Describe the GIF'}
+                    onInput={(e) => {
+                      const alt = e.currentTarget.value
+                      setGif((cur) => (cur ? {...cur, alt} : cur))
+                    }}
+                  />
+                  <button type="button" class="btn" onClick={() => setGif(undefined)}>
+                    Remove GIF
+                  </button>
+                </div>
+              )}
+            </Show>
             <Show when={cw() !== undefined}>
               <label for="compose-cw" class="field-label">
                 Content warning
@@ -372,7 +405,21 @@ export function Composer() {
               )}
             </For>
             <div class="compose-tools" role="toolbar" aria-label="Post options">
-              <Show when={images().length < MAX_IMAGES}>
+              <Show when={!images().length && !gif()}>
+                <button type="button" class="btn" onClick={() => setPickingGif(true)}>
+                  Add GIF
+                </button>
+              </Show>
+              <Show when={pickingGif()}>
+                <GifPicker
+                  onClose={() => setPickingGif(false)}
+                  onPick={(g) => {
+                    setGif({gif: g, alt: ''})
+                    setPickingGif(false)
+                  }}
+                />
+              </Show>
+              <Show when={images().length < MAX_IMAGES && !gif()}>
                 <label class="btn" for="compose-files">
                   Add images
                 </label>

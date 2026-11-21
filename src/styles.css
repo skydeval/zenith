@@ -606,3 +606,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .feed-header p { margin: 0; }
 .feed-header-top { display: flex; align-items: center; gap: 12px; }
 .feed-header-title { font-size: 1.375rem; margin: 0; overflow-wrap: anywhere; }
+.gif-grid { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; max-height: 55vh; overflow: auto; }
+.gif-item { display: block; width: 100%; padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; overflow: hidden; }
+.gif-item:focus-visible { border-color: var(--accent); }
+.gif-item img { display: block; width: 100%; height: auto; }
+.compose-gif img { max-width: 220px; height: auto; border-radius: 8px; }

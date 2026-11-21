@@ -116,13 +116,15 @@ export function imageFromFile(file: File): Promise<ComposeImage> {
 const interaction = () => accountPrefs()?.postInteractionSettings as {threadgateAllowRules?: unknown[]; postgateEmbeddingRules?: unknown[]} | undefined
 
 /** One post of a thread being composed. `id` keys its content warning in the shared compose store. */
-export type DraftPost = {id: string; text: string; images: ComposeImage[]; labels?: string[]}
+/** A post of the thread; a GIF (from the GIF picker, with its alt text) takes the place of images. */
+export type DraftPost = {id: string; text: string; images: ComposeImage[]; labels?: string[]; gif?: {gif: unknown; alt: string}}
 
 /** What the composer chose beyond the first post's text and images. */
 export type ComposeExtra = {
-  /** The first post's id and labels, then the posts after it. */
+  /** The first post's id, labels and GIF, then the posts after it. */
   firstId?: string
   firstLabels?: string[]
+  firstGif?: {gif: unknown; alt: string}
   more?: DraftPost[]
   /** Who can reply; the account's default when left out. */
   threadgate?: unknown[]
@@ -141,12 +143,12 @@ function buildThread(text: string, quote: PostView | undefined, images: ComposeI
       labels: p.labels ?? [],
       embed: {
         quote: withQuote && quote ? quoteLink(quote) : undefined,
-        media: p.images.length ? {type: 'images' as const, images: p.images} : undefined,
+        media: p.gif ? {type: 'gif' as const, gif: p.gif.gif, alt: p.gif.alt} : p.images.length ? {type: 'images' as const, images: p.images} : undefined,
         link: undefined,
       },
     }
   }
-  const first: DraftPost = {id: extra.firstId ?? nanoid(), text, images, labels: extra.firstLabels}
+  const first: DraftPost = {id: extra.firstId ?? nanoid(), text, images, labels: extra.firstLabels, gif: extra.firstGif}
   const quotesOff = extra.quotes === undefined ? undefined : !extra.quotes
   return {
     posts: [post(first, true), ...(extra.more ?? []).map((p) => post(p, false))],
