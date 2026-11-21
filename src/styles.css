@@ -599,3 +599,6 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .segmented legend { font-weight: 600; margin-bottom: 4px; width: 100%; }
 .message-shared { display: grid; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
 .message-shared .btn { justify-self: start; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px; }
+.pill-btn { border: 1px solid var(--line); background: none; color: inherit; font: inherit; font-size: 0.875rem; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.pill-btn.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }

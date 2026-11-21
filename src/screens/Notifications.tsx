@@ -3,16 +3,28 @@ import {createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Sw
 
 import {Avatar} from '../components/Avatar'
 import {PostCard} from '../components/PostCard'
+import {ACTIVITY_FEATURE} from '#/horizon/private/activity-subscriptions/common'
+import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
+
 import {
   fetchNotificationsPage,
+  kryphocronFilters,
   markSeen,
+  type NotificationsFilter,
   type NotificationView,
   type NotificationsMode,
+  PUBLIC_FILTERS,
 } from '../horizon/notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
 import {ago, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {refreshUnread} from '../state/unread'
+
+function useTick(subscribe: (l: () => void) => () => void) {
+  const [tick, setTick] = createSignal(0)
+  onCleanup(subscribe(() => setTick((t) => t + 1)))
+  return tick
+}
 
 const VERB: Record<string, string> = {
   like: 'liked your post',
@@ -108,6 +120,11 @@ function Row(props: {n: NotificationView}) {
 export function Notifications() {
   const {bridge} = useApp()
   const [mode, setMode] = createSignal<NotificationsMode>('public')
+  /* the shared pills within each view; a view starts on All. */
+  const [filter, setFilter] = createSignal<NotificationsFilter>('all')
+  const features = useTick(subscribePrismFeatures)
+  const activityShown = () => (features(), servesFeature(ACTIVITY_FEATURE, bridge.clients.did))
+  const filters = (): Array<{key: NotificationsFilter; label: string}> => (mode() === 'public' ? PUBLIC_FILTERS : kryphocronFilters(activityShown()))
   const [items, setItems] = createSignal<NotificationView[]>([])
   const [cursor, setCursor] = createSignal<string>()
   const [loading, setLoading] = createSignal(false)
@@ -122,12 +139,13 @@ export function Notifications() {
     setLoading(true)
     setError(undefined)
     try {
-      const page = await fetchNotificationsPage(bridge, mode(), first ? undefined : cursor())
+      const page = await fetchNotificationsPage(bridge, mode(), first ? undefined : cursor(), filter())
       if (gen !== generation) return
       setItems((prev) => (first ? page.notifications : [...prev, ...page.notifications]))
       setCursor(page.cursor)
       setDone(!page.cursor || page.notifications.length === 0)
-      if (first) {
+      /* Only All marks what it loads as seen. */
+      if (first && filter() === 'all') {
         void markSeen(bridge, mode(), page.requestedAt).then(() => refreshUnread(bridge))
       }
     } catch (e) {
@@ -137,8 +155,9 @@ export function Notifications() {
     }
   }
 
+  createEffect(on(mode, () => setFilter('all'), {defer: true}))
   createEffect(
-    on(mode, () => {
+    on([mode, filter], () => {
       generation++
       setItems([])
       setCursor(undefined)
@@ -181,7 +200,20 @@ export function Notifications() {
           </For>
         </nav>
       </Show>
-      <ol class="notif-list" aria-label={`${mode() === 'public' ? 'Public' : 'Kryphocron'} notifications`} aria-busy={loading()}>
+      <div class="pills" role="group" aria-label="Show">
+        <For each={filters()}>
+          {(f) => (
+            <button type="button" class="pill-btn" classList={{active: filter() === f.key}} aria-pressed={filter() === f.key} onClick={() => setFilter(f.key)}>
+              {f.label}
+            </button>
+          )}
+        </For>
+      </div>
+      <ol
+        class="notif-list"
+        aria-label={`${mode() === 'public' ? 'Public' : 'Kryphocron'} notifications: ${filters().find((f) => f.key === filter())?.label ?? 'All'}`}
+        aria-busy={loading()}
+      >
         <For each={items()}>{(n) => <Row n={n} />}</For>
       </ol>
       <div ref={sentinel} class="feed-end">

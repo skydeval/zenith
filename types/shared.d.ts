@@ -789,3 +789,7 @@ declare module '#/horizon/private/api/interactions' {
   export function fetchPrivateRepostedByPage(uri: string, cursor: string | undefined, limit: number): Promise<{uri: string; cursor?: string; repostedBy: Actor[]}>
   export function fetchPrivateQuotesPage(uri: string, cursor: string | undefined, limit: number): Promise<{uri: string; cursor?: string; posts: unknown[]}>
 }
+
+declare module '#/horizon/private/activity-subscriptions/common' {
+  export const ACTIVITY_FEATURE: 'private.activitySubscriptions'
+}
