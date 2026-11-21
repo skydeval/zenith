@@ -1,5 +1,5 @@
 import {A} from '@solidjs/router'
-import {createSignal, For, onCleanup, onMount, Show} from 'solid-js'
+import {createSignal, For, type JSX, onCleanup, onMount, Show} from 'solid-js'
 
 import {displayName, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
@@ -7,11 +7,15 @@ import {isFollowing, toggleFollow} from '../state/follows'
 import type {ProfileDetailed} from '../types'
 import {Avatar} from './Avatar'
 
-/** A paged list of accounts with Follow buttons, loading ahead as it scrolls. */
+/**
+ * A paged list of accounts with Follow buttons, loading ahead as it scrolls.
+ * `action` puts another control in place of Follow (Unmute, Unblock).
+ */
 export function PeopleList(props: {
   label: string
   load: (cursor?: string) => Promise<{items: ProfileDetailed[]; cursor?: string}>
   empty?: string
+  action?: (p: ProfileDetailed) => JSX.Element
 }) {
   const {bridge} = useApp()
   const [items, setItems] = createSignal<ProfileDetailed[]>([])
@@ -58,7 +62,8 @@ export function PeopleList(props: {
                   <Show when={p.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
                 </span>
               </A>
-              <Show when={p.did !== bridge.clients.did && !p.viewer?.blocking && !p.viewer?.blockedBy}>
+              <Show when={props.action}>{(action) => action()(p)}</Show>
+              <Show when={!props.action && p.did !== bridge.clients.did && !p.viewer?.blocking && !p.viewer?.blockedBy}>
                 <button
                   type="button"
                   class="btn follow-btn"

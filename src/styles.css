@@ -208,6 +208,14 @@ main:focus { outline: none; }
 .labeler-text { display: grid; gap: 2px; font-size: 14px; min-width: 0; }
 .labeler-text .muted { font-size: 13px; overflow-wrap: anywhere; }
 .bsky-moderation { margin-bottom: 8px; }
+.muted-word-form { display: grid; gap: 8px; max-width: 520px; }
+.muted-word-form .btn { justify-self: start; }
+.setting-error-inline { color: var(--danger); font-weight: 600; margin: 0; }
+.muted-words { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.muted-word { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; }
+.muted-word:nth-child(odd) { background: color-mix(in srgb, var(--fg) 3%, transparent); }
+.muted-word-text { flex: 1; min-width: 12ch; overflow-wrap: anywhere; }
+.muted-word-meta { display: block; font-size: 12px; color: var(--muted); }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }

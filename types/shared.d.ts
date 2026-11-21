@@ -414,6 +414,7 @@ declare module '#/state/queries/threadgate/util' {
 declare module '#/horizon/blocks/state' {
   import type {Agent} from '@atproto/lex'
   export function withBlockState(agent: Agent): Agent
+  export function forgetBlock(viewer: string, other: string): void
 }
 
 declare module '#/horizon/member-labelers/labels' {
@@ -489,4 +490,8 @@ declare module '#/horizon/bsky-moderation/apply' {
 
 declare module '#/state/session/additional-moderation-authorities' {
   export function isNonConfigurableModerationAuthority(did: string): boolean
+}
+
+declare module '#/horizon/mutes/track' {
+  export function withAccountMuteNoted<T>(did: string, muted: boolean, write: () => Promise<T>): Promise<T>
 }

@@ -32,6 +32,10 @@ const ExternalMediaPreferences = lazy(() => contentMedia().then((m) => ({default
 const moderationPages = () => import('./screens/settings/Moderation')
 const ModerationSettings = lazy(() => moderationPages().then((m) => ({default: m.ModerationSettings})))
 const VerificationSettings = lazy(() => moderationPages().then((m) => ({default: m.VerificationSettings})))
+const moderationPeople = () => import('./screens/settings/ModerationPeople')
+const MutedWordsSettings = lazy(() => moderationPeople().then((m) => ({default: m.MutedWordsSettings})))
+const MutedAccounts = lazy(() => moderationPeople().then((m) => ({default: m.MutedAccounts})))
+const BlockedAccounts = lazy(() => moderationPeople().then((m) => ({default: m.BlockedAccounts})))
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Shell} from './screens/Shell'
@@ -91,6 +95,9 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/settings/saved-feeds" component={SavedFeedsSettings} />
         <Route path="/moderation" component={ModerationSettings} />
         <Route path="/moderation/verification-settings" component={VerificationSettings} />
+        <Route path="/moderation/muted-words" component={MutedWordsSettings} />
+        <Route path="/moderation/muted-accounts" component={MutedAccounts} />
+        <Route path="/moderation/blocked-accounts" component={BlockedAccounts} />
         <Route path="/profile/:actor/followers" component={() => <People kind="followers" />} />
         <Route path="/profile/:actor/follows" component={() => <People kind="follows" />} />
         <Route path="/profile/:actor/post/:rkey/liked-by" component={() => <People kind="liked-by" />} />

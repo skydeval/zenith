@@ -33,7 +33,12 @@ const ADULT_LABELS: Array<{id: string; name: string; description: string}> = [
 type Visibility = 'ignore' | 'warn' | 'hide'
 
 /** The moderation tools that exist in this client so far. */
-export const MODERATION_TOOLS: LinkRowDef[] = [{href: '/moderation/verification-settings', label: 'Verification settings'}]
+export const MODERATION_TOOLS: LinkRowDef[] = [
+  {href: '/moderation/muted-words', label: 'Muted words & tags'},
+  {href: '/moderation/muted-accounts', label: 'Muted accounts'},
+  {href: '/moderation/blocked-accounts', label: 'Blocked accounts'},
+  {href: '/moderation/verification-settings', label: 'Verification settings'},
+]
 
 function ContentFilters() {
   const mod = () => accountPrefs()?.moderationPrefs
