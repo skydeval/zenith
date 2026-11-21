@@ -1,7 +1,7 @@
 import {type Client, Client as LexClient} from '@atproto/lex'
-import {getPreferences} from '@bsky/sdk'
+import type {BskyPreferences} from '@bsky/sdk'
 import {interpretLabelValueDefinitions, type ModerationOpts} from '@bsky/sdk/moderation'
-import {createRoot, createSignal} from 'solid-js'
+import {createEffect, createRoot, createSignal, on} from 'solid-js'
 
 import {fetchMemberLabelerImage, fetchMemberLabelers, fetchMemberLabels} from '#/horizon/member-labelers/api'
 import {connectMemberLabels, dropMemberLabels} from '#/horizon/member-labelers/labels'
@@ -21,6 +21,7 @@ import {DEFAULT_LOGGED_OUT_LABEL_PREFERENCES} from '#/state/queries/preferences/
 import {applyLabelersToClient, configureModerationForAccount, saveLabelers} from '#/state/session/moderation'
 
 import {app} from '../lexicons'
+import {accountPrefs, loadAccountPrefs} from '../state/account-prefs'
 
 /*
  * Moderation as the shared code sets it up:
@@ -55,30 +56,30 @@ export const setModerationOptsForTests = (o: ModerationOpts | undefined) => stat
 
 type Clients = {did: string; handle: string; pdsClient: Client; appviewClient: Client}
 
-async function readStockOpts(c: Clients): Promise<ModerationOpts> {
-  const prefs = await c.pdsClient.call(getPreferences)
-  const dids = prefs.moderationPrefs.labelers.map((l) => l.did)
-  saveLabelers(c.did, dids)
-  applyLabelersToClient(c.appviewClient, dids)
+async function readLabelDefs(c: Clients, dids: string[]): Promise<ModerationOpts['labelDefs']> {
   const labelDefs: ModerationOpts['labelDefs'] = {}
-  if (dids.length) {
-    try {
-      const res = await c.appviewClient.call(app.bsky.labeler.getServices, {dids, detailed: true})
-      for (const view of res.views as Parameters<typeof interpretLabelValueDefinitions>[0][]) {
-        labelDefs[view.creator.did] = interpretLabelValueDefinitions(view)
-      }
-    } catch {
-      /* Labels still apply with each value's defaults. */
+  if (!dids.length) return labelDefs
+  try {
+    const res = await c.appviewClient.call(app.bsky.labeler.getServices, {dids: dids as `did:${string}:${string}`[], detailed: true})
+    for (const view of res.views as Parameters<typeof interpretLabelValueDefinitions>[0][]) {
+      labelDefs[view.creator.did] = interpretLabelValueDefinitions(view)
     }
+  } catch {
+    /* Labels still apply with each value's defaults. */
   }
+  return labelDefs
+}
+
+/** ModerationOpts from the account's preferences and its labelers' definitions. */
+export function stockOpts(did: string, prefs: BskyPreferences, labelDefs: ModerationOpts['labelDefs']): ModerationOpts {
   const moderationPrefs = prefs.moderationPrefs
   return {
-    userDid: c.did as ModerationOpts['userDid'],
+    userDid: did as ModerationOpts['userDid'],
     prefs: {
       ...moderationPrefs,
       labelers: moderationPrefs.labelers.length
         ? moderationPrefs.labelers
-        : LexClient.appLabelers.map((did) => ({did, labels: DEFAULT_LOGGED_OUT_LABEL_PREFERENCES})),
+        : LexClient.appLabelers.map((d) => ({did: d, labels: DEFAULT_LOGGED_OUT_LABEL_PREFERENCES})),
       hiddenPosts: [],
     },
     labelDefs,
@@ -138,13 +139,48 @@ export async function startModeration(c: Clients, waitMs = 4_000): Promise<() =>
   document.addEventListener('visibilitychange', onVisible)
   check()
 
-  const loading = readStockOpts(c).then((o) => {
-    stock = o
-    publish()
+  /*
+   * Rebuild the options whenever the account's preferences change (content
+   * filters, muted words, labelers). Labeler definitions are read again only
+   * when the set of labelers changes; until they arrive, the previous ones
+   * stay in use.
+   */
+  let defs: ModerationOpts['labelDefs'] = {}
+  let defsKey: string | undefined
+  let disposed = false
+  const disposeEffect = createRoot((dispose) => {
+    createEffect(
+      on(accountPrefs, (prefs) => {
+        if (!prefs) return
+        const dids = prefs.moderationPrefs.labelers.map((l) => l.did)
+        const key = dids.join(' ')
+        /* The first options wait for the definitions, so nothing shows that a labeler would hide. */
+        if (defsKey !== undefined) {
+          stock = stockOpts(c.did, prefs, defs)
+          publish()
+        }
+        if (key === defsKey) return
+        defsKey = key
+        saveLabelers(c.did, dids)
+        applyLabelersToClient(c.appviewClient, dids)
+        void readLabelDefs(c, dids).then((d) => {
+          if (disposed || key !== defsKey) return
+          defs = d
+          const now = accountPrefs()
+          if (now) stock = stockOpts(c.did, now, defs)
+          publish()
+        })
+      }),
+    )
+    return dispose
   })
+
+  const loading = loadAccountPrefs(c.pdsClient)
   await Promise.race([loading.catch(() => {}), new Promise((r) => setTimeout(r, waitMs))])
 
   return () => {
+    disposed = true
+    disposeEffect()
     unsubs.forEach((u) => u())
     clearInterval(timer)
     document.removeEventListener('visibilitychange', onVisible)

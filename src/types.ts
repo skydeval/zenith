@@ -11,6 +11,7 @@ export type ProfileBasic = {
   displayName?: string
   avatar?: string
   labels?: Label[]
+  viewer?: {following?: string; followedBy?: string; muted?: boolean; blocking?: string; blockedBy?: boolean}
 }
 
 export type ProfileDetailed = ProfileBasic & {

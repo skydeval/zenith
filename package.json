@@ -26,6 +26,8 @@
     "nanoid": "5.1.11",
     "@solidjs/router": "0.15.3",
     "@tanstack/query-core": "5.100.10",
+    "bcp-47-match": "2.0.3",
+    "lande": "1.0.10",
     "psl": "1.9.0",
     "punycode": "2.3.1",
     "solid-js": "1.9.16",

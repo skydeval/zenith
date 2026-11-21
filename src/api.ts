@@ -2,6 +2,7 @@ import {type Client} from '@atproto/lex'
 
 import type {Bridge} from './horizon/bridge'
 import {app} from './lexicons'
+import {settings} from './state/settings'
 import type {FeedGeneratorView, FeedItem, ListView, ProfileDetailed, ThreadNode} from './types'
 
 /*
@@ -13,12 +14,17 @@ import type {FeedGeneratorView, FeedItem, ListView, ProfileDetailed, ThreadNode}
  */
 type Page = {feed: FeedItem[]; cursor?: string}
 
-type Opts = {signal?: AbortSignal}
+type Opts = {signal?: AbortSignal; headers?: Record<string, string>}
 
 function call<T>(client: Client, method: unknown, params: Record<string, unknown>, opts?: Opts): Promise<T> {
   const clean: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(params)) if (v !== undefined) clean[k] = v
   return (client.call as unknown as (m: unknown, p: unknown, o?: Opts) => Promise<T>)(method, clean, opts)
+}
+
+function contentLanguageHeader(): Record<string, string> | undefined {
+  const langs = settings.languages.contentLanguages
+  return langs.length ? {'Accept-Language': langs.join(',')} : undefined
 }
 
 export type Api = ReturnType<typeof makeApi>
@@ -44,8 +50,9 @@ export function makeApi(bridge: Bridge) {
       call<Page>(av, app.bsky.feed.getActorLikes, {actor, limit, cursor}, {signal}),
     preferences: (signal?: AbortSignal) =>
       call<{preferences: Array<{$type: string; [k: string]: unknown}>}>(pds, app.bsky.actor.getPreferences, {}, {signal}),
+    /* Feeds are told the languages you read (Settings > Languages). */
     feed: (feed: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
-      call<Page>(av, app.bsky.feed.getFeed, {feed, limit, cursor}, {signal}),
+      call<Page>(av, app.bsky.feed.getFeed, {feed, limit, cursor}, {signal, headers: contentLanguageHeader()}),
     listFeed: (list: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
       call<Page>(av, app.bsky.feed.getListFeed, {list, limit, cursor}, {signal}),
     feedGenerators: (feeds: string[], signal?: AbortSignal) =>

@@ -2,7 +2,11 @@ import {createSignal} from 'solid-js'
 
 import type {FeedItem} from '../types'
 
-export type FeedPage = {feed: FeedItem[]; cursor?: string}
+/** `fetched` is how many items the server sent, when some were filtered out before this. */
+export type FeedPage = {feed: FeedItem[]; cursor?: string; fetched?: number}
+
+const MIN_ITEMS_PER_LOAD = 8
+const MAX_PAGES_PER_LOAD = 4
 
 /**
  * A paged feed that survives leaving its screen, so coming back from a thread
@@ -23,17 +27,26 @@ export function createFeed(fetchPage: (cursor?: string) => Promise<FeedPage>) {
     setLoading(true)
     setError(undefined)
     try {
-      const page = await fetchPage(cursor)
-      cursor = page.cursor
-      /* Keep one row per post, plus repost rows, so pages that overlap don't duplicate. */
-      const fresh = page.feed.filter((it) => {
-        const key = `${it.post.uri}|${it.reason?.by?.did ?? ''}`
-        if (seen.has(key)) return false
-        seen.add(key)
-        return true
-      })
-      setItems((prev) => [...prev, ...fresh])
-      if (!cursor || page.feed.length === 0) setDone(true)
+      /*
+       * A filtered page can come back nearly empty, and the scroll sentinel
+       * then stays in view without firing again, so fetch a few more pages
+       * until there's enough to show.
+       */
+      let added = 0
+      for (let tries = 0; tries < MAX_PAGES_PER_LOAD && added < MIN_ITEMS_PER_LOAD && !done(); tries++) {
+        const page = await fetchPage(cursor)
+        cursor = page.cursor
+        /* Keep one row per post, plus repost rows, so pages that overlap don't duplicate. */
+        const fresh = page.feed.filter((it) => {
+          const key = `${it.post.uri}|${it.reason?.by?.did ?? ''}`
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+        added += fresh.length
+        setItems((prev) => [...prev, ...fresh])
+        if (!cursor || (page.fetched ?? page.feed.length) === 0) setDone(true)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {

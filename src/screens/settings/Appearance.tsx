@@ -32,6 +32,7 @@ import {
 } from '#/horizon/backdrops/registry'
 
 import {BackdropSwatch} from '../../components/BackdropSwatch'
+import {Choice, Group, SettingsPage, Toggle} from '../../components/settings'
 import {setSettings, settings} from '../../state/settings'
 
 /*
@@ -59,57 +60,6 @@ const SECTION_TITLE: Record<string, string> = {
 function nameOf(def: BackdropDef) {
   const n = def.name as {message?: string; id?: string} | string | undefined
   return typeof n === 'string' ? n : (n?.message ?? n?.id ?? def.id)
-}
-
-function Choice<T extends string>(props: {
-  legend: string
-  name: string
-  value: T
-  options: Array<{value: T; label: string}>
-  onChange: (v: T) => void
-  description?: string
-}) {
-  return (
-    <fieldset class="setting-choice">
-      <legend>{props.legend}</legend>
-      <Show when={props.description}>
-        <p class="muted setting-desc">{props.description}</p>
-      </Show>
-      <div class="seg">
-        <For each={props.options}>
-          {(o) => (
-            <label class="seg-opt">
-              <input type="radio" name={props.name} value={o.value} checked={props.value === o.value} onChange={() => props.onChange(o.value)} />
-              <span>{o.label}</span>
-            </label>
-          )}
-        </For>
-      </div>
-    </fieldset>
-  )
-}
-
-function Toggle(props: {id: string; label: string; checked: boolean; onChange: (v: boolean) => void; description?: string}) {
-  return (
-    <div class="setting-toggle">
-      <label for={props.id}>
-        <input id={props.id} type="checkbox" checked={props.checked} onChange={(e) => props.onChange(e.currentTarget.checked)} />
-        <span>{props.label}</span>
-      </label>
-      <Show when={props.description}>
-        <p class="muted setting-desc">{props.description}</p>
-      </Show>
-    </div>
-  )
-}
-
-function Group(props: {title: string; children: JSX.Element}) {
-  return (
-    <section class="settings-group" aria-label={props.title}>
-      <h2>{props.title}</h2>
-      {props.children}
-    </section>
-  )
 }
 
 /* ---------- Backdrops ---------- */
@@ -392,14 +342,8 @@ function SoftnessSliders() {
 }
 
 export function AppearanceSettings() {
-  onMount(() => {
-    document.title = 'Appearance · Horizon'
-  })
   return (
-    <section aria-labelledby="appearance-title" class="settings">
-      <div class="screen-head">
-        <h1 id="appearance-title">Appearance</h1>
-      </div>
+    <SettingsPage title="Appearance">
       <Group title="Theme">
         <Choice
           legend="Color mode"
@@ -452,6 +396,6 @@ export function AppearanceSettings() {
       <Group title="Backdrop softness">
         <SoftnessSliders />
       </Group>
-    </section>
+    </SettingsPage>
   )
 }

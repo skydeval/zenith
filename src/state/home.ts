@@ -3,8 +3,11 @@ import {createRoot} from 'solid-js'
 import type {Api} from '../api'
 import type {Bridge} from '../horizon/bridge'
 import {profileTabDesc, type ProfileTab, wrappedFeed} from '../horizon/feeds'
+import {tuneFollowing} from '../lib/feed-tuning'
+import {accountPrefs} from './account-prefs'
 import type {FeedItem} from '../types'
-import {createFeed, type Feed} from './feed'
+import {createFeed, type Feed, type FeedPage} from './feed'
+import {settings} from './settings'
 
 /*
  * Feeds are created outside any component, so their posts and scroll
@@ -30,11 +33,21 @@ const mode = (bridge: Bridge) => (bridge.source() ? 'merged' : 'plain')
 export function homeFeed(bridge: Bridge) {
   return cachedFeed(`following:${mode(bridge)}`, () => {
     const api = bridge.followingApi()
+    /* Threads already shown on earlier pages; starts again with the first page. */
+    const seenRoots = new Set<string>()
     return createFeed(async (cursor) => {
+      if (!cursor) seenRoots.clear()
       const page = await api.fetch({cursor, limit: 30})
-      return {feed: page.feed as unknown as FeedItem[], cursor: page.cursor}
+      const prefs = accountPrefs()?.feedViewPrefs.home ?? {}
+      const feed = tuneFollowing(page.feed as unknown as FeedItem[], prefs, bridge.clients.did, seenRoots)
+      return {feed, cursor: page.cursor, fetched: page.feed.length}
     })
   })
+}
+
+/** After the Following preferences change: load the Following feed again with them. */
+export function refreshHomeFeeds() {
+  for (const [key, f] of feeds) if (key.startsWith('following:')) void f.refresh()
 }
 
 export function profileFeed(api: Api, bridge: Bridge, did: string, tab: ProfileTab) {
@@ -50,11 +63,27 @@ export function profileFeed(api: Api, bridge: Bridge, did: string, tab: ProfileT
   )
 }
 
+/*
+ * Custom feeds keep only posts in the languages you read
+ * preferredLangOnly tuner; if that would empty a page, the page is kept
+ * whole. the shared detector loads with the first custom feed.
+ */
+let langCheck: Promise<typeof import('#/locale/helpers').isPostInLanguage> | undefined
+async function inPreferredLanguages(page: FeedPage): Promise<FeedPage> {
+  const langs = settings.languages.contentLanguages
+  if (!langs.length) return page
+  langCheck ??= import('#/locale/helpers').then((m) => m.isPostInLanguage)
+  const isIn = await langCheck
+  const kept = page.feed.filter((it) => isIn(it.post as never, langs))
+  return kept.length ? {...page, feed: kept, fetched: page.fetched ?? page.feed.length} : page
+}
+
 export function generatorFeed(api: Api, bridge: Bridge, uri: string) {
   const desc = `feedgen|${uri}`
-  return cachedFeed(`${desc}:${mode(bridge)}`, () =>
-    createFeed(wrappedFeed(bridge, desc, (cursor, limit, signal) => api.feed(uri, cursor, limit, signal))),
-  )
+  return cachedFeed(`${desc}:${mode(bridge)}`, () => {
+    const fetchPage = wrappedFeed(bridge, desc, (cursor, limit, signal) => api.feed(uri, cursor, limit, signal))
+    return createFeed(async (cursor) => inPreferredLanguages(await fetchPage(cursor)))
+  })
 }
 
 export function listFeed(api: Api, bridge: Bridge, uri: string) {

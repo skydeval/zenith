@@ -1,0 +1,149 @@
+import {A} from '@solidjs/router'
+import {createUniqueId, For, onMount, Show, type JSX} from 'solid-js'
+
+/*
+ * The building blocks every settings page uses. Native radios and
+ * checkboxes, so keyboard, screen readers and focus all work as the
+ * platform does; descriptions are tied to their control.
+ */
+
+/** A settings page: back link to its parent, the title, and its groups. */
+export function SettingsPage(props: {title: string; back?: {href: string; label: string}; children: JSX.Element}) {
+  const id = createUniqueId()
+  onMount(() => {
+    document.title = `${props.title} · Horizon`
+  })
+  return (
+    <section aria-labelledby={id} class="settings">
+      <div class="screen-head">
+        <A href={props.back?.href ?? '/settings'} class="back-link">
+          <span aria-hidden="true">←</span> {props.back?.label ?? 'Settings'}
+        </A>
+        <h1 id={id}>{props.title}</h1>
+      </div>
+      {props.children}
+    </section>
+  )
+}
+
+export function Group(props: {title: string; children: JSX.Element; description?: string}) {
+  const id = createUniqueId()
+  return (
+    <section class="settings-group" aria-labelledby={id}>
+      <h2 id={id}>{props.title}</h2>
+      <Show when={props.description}>
+        <p class="muted setting-desc">{props.description}</p>
+      </Show>
+      {props.children}
+    </section>
+  )
+}
+
+export function Choice<T extends string>(props: {
+  legend: string
+  name: string
+  value: T | undefined
+  options: Array<{value: T; label: string}>
+  onChange: (v: T) => void
+  description?: string
+  disabled?: boolean
+  /** One option per line, for longer labels. */
+  stacked?: boolean
+}) {
+  const descId = createUniqueId()
+  return (
+    <fieldset class="setting-choice" disabled={props.disabled} aria-describedby={props.description ? descId : undefined}>
+      <legend>{props.legend}</legend>
+      <Show when={props.description}>
+        <p id={descId} class="muted setting-desc">
+          {props.description}
+        </p>
+      </Show>
+      <div class={props.stacked ? 'seg seg-stacked' : 'seg'}>
+        <For each={props.options}>
+          {(o) => (
+            <label class="seg-opt">
+              <input type="radio" name={props.name} value={o.value} checked={props.value === o.value} onChange={() => props.onChange(o.value)} />
+              <span>{o.label}</span>
+            </label>
+          )}
+        </For>
+      </div>
+    </fieldset>
+  )
+}
+
+export function Toggle(props: {
+  id?: string
+  label: string
+  checked: boolean
+  onChange: (v: boolean) => void
+  description?: string
+  disabled?: boolean
+}) {
+  const fallback = createUniqueId()
+  const id = () => props.id ?? fallback
+  const descId = createUniqueId()
+  return (
+    <div class="setting-toggle">
+      <label for={id()}>
+        <input
+          id={id()}
+          type="checkbox"
+          checked={props.checked}
+          disabled={props.disabled}
+          aria-describedby={props.description ? descId : undefined}
+          onChange={(e) => props.onChange(e.currentTarget.checked)}
+        />
+        <span>{props.label}</span>
+      </label>
+      <Show when={props.description}>
+        <p id={descId} class="muted setting-desc">
+          {props.description}
+        </p>
+      </Show>
+    </div>
+  )
+}
+
+export type LinkRowDef = {href: string; label: string; detail?: string}
+
+/** A list of links to other settings pages. */
+export function LinkRows(props: {label: string; rows: LinkRowDef[]}) {
+  return (
+    <nav aria-label={props.label}>
+      <ul class="settings-rows">
+        <For each={props.rows}>
+          {(r) => (
+            <li>
+              <A href={r.href} class="settings-row">
+                <span class="settings-row-label">{r.label}</span>
+                <Show when={r.detail}>
+                  <span class="settings-row-detail">{r.detail}</span>
+                </Show>
+              </A>
+            </li>
+          )}
+        </For>
+      </ul>
+    </nav>
+  )
+}
+
+/** A save failure or a load in progress for account-backed pages. */
+export function PrefsStatus(props: {loading: boolean; error?: string}) {
+  return (
+    <>
+      <Show when={props.loading}>
+        <p class="muted pad" role="status">
+          Loading your account’s preferences…
+        </p>
+      </Show>
+      <Show when={props.error}>
+        <p class="setting-error" role="alert">
+          {props.error}
+        </p>
+      </Show>
+    </>
+  )
+}

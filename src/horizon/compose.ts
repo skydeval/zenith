@@ -149,11 +149,12 @@ export async function sendCompose(
   images: ComposeImage[] = [],
 ): Promise<string[]> {
   const {pdsClient, appviewClient, queryClient} = bridge.clients
-  const lang = navigator.language?.split('-')[0]
+  /* The post language(s) from Languages settings; comma-joined. */
+  const langs = settings.languages.postLanguage.split(',').map((l) => l.trim()).filter(Boolean)
   const res = await corePost(queryClient as never, {
     thread: buildThread(text.trim(), target.quote, images) as never,
     replyTo: target.replyTo?.uri,
-    langs: lang ? [lang] : undefined,
+    langs: langs.length ? langs : undefined,
     appviewClient,
     chatClient: bridge.chatClient,
     pdsClient,

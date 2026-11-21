@@ -27,6 +27,16 @@ describe('Settings', () => {
     expect(settings.appearance.backdrop).toBe('pride.transfeminine')
     expect(settings.softness).toEqual(DEFAULT_SETTINGS.softness)
     expect(settings.postingDefaults.startAs).toBe('public')
+    expect(settings.languages.postLanguage).toBe(DEFAULT_SETTINGS.languages.postLanguage)
+    expect(settings.requireAltText).toBe(false)
+    expect(settings.externalEmbeds).toEqual({})
+  })
+
+  it('keeps saved language choices and fills the rest', () => {
+    localStorage.setItem('horizon-solid:settings:did:plc:langs', JSON.stringify({v: 1, languages: {contentLanguages: ['de']}}))
+    loadSettings('did:plc:langs')
+    expect(settings.languages.contentLanguages).toEqual(['de'])
+    expect(settings.languages.primaryLanguage).toBe(DEFAULT_SETTINGS.languages.primaryLanguage)
   })
 
   it('never writes to a key outside its own prefix', () => {

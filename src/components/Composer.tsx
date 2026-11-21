@@ -17,6 +17,7 @@ import {
 import {displayName} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {closeComposer, composer, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
+import {settings} from '../state/settings'
 
 const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : undefined
 function graphemes(s: string) {
@@ -57,7 +58,9 @@ export function Composer() {
   const [text, setText] = createSignal('')
   const [images, setImages] = createSignal<ComposeImage[]>([])
   const [vis, setVis] = createSignal(currentVisibility())
-  const canSend = () => (!!text().trim() || images().length > 0) && left() >= 0
+  /* Accessibility setting: "Require alt text before posting". */
+  const missingAlt = () => settings.requireAltText && images().some((i) => !i.alt.trim())
+  const canSend = () => (!!text().trim() || images().length > 0) && left() >= 0 && !missingAlt()
 
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return
@@ -270,6 +273,11 @@ export function Composer() {
                   </Show>
                 </Show>
               </fieldset>
+            </Show>
+            <Show when={missingAlt()}>
+              <p class="error" role="status">
+                One or more images is missing alt text.
+              </p>
             </Show>
             <Show when={composer.error()}>
               <p id="compose-error" class="error" role="alert">

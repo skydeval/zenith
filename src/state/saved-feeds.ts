@@ -1,7 +1,8 @@
-import {createResource, createRoot, type Resource} from 'solid-js'
+import {createEffect, createMemo, createRoot, createSignal, untrack} from 'solid-js'
 
 import type {Api} from '../api'
 import type {SavedFeed} from '../types'
+import {accountPrefs, accountPrefsError} from './account-prefs'
 
 export type ResolvedFeed = {
   id: string
@@ -40,55 +41,47 @@ export function listUri(did: string, rkey: string) {
   return `at://${did}/app.bsky.graph.list/${rkey}`
 }
 
-function readSaved(prefs: Array<{$type: string; [k: string]: unknown}>): SavedFeed[] {
-  const v2 = prefs.find((p) => p.$type === 'app.bsky.actor.defs#savedFeedsPrefV2')
-  const items = (v2?.items as SavedFeed[] | undefined) ?? []
-  return items.filter((i) => i && (i.type === 'feed' || i.type === 'list' || i.type === 'timeline'))
-}
+type Meta = {name: string; avatar?: string; detail?: string}
 
-/*
- * The saved and pinned feeds from the account's preferences, with names
- * resolved. Following always comes first if the preferences don't list it.
- * Feeds that fail to resolve are dropped, not shown as broken tabs.
- */
-async function resolve(api: Api): Promise<ResolvedFeed[]> {
-  const {preferences} = await api.preferences()
-  const saved = readSaved(preferences)
-
+/** Names and pictures for these feeds and lists. Ones that fail to resolve are left out. */
+async function resolveMeta(api: Api, saved: SavedFeed[]): Promise<Map<string, Meta>> {
+  const meta = new Map<string, Meta>()
   const generatorUris = saved.filter((s) => s.type === 'feed').map((s) => s.value)
-  const generators = new Map<string, {name: string; avatar?: string; detail?: string}>()
   for (let i = 0; i < generatorUris.length; i += 100) {
     try {
       const {feeds} = await api.feedGenerators(generatorUris.slice(i, i + 100))
-      for (const f of feeds) generators.set(f.uri, {name: f.displayName, avatar: f.avatar, detail: `by @${f.creator.handle}`})
+      for (const f of feeds) meta.set(f.uri, {name: f.displayName, avatar: f.avatar, detail: `by @${f.creator.handle}`})
     } catch {
-      /* Leave these unresolved; they drop out below. */
+      /* Leave these unresolved; they drop out. */
     }
   }
-
-  const lists = new Map<string, {name: string; avatar?: string; detail?: string}>()
   await Promise.all(
     saved
       .filter((s) => s.type === 'list')
       .map(async (s) => {
         try {
           const {list} = await api.list(s.value)
-          lists.set(s.value, {name: list.name, avatar: list.avatar, detail: list.description || `List by @${list.creator.handle}`})
+          meta.set(s.value, {name: list.name, avatar: list.avatar, detail: list.description || `List by @${list.creator.handle}`})
         } catch {
           /* Deleted or unreachable list. */
         }
       }),
   )
+  return meta
+}
 
+/** The account's saved feeds in order, with names; Following always present. */
+export function combineSaved(saved: SavedFeed[], meta: Map<string, Meta>): ResolvedFeed[] {
   const out: ResolvedFeed[] = []
   for (const s of saved) {
     if (s.type === 'timeline') {
       out.push({...FOLLOWING, id: s.id, pinned: s.pinned})
       continue
     }
-    const meta = s.type === 'feed' ? generators.get(s.value) : lists.get(s.value)
-    if (!meta) continue
-    out.push({id: s.id, type: s.type, uri: s.value, pinned: s.pinned, path: feedPath(s.type, s.value), ...meta})
+    if (s.type !== 'feed' && s.type !== 'list') continue
+    const m = meta.get(s.value)
+    if (!m) continue
+    out.push({id: s.id, type: s.type, uri: s.value, pinned: s.pinned, path: feedPath(s.type, s.value), ...m})
   }
   if (!out.some((f) => f.type === 'timeline')) out.unshift(FOLLOWING)
   return out
@@ -98,17 +91,44 @@ type Saved = (() => ResolvedFeed[]) & {loading: boolean; error: unknown}
 
 let cached: Saved | undefined
 
-/** Always has at least Following, so tabs render before preferences arrive. */
+/*
+ * The saved and pinned feeds, following the account's preferences as they
+ * change (pin, reorder, remove show at once). Names are looked up only for
+ * feeds not seen before. Always has at least Following, so tabs render
+ * before preferences arrive.
+ */
 export function savedFeeds(api: Api): Saved {
   if (!cached) {
-    const res: Resource<ResolvedFeed[] | undefined> = createRoot(() => createResource(() => resolve(api))[0])
-    /* Reading an errored resource throws, so check the error first. */
-    const read = (() => (res.error ? [FOLLOWING] : (res() ?? [FOLLOWING]))) as Saved
-    Object.defineProperties(read, {
-      loading: {get: () => res.loading},
-      error: {get: () => res.error},
+    cached = createRoot(() => {
+      const saved = createMemo(() => (accountPrefs()?.savedFeeds ?? []) as SavedFeed[])
+      const [meta, setMeta] = createSignal(new Map<string, Meta>(), {equals: false})
+      const [loading, setLoading] = createSignal(true)
+      /* Asked for once each; a feed that doesn't resolve isn't asked for again. */
+      const tried = new Set<string>()
+      createEffect(() => {
+        const prefs = accountPrefs()
+        if (!prefs) return
+        const missing = saved().filter((s) => (s.type === 'feed' || s.type === 'list') && !tried.has(s.value))
+        for (const s of missing) tried.add(s.value)
+        if (!missing.length) {
+          setLoading(false)
+          return
+        }
+        setLoading(true)
+        void resolveMeta(api, missing).then((found) => {
+          const next = untrack(meta)
+          for (const [k, v] of found) next.set(k, v)
+          setMeta(next)
+          setLoading(false)
+        })
+      })
+      const read = (() => combineSaved(saved(), meta())) as Saved
+      Object.defineProperties(read, {
+        loading: {get: () => !accountPrefs() || loading()},
+        error: {get: () => accountPrefsError()},
+      })
+      return read
     })
-    cached = read
   }
   return cached
 }

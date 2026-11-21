@@ -454,3 +454,24 @@ declare module '#/horizon/private/uri' {
   export function privatePostPath(handleOrDid: string, rkey: string): string
   export function privateShareUrl(path: string): string
 }
+
+declare module '#/locale/languages' {
+  export interface Language {
+    code3: string
+    code2: string
+    name: string
+  }
+  export const LANGUAGES: Language[]
+  export const LANGUAGES_MAP_CODE2: Record<string, Language>
+  export const APP_LANGUAGES: Array<{code2: string; name: string}>
+}
+
+declare module '#/locale/helpers' {
+  export function isPostInLanguage(post: never, targetLangs: string[]): boolean
+}
+
+declare module '#/lib/strings/embed-player' {
+  export const embedPlayerSources: readonly string[]
+  export const externalEmbedLabels: Record<string, string>
+  export const exemptExternalEmbedSources: Set<string>
+}

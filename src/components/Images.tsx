@@ -1,5 +1,6 @@
 import {For, Show} from 'solid-js'
 
+import {settings} from '../state/settings'
 import type {ImageView} from '../types'
 import {openLightbox} from './Lightbox'
 
@@ -32,7 +33,7 @@ export function Images(props: {images: ImageView[]}) {
               Open image {i() + 1} of {props.images.length}
             </span>
             <Show when={img.alt}>
-              <span class="alt-badge" aria-hidden="true">
+              <span class="alt-badge" classList={{large: settings.largeAltBadge}} aria-hidden="true">
                 ALT
               </span>
             </Show>

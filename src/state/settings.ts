@@ -26,6 +26,55 @@ export type AppSettings = {
   southern: boolean
   /** Kryphocron posting defaults: "New posts start as" and the default audience. */
   postingDefaults: PrivateDefaults
+  /** the shared languagePrefs: codes are BCP-47 without region; post languages are comma-joined. */
+  languages: LanguageSettings
+  requireAltText: boolean
+  largeAltBadge: boolean
+  /** Per external media source: show the player, or just a link. */
+  externalEmbeds: Partial<Record<string, 'show' | 'hide'>>
+  disableAutoplay: boolean
+  subtitlesEnabled: boolean
+}
+
+export type LanguageSettings = {
+  /** The language posts are translated into. */
+  primaryLanguage: string
+  /** The languages you read; feeds are asked for these. Empty means all. */
+  contentLanguages: string[]
+  /** The language(s) you're posting in now. */
+  postLanguage: string
+  postLanguageHistory: string[]
+  appLanguage: string
+}
+
+/** The device's languages as two-letter codes */
+export function deviceLanguageCodes(): string[] {
+  const list = typeof navigator !== 'undefined' ? (navigator.languages ?? [navigator.language]) : []
+  const out: string[] = []
+  for (const tag of list) {
+    const code = tag?.split('-')[0]?.toLowerCase()
+    if (code && !out.includes(code)) out.push(code)
+  }
+  return out
+}
+
+function defaultLanguages(): LanguageSettings {
+  const codes = deviceLanguageCodes()
+  return {
+    primaryLanguage: codes[0] || 'en',
+    contentLanguages: codes,
+    postLanguage: codes[0] || 'en',
+    postLanguageHistory: [...new Set([...codes, 'en', 'ja', 'pt', 'de'])].slice(0, 6),
+    appLanguage: 'en',
+  }
+}
+
+function prefersReducedMotion() {
+  try {
+    return !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  } catch {
+    return false
+  }
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -35,6 +84,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   grain: false,
   southern: false,
   postingDefaults: DEFAULT_PRIVATE_DEFAULTS,
+  languages: defaultLanguages(),
+  requireAltText: false,
+  largeAltBadge: false,
+  externalEmbeds: {},
+  disableAutoplay: prefersReducedMotion(),
+  subtitlesEnabled: true,
 }
 
 const key = (did: string) => `horizon-solid:settings:${did}`
@@ -51,6 +106,8 @@ function read(did: string): AppSettings {
       appearance: {...DEFAULT_APPEARANCE, ...(parsed.appearance ?? {})},
       softness: {...DEFAULT_SOFTNESS, ...(parsed.softness ?? {})},
       postingDefaults: {...DEFAULT_PRIVATE_DEFAULTS, ...(parsed.postingDefaults ?? {})},
+      languages: {...DEFAULT_SETTINGS.languages, ...(parsed.languages ?? {})},
+      externalEmbeds: {...(parsed.externalEmbeds ?? {})},
       v: 1,
     }
   } catch {

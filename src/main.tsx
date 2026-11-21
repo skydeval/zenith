@@ -22,6 +22,15 @@ const Saved = lazy(() => import('./screens/Saved').then((m) => ({default: m.Save
 const Search = lazy(() => import('./screens/Search').then((m) => ({default: m.Search})))
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({default: m.Settings})))
 const AppearanceSettings = lazy(() => import('./screens/settings/Appearance').then((m) => ({default: m.AppearanceSettings})))
+const AccessibilitySettings = lazy(() => import('./screens/settings/Accessibility').then((m) => ({default: m.AccessibilitySettings})))
+const LanguageSettings = lazy(() => import('./screens/settings/Languages').then((m) => ({default: m.LanguageSettings})))
+const contentMedia = () => import('./screens/settings/ContentMedia')
+const ContentAndMediaSettings = lazy(() => contentMedia().then((m) => ({default: m.ContentAndMediaSettings})))
+const ThreadPreferences = lazy(() => contentMedia().then((m) => ({default: m.ThreadPreferences})))
+const FollowingFeedPreferences = lazy(() => contentMedia().then((m) => ({default: m.FollowingFeedPreferences})))
+const ExternalMediaPreferences = lazy(() => contentMedia().then((m) => ({default: m.ExternalMediaPreferences})))
+const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
+const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Shell} from './screens/Shell'
 import {SignIn} from './screens/SignIn'
 import {Thread} from './screens/Thread'
@@ -69,6 +78,14 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/saved" component={Saved} />
         <Route path="/settings" component={Settings} />
         <Route path="/settings/appearance" component={AppearanceSettings} />
+        <Route path="/settings/accessibility" component={AccessibilitySettings} />
+        <Route path="/settings/language" component={LanguageSettings} />
+        <Route path="/settings/content-and-media" component={ContentAndMediaSettings} />
+        <Route path="/settings/threads" component={ThreadPreferences} />
+        <Route path="/settings/following-feed" component={FollowingFeedPreferences} />
+        <Route path="/settings/external-embeds" component={ExternalMediaPreferences} />
+        <Route path="/settings/interests" component={InterestsSettings} />
+        <Route path="/settings/saved-feeds" component={SavedFeedsSettings} />
         <Route path="/profile/:actor/followers" component={() => <People kind="followers" />} />
         <Route path="/profile/:actor/follows" component={() => <People kind="follows" />} />
         <Route path="/profile/:actor/post/:rkey/liked-by" component={() => <People kind="liked-by" />} />

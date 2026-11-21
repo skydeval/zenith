@@ -11,7 +11,12 @@ import {useApp} from '../state/api-context'
  */
 type Row = {href: string; label: string; detail?: string}
 
-const ROWS: Row[] = [{href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops'}]
+const ROWS: Row[] = [
+  {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
+  {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops'},
+  {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text'},
+  {href: '/settings/language', label: 'Languages', detail: 'App, translation, posts, feeds'},
+]
 
 export function Settings() {
   const {api, bridge, signOut} = useApp()
