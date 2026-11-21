@@ -17,6 +17,7 @@ import {Embed} from './Embed'
 import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
 import {PostMenu} from './PostMenu'
 import {RichText} from './RichText'
+import {hasSpoilers, SpoilerText} from './SpoilerText'
 
 type Variant = 'feed' | 'focus' | 'reply' | 'parent'
 
@@ -133,7 +134,12 @@ export function PostCard(props: {
               </ul>
             </Show>
             <Show when={props.post.record.text}>
-              <RichText text={props.post.record.text} facets={props.post.record.facets} />
+              <Show
+                when={hasSpoilers(props.post.record.text, props.post.record.facets)}
+                fallback={<RichText text={props.post.record.text} facets={props.post.record.facets} />}
+              >
+                <SpoilerText text={props.post.record.text} facets={props.post.record.facets} class="post-text" />
+              </Show>
             </Show>
             <Show when={props.post.embed}>
               {(e) => <Embed embed={e()} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} />}

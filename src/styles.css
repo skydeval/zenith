@@ -283,6 +283,18 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .record-card-body { display: grid; gap: 2px; min-width: 0; font-size: 14px; }
 .record-card-body .muted { font-size: 13px; }
 .record-card-desc { font-size: 13px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.spoiler-text { display: grid; gap: 4px; }
+.spoiler-run { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.spoiler-cover { font: inherit; color: transparent; background: color-mix(in srgb, var(--fg) 75%, transparent); border: 0; border-radius: 4px; padding: 0 2px; cursor: pointer; text-shadow: none; }
+.spoiler-cover.cw { background: color-mix(in srgb, var(--danger) 55%, var(--fg)); }
+.spoiler-cover:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.spoiler-shown { background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: 4px; }
+.spoiler-arrow, .spoiler-label { font: inherit; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0 4px; }
+.spoiler-label { font-weight: 600; }
+.spoiler-drawer { border-left: 3px solid var(--line); padding-left: 8px; }
+.spoiler-drawer.cw { border-left-color: var(--danger); }
+.spoiler-drawer-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cw-line { font-weight: 500; }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }

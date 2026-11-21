@@ -646,3 +646,13 @@ declare module '#/horizon/video/playback' {
   export function directSourceUrl(playlist: string): string
   export function videoPreload(embed: {playlist: string; thumbnail?: string}): 'metadata' | 'none'
 }
+
+declare module '#/horizon/spoilers/layout' {
+  import type {RichText as RichTextAPI} from '@bsky/sdk/richtext'
+  export type SpoilerPart = {kind: 'plain'; richText: RichTextAPI; cwLine?: boolean} | {kind: 'spoiler'; id: number; cw: boolean; richText: RichTextAPI}
+  export type SpoilerRun = {kind: 'run'; parts: SpoilerPart[]; arrowFor?: number; tail: SpoilerPart[]}
+  export type SpoilerDrawer = {kind: 'drawer'; id: number; label: boolean; cw: boolean; parts: SpoilerPart[]}
+  export type SpoilerLayout = {column: boolean; items: (SpoilerRun | SpoilerDrawer)[]}
+  export function rendersSpoilers(richText: RichTextAPI): boolean
+  export function buildSpoilerLayout(richText: RichTextAPI, opts: {compact: boolean}): SpoilerLayout
+}

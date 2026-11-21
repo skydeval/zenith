@@ -1,14 +1,16 @@
 import {A} from '@solidjs/router'
 import {For, Match, Switch} from 'solid-js'
+import {Dynamic} from 'solid-js/web'
 
 import {safeHref, segments} from '../lib/richtext'
 import {profilePath} from '../lib/paths'
 import type {Facet} from '../types'
 
-export function RichText(props: {text: string; facets?: Facet[]; class?: string}) {
+/** `inline` draws a span inside other text (spoiler parts) instead of a paragraph. */
+export function RichText(props: {text: string; facets?: Facet[]; class?: string; inline?: boolean}) {
   const parts = () => segments(props.text, props.facets)
   return (
-    <p class={props.class ?? 'post-text'}>
+    <Dynamic component={props.inline ? 'span' : 'p'} class={props.inline ? props.class : (props.class ?? 'post-text')}>
       <For each={parts()}>
         {(s) => (
           <Switch fallback={s.text}>
@@ -28,6 +30,6 @@ export function RichText(props: {text: string; facets?: Facet[]; class?: string}
           </Switch>
         )}
       </For>
-    </p>
+    </Dynamic>
   )
 }
