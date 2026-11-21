@@ -1,7 +1,11 @@
 import {A, useNavigate} from '@solidjs/router'
 import {createMemo, createSignal, For, Show} from 'solid-js'
 
+import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
+
 import {moderatePostView} from '../lib/moderation'
+import type {AllowSetting} from '../lib/settings-edits'
+import {whoCanReplyText} from '../lib/who-can-reply'
 import {displayName, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
@@ -15,6 +19,7 @@ import type {PostView, ProfileBasic} from '../types'
 import {Avatar} from './Avatar'
 import {Embed} from './Embed'
 import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
+import {NameBadges} from './NameBadges'
 import {PostMenu} from './PostMenu'
 import {RichText} from './RichText'
 import {hasSpoilers, SpoilerText} from './SpoilerText'
@@ -42,6 +47,20 @@ export function PostCard(props: {
   const coverId = () => `cover-${variant()}-${props.post.cid}`
   const href = () => postPath(props.post.uri)
   const nameId = () => `n-${variant()}-${props.post.cid}`
+
+  /* the shared WhoCanReply line, on the focused post when it has a threadgate or quotes are off. */
+  const replyRules = () => {
+    if (variant() !== 'focus') return undefined
+    const gate = (props.post as {threadgate?: {record?: unknown; lists?: Array<{uri: string; name: string}>}}).threadgate
+    const noQuotes = !!(props.post.viewer as {embeddingDisabled?: boolean} | undefined)?.embeddingDisabled
+    const parts: string[] = []
+    if (gate?.record) {
+      const allow = threadgateRecordToAllowUISetting(gate.record) as AllowSetting[]
+      parts.push(whoCanReplyText(allow, props.post.author.handle, gate.lists))
+    }
+    if (noQuotes) parts.push('No one but the author can quote this post.')
+    return parts.length ? parts.join(' ') : undefined
+  }
 
   const warm = () => {
     if (variant() !== 'focus' && !isKryphocron(props.post.uri)) prewarmThread(bridge, props.post.uri)
@@ -108,6 +127,7 @@ export function PostCard(props: {
               <A class="post-name" id={nameId()} href={profilePath(props.post.author.handle)}>
                 {displayName(props.post.author)}
               </A>
+              <NameBadges profile={props.post.author} />
               <span class="handle">@{props.post.author.handle}</span>
               <Show when={isKryphocron(props.post.uri)}>
                 <span class="kryph-badge" title="Only its audience can see this post">
@@ -152,8 +172,14 @@ export function PostCard(props: {
                 <p class="post-who">
                   <A href={`${href()}/liked-by`}>See who liked this</A>
                   <A href={`${href()}/reposted-by`}>See who reposted this</A>
+                  <Show when={(props.post.quoteCount ?? 0) > 0}>
+                    <A href={`${href()}/quotes`}>
+                      See {count(props.post.quoteCount)} {props.post.quoteCount === 1 ? 'quote' : 'quotes'}
+                    </A>
+                  </Show>
                 </p>
               </Show>
+              <Show when={replyRules()}>{(text) => <p class="who-can-reply muted">{text()}</p>}</Show>
             </Show>
             <div class="post-actions" role="group" aria-label="Post actions">
               <button

@@ -306,6 +306,10 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .more-replies { display: block; padding: 6px 16px 10px; font-size: 14px; }
 .reply-note { margin: 6px 16px 0; font-size: 13px; }
 .other-replies { border-top: 1px solid var(--line); }
+.who-can-reply { font-size: 13px; margin: 4px 0 0; }
+.badge-verified { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; vertical-align: middle; }
+.badge-verified.verifier { border-radius: 4px; }
+.badge-bot { margin-left: 4px; font-size: 13px; vertical-align: middle; }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }

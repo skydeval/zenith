@@ -12,6 +12,7 @@ export type ProfileBasic = {
   avatar?: string
   labels?: Label[]
   viewer?: {following?: string; followedBy?: string; muted?: boolean; blocking?: string; blockedBy?: boolean}
+  verification?: {verifiedStatus?: string; trustedVerifierStatus?: string}
 }
 
 export type ProfileDetailed = ProfileBasic & {
@@ -101,7 +102,7 @@ export type PostView = {
   quoteCount?: number
   indexedAt: string
   labels?: Label[]
-  viewer?: {like?: string; repost?: string; replyDisabled?: boolean}
+  viewer?: {like?: string; repost?: string; replyDisabled?: boolean; embeddingDisabled?: boolean; threadMuted?: boolean; pinned?: boolean}
 }
 
 export type FeedItem = {

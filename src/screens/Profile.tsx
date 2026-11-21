@@ -7,6 +7,7 @@ import {EditProfile} from '../components/EditProfile'
 import {openLightbox} from '../components/Lightbox'
 import {ProfileCollection} from '../components/ProfileCollection'
 import {ProfileIdentity} from '../components/ProfileIdentity'
+import {NameBadges} from '../components/NameBadges'
 import {ProfileMenu} from '../components/ProfileMenu'
 import {knownFollowersLine} from '../lib/settings-edits'
 import {RichText} from '../components/RichText'
@@ -129,7 +130,10 @@ export function Profile() {
                 )}
               </Show>
               <div class="profile-names">
-                <h1 id="profile-name">{displayName(p())}</h1>
+                <h1 id="profile-name">
+                  {displayName(p())}
+                  <NameBadges profile={p()} />
+                </h1>
                 <p class="handle">
                   @{p().handle}
 
