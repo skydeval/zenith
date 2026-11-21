@@ -8,6 +8,7 @@ import {useApp} from '../state/api-context'
 import {noteHiddenReplies} from '../state/gates'
 import {loadOtherReplies, loadThread, threadParams, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
+import {useScrollRoot} from '../state/scroll-root'
 
 /*
  * A thread: parents above, the post, then replies in your
@@ -79,7 +80,8 @@ export function Thread() {
   const replies = () => items().filter((i) => i.depth > 0)
   const tree = () => threadParams().view === 'tree'
 
-  onMount(() => window.scrollTo(0, 0))
+  const scroll = useScrollRoot()
+  onMount(() => scroll.scrollTo(0))
 
   createEffect(() => {
     uri()

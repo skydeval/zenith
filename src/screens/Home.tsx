@@ -2,7 +2,6 @@ import {A} from '@solidjs/router'
 import {createMemo, createResource, onMount, Show} from 'solid-js'
 
 import {FeedList} from '../components/FeedList'
-import {FeedTabs} from '../components/FeedTabs'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {setSettings, settings} from '../state/settings'
@@ -13,7 +12,7 @@ import {homeFeed} from '../state/home'
  * profile, interests, people to follow and feeds. Shown on Home while the
  * account follows no one and hasn't posted, until dismissed.
  */
-function Welcome() {
+export function Welcome() {
   const {api} = useApp()
   const [me] = createResource(() => api.profile(api.did))
   const fresh = () => {
@@ -56,7 +55,6 @@ export function Home() {
   })
   return (
     <section aria-label="Following">
-      <FeedTabs />
       <Welcome />
       <Show when={feed()} keyed>
         {(f) => <FeedList feed={f} label="Following feed" empty="Follow some accounts to fill your feed." />}

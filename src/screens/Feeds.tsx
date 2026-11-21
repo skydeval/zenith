@@ -1,7 +1,6 @@
 import {A} from '@solidjs/router'
 import {For, onMount, Show} from 'solid-js'
 
-import {FeedTabs} from '../components/FeedTabs'
 import {useApp} from '../state/api-context'
 import {savedFeeds, type ResolvedFeed} from '../state/saved-feeds'
 
@@ -41,7 +40,6 @@ export function Feeds() {
 
   return (
     <section aria-labelledby="feeds-title">
-      <FeedTabs />
       <h1 id="feeds-title" class="sr">
         Your feeds
       </h1>

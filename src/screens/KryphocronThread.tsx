@@ -8,6 +8,7 @@ import {LocalReplies} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
 import {displayName} from '../lib/paths'
 import type {PostView} from '../types'
+import {useScrollRoot} from '../state/scroll-root'
 
 /*
  * A kryphocron thread, read through the shared thread fetch. It answers in
@@ -41,7 +42,8 @@ export function KryphocronThread() {
   const main = () => items().find((i) => i.depth === 0)
   let focus: HTMLDivElement | undefined
 
-  onMount(() => window.scrollTo(0, 0))
+  const scroll = useScrollRoot()
+  onMount(() => scroll.scrollTo(0))
 
   createEffect(() => {
     const m = main()

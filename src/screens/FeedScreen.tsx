@@ -3,8 +3,8 @@ import {createEffect, createMemo, createSignal, Show} from 'solid-js'
 
 import {FeedHeader, type Generator} from '../components/FeedHeader'
 import {FeedList} from '../components/FeedList'
-import {FeedTabs} from '../components/FeedTabs'
 import {useApp} from '../state/api-context'
+import {openInDeck} from '../state/deck'
 import {FeedFeedbackContext, takesFeedback} from '../state/feed-feedback'
 import {generatorFeed, listFeed} from '../state/home'
 import {generatorUri, listUri, savedFeeds} from '../state/saved-feeds'
@@ -47,7 +47,21 @@ export function FeedScreen(props: {kind: 'feed' | 'list'}) {
 
   return (
     <section aria-label={name()}>
-      <FeedTabs />
+      <div class="row-actions pad-x">
+        <button
+          type="button"
+          class="btn"
+          disabled={!ready()}
+          onClick={() => {
+            const c = {kind: props.kind, uri: uri(), name: name()}
+            /* Home first, so the page's column is gone and the feed takes the first free place. */
+            navigate('/')
+            setTimeout(() => openInDeck(c), 0)
+          }}
+        >
+          Open as a column
+        </button>
+      </div>
       <Show when={props.kind === 'feed' && ready()}>
         <FeedHeader uri={uri()} onName={setLoadedName} onView={setGenerator} />
       </Show>

@@ -1,0 +1,97 @@
+import {describe, expect, it} from 'vitest'
+
+import {closeBox, fromSaved, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
+
+const feed = (name: string) => ({kind: 'feed' as const, uri: `at://did:plc:x/app.bsky.feed.generator/${name}`, name})
+const kinds = (s: Slot[]) => s.map((x) => (x.kind === 'feed' ? x.name : x.kind))
+
+describe('column deck', () => {
+  it('starts with Following and empty columns after it', () => {
+    const s = fromSaved(undefined)
+    expect(kinds(s)).toEqual(['following', 'empty', 'empty', 'empty'])
+    expect(s.length).toBe(MIN_SLOTS)
+  })
+
+  it('opens a feed in the first empty column, keeping one empty at the end', () => {
+    let s = fromSaved(undefined)
+    s = openBox(s, feed('a')).slots
+    expect(kinds(s)).toEqual(['following', 'a', 'empty', 'empty'])
+    s = openBox(s, feed('b')).slots
+    s = openBox(s, feed('c')).slots
+    expect(kinds(s)).toEqual(['following', 'a', 'b', 'c', 'empty'])
+  })
+
+  it('fills a gap before the end', () => {
+    const s = normalize([makeBox({kind: 'following'}), empty(), makeBox(feed('a'))])
+    const r = openBox(s, feed('b'))
+    expect(r.index).toBe(1)
+    expect(kinds(r.slots)).toEqual(['following', 'b', 'a', 'empty'])
+  })
+
+  it('never opens the same feed twice', () => {
+    const s = openBox(fromSaved(undefined), feed('a')).slots
+    const r = openBox(s, feed('a'))
+    expect(r.index).toBe(1)
+    expect(r.slots).toBe(s)
+  })
+
+  it('swaps a dragged column with the one it lands on', () => {
+    let s = openBox(fromSaved(undefined), feed('a')).slots
+    s = moveBox(s, 0, 1)
+    expect(kinds(s)).toEqual(['a', 'following', 'empty', 'empty'])
+    s = moveBox(s, 0, 3)
+    expect(kinds(s)).toEqual(['empty', 'following', 'empty', 'a', 'empty'])
+  })
+
+  it('keeps the same box objects when moving, so columns move instead of reloading', () => {
+    const s = openBox(fromSaved(undefined), feed('a')).slots
+    const moved = moveBox(s, 0, 1)
+    expect(moved[1]).toBe(s[0])
+    expect(moved[0]).toBe(s[1])
+  })
+
+  it('drops a feed from the menu onto a column, replacing what was there', () => {
+    const s = openBox(fromSaved(undefined), feed('a')).slots
+    const r = placeBox(s, feed('b'), 1)
+    expect(kinds(r.slots)).toEqual(['following', 'b', 'empty', 'empty'])
+    expect(r.replaced && r.replaced.kind === 'feed' && r.replaced.name).toBe('a')
+  })
+
+  it('moves an open feed rather than doubling it when dropped from the menu', () => {
+    const s = openBox(fromSaved(undefined), feed('a')).slots
+    const r = placeBox(s, feed('a'), 3)
+    expect(kinds(r.slots)).toEqual(['following', 'empty', 'empty', 'a', 'empty'])
+    expect(r.replaced).toBeUndefined()
+  })
+
+  it('closes a column, trimming the extra empties', () => {
+    let s = openBox(fromSaved(undefined), feed('a')).slots
+    s = openBox(s, feed('b')).slots
+    s = openBox(s, feed('c')).slots
+    s = closeBox(s, 3)
+    expect(kinds(s)).toEqual(['following', 'a', 'b', 'empty'])
+  })
+
+  it('saves boxes without the page, and reads back only good entries', () => {
+    let s = openBox(fromSaved(undefined), feed('a')).slots
+    s = withPage(s, true)
+    expect(kinds(s)).toEqual(['following', 'a', 'page', 'empty'])
+    const saved = toSaved(s)
+    expect(saved.slots).toEqual([{kind: 'following'}, feed('a'), null, null])
+    expect(kinds(fromSaved(saved))).toEqual(['following', 'a', 'empty', 'empty'])
+    expect(kinds(fromSaved({v: 1, slots: [{kind: 'feed', uri: 'javascript:x', name: 'x'}, feed('a'), feed('a'), {kind: 'page'}]}))).toEqual([
+      'empty',
+      'a',
+      'empty',
+      'empty',
+    ])
+  })
+
+  it('puts the page in the first empty column and takes it away again', () => {
+    let s = withPage(fromSaved(undefined), true)
+    expect(kinds(s)).toEqual(['following', 'page', 'empty', 'empty'])
+    expect(withPage(s, true)).toBe(s)
+    s = withPage(s, false)
+    expect(kinds(s)).toEqual(['following', 'empty', 'empty', 'empty'])
+  })
+})

@@ -1,0 +1,127 @@
+/*
+ * The column deck's layout, as plain data so it can be tested: a row of
+ * slots after the fixed menu column, each holding one box or nothing. There
+ * are always at least MIN_SLOTS, and always one empty slot at the end, so
+ * there's somewhere to open or drop the next thing.
+ */
+export type BoxContent =
+  | {kind: 'following'}
+  | {kind: 'feed' | 'list'; uri: string; name: string}
+  /** Whatever page the address shows (a thread, a profile, settings…). */
+  | {kind: 'page'}
+
+export type Box = BoxContent & {id: string}
+export type Empty = {kind: 'empty'; id: string}
+export type Slot = Box | Empty
+
+export const MIN_SLOTS = 4
+
+let n = 0
+const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(n++).toString(36)}`
+export const empty = (): Empty => ({kind: 'empty', id: newId('empty')})
+export const makeBox = (c: BoxContent): Box => ({...c, id: newId('box')})
+
+/** Two boxes showing the same thing: one feed is never open twice. */
+export function contentKey(c: BoxContent | Slot): string {
+  if (c.kind === 'feed' || c.kind === 'list') return `${c.kind}|${c.uri}`
+  return c.kind
+}
+
+/** Trailing empties trimmed to one, padded to the minimum. Gaps between boxes stay. */
+export function normalize(slots: Slot[]): Slot[] {
+  let last = slots.length - 1
+  while (last >= 0 && slots[last]!.kind === 'empty') last--
+  const kept = slots.slice(0, last + 1)
+  const want = Math.max(MIN_SLOTS, kept.length + 1)
+  const out = [...kept]
+  /* Reuse the existing empties so their columns aren't re-created. */
+  let reuse = last + 1
+  while (out.length < want) out.push(slots[reuse] ?? empty()), reuse++
+  return out
+}
+
+export function indexOf(slots: Slot[], c: BoxContent): number {
+  const k = contentKey(c)
+  return slots.findIndex((s) => s.kind !== 'empty' && contentKey(s) === k)
+}
+
+/** Open in the first empty slot. Already open: nothing moves. Returns the new slots and where it is. */
+export function openBox(slots: Slot[], c: BoxContent): {slots: Slot[]; index: number} {
+  const at = indexOf(slots, c)
+  if (at >= 0) return {slots, index: at}
+  const free = slots.findIndex((s) => s.kind === 'empty')
+  const next = [...slots]
+  const index = free >= 0 ? free : next.length
+  next[index] = makeBox(c)
+  return {slots: normalize(next), index}
+}
+
+/** A box dragged onto another slot: the two swap places (an empty slot just takes it). */
+export function moveBox(slots: Slot[], from: number, to: number): Slot[] {
+  if (from === to || !slots[from] || to < 0) return slots
+  const next = [...slots]
+  while (next.length <= to) next.push(empty())
+  ;[next[from], next[to]] = [next[to]!, next[from]!]
+  return normalize(next)
+}
+
+/*
+ * A feed dragged from the menu onto a slot: it goes there, in place of
+ * what was there. If it's already open elsewhere, that box moves there
+ * instead (swapping), so nothing is lost and nothing doubles.
+ */
+export function placeBox(slots: Slot[], c: BoxContent, to: number): {slots: Slot[]; replaced?: Box} {
+  const at = indexOf(slots, c)
+  if (at >= 0) return {slots: moveBox(slots, at, to)}
+  const next = [...slots]
+  while (next.length <= to) next.push(empty())
+  const old = next[to]!
+  next[to] = makeBox(c)
+  return {slots: normalize(next), replaced: old.kind === 'empty' ? undefined : old}
+}
+
+export function closeBox(slots: Slot[], i: number): Slot[] {
+  if (!slots[i] || slots[i]!.kind === 'empty') return slots
+  const next = [...slots]
+  next[i] = empty()
+  return normalize(next)
+}
+
+/** What's saved: the boxes in their places, without the page (which follows the address). */
+export type SavedDeck = {v: 1; slots: (BoxContent | null)[]}
+
+export function toSaved(slots: Slot[]): SavedDeck {
+  return {
+    v: 1,
+    slots: slots.map((s) => {
+      if (s.kind === 'empty' || s.kind === 'page') return null
+      const {id: _id, ...content} = s
+      return content
+    }),
+  }
+}
+
+export const DEFAULT_DECK: SavedDeck = {v: 1, slots: [{kind: 'following'}]}
+
+export function fromSaved(saved: unknown): Slot[] {
+  const d = saved as Partial<SavedDeck> | null
+  const raw = d && d.v === 1 && Array.isArray(d.slots) ? d.slots : DEFAULT_DECK.slots
+  const seen = new Set<string>()
+  const slots = raw.map((c): Slot => {
+    const ok =
+      c &&
+      (c.kind === 'following' ||
+        ((c.kind === 'feed' || c.kind === 'list') && typeof c.uri === 'string' && c.uri.startsWith('at://') && typeof c.name === 'string'))
+    if (!ok || seen.has(contentKey(c))) return empty()
+    seen.add(contentKey(c))
+    return makeBox(c)
+  })
+  return normalize(slots)
+}
+
+/** Where the address's page goes: where it already is, else the first empty slot. */
+export function withPage(slots: Slot[], shown: boolean): Slot[] {
+  const at = slots.findIndex((s) => s.kind === 'page')
+  if (shown) return at >= 0 ? slots : openBox(slots, {kind: 'page'}).slots
+  return at >= 0 ? closeBox(slots, at) : slots
+}

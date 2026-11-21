@@ -1,6 +1,7 @@
 import {For, onCleanup, onMount, Show} from 'solid-js'
 
 import type {Feed} from '../state/feed'
+import {useScrollRoot} from '../state/scroll-root'
 import {isPostView, type FeedItem} from '../types'
 import {PostCard} from './PostCard'
 
@@ -18,21 +19,23 @@ function parentAuthor(item: FeedItem) {
 
 export function FeedList(props: {feed: Feed; label: string; empty?: string}) {
   let sentinel: HTMLDivElement | undefined
+  const scroll = useScrollRoot()
 
   onMount(() => {
     props.feed.start()
     const y = props.feed.savedScroll()
-    if (y > 0) requestAnimationFrame(() => window.scrollTo(0, y))
+    if (y > 0) requestAnimationFrame(() => scroll.scrollTo(y))
+    /* In a column, the column is what scrolls, so the margin is measured from it. */
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) void props.feed.more()
       },
-      {rootMargin: `0px 0px ${PREFETCH_MARGIN} 0px`},
+      {root: scroll.root() ?? null, rootMargin: `0px 0px ${PREFETCH_MARGIN} 0px`},
     )
     if (sentinel) io.observe(sentinel)
     onCleanup(() => {
       io.disconnect()
-      props.feed.saveScroll(window.scrollY)
+      props.feed.saveScroll(scroll.top())
     })
   })
 

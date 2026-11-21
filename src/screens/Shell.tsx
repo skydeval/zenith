@@ -4,16 +4,17 @@ import {createEffect, createResource, createSignal, lazy, onCleanup, Show, Suspe
 import {Avatar} from '../components/Avatar'
 import {FeedbackDialog} from '../components/FeedbackDialog'
 import {LinkWarningDialog} from '../components/LinkWarning'
-import {RightRail} from '../components/RightRail'
+import {Columns, MenuColumn} from '../components/Deck'
 import {Backdrop} from '../components/Backdrop'
 import {Lightbox} from '../components/Lightbox'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 const Composer = lazy(() => import('../components/Composer').then((m) => ({default: m.Composer})))
 import {Menu} from '../components/Menu'
 import {composer, draftKey, openComposer} from '../state/reply'
-import {BackIcon, BellIcon, BookmarkIcon, GearIcon, SearchIcon} from '../components/Icons'
+import {BellIcon, BookmarkIcon, GearIcon, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
+import {loadDeck, showPage} from '../state/deck'
 import {clearInteractionError, interactionError} from '../state/interactions'
 import {startUnreadPolling, unreadCount} from '../state/unread'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
@@ -22,12 +23,15 @@ export function Shell(props: {children?: JSX.Element}) {
   const {api, bridge} = useApp()
   onCleanup(startUnreadPolling(bridge))
   onCleanup(startChatUnreadPolling(bridge))
+  /* This account's columns, before the first one renders. */
+  loadDeck(api.did)
   const [me] = createResource(() => api.profile(api.did))
   const [feedback, setFeedback] = createSignal(false)
   const location = useLocation()
   const navigate = useNavigate()
-  /* Feed pages are top level: no Back button there. */
-  const atHome = () => /^\/($|feeds$|feed\/|list\/|lists$|messages$|notifications$|search|saved$|settings$)/.test(location.pathname)
+  /* Home is the columns alone; any other address also gets a column for its page. */
+  const atHome = () => location.pathname === '/' || location.pathname === '/intent/compose'
+  createEffect(() => showPage(!atHome()))
 
   /*
    * the shared compose intent: /intent/compose?text=… opens the composer
@@ -66,22 +70,9 @@ export function Shell(props: {children?: JSX.Element}) {
         Skip to content
       </a>
       <header class="topbar">
-        <Show
-          when={!atHome()}
-          fallback={
-            <A href="/" class="brand" end>
-              Horizon
-            </A>
-          }
-        >
-          <button type="button" class="btn icon-btn" onClick={() => (history.length > 1 ? history.back() : navigate('/'))}>
-            <BackIcon />
-            <span class="sr">Back</span>
-          </button>
-          <A href="/" class="brand">
-            Horizon
-          </A>
-        </Show>
+        <A href="/" class="brand" end>
+          Horizon
+        </A>
         <nav class="topnav" aria-label="Main">
           <A href="/notifications" class="navlink" activeClass="active">
             <BellIcon />
@@ -145,11 +136,13 @@ export function Shell(props: {children?: JSX.Element}) {
           </Show>
         </nav>
       </header>
-      <RightRail />
       <LinkWarningDialog />
-      <main id="main" tabIndex={-1}>
-        {props.children}
-      </main>
+      <div class="deck-row">
+        <MenuColumn />
+        <main id="main" class="deck" tabIndex={-1} aria-label="Columns">
+          <Columns page={() => props.children} />
+        </main>
+      </div>
       <Suspense>
         <Composer />
       </Suspense>
