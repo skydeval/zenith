@@ -47,6 +47,7 @@ const AboutSettings = lazy(() => aboutPages().then((m) => ({default: m.AboutSett
 const PrivacyPolicy = lazy(() => aboutPages().then((m) => ({default: m.PrivacyPolicy})))
 const TermsOfService = lazy(() => aboutPages().then((m) => ({default: m.TermsOfService})))
 const AppViewSettings = lazy(() => aboutPages().then((m) => ({default: m.AppViewSettings})))
+const ChatSettings = lazy(() => import('./screens/settings/Chat').then((m) => ({default: m.ChatSettings})))
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Shell} from './screens/Shell'
@@ -102,6 +103,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/about/support/privacy-policy" component={PrivacyPolicy} />
         <Route path="/about/support/tos" component={TermsOfService} />
         <Route path="/settings/notifications" component={NotificationSettings} />
+        <Route path="/messages/settings" component={ChatSettings} />
         <Route path="/settings/privacy-and-security" component={PrivacySettings} />
         <Route path="/settings/app-passwords" component={AppPasswordsSettings} />
         <Route path="/settings/accessibility" component={AccessibilitySettings} />

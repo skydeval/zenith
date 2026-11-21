@@ -21,7 +21,7 @@ import {useApp} from '../../state/api-context'
  * isn't built yet, so the push switches save the account's choice for the
  * apps that do push.
  */
-type Pref = {list?: boolean; push: boolean; include?: 'all' | 'follows'}
+export type Pref = {list?: boolean; push: boolean; include?: 'all' | 'follows'}
 
 type Kind = {name: string; title: string; subtitle: string; sync?: string[]; inAppFixed?: boolean; chat?: boolean}
 
@@ -55,7 +55,7 @@ const KRYPHOCRON_KINDS: Array<{name: 'like' | 'reply' | 'mention' | 'quote' | 'r
   {name: 'subscribedPost', title: 'Activity from others', subtitle: 'New kryphocron posts from accounts whose bell you turned on.'},
 ]
 
-function PrefControls(props: {id: string; pref: Pref; onChange: (p: Pref) => void; inAppFixed?: boolean}) {
+export function PrefControls(props: {id: string; pref: Pref; onChange: (p: Pref) => void; inAppFixed?: boolean}) {
   return (
     <>
       <Toggle id={`${props.id}-push`} label="Push notifications" checked={props.pref.push} onChange={(push) => props.onChange({...props.pref, push})} />

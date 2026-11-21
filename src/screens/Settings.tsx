@@ -15,6 +15,7 @@ const ROWS: Row[] = [
   {href: '/settings/account', label: 'Account', detail: 'Email, password, handle, birthday, your data'},
   {href: '/settings/privacy-and-security', label: 'Privacy and security', detail: 'Two-factor, app passwords, visibility'},
   {href: '/settings/notifications', label: 'Notifications', detail: 'Which activity notifies you, and from whom'},
+  {href: '/messages/settings', label: 'Chat', detail: 'Who can message you, chat notifications'},
   {href: '/moderation', label: 'Moderation', detail: 'Content filters, moderation services'},
   {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
   {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops'},
