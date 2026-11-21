@@ -6,6 +6,7 @@ import {FeedList} from '../components/FeedList'
 import {EditProfile} from '../components/EditProfile'
 import {openLightbox} from '../components/Lightbox'
 import {ProfileCollection} from '../components/ProfileCollection'
+import {ProfileIdentity} from '../components/ProfileIdentity'
 import {ProfileMenu} from '../components/ProfileMenu'
 import {knownFollowersLine} from '../lib/settings-edits'
 import {RichText} from '../components/RichText'
@@ -131,9 +132,7 @@ export function Profile() {
                 <h1 id="profile-name">{displayName(p())}</h1>
                 <p class="handle">
                   @{p().handle}
-                  <Show when={p().pronouns}>
-                    {(pr) => <span class="pronouns"> · {pr()}</span>}
-                  </Show>
+
                   <Show when={p().viewer?.followedBy}>
                     <span class="pill">Follows you</span>
                   </Show>
@@ -167,6 +166,7 @@ export function Profile() {
               <p class="profile-block-note">{p().viewer?.blocking ? 'You blocked this account.' : 'This account blocked you.'}</p>
             </Show>
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
+            <ProfileIdentity did={p().did} blueskyPronouns={p().pronouns} />
             <Show when={knownFollowersLine(p())}>
               {(line) => (
                 <A href={`${profilePath(p().handle)}/known-followers`} class="known-followers">

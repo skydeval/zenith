@@ -556,12 +556,21 @@ declare module '#/horizon/identity/edit/pronoun-rows' {
 
 declare module '#/horizon/identity/parse' {
   export type DisplayMode = 'all' | 'firstOnly'
-  export type Pronouns = {sets: string[][]; displayMode?: DisplayMode; raw: Record<string, unknown>}
+  export type Pronouns = {sets: string[][]; displayMode: DisplayMode; raw: Record<string, unknown>}
+  export type PluralSystem = {name?: string; description?: string; collectiveNoun?: string; memberCount?: string; raw: Record<string, unknown>}
+  export type PluralMember = {displayName: string; description?: string; emoji?: string; color?: string; pronouns: string[][]; roles: string[]; raw: Record<string, unknown>}
+  export type FrontMember = {id: string; status?: string}
+  export type PluralFront = {members: FrontMember[]; state?: string; comment?: string; setAt?: string; raw: Record<string, unknown>}
+  export function isEngaging(member: FrontMember): boolean
 }
 
 declare module '#/horizon/identity/format' {
   export function blueskyPronouns(sets: readonly (readonly string[])[], displayMode?: 'all' | 'firstOnly'): string | undefined
-  export function formatPronouns(pronouns: unknown): string
+  export function formatPronouns(pronouns: {sets: string[][]; displayMode: 'all' | 'firstOnly'}): string
+  export function formatSets(sets: readonly (readonly string[])[]): string
+  export function formatFronterNames(names: readonly string[]): string
+  export function formatMemberLabel(member: {displayName: string; emoji?: string}): string
+  export function formatFrontState(state: string | undefined): unknown
 }
 
 declare module '#/horizon/identity/queries' {
