@@ -19,6 +19,7 @@ import type {PostView, ProfileBasic} from '../types'
 import {Avatar} from './Avatar'
 import {Embed} from './Embed'
 import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
+import {HoverCard} from './HoverCard'
 import {NameBadges} from './NameBadges'
 import {PostMenu} from './PostMenu'
 import {AuthorPronouns, useFronterNames} from './PostIdentity'
@@ -130,12 +131,14 @@ export function PostCard(props: {
           </A>
           <div class="post-body">
             <div class="post-meta">
-              <A class="post-name" id={nameId()} href={profilePath(props.post.author.handle)}>
-                {fronters() ?? displayName(props.post.author)}
-                <Show when={fronters()}>
-                  <span class="sr">, fronting for {displayName(props.post.author)}</span>
-                </Show>
-              </A>
+              <HoverCard actor={props.post.author.did}>
+                <A class="post-name" id={nameId()} href={profilePath(props.post.author.handle)}>
+                  {fronters() ?? displayName(props.post.author)}
+                  <Show when={fronters()}>
+                    <span class="sr">, fronting for {displayName(props.post.author)}</span>
+                  </Show>
+                </A>
+              </HoverCard>
               <NameBadges profile={props.post.author} />
               <span class="handle">@{props.post.author.handle}</span>
               <AuthorPronouns did={props.post.author.did} fallback={(props.post.author as {pronouns?: string}).pronouns} />

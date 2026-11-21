@@ -1,0 +1,102 @@
+import {A} from '@solidjs/router'
+import {createResource, createSignal, type JSX, onCleanup, Show} from 'solid-js'
+import {Portal} from 'solid-js/web'
+
+import {displayName, profilePath} from '../lib/paths'
+import {count} from '../lib/time'
+import {useApp} from '../state/api-context'
+import {followerCount, isFollowing, toggleFollow} from '../state/follows'
+import type {ProfileDetailed} from '../types'
+import {Avatar} from './Avatar'
+import {NameBadges} from './NameBadges'
+import {ProfileIdentity} from './ProfileIdentity'
+
+/*
+ * A profile preview when the pointer rests on a name or avatar
+ * web ProfileHoverCard: it opens after the shared 500 ms and closes 150 ms
+ * after the pointer leaves both the trigger and the card, and at once on
+ * scroll. Pointer only: keyboard and screen reader users go
+ * to the profile itself.
+ */
+const SHOW_DELAY = 500
+const HIDE_DELAY = 150
+
+export function HoverCard(props: {actor: string; children: JSX.Element}) {
+  const {api, bridge} = useApp()
+  const [open, setOpen] = createSignal(false)
+  const [pos, setPos] = createSignal({x: 0, y: 0})
+  let timer: number | undefined
+  let trigger: HTMLSpanElement | undefined
+  const [profile] = createResource(
+    () => (open() ? props.actor : undefined),
+    (a) => api.profile(a) as Promise<ProfileDetailed>,
+  )
+  const clear = () => window.clearTimeout(timer)
+  const show = () => {
+    clear()
+    timer = window.setTimeout(() => {
+      const r = trigger?.getBoundingClientRect()
+      if (r) setPos({x: Math.max(8, Math.min(r.left, window.innerWidth - 328)), y: r.bottom + 6})
+      setOpen(true)
+    }, SHOW_DELAY)
+  }
+  const hide = () => {
+    clear()
+    timer = window.setTimeout(() => setOpen(false), HIDE_DELAY)
+  }
+  const onScroll = () => {
+    clear()
+    setOpen(false)
+  }
+  window.addEventListener('scroll', onScroll, {passive: true})
+  onCleanup(() => {
+    clear()
+    window.removeEventListener('scroll', onScroll)
+  })
+  const p = () => (profile.error ? undefined : profile())
+  return (
+    <span ref={trigger} class="hover-trigger" onPointerEnter={(e) => e.pointerType === 'mouse' && show()} onPointerLeave={hide}>
+      {props.children}
+      <Show when={open()}>
+        <Portal>
+          <div class="hover-card" style={{left: `${pos().x}px`, top: `${pos().y}px`}} onPointerEnter={clear} onPointerLeave={hide} aria-hidden="true">
+            <Show when={p()} fallback={<p class="muted">{profile.error ? 'Couldn’t load this profile.' : 'Loading…'}</p>}>
+              {(pr) => (
+                <>
+                  <div class="hover-card-head">
+                    <A href={profilePath(pr().handle)} tabIndex={-1}>
+                      <Avatar profile={pr()} size={56} />
+                    </A>
+                    <Show when={pr().did !== bridge.clients.did && !pr().viewer?.blocking && !pr().viewer?.blockedBy}>
+                      <button
+                        type="button"
+                        class="btn follow-btn"
+                        tabIndex={-1}
+                        classList={{primary: !isFollowing(pr())}}
+                        onClick={() => toggleFollow(bridge.clients.pdsClient, pr())}
+                      >
+                        {isFollowing(pr()) ? 'Following' : 'Follow'}
+                      </button>
+                    </Show>
+                  </div>
+                  <A href={profilePath(pr().handle)} class="hover-card-name" tabIndex={-1}>
+                    <b>{displayName(pr())}</b>
+                    <NameBadges profile={pr()} />
+                  </A>
+                  <span class="handle">@{pr().handle}</span>
+                  <ProfileIdentity did={pr().did} blueskyPronouns={pr().pronouns} />
+                  <Show when={pr().description}>
+                    <p class="hover-card-bio">{pr().description}</p>
+                  </Show>
+                  <p class="hover-card-stats">
+                    <b>{count(followerCount(pr()))}</b> followers · <b>{count(pr().followsCount)}</b> following
+                  </p>
+                </>
+              )}
+            </Show>
+          </div>
+        </Portal>
+      </Show>
+    </span>
+  )
+}
