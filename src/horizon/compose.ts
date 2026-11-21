@@ -100,7 +100,27 @@ function quoteLink(quote: PostView) {
   return path ? {type: 'link' as const, uri: toBskyAppUrl(path)} : undefined
 }
 
-function buildThread(text: string, quote: PostView | undefined) {
+/** An attached image, as the shared composer holds it (path is an object URL here). */
+export type ComposeImage = {alt: string; source: {id: string; path: string; width: number; height: number; mime: string}}
+
+export const MAX_IMAGES = 4
+
+/** Read a picked file into a ComposeImage: its object URL and natural size. */
+export function imageFromFile(file: File): Promise<ComposeImage> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () =>
+      resolve({alt: '', source: {id: nanoid(), path: url, width: img.naturalWidth, height: img.naturalHeight, mime: file.type || 'image/jpeg'}})
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error(`Couldn’t read ${file.name} as an image.`))
+    }
+    img.src = url
+  })
+}
+
+function buildThread(text: string, quote: PostView | undefined, images: ComposeImage[] = []) {
   const richtext = new RichText({text})
   return {
     posts: [
@@ -109,7 +129,11 @@ function buildThread(text: string, quote: PostView | undefined) {
         richtext,
         shortenedGraphemeLength: richtext.graphemeLength,
         labels: [],
-        embed: {quote: quote ? quoteLink(quote) : undefined, media: undefined, link: undefined},
+        embed: {
+          quote: quote ? quoteLink(quote) : undefined,
+          media: images.length ? {type: 'images' as const, images} : undefined,
+          link: undefined,
+        },
       },
     ],
     postgate: createPostgateRecord({post: '', embeddingRules: []}),
@@ -130,11 +154,12 @@ export async function sendCompose(
   target: ComposeTarget,
   text: string,
   onStateChange?: (s: string) => void,
+  images: ComposeImage[] = [],
 ): Promise<string[]> {
   const {pdsClient, appviewClient, queryClient} = bridge.clients
   const lang = navigator.language?.split('-')[0]
   const res = await corePost(queryClient as never, {
-    thread: buildThread(text.trim(), target.quote) as never,
+    thread: buildThread(text.trim(), target.quote, images) as never,
     replyTo: target.replyTo?.uri,
     langs: lang ? [lang] : undefined,
     appviewClient,

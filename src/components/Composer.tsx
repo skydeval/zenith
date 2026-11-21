@@ -7,7 +7,10 @@ import {
   chooseVisibility,
   currentVisibility,
   endCompose,
+  type ComposeImage,
+  imageFromFile,
   listAudiences,
+  MAX_IMAGES,
   sendCompose as coreSend,
   startCompose,
 } from '../horizon/compose'
@@ -52,7 +55,29 @@ export function Composer() {
   let dialog: HTMLDialogElement | undefined
   let field: HTMLTextAreaElement | undefined
   const [text, setText] = createSignal('')
+  const [images, setImages] = createSignal<ComposeImage[]>([])
   const [vis, setVis] = createSignal(currentVisibility())
+  const canSend = () => (!!text().trim() || images().length > 0) && left() >= 0
+
+  const addFiles = async (files: FileList | null) => {
+    if (!files?.length) return
+    const room = MAX_IMAGES - images().length
+    const picked = [...files].filter((f) => f.type.startsWith('image/')).slice(0, room)
+    try {
+      const read = await Promise.all(picked.map(imageFromFile))
+      setImages((prev) => [...prev, ...read])
+    } catch (e) {
+      composer.setError(e instanceof Error ? e.message : String(e))
+    }
+    if (files.length > room) composer.setError(`Posts can have up to ${MAX_IMAGES} images.`)
+  }
+  const removeImage = (id: string) => {
+    const gone = images().find((i) => i.source.id === id)
+    if (gone) URL.revokeObjectURL(gone.source.path)
+    setImages((prev) => prev.filter((i) => i.source.id !== id))
+  }
+  const setAlt = (id: string, alt: string) =>
+    setImages((prev) => prev.map((i) => (i.source.id === id ? {...i, alt} : i)))
   const left = () => MAX_GRAPHEMES - graphemes(text())
   const member = () => canPostKryphocron(bridge)
   const isKryph = () => vis().visibility === 'private'
@@ -67,6 +92,7 @@ export function Composer() {
     if (!dialog) return
     if (t) {
       setText(composer.drafts.get(draftKey(t)) ?? '')
+      setImages([])
       void startCompose(bridge, t).then(() => setVis(currentVisibility()))
       setVis(currentVisibility())
       if (!dialog.open) dialog.showModal()
@@ -89,7 +115,8 @@ export function Composer() {
   const send = (e: SubmitEvent) => {
     e.preventDefault()
     const t = composer.target()
-    if (!t || !text().trim() || left() < 0) return
+    if (!t || !canSend()) return
+    const attached = images()
     if (isKryph() && vis().audience.kind === 'unpicked') {
       composer.setError('Choose who can see this post.')
       return
@@ -100,7 +127,7 @@ export function Composer() {
         clients: {did: c.did, appviewClient: c.appviewClient},
         canKryphocron: member(),
         composeIsKryphocron: () => currentVisibility().visibility === 'private',
-        send: (target: Target, body: string) => coreSend(bridge, target, body, (s) => composer.setState(s)),
+        send: (target: Target, body: string) => coreSend(bridge, target, body, (s) => composer.setState(s), attached),
       },
       t,
       text(),
@@ -152,6 +179,48 @@ export function Composer() {
               aria-describedby={composer.error() ? 'compose-error compose-count' : 'compose-count'}
               aria-invalid={left() < 0}
             />
+            <Show when={images().length}>
+              <ul class="compose-images" aria-label="Attached images">
+                <For each={images()}>
+                  {(img, i) => (
+                    <li class="compose-image">
+                      <img src={img.source.path} alt="" />
+                      <label for={`alt-${img.source.id}`} class="compose-alt-label">
+                        Alt text for image {i() + 1}
+                      </label>
+                      <textarea
+                        id={`alt-${img.source.id}`}
+                        rows={2}
+                        value={img.alt}
+                        placeholder="Describe the image for people who can’t see it"
+                        onInput={(e) => setAlt(img.source.id, e.currentTarget.value)}
+                      />
+                      <button type="button" class="btn" onClick={() => removeImage(img.source.id)}>
+                        Remove image {i() + 1}
+                      </button>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </Show>
+            <Show when={images().length < MAX_IMAGES}>
+              <div class="compose-tools">
+                <label class="btn" for="compose-files">
+                  Add images
+                </label>
+                <input
+                  id="compose-files"
+                  class="sr"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  multiple
+                  onChange={(e) => {
+                    void addFiles(e.currentTarget.files)
+                    e.currentTarget.value = ''
+                  }}
+                />
+              </div>
+            </Show>
             <Show when={member()}>
               <fieldset class="compose-vis" disabled={vis().locked}>
                 <legend>Who can see</legend>
@@ -215,7 +284,7 @@ export function Composer() {
               <button type="button" class="btn" onClick={() => dialog?.close()}>
                 Cancel
               </button>
-              <button type="submit" class="btn primary" disabled={!text().trim() || left() < 0}>
+              <button type="submit" class="btn primary" disabled={!canSend()}>
                 {t().replyTo ? 'Reply' : 'Post'}
               </button>
             </div>
