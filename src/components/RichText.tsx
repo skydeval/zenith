@@ -2,9 +2,12 @@ import {A} from '@solidjs/router'
 import {For, Match, Switch} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 
+import {linkRequiresWarning} from '#/lib/strings/url-helpers'
+
 import {safeHref, segments} from '../lib/richtext'
 import {profilePath} from '../lib/paths'
 import type {Facet} from '../types'
+import {warnBeforeOpening} from './LinkWarning'
 
 /** `inline` draws a span inside other text (spoiler parts) instead of a paragraph. */
 export function RichText(props: {text: string; facets?: Facet[]; class?: string; inline?: boolean}) {
@@ -16,7 +19,19 @@ export function RichText(props: {text: string; facets?: Facet[]; class?: string;
           <Switch fallback={s.text}>
             <Match when={s.kind === 'link' && safeHref((s as {uri: string}).uri)}>
               {(href) => (
-                <a href={href()} target="_blank" rel="noopener noreferrer nofollow">
+                <a
+                  href={href()}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    /* the shared check: link text that names another site asks first. */
+                    if (linkRequiresWarning(href(), s.text)) {
+                      e.preventDefault()
+                      warnBeforeOpening({href: href(), displayText: s.text})
+                    }
+                  }}
+                >
                   {s.text}
                 </a>
               )}

@@ -3,6 +3,7 @@ import {createEffect, createResource, createSignal, lazy, onCleanup, Show, Suspe
 
 import {Avatar} from '../components/Avatar'
 import {FeedbackDialog} from '../components/FeedbackDialog'
+import {LinkWarningDialog} from '../components/LinkWarning'
 import {RightRail} from '../components/RightRail'
 import {Backdrop} from '../components/Backdrop'
 import {Lightbox} from '../components/Lightbox'
@@ -145,6 +146,7 @@ export function Shell(props: {children?: JSX.Element}) {
         </nav>
       </header>
       <RightRail />
+      <LinkWarningDialog />
       <main id="main" tabIndex={-1}>
         {props.children}
       </main>

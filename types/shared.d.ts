@@ -320,6 +320,8 @@ declare module '#/lib/api/index' {
 
 declare module '#/lib/strings/url-helpers' {
   export function toShareUrl(url: string): string
+  export function linkRequiresWarning(uri: string, label: string): boolean
+  export function isPossiblyAUrl(str: string): boolean
   export function postUriToRelativePath(uri: string): string | undefined
   export function toBskyAppUrl(path: string): string
 }
