@@ -15,6 +15,7 @@ import {allowFrom, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {displayName, postPath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} from '../state/gates'
+import {sendFeedback, useFeedFeedback} from '../state/feed-feedback'
 import {forgetThread} from '../state/threads'
 import {showMessage} from '../state/interactions'
 import {isPinned, isThreadMuted, removePost, setPinned, setThreadMute} from '../state/post-actions'
@@ -34,7 +35,7 @@ import {ReportDialog} from './ReportDialog'
  * detach it; on your own post: edit its interaction settings. Those three
  * are for public posts only (kryphocron gates are prism's).
  */
-export function PostMenu(props: {post: PostView}) {
+export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: string}) {
   const {bridge} = useApp()
   const c = bridge.clients
   const navigate = useNavigate()
@@ -45,6 +46,14 @@ export function PostMenu(props: {post: PostView}) {
   const isAuthor = () => p().author.did === c.did
   const rootUri = () => (p().record.reply?.root?.uri as string | undefined) ?? p().uri
   const author = () => displayName(p().author)
+  /* In a feed that takes feedback: Show more or less like this, sent to the feed. */
+  const feedback = useFeedFeedback()
+  const tellFeed = (event: 'app.bsky.feed.defs#requestMore' | 'app.bsky.feed.defs#requestLess') => {
+    const f = feedback()
+    if (!f) return
+    void sendFeedback(bridge, f, {item: p().uri, event, feedContext: props.feedContext, reqId: props.reqId})
+    showMessage('Feedback sent to feed operator')
+  }
   const isReply = () => !!p().record.reply
   const isRootAuthor = () => rootUri().split('/')[2] === c.did
   const isPublic = () => !isPrivatePostUri(p().uri) && !isPrivatePostUri(rootUri())
@@ -104,6 +113,8 @@ export function PostMenu(props: {post: PostView}) {
     {label: 'Copy post text', hidden: !p().record.text, onSelect: () => copy(p().record.text)},
     {label: 'Copy link to post', onSelect: () => copy(toShareUrl(postPath(p().uri)))},
     'divider',
+    {label: 'Show more like this', hidden: !feedback(), onSelect: () => tellFeed('app.bsky.feed.defs#requestMore')},
+    {label: 'Show less like this', hidden: !feedback(), onSelect: () => tellFeed('app.bsky.feed.defs#requestLess')},
     {
       label: isThreadMuted(p(), rootUri()) ? 'Unmute thread' : 'Mute thread',
       hidden: isPrivateRead(rootUri()),

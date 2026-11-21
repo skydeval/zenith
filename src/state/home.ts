@@ -86,7 +86,11 @@ async function inPreferredLanguages(page: FeedPage): Promise<FeedPage> {
 export function generatorFeed(api: Api, bridge: Bridge, uri: string) {
   const desc = `feedgen|${uri}`
   return cachedFeed(`${desc}:${mode(bridge)}`, () => {
-    const fetchPage = wrappedFeed(bridge, desc, (cursor, limit, signal) => api.feed(uri, cursor, limit, signal))
+    /* Each post keeps the page's request id, which feed feedback sends back. */
+    const fetchPage = wrappedFeed(bridge, desc, async (cursor, limit, signal) => {
+      const page = (await api.feed(uri, cursor, limit, signal)) as Awaited<ReturnType<typeof api.feed>> & {reqId?: string}
+      return page.reqId ? {...page, feed: page.feed.map((item) => ({...item, reqId: page.reqId}))} : page
+    })
     return createFeed(async (cursor) => inPreferredLanguages(await fetchPage(cursor)))
   })
 }

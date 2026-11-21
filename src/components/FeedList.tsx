@@ -45,6 +45,8 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string}) {
               post={item.post}
               repostedBy={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? item.reason.by : undefined}
               replyTo={parentAuthor(item)}
+              feedContext={(item as {feedContext?: string}).feedContext}
+              reqId={(item as {reqId?: string}).reqId}
             />
           )}
         </For>

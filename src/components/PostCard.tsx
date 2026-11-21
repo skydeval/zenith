@@ -45,6 +45,9 @@ export function PostCard(props: {
   replyTo?: ProfileBasic
   /** Draws the line down to the next post in a thread. */
   linked?: boolean
+  /** The feed's context for this post and the page's request id, for feed feedback. */
+  feedContext?: string
+  reqId?: string
 }) {
   const {api, bridge} = useApp()
   const navigate = useNavigate()
@@ -268,7 +271,7 @@ export function PostCard(props: {
                   <span class="sr"> likes</span>
                 </button>
                 <ShareMenu post={props.post} />
-                <PostMenu post={props.post} />
+                <PostMenu post={props.post} feedContext={props.feedContext} reqId={props.reqId} />
               </div>
               }
             >

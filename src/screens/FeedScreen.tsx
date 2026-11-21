@@ -1,10 +1,11 @@
 import {useParams} from '@solidjs/router'
 import {createEffect, createMemo, createSignal, Show} from 'solid-js'
 
-import {FeedHeader} from '../components/FeedHeader'
+import {FeedHeader, type Generator} from '../components/FeedHeader'
 import {FeedList} from '../components/FeedList'
 import {FeedTabs} from '../components/FeedTabs'
 import {useApp} from '../state/api-context'
+import {FeedFeedbackContext, takesFeedback} from '../state/feed-feedback'
 import {generatorFeed, listFeed} from '../state/home'
 import {generatorUri, listUri, savedFeeds} from '../state/saved-feeds'
 
@@ -23,6 +24,12 @@ export function FeedScreen(props: {kind: 'feed' | 'list'}) {
   const saved = savedFeeds(api)
   /* The header's name for a feed you haven't saved. */
   const [loadedName, setLoadedName] = createSignal<string>()
+  /* Feed feedback, once the feed's own view says it takes it. */
+  const [generator, setGenerator] = createSignal<Generator>()
+  const feedback = () => {
+    const g = generator()
+    return props.kind === 'feed' && g && g.uri === uri() && takesFeedback(g) ? {uri: g.uri, proxyDid: g.did!} : undefined
+  }
   const name = () => saved().find((f) => f.uri === uri())?.name ?? loadedName() ?? (props.kind === 'list' ? 'List' : 'Feed')
 
   createEffect(() => {
@@ -33,11 +40,13 @@ export function FeedScreen(props: {kind: 'feed' | 'list'}) {
     <section aria-label={name()}>
       <FeedTabs />
       <Show when={props.kind === 'feed'}>
-        <FeedHeader uri={uri()} onName={setLoadedName} />
+        <FeedHeader uri={uri()} onName={setLoadedName} onView={setGenerator} />
       </Show>
-      <Show when={feed()} keyed>
-        {(f) => <FeedList feed={f} label={`${name()} feed`} />}
-      </Show>
+      <FeedFeedbackContext.Provider value={feedback}>
+        <Show when={feed()} keyed>
+          {(f) => <FeedList feed={f} label={`${name()} feed`} />}
+        </Show>
+      </FeedFeedbackContext.Provider>
     </section>
   )
 }

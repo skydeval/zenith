@@ -299,6 +299,8 @@ declare module '#/lib/constants' {
   import type {Service} from '@atproto/lex'
   export const BLUESKY_PROXY_HEADER: {get(): Service}
   export const CHAT_PROXY_SERVICE: Service
+  export const PROD_FEEDS: string[]
+  export const STAGING_FEEDS: string[]
 }
 
 declare module '#/lib/api/index' {

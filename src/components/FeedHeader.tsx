@@ -23,9 +23,11 @@ import {RichText} from './RichText'
  * who), and Like, Pin or Unpin, Save or Remove, Share and Report. Like and
  * the saved state change at once and go back if the write fails.
  */
-type Generator = {
+export type Generator = {
   uri: string
   cid: string
+  did?: string
+  acceptsInteractions?: boolean
   displayName: string
   description?: string
   descriptionFacets?: unknown[]
@@ -35,7 +37,7 @@ type Generator = {
   viewer?: {like?: string}
 }
 
-export function FeedHeader(props: {uri: string; onName?: (name: string) => void}) {
+export function FeedHeader(props: {uri: string; onName?: (name: string) => void; onView?: (view: Generator) => void}) {
   const {bridge} = useApp()
   const c = bridge.clients
   const [info] = createResource(
@@ -43,6 +45,7 @@ export function FeedHeader(props: {uri: string; onName?: (name: string) => void}
     async (feed) => {
       const r = (await c.appviewClient.call(app.bsky.feed.getFeedGenerator, {feed: feed as never})) as unknown as {view: Generator; isOnline: boolean; isValid: boolean}
       props.onName?.(r.view.displayName)
+      props.onView?.(r.view)
       return r
     },
   )
