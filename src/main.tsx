@@ -4,6 +4,8 @@ import {render} from 'solid-js/web'
 
 import {makeApi} from './api'
 import {initSession, signOut} from './auth'
+import {FeedScreen} from './screens/FeedScreen'
+import {Feeds} from './screens/Feeds'
 import {Home} from './screens/Home'
 import {Profile} from './screens/Profile'
 import {Shell} from './screens/Shell'
@@ -43,6 +45,9 @@ function App() {
           >
             <Router root={Shell}>
               <Route path="/" component={Home} />
+              <Route path="/feeds" component={Feeds} />
+              <Route path="/feed/:did/:rkey" component={() => <FeedScreen kind="feed" />} />
+              <Route path="/list/:did/:rkey" component={() => <FeedScreen kind="list" />} />
               <Route path="/profile/:actor" component={Profile} />
               <Route path="/profile/:actor/post/:rkey" component={Thread} />
               <Route path="*" component={NotFound} />

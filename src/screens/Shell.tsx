@@ -11,7 +11,8 @@ export function Shell(props: {children?: JSX.Element}) {
   const [me] = createResource(() => api.profile(api.did))
   const location = useLocation()
   const navigate = useNavigate()
-  const atHome = () => location.pathname === '/'
+  /* Feed pages are top level: no Back button there. */
+  const atHome = () => /^\/($|feeds$|feed\/|list\/)/.test(location.pathname)
 
   return (
     <div class="shell">
@@ -36,7 +37,7 @@ export function Shell(props: {children?: JSX.Element}) {
           </A>
         </Show>
         <nav class="topnav" aria-label="Account">
-          <Show when={me()}>
+          <Show when={!me.error && me()}>
             {(p) => (
               <A href={profilePath(p().handle)} class="me">
                 <Avatar profile={p()} size={28} />

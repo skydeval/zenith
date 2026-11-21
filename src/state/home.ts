@@ -4,22 +4,32 @@ import type {Api} from '../api'
 import {createFeed, type Feed} from './feed'
 
 /*
- * Feeds are created outside any component, so their signals outlive the
- * screens that show them.
+ * Feeds are created outside any component, so their posts and scroll
+ * position outlive the screens that show them.
  */
-let home: Feed | undefined
-const authors = new Map<string, Feed>()
+const feeds = new Map<string, Feed>()
+
+function cachedFeed(key: string, make: () => Feed) {
+  let f = feeds.get(key)
+  if (!f) {
+    f = createRoot(make)
+    feeds.set(key, f)
+  }
+  return f
+}
 
 export function homeFeed(api: Api) {
-  home ??= createRoot(() => createFeed((cursor) => api.timeline(cursor)))
-  return home
+  return cachedFeed('following', () => createFeed((cursor) => api.timeline(cursor)))
 }
 
 export function authorFeed(api: Api, actor: string) {
-  let f = authors.get(actor)
-  if (!f) {
-    f = createRoot(() => createFeed((cursor) => api.authorFeed(actor, cursor)))
-    authors.set(actor, f)
-  }
-  return f
+  return cachedFeed(`author:${actor}`, () => createFeed((cursor) => api.authorFeed(actor, cursor)))
+}
+
+export function generatorFeed(api: Api, uri: string) {
+  return cachedFeed(`feed:${uri}`, () => createFeed((cursor) => api.feed(uri, cursor)))
+}
+
+export function listFeed(api: Api, uri: string) {
+  return cachedFeed(`list:${uri}`, () => createFeed((cursor) => api.listFeed(uri, cursor)))
 }

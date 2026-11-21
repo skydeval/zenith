@@ -110,6 +110,28 @@ export type ThreadNode =
   | {$type: 'app.bsky.feed.defs#notFoundPost'; uri: string}
   | {$type: 'app.bsky.feed.defs#blockedPost'; uri: string}
 
+export type FeedGeneratorView = {
+  uri: string
+  displayName: string
+  description?: string
+  avatar?: string
+  creator: ProfileBasic
+  likeCount?: number
+}
+
+export type ListView = {
+  uri: string
+  name: string
+  purpose: string
+  description?: string
+  avatar?: string
+  creator: ProfileBasic
+  listItemCount?: number
+}
+
+/** One entry of savedFeedsPrefV2. `timeline` is the Following feed. */
+export type SavedFeed = {id: string; type: 'feed' | 'list' | 'timeline'; value: string; pinned: boolean}
+
 export function isPostView(x: unknown): x is PostView {
   return !!x && typeof x === 'object' && 'uri' in x && 'record' in x && 'author' in x
 }

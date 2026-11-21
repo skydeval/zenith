@@ -1,5 +1,5 @@
 import type {OAuthSession} from './auth'
-import type {FeedItem, ProfileDetailed, ThreadNode} from './types'
+import type {FeedGeneratorView, FeedItem, ListView, ProfileDetailed, ThreadNode} from './types'
 
 /*
  * Plain XRPC over the OAuth session's fetch handler. Requests go to the
@@ -18,13 +18,28 @@ export class XrpcError extends Error {
   }
 }
 
-type Params = Record<string, string | number | undefined>
+type ParamValue = string | number | undefined | string[]
+type Params = Record<string, ParamValue>
 
-async function get<T>(session: OAuthSession, nsid: string, params: Params, signal?: AbortSignal): Promise<T> {
+/**
+ * `proxy: false` sends the call to the PDS itself, for the methods it answers
+ * directly (account preferences).
+ */
+async function get<T>(
+  session: OAuthSession,
+  nsid: string,
+  params: Params,
+  signal?: AbortSignal,
+  proxy = true,
+): Promise<T> {
   const qs = new URLSearchParams()
-  for (const [k, v] of Object.entries(params)) if (v !== undefined) qs.set(k, String(v))
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined) continue
+    if (Array.isArray(v)) for (const item of v) qs.append(k, item)
+    else qs.set(k, String(v))
+  }
   const res = await session.fetchHandler(`/xrpc/${nsid}?${qs}`, {
-    headers: {'atproto-proxy': APPVIEW},
+    headers: proxy ? {'atproto-proxy': APPVIEW} : {},
     signal,
   })
   if (!res.ok) {
@@ -57,5 +72,21 @@ export function makeApi(session: OAuthSession) {
         {actor, limit: 30, cursor, filter: 'posts_and_author_threads'},
         signal,
       ),
+    preferences: (signal?: AbortSignal) =>
+      get<{preferences: Array<{$type: string; [k: string]: unknown}>}>(
+        session,
+        'app.bsky.actor.getPreferences',
+        {},
+        signal,
+        false,
+      ),
+    feed: (feed: string, cursor?: string, signal?: AbortSignal) =>
+      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getFeed', {feed, limit: 30, cursor}, signal),
+    listFeed: (list: string, cursor?: string, signal?: AbortSignal) =>
+      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getListFeed', {list, limit: 30, cursor}, signal),
+    feedGenerators: (feeds: string[], signal?: AbortSignal) =>
+      get<{feeds: FeedGeneratorView[]}>(session, 'app.bsky.feed.getFeedGenerators', {feeds}, signal),
+    list: (list: string, signal?: AbortSignal) =>
+      get<{list: ListView}>(session, 'app.bsky.graph.getList', {list, limit: 1}, signal),
   }
 }

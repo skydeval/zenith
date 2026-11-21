@@ -16,8 +16,11 @@ export function Profile() {
   const [profile] = createResource(actor, (a) => api.profile(a))
   const feed = createMemo(() => authorFeed(api, actor()))
 
+  /* Reading an errored resource throws, so every read checks the error first. */
+  const loaded = () => (profile.error ? undefined : profile())
+
   createEffect(() => {
-    const p = profile()
+    const p = loaded()
     if (p) document.title = `${displayName(p)} · Horizon`
   })
 
@@ -28,7 +31,7 @@ export function Profile() {
           <span>Couldn't load this profile.</span>
         </div>
       </Show>
-      <Show when={profile()}>
+      <Show when={loaded()}>
         {(p) => (
           <header class="profile-head">
             <Show when={p().banner}>{(b) => <img class="banner" src={b()} alt="" />}</Show>

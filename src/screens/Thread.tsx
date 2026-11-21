@@ -66,6 +66,7 @@ export function Thread() {
 
   /* Bring the focused post into view under its parents, and set the tab title. */
   createEffect(() => {
+    if (thread.error) return
     const t = thread()
     if (!isThreadPost(t)) return
     document.title = `${displayName(t.post.author)}: “${t.post.record.text.slice(0, 40)}” · Horizon`
