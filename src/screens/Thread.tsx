@@ -1,12 +1,14 @@
 import {A, useParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, For, Match, onMount, Show, Switch} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
+import {KeyedFor} from '../components/KeyedFor'
 import {LocalReplies} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
 import {displayName, postPath, postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {noteHiddenReplies} from '../state/gates'
-import {loadOtherReplies, loadThread, threadParams, type ThreadItem} from '../state/threads'
+import {share} from '../lib/keep-same'
+import {forgetThread, loadOtherReplies, loadThread, threadParams, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
 
@@ -17,6 +19,9 @@ import {useScrollRoot} from '../state/scroll-root'
  * thread. Replies the author hid or you muted wait behind "Show more
  * replies".
  */
+/* How often a shown thread checks for new replies. */
+const REFRESH_MS = 20_000
+
 type PostItem = ThreadItem & {value: Extract<ThreadItem['value'], {post: PostView}>}
 const isPost = (i: ThreadItem): i is PostItem => i.value.$type === 'app.bsky.unspecced.defs#threadItemPost'
 
@@ -62,10 +67,34 @@ export function Thread(props: {uri?: string}) {
   const params = useParams<{actor: string; rkey: string}>()
   const {bridge} = useApp()
   const uri = () => props.uri ?? postUri(decodeURIComponent(params.actor), decodeURIComponent(params.rkey))
-  const [thread] = createResource(
-    () => `${uri()}|${threadParams().sort}|${threadParams().view}`,
-    () => loadThread(bridge, uri()),
-  )
+  const key = () => `${uri()}|${threadParams().sort}|${threadParams().view}`
+  /*
+   * While it's shown, the thread is read again every so often, so new
+   * replies come in. What came back unchanged keeps its rows; only new
+   * replies and changed counts show up, with nothing reloading.
+   */
+  const [thread, {mutate}] = createResource(key, () => loadThread(bridge, uri()))
+  let refreshing = false
+  const refresh = async () => {
+    const shown = thread()
+    if (refreshing || !shown || document.visibilityState !== 'visible') return
+    refreshing = true
+    const k = key()
+    try {
+      forgetThread(uri())
+      const next = await loadThread(bridge, uri())
+      if (k === key() && !thread.loading) mutate(share(thread(), next))
+    } catch {
+      /* Try again next time. */
+    } finally {
+      refreshing = false
+    }
+  }
+  const timer = setInterval(() => void refresh(), REFRESH_MS)
+  onCleanup(() => clearInterval(timer))
+  const onVisible = () => document.visibilityState === 'visible' && void refresh()
+  document.addEventListener('visibilitychange', onVisible)
+  onCleanup(() => document.removeEventListener('visibilitychange', onVisible))
   const [others, setOthers] = createSignal<ThreadItem[]>()
   const [loadingOthers, setLoadingOthers] = createSignal(false)
   const [othersError, setOthersError] = createSignal<string>()
@@ -89,13 +118,19 @@ export function Thread(props: {uri?: string}) {
     setOthers(undefined)
   })
 
-  /* Bring the focused post into view under its parents, and set the tab title. */
-  createEffect(() => {
+  /* Bring the focused post into view under its parents, and set the tab title: once per post, not at each refresh. */
+  const anchorUri = createMemo(() => {
     const a = anchor()
-    if (!a || !isPost(a)) return
-    if (!props.uri) document.title = `${displayName(a.value.post.author)}: “${a.value.post.record.text.slice(0, 40)}” · Horizon`
-    if (parents().length) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
+    return a && isPost(a) ? a.value.post.uri : undefined
   })
+  createEffect(
+    on(anchorUri, (u) => {
+      const a = anchor()
+      if (!u || !a || !isPost(a)) return
+      if (!props.uri) document.title = `${displayName(a.value.post.author)}: “${a.value.post.record.text.slice(0, 40)}” · Horizon`
+      if (parents().length) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
+    }),
+  )
 
   const showOthers = async () => {
     setLoadingOthers(true)
@@ -139,15 +174,15 @@ export function Thread(props: {uri?: string}) {
                     </A>
                   </Show>
                   <ol class="ancestors">
-                    <For each={parents()}>
+                    <KeyedFor each={parents()} by={(p) => p.uri}>
                       {(p) => (
                         <li>
-                          <Show when={isPost(p) && (p as PostItem)} fallback={<Missing item={p} />}>
+                          <Show when={isPost(p()) && (p() as PostItem)} fallback={<Missing item={p()} />}>
                             {(pp) => <PostCard post={pp().value.post} variant="parent" linked />}
                           </Show>
                         </li>
                       )}
-                    </For>
+                    </KeyedFor>
                   </ol>
                   <div ref={focus} class="focus-anchor">
                     <PostCard post={main().value.post} variant="focus" />
@@ -155,7 +190,9 @@ export function Thread(props: {uri?: string}) {
                   <h2 class="sr">Replies</h2>
                   <LocalReplies parentUri={main().value.post.uri} />
                   <ol class="replies" classList={{'tree-view': tree()}}>
-                    <For each={replies()}>{(r) => <Reply item={r} tree={tree()} />}</For>
+                    <KeyedFor each={replies()} by={(r) => r.uri}>
+                      {(r) => <Reply item={r()} tree={tree()} />}
+                    </KeyedFor>
                   </ol>
                   <Show when={thread()?.hasOtherReplies && !others()}>
                     <div class="feed-end">

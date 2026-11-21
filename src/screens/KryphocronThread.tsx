@@ -1,11 +1,13 @@
 import {useParams} from '@solidjs/router'
-import {createEffect, createResource, For, Match, onMount, Show, Switch} from 'solid-js'
+import {createEffect, createMemo, createResource, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
 import {PP_COLLECTION} from '#/horizon/private/uri'
 
+import {KeyedFor} from '../components/KeyedFor'
 import {LocalReplies} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
+import {share} from '../lib/keep-same'
 import {displayName} from '../lib/paths'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
@@ -17,6 +19,8 @@ import {useScrollRoot} from '../state/scroll-root'
  */
 const BELOW = 6
 const MAX_INDENT = 5
+/* How often a shown thread checks for new replies. */
+const REFRESH_MS = 20_000
 
 type V2Item = {uri: string; depth: number; value: {$type: string; post?: PostView}}
 
@@ -38,7 +42,27 @@ function Unavailable(props: {item: V2Item}) {
 export function KryphocronThread(props: {uri?: string}) {
   const params = useParams<{actor: string; rkey: string}>()
   const anchor = () => props.uri ?? `at://${decodeURIComponent(params.actor)}/${PP_COLLECTION}/${decodeURIComponent(params.rkey)}`
-  const [thread] = createResource(anchor, (a) => fetchPrivateThreadV2(a, {below: BELOW}))
+  const [thread, {mutate}] = createResource(anchor, (a) => fetchPrivateThreadV2(a, {below: BELOW}))
+  /* Read again while shown, so new replies come in; unchanged rows stay as they are. */
+  let refreshing = false
+  const refresh = async () => {
+    if (refreshing || !thread() || thread.loading || document.visibilityState !== 'visible') return
+    refreshing = true
+    const a = anchor()
+    try {
+      const next = await fetchPrivateThreadV2(a, {below: BELOW})
+      if (a === anchor() && !thread.loading) mutate(share(thread(), next))
+    } catch {
+      /* Try again next time. */
+    } finally {
+      refreshing = false
+    }
+  }
+  const timer = setInterval(() => void refresh(), REFRESH_MS)
+  onCleanup(() => clearInterval(timer))
+  const onVisible = () => document.visibilityState === 'visible' && void refresh()
+  document.addEventListener('visibilitychange', onVisible)
+  onCleanup(() => document.removeEventListener('visibilitychange', onVisible))
   const items = () => (thread.error ? [] : ((thread()?.thread ?? []) as unknown as V2Item[]))
   const main = () => items().find((i) => i.depth === 0)
   let focus: HTMLDivElement | undefined
@@ -46,12 +70,14 @@ export function KryphocronThread(props: {uri?: string}) {
   const scroll = useScrollRoot()
   onMount(() => scroll.scrollTo(0))
 
-  createEffect(() => {
+  /* Once per post, not at each refresh. */
+  const mainUri = createMemo(() => main()?.uri)
+  createEffect(on(mainUri, () => {
     const m = main()
     if (!m || !isPost(m)) return
     if (!props.uri) document.title = `${displayName(m.value.post.author)}: “${m.value.post.record.text.slice(0, 40)}” · Horizon`
     if (items().some((i) => i.depth < 0)) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
-  })
+  }))
 
   return (
     <section aria-label="Kryphocron thread">
@@ -66,32 +92,32 @@ export function KryphocronThread(props: {uri?: string}) {
         </Match>
         <Match when={items().length}>
           <ol class="v2-thread">
-            <For each={items()}>
+            <KeyedFor each={items()} by={(i) => i.uri}>
               {(item) => (
                 <li
-                  classList={{'v2-reply': item.depth > 0}}
-                  style={item.depth > 1 ? {'--indent': String(Math.min(item.depth - 1, MAX_INDENT))} : undefined}
+                  classList={{'v2-reply': item().depth > 0}}
+                  style={item().depth > 1 ? {'--indent': String(Math.min(item().depth - 1, MAX_INDENT))} : undefined}
                 >
-                  <Show when={isPost(item)} fallback={<Unavailable item={item} />}>
+                  <Show when={isPost(item())} fallback={<Unavailable item={item()} />}>
                     <Show
-                      when={item.depth === 0}
+                      when={item().depth === 0}
                       fallback={
                         <PostCard
-                          post={(item.value as {post: PostView}).post}
-                          variant={item.depth < 0 ? 'parent' : 'reply'}
-                          linked={item.depth < 0}
+                          post={(item().value as {post: PostView}).post}
+                          variant={item().depth < 0 ? 'parent' : 'reply'}
+                          linked={item().depth < 0}
                         />
                       }
                     >
                       <div ref={focus} class="focus-anchor">
-                        <PostCard post={(item.value as {post: PostView}).post} variant="focus" />
+                        <PostCard post={(item().value as {post: PostView}).post} variant="focus" />
                       </div>
-                      <LocalReplies parentUri={(item.value as {post: PostView}).post.uri} />
+                      <LocalReplies parentUri={(item().value as {post: PostView}).post.uri} />
                     </Show>
                   </Show>
                 </li>
               )}
-            </For>
+            </KeyedFor>
           </ol>
         </Match>
         <Match when={!thread.loading}>

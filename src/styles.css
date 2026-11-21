@@ -546,9 +546,9 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 
 .ancestors, .replies { list-style: none; margin: 0; padding: 0; }
 .post-parent { border-bottom: 0; padding-bottom: 4px; }
-.post-parent.linked .post-avatar { position: relative; }
-.post-parent.linked .post-avatar::after { content: ""; position: absolute; left: 50%; top: 44px; bottom: -40px; width: 2px; margin-left: -1px; background: var(--line); }
-.post-parent .post-grid { position: relative; }
+/* The line from a parent's avatar down to the next post's avatar, however tall the parent is. */
+.post-parent.linked { position: relative; }
+.post-parent.linked::after { content: ""; position: absolute; left: 35px; top: 56px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
 .focus-anchor { scroll-margin-top: 56px; }
 .v2-thread { list-style: none; margin: 0; padding: 0; }
 .v2-reply { margin-left: calc(var(--indent, 0) * 20px); }
@@ -708,3 +708,10 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
   .deck { flex: none; overflow: visible; padding: 0; gap: 0; }
   .column { flex-basis: 100vw; max-width: none; border-radius: 0; border-width: 0 1px 0 0; scroll-snap-align: start; }
 }
+
+/* A notification that came in while the list was shown slides in at the top. */
+.arrived { display: grid; animation: row-grow 0.35s ease-out; }
+.arrived > .row-in { min-height: 0; animation: row-clip 0.35s; }
+@keyframes row-grow { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+@keyframes row-clip { from, to { overflow: hidden; } }
+@media (prefers-reduced-motion: reduce) { .arrived, .arrived > .row-in { animation: none; } }

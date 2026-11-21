@@ -3,6 +3,7 @@ import {createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Sw
 
 import {Avatar} from '../components/Avatar'
 import {BellIcon} from '../components/Icons'
+import {KeyedFor} from '../components/KeyedFor'
 import {PostCard} from '../components/PostCard'
 import {ACTIVITY_FEATURE} from '#/horizon/private/activity-subscriptions/common'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
@@ -18,7 +19,8 @@ import {
   PUBLIC_FILTERS,
 } from '../horizon/notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
-import {AT_TOP_PX, countNew} from '../lib/notif-new'
+import {shareList} from '../lib/keep-same'
+import {AT_TOP_PX, countNew, mergeFresh} from '../lib/notif-new'
 import {ago, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
@@ -101,9 +103,11 @@ function GroupRow(props: {n: NotificationView}) {
   )
 }
 
-function Row(props: {n: NotificationView}) {
+/** `arrived`: came in while the list was shown, so it slides in at the top. */
+function Row(props: {n: NotificationView; arrived?: boolean}) {
   return (
-    <li>
+    <li classList={{arrived: !!props.arrived}}>
+      <div class="row-in">
       <Switch fallback={<GroupRow n={props.n} />}>
         <Match when={['reply', 'quote', 'mention'].includes(props.n.type) && props.n.post}>
           {(p) => (
@@ -116,6 +120,7 @@ function Row(props: {n: NotificationView}) {
           {(items) => <For each={items()}>{(it) => <PostCard post={it.post} />}</For>}
         </Match>
       </Switch>
+      </div>
     </li>
   )
 }
@@ -178,15 +183,27 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean})
     }
   }
 
-  /* Put a fresh first page in place of the list, and mark it seen as a first load does. */
+  /*
+   * Put a fresh first page at the top of the list. Rows already shown stay
+   * as they are (only what changed in them updates), new ones slide in
+   * above them, and the pages loaded further down stay too, unless the
+   * fresh page doesn't reach back to them.
+   */
+  const arrived = new Set<string>()
   const apply = (page: NotificationsPage) => {
     generation++
     setFresh(undefined)
-    setItems(page.notifications)
-    setCursor(page.cursor)
-    setDone(!page.cursor || page.notifications.length === 0)
+    const shown = items()
+    const merged = mergeFresh(page.notifications, shown)
+    const had = new Set(shown.map((n) => n.id))
+    for (const n of page.notifications) if (!had.has(n.id) && shown.length) arrived.add(n.id)
+    if (scroll.top() > 0) scroll.scrollTo(0)
+    setItems(shareList(shown, merged.list, (n) => n.id))
+    if (merged.replaced) {
+      setCursor(page.cursor)
+      setDone(!page.cursor || page.notifications.length === 0)
+    }
     setLoading(false)
-    scroll.scrollTo(0)
     if (filter() === 'all') void markSeen(bridge, mode(), page.requestedAt).then(() => refreshUnread(bridge))
   }
 
@@ -228,6 +245,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean})
   createEffect(
     on([mode, filter], () => {
       generation++
+      arrived.clear()
       setFresh(undefined)
       setItems([])
       setCursor(undefined)
@@ -300,7 +318,9 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean})
         aria-label={`${mode() === 'public' ? 'Public' : 'Kryphocron'} notifications: ${filters().find((f) => f.key === filter())?.label ?? 'All'}`}
         aria-busy={loading()}
       >
-        <For each={items()}>{(n) => <Row n={n} />}</For>
+        <KeyedFor each={items()} by={(n) => n.id}>
+          {(n) => <Row n={n()} arrived={arrived.has(n().id)} />}
+        </KeyedFor>
       </ol>
       <div ref={sentinel} class="feed-end">
         <Show when={error()}>
