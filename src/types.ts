@@ -19,6 +19,7 @@ export type ProfileDetailed = ProfileBasic & {
   followersCount?: number
   followsCount?: number
   postsCount?: number
+  viewer?: {following?: string; followedBy?: string; blocking?: string; blockedBy?: boolean; muted?: boolean}
 }
 
 export type Facet = {

@@ -40,6 +40,12 @@ const state = createRoot(() => {
 export const interactionError = state.error
 export const clearInteractionError = () => state.setError(undefined)
 
+/** Show a write failure in the shared message area. */
+export function reportWriteError(what: string, e: unknown) {
+  const why = e instanceof Error && e.message ? ` ${e.message}` : ''
+  state.setError(`Couldn't ${what}.${why}`)
+}
+
 function base(post: PostView, kind: Kind) {
   return kind === 'like' ? post.viewer?.like : post.viewer?.repost
 }

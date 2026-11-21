@@ -278,6 +278,12 @@ main:focus { outline: none; }
 .profile-id { display: flex; gap: 14px; align-items: center; padding: 12px 16px 0; }
 .profile-id h1 { font-family: var(--display); font-size: 21px; margin: 0; overflow-wrap: anywhere; }
 .profile-id .handle { margin: 0; }
+.profile-names { min-width: 0; flex: 1; }
+.profile-names .handle { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.follow-btn { align-self: center; flex: none; }
+.profile-block-note { margin: 10px 16px 0; color: var(--muted); font-size: 14px; }
+.profile-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 0 8px; border-bottom: 1px solid var(--line); margin-top: 8px; }
+.profile-tabs .feed-tab { background: transparent; border-top: 0; border-left: 0; border-right: 0; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
 .profile-bio { margin: 10px 16px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profile-stats { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 16px 0; padding: 0; color: var(--muted); font-size: 14px; }
 .profile-stats b { color: var(--fg); }

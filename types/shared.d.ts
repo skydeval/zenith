@@ -160,6 +160,16 @@ declare module '#/horizon/private/thread/fetch' {
   ): Promise<PrivateThreadResult>
 }
 
+declare module '#/horizon/private/feed/legacy' {
+  import type {FeedAPI} from '#/features/followingV2/home/api/types'
+  import type {PrivateFeedSource} from '#/horizon/private/membership'
+  export function horizonFeedApi(feedDesc: string, source: PrivateFeedSource | undefined, api: FeedAPI): FeedAPI
+}
+
+declare module '#/horizon/private/feed/keys' {
+  export function privateTabDescriptor(did: string): string
+}
+
 declare module '#/horizon/private/api/reply-block' {
   import type {Client} from '@atproto/lex'
   export type BlockVerdict = 'clear' | 'blocked' | 'unknown'

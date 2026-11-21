@@ -65,13 +65,16 @@ export function makeApi(session: OAuthSession) {
       get<{thread: ThreadNode}>(session, 'app.bsky.feed.getPostThread', {uri, depth: 6, parentHeight: 40}, signal),
     profile: (actor: string, signal?: AbortSignal) =>
       get<ProfileDetailed>(session, 'app.bsky.actor.getProfile', {actor}, signal),
-    authorFeed: (actor: string, cursor?: string, signal?: AbortSignal) =>
+    authorFeed: (actor: string, filter: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
       get<{feed: FeedItem[]; cursor?: string}>(
         session,
         'app.bsky.feed.getAuthorFeed',
-        {actor, limit: 30, cursor, filter: 'posts_and_author_threads'},
+        {actor, limit, cursor, filter, includePins: filter === 'posts_and_author_threads' ? 'true' : undefined},
         signal,
       ),
+    /** Only the viewer's own likes can be read. */
+    actorLikes: (actor: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
+      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getActorLikes', {actor, limit, cursor}, signal),
     preferences: (signal?: AbortSignal) =>
       get<{preferences: Array<{$type: string; [k: string]: unknown}>}>(
         session,
@@ -80,10 +83,10 @@ export function makeApi(session: OAuthSession) {
         signal,
         false,
       ),
-    feed: (feed: string, cursor?: string, signal?: AbortSignal) =>
-      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getFeed', {feed, limit: 30, cursor}, signal),
-    listFeed: (list: string, cursor?: string, signal?: AbortSignal) =>
-      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getListFeed', {list, limit: 30, cursor}, signal),
+    feed: (feed: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
+      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getFeed', {feed, limit, cursor}, signal),
+    listFeed: (list: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
+      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getListFeed', {list, limit, cursor}, signal),
     feedGenerators: (feeds: string[], signal?: AbortSignal) =>
       get<{feeds: FeedGeneratorView[]}>(session, 'app.bsky.feed.getFeedGenerators', {feeds}, signal),
     list: (list: string, signal?: AbortSignal) =>

@@ -74,7 +74,7 @@ export default defineConfig(({mode}) => {
     },
     preview: {host: '127.0.0.1', port: 5180, strictPort: true},
     /* State tests need no DOM; vite-plugin-solid would default to jsdom. */
-    test: {environment: 'node'},
+    test: {environment: 'node', setupFiles: ['./test-setup.ts']},
     build: {target: 'es2022'},
   }
 })

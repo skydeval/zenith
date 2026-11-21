@@ -1,28 +1,75 @@
 import {useParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, Show} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, For, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {FeedList} from '../components/FeedList'
 import {RichText} from '../components/RichText'
+import type {ProfileTab} from '../horizon/feeds'
 import {displayName} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
-import {authorFeed} from '../state/home'
+import {followerCount, isFollowing, toggleFollow} from '../state/follows'
+import {profileFeed} from '../state/home'
 
+const TAB_LABEL: Record<ProfileTab, string> = {
+  posts: 'Posts',
+  replies: 'Replies',
+  media: 'Media',
+  likes: 'Likes',
+  kryphocron: 'Kryphocron',
+}
+
+/*
+ * A profile with the shared tabs. Likes shows only on the viewer's own
+ * profile (only those can be read). Kryphocron shows to a member on every
+ * profile, since whether the owner is a member isn't knowable.
+ * The tabs are an ARIA tablist: arrow keys move between them.
+ */
 export function Profile() {
   const params = useParams<{actor: string}>()
-  const {api} = useApp()
+  const {api, bridge} = useApp()
   const actor = () => decodeURIComponent(params.actor)
   const [profile] = createResource(actor, (a) => api.profile(a))
-  const feed = createMemo(() => authorFeed(api, actor()))
-
-  /* Reading an errored resource throws, so every read checks the error first. */
   const loaded = () => (profile.error ? undefined : profile())
+  const [tab, setTab] = createSignal<ProfileTab>('posts')
+
+  const tabs = createMemo<ProfileTab[]>(() => {
+    const p = loaded()
+    const out: ProfileTab[] = ['posts', 'replies', 'media']
+    if (p && p.did === bridge.clients.did) out.push('likes')
+    if (bridge.source()) out.push('kryphocron')
+    return out
+  })
+
+  /* A new profile starts on Posts. */
+  createEffect(() => {
+    actor()
+    setTab('posts')
+  })
 
   createEffect(() => {
     const p = loaded()
     if (p) document.title = `${displayName(p)} · Horizon`
   })
+
+  const feed = createMemo(() => {
+    const p = loaded()
+    return p ? profileFeed(api, bridge, p.did, tabs().includes(tab()) ? tab() : 'posts') : undefined
+  })
+
+  let tabRefs: HTMLButtonElement[] = []
+  const onTabKey = (e: KeyboardEvent, i: number) => {
+    const list = tabs()
+    let next = -1
+    if (e.key === 'ArrowRight') next = (i + 1) % list.length
+    else if (e.key === 'ArrowLeft') next = (i - 1 + list.length) % list.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = list.length - 1
+    if (next < 0) return
+    e.preventDefault()
+    setTab(list[next]!)
+    tabRefs[next]?.focus()
+  }
 
   return (
     <section aria-labelledby="profile-name">
@@ -37,15 +84,35 @@ export function Profile() {
             <Show when={p().banner}>{(b) => <img class="banner" src={b()} alt="" />}</Show>
             <div class="profile-id">
               <Avatar profile={p()} size={72} />
-              <div>
+              <div class="profile-names">
                 <h1 id="profile-name">{displayName(p())}</h1>
-                <p class="handle">@{p().handle}</p>
+                <p class="handle">
+                  @{p().handle}
+                  <Show when={p().viewer?.followedBy}>
+                    <span class="pill">Follows you</span>
+                  </Show>
+                </p>
               </div>
+              <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
+                <button
+                  type="button"
+                  class="btn follow-btn"
+                  classList={{primary: !isFollowing(p())}}
+                  aria-pressed={isFollowing(p())}
+                  onClick={() => toggleFollow(bridge.clients.pdsClient, p())}
+                >
+                  {isFollowing(p()) ? 'Following' : 'Follow'}
+                  <span class="sr"> {displayName(p())}</span>
+                </button>
+              </Show>
             </div>
+            <Show when={p().viewer?.blocking || p().viewer?.blockedBy}>
+              <p class="profile-block-note">{p().viewer?.blocking ? 'You blocked this account.' : 'This account blocked you.'}</p>
+            </Show>
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
             <ul class="profile-stats">
               <li>
-                <b>{count(p().followersCount)}</b> followers
+                <b>{count(followerCount(p()))}</b> followers
               </li>
               <li>
                 <b>{count(p().followsCount)}</b> following
@@ -57,9 +124,39 @@ export function Profile() {
           </header>
         )}
       </Show>
-      {/* Keyed on the actor so moving between profiles swaps the list. */}
-      <Show when={feed()} keyed>
-        {(f) => <FeedList feed={f} label={`Posts by ${actor()}`} empty="No posts yet." />}
+      <Show when={loaded() && !loaded()!.viewer?.blocking && !loaded()!.viewer?.blockedBy}>
+        <div class="profile-tabs" role="tablist" aria-label="Profile sections">
+          <For each={tabs()}>
+            {(t, i) => (
+              <button
+                ref={(el) => (tabRefs[i()] = el)}
+                type="button"
+                role="tab"
+                id={`ptab-${t}`}
+                class="feed-tab"
+                classList={{active: tab() === t}}
+                aria-selected={tab() === t}
+                aria-controls="ptab-panel"
+                tabIndex={tab() === t ? 0 : -1}
+                onClick={() => setTab(t)}
+                onKeyDown={(e) => onTabKey(e, i())}
+              >
+                {TAB_LABEL[t]}
+              </button>
+            )}
+          </For>
+        </div>
+        <div id="ptab-panel" role="tabpanel" aria-labelledby={`ptab-${tab()}`}>
+          <Show when={feed()} keyed>
+            {(f) => (
+              <FeedList
+                feed={f}
+                label={`${TAB_LABEL[tab()]} by ${loaded() ? displayName(loaded()!) : actor()}`}
+                empty={tab() === 'kryphocron' ? 'No kryphocron posts you can see.' : 'Nothing here yet.'}
+              />
+            )}
+          </Show>
+        </div>
       </Show>
     </section>
   )
