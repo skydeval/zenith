@@ -99,6 +99,10 @@ declare module '#/horizon/appearance/model' {
   }
   export const DEFAULT_APPEARANCE: Appearance
   export const DEFAULT_CUSTOM: CustomConfig
+  export const PATTERN_NAMES: readonly ('dots' | 'grid' | 'lines')[]
+  export const PRESET_SLOT_COUNT: number
+  export const STRIPES_MAX: number
+  export const STRIPES_MIN: number
 }
 
 declare module '#/horizon/backdrops/softness' {
@@ -134,14 +138,57 @@ declare module '#/horizon/appearance/repo' {
 }
 
 declare module '#/horizon/backdrops/registry' {
-  import type {Appearance} from '#/horizon/appearance/model'
-  /** A BackdropDef; opaque to the app's code. */
-  export type BackdropDef = {id: string; [k: string]: unknown}
+  import type {Appearance, CustomConfig} from '#/horizon/appearance/model'
+  export type BackdropDef = {
+    id: string
+    name: unknown
+    collection: string
+    stripes?: string[]
+    layers?: unknown[]
+    [k: string]: unknown
+  }
+  export const BACKDROP_DEFS: readonly BackdropDef[]
+  export const BACKDROP_NONE: string
+  export const BACKDROP_CUSTOM: string
+  export const BACKDROP_SKIES_AUTO: string
+  export const BACKDROP_SEASON_AUTO: string
+  export function customDef(config: CustomConfig): BackdropDef
   export function resolveBackdrop(
     appearance: Appearance,
     hour?: number,
     season?: {month: number; southern: boolean},
   ): BackdropDef | null
+}
+
+declare module '#/horizon/backdrops/swatch' {
+  export function swatchDef(def: never, theme: 'light' | 'dim' | 'dark'): unknown
+}
+
+declare module '#/horizon/appearance/settings/picker' {
+  import type {BackdropDef} from '#/horizon/backdrops/registry'
+  export const PICKER_SECTIONS: ReadonlyArray<{collection: string; defs: BackdropDef[]}>
+}
+
+declare module '#/horizon/appearance/settings/editor' {
+  import type {CustomConfig} from '#/horizon/appearance/model'
+  export type Channel = 'r' | 'g' | 'b'
+  export type ColorDraft = {rgb: {r: number; g: number; b: number}; hexDraft: string}
+  export type EditorState = {mode: CustomConfig['mode']; a: ColorDraft; b: ColorDraft; pattern?: 'dots' | 'grid' | 'lines'; stripes?: ColorDraft[]}
+  export function initEditor(config: CustomConfig): EditorState
+  export function setMode(state: EditorState, mode: CustomConfig['mode']): EditorState
+  export function canAddStripe(state: EditorState): boolean
+  export function canRemoveStripe(state: EditorState): boolean
+  export function addStripe(state: EditorState): EditorState
+  export function removeStripe(state: EditorState, index: number): EditorState
+  export function moveStripe(state: EditorState, index: number, by: number): EditorState
+  export function setStripe(state: EditorState, index: number, draft: ColorDraft): EditorState
+  export function onSlider(draft: ColorDraft, channel: Channel, value: number): ColorDraft
+  export function onHexChange(draft: ColorDraft, text: string): ColorDraft
+  export function onHexBlur(draft: ColorDraft): ColorDraft
+  export function isDraftValid(draft: ColorDraft): boolean
+  export function isEditorValid(state: EditorState): boolean
+  export function editorConfig(state: EditorState): CustomConfig
+  export function sameConfig(x: CustomConfig, y: CustomConfig): boolean
 }
 
 declare module '#/horizon/backdrops/compile' {

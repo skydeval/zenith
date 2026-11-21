@@ -21,6 +21,7 @@ const People = lazy(() => import('./screens/People').then((m) => ({default: m.Pe
 const Saved = lazy(() => import('./screens/Saved').then((m) => ({default: m.Saved})))
 const Search = lazy(() => import('./screens/Search').then((m) => ({default: m.Search})))
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({default: m.Settings})))
+const AppearanceSettings = lazy(() => import('./screens/settings/Appearance').then((m) => ({default: m.AppearanceSettings})))
 import {Shell} from './screens/Shell'
 import {SignIn} from './screens/SignIn'
 import {Thread} from './screens/Thread'
@@ -67,6 +68,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/search" component={Search} />
         <Route path="/saved" component={Saved} />
         <Route path="/settings" component={Settings} />
+        <Route path="/settings/appearance" component={AppearanceSettings} />
         <Route path="/profile/:actor/followers" component={() => <People kind="followers" />} />
         <Route path="/profile/:actor/follows" component={() => <People kind="follows" />} />
         <Route path="/profile/:actor/post/:rkey/liked-by" component={() => <People kind="liked-by" />} />

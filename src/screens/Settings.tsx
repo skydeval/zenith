@@ -1,14 +1,20 @@
-import {onMount, Show} from 'solid-js'
+import {A} from '@solidjs/router'
+import {For, onMount, Show} from 'solid-js'
 
+import {Avatar} from '../components/Avatar'
+import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 
 /*
- * The preview's settings: the account, where the look comes from, and sign
- * out. Everything else is changed in other apps, which this client
- * reads (appearance, moderation, posting defaults).
+ * The settings hub, laid out as the shared main Settings page. Rows appear as
+ * their pages arrive in Zenith (the inventory.md, batch A).
  */
+type Row = {href: string; label: string; detail?: string}
+
+const ROWS: Row[] = [{href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops'}]
+
 export function Settings() {
-  const {bridge, signOut} = useApp()
+  const {api, bridge, signOut} = useApp()
   onMount(() => {
     document.title = 'Settings · Horizon'
   })
@@ -17,20 +23,34 @@ export function Settings() {
       <div class="screen-head">
         <h1 id="settings-title">Settings</h1>
       </div>
+      <A href={profilePath(bridge.clients.handle)} class="settings-profile">
+        <Avatar profile={{did: api.did, handle: bridge.clients.handle}} size={48} />
+        <span>
+          <b>@{bridge.clients.handle}</b>
+          <Show when={bridge.source()}>
+            <span class="muted"> · Kryphocron on</span>
+          </Show>
+        </span>
+      </A>
+      <nav aria-label="Settings sections">
+        <ul class="settings-rows">
+          <For each={ROWS}>
+            {(r) => (
+              <li>
+                <A href={r.href} class="settings-row">
+                  <span class="settings-row-label">{r.label}</span>
+                  <Show when={r.detail}>
+                    <span class="settings-row-detail">{r.detail}</span>
+                  </Show>
+                </A>
+              </li>
+            )}
+          </For>
+        </ul>
+      </nav>
       <div class="settings-group">
-        <h2>Account</h2>
-        <p>
-          Signed in as <b>@{bridge.clients.handle}</b>
-        </p>
-        <Show when={bridge.source()}>
-          <p class="muted">Kryphocron is on for this account.</p>
-        </Show>
-      </div>
-      <div class="settings-group">
-        <h2>Look and moderation</h2>
-        <p class="muted">
-          Your theme, backdrop, content filters, labelers and kryphocron posting defaults come from your Horizon account.
-          
+        <p class="muted setting-desc">
+          Content filters, labelers, feeds and mutes are your account’s and apply everywhere.
         </p>
       </div>
       <div class="settings-group">
