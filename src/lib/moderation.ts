@@ -1,22 +1,109 @@
-import type {Label, ProfileBasic} from '../types'
+import {type ModerationCause, type ModerationDecision, moderatePost, moderateProfile} from '@bsky/sdk/moderation'
+
+import {moderationOpts} from '../horizon/moderation'
+import type {EmbeddedRecord, Label, PostView, ProfileBasic} from '../types'
 
 /*
- * Minimal label handling for the read-only shell. The AppView already drops
- * muted and blocked accounts from the timeline; this covers what it leaves to
- * the client. The full moderation model (labeler subscriptions, user
- * preferences, kryphocron labelers) comes across with the shared core.
+ * Moderation decisions from the SDK, with the viewer's real options (their
+ * label preferences, subscribed and member labelers, mute words, mutes and
+ * blocks), as the shared code decides them. Until the options load, a conservative
+ * fallback hides and covers on the global label values alone.
  */
-const HIDE = new Set(['!hide', '!takedown', '!suspend'])
-const MEDIA = new Set(['porn', 'sexual', 'nudity', 'graphic-media', 'gore'])
-const WARN = new Set(['!warn'])
+export type Decision = {
+  /** Drop from lists. */
+  filter: boolean
+  /** Cover the whole post. */
+  blur: boolean
+  /** Cover the media only. */
+  blurMedia: boolean
+  /** The cover can't be lifted (the label forbids it). */
+  noOverride: boolean
+  /** Why it's covered, for the cover's text. */
+  reasons: string[]
+  /** Labels to show as small notes. */
+  notes: string[]
+}
 
-export type Decision = {hide: boolean; blurMedia: boolean; warn: boolean}
+const FALLBACK_HIDE = new Set(['!hide', '!takedown', '!suspend'])
+const FALLBACK_MEDIA = new Set(['porn', 'sexual', 'nudity', 'graphic-media', 'gore'])
 
-export function moderate(post: Label[] | undefined, author: ProfileBasic): Decision {
-  const vals = [...(post ?? []), ...(author.labels ?? [])].map((l) => l.val)
+function fallback(labels: Label[] | undefined, author: ProfileBasic): Decision {
+  const vals = [...(labels ?? []), ...(author.labels ?? [])].map((l) => l.val)
+  const hide = vals.some((v) => FALLBACK_HIDE.has(v))
   return {
-    hide: vals.some((v) => HIDE.has(v)),
-    blurMedia: vals.some((v) => MEDIA.has(v)),
-    warn: vals.some((v) => WARN.has(v)),
+    filter: false,
+    blur: hide || vals.includes('!warn'),
+    blurMedia: vals.some((v) => FALLBACK_MEDIA.has(v)),
+    noOverride: false,
+    reasons: hide ? ['Moderation label'] : vals.includes('!warn') ? ['Content warning'] : [],
+    notes: [],
+  }
+}
+
+function causeName(c: ModerationCause): string {
+  switch (c.type) {
+    case 'label': {
+      const def = c.labelDef as {locales?: Array<{lang: string; name: string}>; identifier?: string}
+      const lang = navigator.language?.split('-')[0]
+      return def.locales?.find((l) => l.lang === lang)?.name ?? def.locales?.[0]?.name ?? c.label.val
+    }
+    case 'muted':
+      return 'Muted account'
+    case 'mute-word':
+      return 'Muted word'
+    case 'blocking':
+      return 'Blocked account'
+    case 'blocked-by':
+    case 'block-other':
+      return 'Blocked'
+    case 'hidden':
+      return 'Hidden by you'
+  }
+}
+
+function fromDecision(d: ModerationDecision, context: 'contentList' | 'contentView'): Decision {
+  const ui = d.ui(context)
+  const media = d.ui('contentMedia')
+  const names = (cs: ModerationCause[]) => [...new Set(cs.map(causeName))]
+  return {
+    filter: context === 'contentList' && ui.filter,
+    blur: ui.blur,
+    blurMedia: media.blur,
+    noOverride: ui.noOverride || (media.blur && media.noOverride),
+    reasons: names(ui.blur ? ui.blurs : media.blurs),
+    notes: names([...ui.alerts, ...ui.informs]),
+  }
+}
+
+/** The decision for a post in a list (feeds, replies) or opened on its own. */
+export function moderatePostView(post: PostView, context: 'list' | 'view'): Decision {
+  const opts = moderationOpts()
+  if (!opts) return fallback(post.labels, post.author)
+  return fromDecision(moderatePost(post as never, opts), context === 'list' ? 'contentList' : 'contentView')
+}
+
+/** A quoted record, moderated as a post. */
+export function moderateQuoted(r: Extract<EmbeddedRecord, {$type: 'app.bsky.embed.record#viewRecord'}>): Decision {
+  const asPost: PostView = {
+    uri: r.uri,
+    cid: r.cid,
+    author: r.author,
+    record: r.value,
+    indexedAt: r.indexedAt,
+    labels: r.labels,
+  }
+  return moderatePostView(asPost, 'list')
+}
+
+/** A profile's avatar and page cover. */
+export function moderateProfileView(p: ProfileBasic): {blurAvatar: boolean; blurProfile: boolean; notes: string[]} {
+  const opts = moderationOpts()
+  if (!opts) return {blurAvatar: false, blurProfile: false, notes: []}
+  const d = moderateProfile(p as never, opts)
+  const view = d.ui('profileView')
+  return {
+    blurAvatar: d.ui('avatar').blur,
+    blurProfile: view.blur,
+    notes: [...new Set([...view.alerts, ...view.informs].map(causeName))],
   }
 }

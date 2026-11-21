@@ -1,7 +1,7 @@
 import {A} from '@solidjs/router'
 import {createSignal, Match, Show, Switch, type JSX} from 'solid-js'
 
-import {moderate} from '../lib/moderation'
+import {moderateQuoted} from '../lib/moderation'
 import {displayName, postPath} from '../lib/paths'
 import {safeHref, shortUrl} from '../lib/richtext'
 import {ago, now} from '../lib/time'
@@ -14,41 +14,49 @@ import {RichText} from './RichText'
 type Of<T extends EmbedView['$type']> = Extract<EmbedView, {$type: T}>
 
 /** Media behind a labelled cover until the reader chooses to show it. */
-export function MediaGate(props: {blur: boolean; children: JSX.Element}) {
+export function MediaGate(props: {blur: boolean; reasons?: string[]; noOverride?: boolean; children: JSX.Element}) {
   const [shown, setShown] = createSignal(false)
   return (
     <Show when={props.blur && !shown()} fallback={props.children}>
       <div class="media-gate">
-        <span>This media has a content label.</span>
-        <button
-          type="button"
-          class="btn"
-          onClick={(e) => {
-            e.stopPropagation()
-            setShown(true)
-          }}
-        >
-          Show media
-        </button>
+        <span>{props.reasons?.length ? `Media hidden: ${props.reasons.join(', ')}` : 'This media has a content label.'}</span>
+        <Show when={!props.noOverride}>
+          <button
+            type="button"
+            class="btn"
+            onClick={(e) => {
+              e.stopPropagation()
+              setShown(true)
+            }}
+          >
+            Show media
+          </button>
+        </Show>
       </div>
     </Show>
   )
 }
 
-export function Embed(props: {embed: EmbedView; blurMedia: boolean; depth?: number}) {
+export function Embed(props: {
+  embed: EmbedView
+  blurMedia: boolean
+  mediaReasons?: string[]
+  mediaNoOverride?: boolean
+  depth?: number
+}) {
   const depth = () => props.depth ?? 0
   return (
     <Switch>
       <Match when={props.embed.$type === 'app.bsky.embed.images#view' && (props.embed as Of<'app.bsky.embed.images#view'>)}>
         {(e) => (
-          <MediaGate blur={props.blurMedia}>
+          <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
             <Images images={e().images} />
           </MediaGate>
         )}
       </Match>
       <Match when={props.embed.$type === 'app.bsky.embed.video#view' && (props.embed as Of<'app.bsky.embed.video#view'>)}>
         {(e) => (
-          <MediaGate blur={props.blurMedia}>
+          <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
             <div class="video" style={{'aspect-ratio': e().aspectRatio ? `${e().aspectRatio!.width} / ${e().aspectRatio!.height}` : '16 / 9'}}>
               <Show when={e().thumbnail}>{(src) => <img src={src()} alt={e().alt ?? ''} loading="lazy" />}</Show>
               <span class="video-badge">
@@ -102,7 +110,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
   const rec = () => (props.record.$type === 'app.bsky.embed.record#viewRecord' ? (props.record as ViewRecord) : undefined)
   const mod = () => {
     const r = rec()
-    return r ? moderate(r.labels, r.author) : undefined
+    return r ? moderateQuoted(r) : undefined
   }
   const unavailable = () => {
     switch (props.record.$type) {
@@ -118,9 +126,16 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
   }
   return (
     <Show
-      when={rec() && !mod()?.hide && rec()}
+      when={rec() && !mod()?.filter && !mod()?.blur && rec()}
       fallback={
-        <Show when={unavailable() ?? (mod()?.hide ? 'This post is hidden by a moderation label.' : undefined)}>
+        <Show
+          when={
+            unavailable() ??
+            (mod()?.filter || mod()?.blur
+              ? `Quoted post hidden${mod()!.reasons.length ? `: ${mod()!.reasons.join(', ')}` : ''}.`
+              : undefined)
+          }
+        >
           {(msg) => <div class="quote quote-missing">{msg()}</div>}
         </Show>
       }
@@ -138,7 +153,15 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
           </div>
           <RichText text={r().value.text ?? ''} facets={r().value.facets} class="quote-text" />
           <Show when={props.depth < 1 && r().embeds?.[0]}>
-            {(inner) => <Embed embed={inner()} blurMedia={!!mod()?.blurMedia} depth={props.depth + 1} />}
+            {(inner) => (
+              <Embed
+                embed={inner()}
+                blurMedia={!!mod()?.blurMedia}
+                mediaReasons={mod()?.reasons}
+                mediaNoOverride={mod()?.noOverride}
+                depth={props.depth + 1}
+              />
+            )}
           </Show>
           <A class="quote-open" href={postPath(r().uri)}>
             Open quoted post by {displayName(r().author)}

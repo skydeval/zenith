@@ -1,7 +1,7 @@
 import {A, useNavigate} from '@solidjs/router'
-import {createSignal, Show} from 'solid-js'
+import {createMemo, createSignal, For, Show} from 'solid-js'
 
-import {moderate} from '../lib/moderation'
+import {moderatePostView} from '../lib/moderation'
 import {displayName, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
@@ -32,8 +32,9 @@ export function PostCard(props: {
   const {api, bridge} = useApp()
   const navigate = useNavigate()
   const variant = () => props.variant ?? 'feed'
-  const mod = () => moderate(props.post.labels, props.post.author)
+  const mod = createMemo(() => moderatePostView(props.post, variant() === 'focus' ? 'view' : 'list'))
   const [revealed, setRevealed] = createSignal(false)
+  const coverId = () => `cover-${variant()}-${props.post.cid}`
   const href = () => postPath(props.post.uri)
   const nameId = () => `n-${variant()}-${props.post.cid}`
 
@@ -59,14 +60,19 @@ export function PostCard(props: {
   }
 
   return (
+    <Show when={!(mod().filter && variant() !== 'focus')}>
     <Show
-      when={!mod().hide || revealed()}
+      when={!mod().blur || revealed()}
       fallback={
-        <div class="post post-hidden">
-          <span>A moderation label hides this post.</span>
-          <button type="button" class="btn" onClick={() => setRevealed(true)}>
-            Show anyway
-          </button>
+        <div class="post post-hidden" role="group" aria-labelledby={coverId()}>
+          <span id={coverId()}>
+            {mod().reasons.length ? `Hidden: ${mod().reasons.join(', ')}` : 'This post is hidden.'}
+          </span>
+          <Show when={!mod().noOverride}>
+            <button type="button" class="btn" onClick={() => setRevealed(true)}>
+              Show
+            </button>
+          </Show>
         </div>
       }
     >
@@ -116,13 +122,17 @@ export function PostCard(props: {
             <Show when={props.replyTo}>
               {(to) => <div class="post-replyto">Replying to {displayName(to())}</div>}
             </Show>
-            <Show when={mod().warn}>
-              <div class="post-warn">This post has a content warning.</div>
+            <Show when={mod().notes.length}>
+              <ul class="label-notes" aria-label="Labels">
+                <For each={mod().notes}>{(n) => <li class="pill">{n}</li>}</For>
+              </ul>
             </Show>
             <Show when={props.post.record.text}>
               <RichText text={props.post.record.text} facets={props.post.record.facets} />
             </Show>
-            <Show when={props.post.embed}>{(e) => <Embed embed={e()} blurMedia={mod().blurMedia} />}</Show>
+            <Show when={props.post.embed}>
+              {(e) => <Embed embed={e()} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} />}
+            </Show>
             <Show when={variant() === 'focus'}>
               <p class="post-fulltime">
                 <time datetime={props.post.record.createdAt}>{fullDate(props.post.record.createdAt)}</time>
@@ -177,6 +187,7 @@ export function PostCard(props: {
           </div>
         </div>
       </article>
+    </Show>
     </Show>
   )
 }

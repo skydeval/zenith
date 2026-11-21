@@ -36,7 +36,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
   return (
     <ApiContext.Provider
       value={{
-        api: makeApi(props.session),
+        api: makeApi(props.bridge),
         session: props.session,
         bridge: props.bridge,
         signOut: async () => {

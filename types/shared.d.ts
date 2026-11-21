@@ -160,6 +160,98 @@ declare module '#/horizon/private/thread/fetch' {
   ): Promise<PrivateThreadResult>
 }
 
+declare module '#/logger' {
+  type Log = (message: unknown, meta?: Record<string, unknown>) => void
+  export const logger: {debug: Log; info: Log; warn: Log; error: Log}
+}
+
+declare module '#/horizon/private/encoder/encode' {
+  export type PreparePrivatePost = (did: string, nsid: string, rkey: string, content_json: string, now_secs: number) => string
+  export function encodeWith(prepare: PreparePrivatePost, input: never): Promise<never>
+}
+
+declare module '#/horizon/private/encoder/types' {
+  export type Encoder = {encode(input: never): Promise<never>}
+  export class PrivateEncodeFailedError extends Error {
+    constructor(failureClass: string)
+  }
+  export function encodeFailureClassOf(error: unknown): string
+}
+
+declare module '#/horizon/member-labelers/api' {
+  import type {Client} from '@atproto/lex'
+  export function fetchMemberLabelers(pdsClient: Client): Promise<never[]>
+  export function fetchMemberLabels(pdsClient: Client, subjects: string[]): Promise<never>
+  export function fetchMemberLabelerImage(pdsClient: Client, labeler: string, cid: string): Promise<{bytes: ArrayBuffer; type: string}>
+}
+
+declare module '#/horizon/member-labelers/labels' {
+  import type {Client} from '@atproto/lex'
+  export function connectMemberLabels(
+    next: {hasLabelers: (did: string | undefined) => boolean; fetchLabels: (pdsClient: Client, subjects: string[]) => Promise<never>} | undefined,
+  ): void
+  export function dropMemberLabels(viewer?: string): void
+}
+
+declare module '#/horizon/member-labelers/store' {
+  import type {Client} from '@atproto/lex'
+  import type {InterpretedLabelValueDefinition} from '@bsky/sdk/moderation'
+  export type MemberLabeler = {id: string; defs: InterpretedLabelValueDefinition[]; view: unknown}
+  export type MemberLabelersSnapshot = {account: string | undefined; labelers: readonly MemberLabeler[]}
+  export function getMemberLabelersSnapshot(): MemberLabelersSnapshot
+  export function getMemberLabelers(): readonly MemberLabeler[]
+  export function hasMemberLabelers(did: string | undefined): boolean
+  export function loadMemberLabelers(did: string | undefined): void
+  export function clearMemberLabelers(did: string): void
+  export function refreshMemberLabelers(
+    did: string,
+    pdsClient: Client,
+    fetchers: {
+      fetchLabelers(pdsClient: Client): Promise<never[]>
+      fetchImage(pdsClient: Client, labeler: string, cid: string): Promise<{bytes: ArrayBuffer; type: string}>
+    },
+  ): Promise<void>
+  export function subscribeMemberLabelers(listener: () => void): () => void
+}
+
+declare module '#/horizon/member-labelers/moderation' {
+  import type {ModerationOpts} from '@bsky/sdk/moderation'
+  import type {MemberLabelersSnapshot} from '#/horizon/member-labelers/store'
+  export function withMemberLabelers(opts: ModerationOpts, did: string | undefined, snapshot: MemberLabelersSnapshot): ModerationOpts
+}
+
+declare module '#/state/queries/preferences/const' {
+  import type {LabelPreference} from '@bsky/sdk/moderation'
+  export const DEFAULT_LOGGED_OUT_LABEL_PREFERENCES: Record<string, LabelPreference>
+}
+
+declare module '#/state/session/moderation' {
+  import type {Client} from '@atproto/lex'
+  export function saveLabelers(did: string, value: string[]): void
+  export function applyLabelersToClient(client: Client, subscribedDids: string[]): void
+  export function configureModerationForAccount(bundle: {appviewClient: Client; chatClient: Client}, account: never): void
+}
+
+declare module '#/lib/constants' {
+  import type {Service} from '@atproto/lex'
+  export const BLUESKY_PROXY_HEADER: {get(): Service}
+}
+
+declare module '#/horizon/blocks/state' {
+  import type {Agent} from '@atproto/lex'
+  export function withBlockState(agent: Agent): Agent
+}
+
+declare module '#/horizon/member-labelers/labels' {
+  import type {Agent} from '@atproto/lex'
+  export function withMemberLabels(agent: Agent): Agent
+}
+
+declare module '#/horizon/routing/public-appview' {
+  import type {Service} from '@atproto/lex'
+  export function getPublicAppviewService(fallback: Service): Service
+}
+
 declare module '#/horizon/private/feed/legacy' {
   import type {FeedAPI} from '#/features/followingV2/home/api/types'
   import type {PrivateFeedSource} from '#/horizon/private/membership'

@@ -1,95 +1,55 @@
-import type {OAuthSession} from './auth'
+import {type Client} from '@atproto/lex'
+
+import type {Bridge} from './horizon/bridge'
+import {app} from './lexicons'
 import type {FeedGeneratorView, FeedItem, ListView, ProfileDetailed, ThreadNode} from './types'
 
 /*
- * Plain XRPC over the OAuth session's fetch handler. Requests go to the
- * account's PDS, which proxies app.bsky reads to the AppView named in the
- * atproto-proxy header. No lexicon library: the shell only reads.
+ * Reads, through the same lex clients the shared code uses. The AppView client wraps
+ * the shared agent (member labelers' labels and prism's block state added to
+ * answers) and carries the moderation-authority and subscribed-labeler
+ * headers, so every read is labelled as it would be here. Account
+ * preferences come from the PDS client.
  */
-const APPVIEW = 'did:web:api.bsky.app#bsky_appview'
+type Page = {feed: FeedItem[]; cursor?: string}
 
-export class XrpcError extends Error {
-  constructor(
-    readonly status: number,
-    readonly error: string | undefined,
-    message: string,
-  ) {
-    super(message)
-  }
-}
+type Opts = {signal?: AbortSignal}
 
-type ParamValue = string | number | undefined | string[]
-type Params = Record<string, ParamValue>
-
-/**
- * `proxy: false` sends the call to the PDS itself, for the methods it answers
- * directly (account preferences).
- */
-async function get<T>(
-  session: OAuthSession,
-  nsid: string,
-  params: Params,
-  signal?: AbortSignal,
-  proxy = true,
-): Promise<T> {
-  const qs = new URLSearchParams()
-  for (const [k, v] of Object.entries(params)) {
-    if (v === undefined) continue
-    if (Array.isArray(v)) for (const item of v) qs.append(k, item)
-    else qs.set(k, String(v))
-  }
-  const res = await session.fetchHandler(`/xrpc/${nsid}?${qs}`, {
-    headers: proxy ? {'atproto-proxy': APPVIEW} : {},
-    signal,
-  })
-  if (!res.ok) {
-    let body: {error?: string; message?: string} = {}
-    try {
-      body = await res.json()
-    } catch {
-      /* Not JSON; keep the status alone. */
-    }
-    throw new XrpcError(res.status, body.error, body.message ?? `${nsid} failed (${res.status})`)
-  }
-  return res.json() as Promise<T>
+function call<T>(client: Client, method: unknown, params: Record<string, unknown>, opts?: Opts): Promise<T> {
+  const clean: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(params)) if (v !== undefined) clean[k] = v
+  return (client.call as unknown as (m: unknown, p: unknown, o?: Opts) => Promise<T>)(method, clean, opts)
 }
 
 export type Api = ReturnType<typeof makeApi>
 
-export function makeApi(session: OAuthSession) {
+export function makeApi(bridge: Bridge) {
+  const av = bridge.clients.appviewClient
+  const pds = bridge.clients.pdsClient
   return {
-    did: session.did,
-    timeline: (cursor?: string, signal?: AbortSignal) =>
-      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getTimeline', {limit: 30, cursor}, signal),
+    did: bridge.clients.did,
+    timeline: (cursor?: string, signal?: AbortSignal) => call<Page>(av, app.bsky.feed.getTimeline, {limit: 30, cursor}, {signal}),
     thread: (uri: string, signal?: AbortSignal) =>
-      get<{thread: ThreadNode}>(session, 'app.bsky.feed.getPostThread', {uri, depth: 6, parentHeight: 40}, signal),
-    profile: (actor: string, signal?: AbortSignal) =>
-      get<ProfileDetailed>(session, 'app.bsky.actor.getProfile', {actor}, signal),
+      call<{thread: ThreadNode}>(av, app.bsky.feed.getPostThread, {uri, depth: 6, parentHeight: 40}, {signal}),
+    profile: (actor: string, signal?: AbortSignal) => call<ProfileDetailed>(av, app.bsky.actor.getProfile, {actor}, {signal}),
     authorFeed: (actor: string, filter: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
-      get<{feed: FeedItem[]; cursor?: string}>(
-        session,
-        'app.bsky.feed.getAuthorFeed',
-        {actor, limit, cursor, filter, includePins: filter === 'posts_and_author_threads' ? 'true' : undefined},
-        signal,
+      call<Page>(
+        av,
+        app.bsky.feed.getAuthorFeed,
+        {actor, limit, cursor, filter, includePins: filter === 'posts_and_author_threads' ? true : undefined},
+        {signal},
       ),
     /** Only the viewer's own likes can be read. */
     actorLikes: (actor: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
-      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getActorLikes', {actor, limit, cursor}, signal),
+      call<Page>(av, app.bsky.feed.getActorLikes, {actor, limit, cursor}, {signal}),
     preferences: (signal?: AbortSignal) =>
-      get<{preferences: Array<{$type: string; [k: string]: unknown}>}>(
-        session,
-        'app.bsky.actor.getPreferences',
-        {},
-        signal,
-        false,
-      ),
+      call<{preferences: Array<{$type: string; [k: string]: unknown}>}>(pds, app.bsky.actor.getPreferences, {}, {signal}),
     feed: (feed: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
-      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getFeed', {feed, limit, cursor}, signal),
+      call<Page>(av, app.bsky.feed.getFeed, {feed, limit, cursor}, {signal}),
     listFeed: (list: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
-      get<{feed: FeedItem[]; cursor?: string}>(session, 'app.bsky.feed.getListFeed', {list, limit, cursor}, signal),
+      call<Page>(av, app.bsky.feed.getListFeed, {list, limit, cursor}, {signal}),
     feedGenerators: (feeds: string[], signal?: AbortSignal) =>
-      get<{feeds: FeedGeneratorView[]}>(session, 'app.bsky.feed.getFeedGenerators', {feeds}, signal),
-    list: (list: string, signal?: AbortSignal) =>
-      get<{list: ListView}>(session, 'app.bsky.graph.getList', {list, limit: 1}, signal),
+      call<{feeds: FeedGeneratorView[]}>(av, app.bsky.feed.getFeedGenerators, {feeds}, {signal}),
+    list: (list: string, signal?: AbortSignal) => call<{list: ListView}>(av, app.bsky.graph.getList, {list, limit: 1}, {signal}),
   }
 }

@@ -16,20 +16,21 @@ import {isPrivateMember, startMembershipProbe, subscribeMembership} from '#/hori
 import {getPrismClient} from '#/horizon/routing/prism'
 import {PRIVATE_READING} from '#/horizon/switches'
 import {createLexClient} from '#/lib/lexClient'
+import {BLUESKY_PROXY_HEADER} from '#/lib/constants'
+import {withBlockState} from '#/horizon/blocks/state'
+import {withMemberLabels} from '#/horizon/member-labelers/labels'
+import {getPublicAppviewService} from '#/horizon/routing/public-appview'
 
 import type {OAuthSession} from '../auth'
+import {startModeration} from './moderation'
 
 /*
  * The bridge between Zenith and the shared shared modules.
  * It builds the account's lex clients from the OAuth session, publishes them
  * where the shared code looks for them (current-clients), starts prism's
- * membership probe, and exposes the kryphocron feed source as a signal.
- *
- * Not yet matched with the shared code: its AppView client also merges a member's
- * labelers' labels and prism's block state into answers. Here it is a plain
- * proxied client.
+ * membership probe and moderation, and exposes the kryphocron feed source as
+ * a signal.
  */
-const APPVIEW_SERVICE = 'did:web:api.bsky.app#bsky_appview'
 
 export type Bridge = {
   clients: CurrentClients
@@ -47,7 +48,14 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     fetchHandler: (path: string, init: RequestInit) => session.fetchHandler(path, init),
   }
   const pdsClient: Client = createLexClient(agent, {appLabelers: null})
-  const appviewClient: Client = createLexClient(agent, {service: APPVIEW_SERVICE})
+  /*
+   * a member's labelers' labels and prism's
+   * block state are added to AppView answers, and reads go to the public
+   * AppView the account chose.
+   */
+  const appviewAgent = withBlockState(withMemberLabels(agent))
+  const appviewService = getPublicAppviewService(BLUESKY_PROXY_HEADER.get())
+  const appviewClient: Client = createLexClient(appviewAgent, {service: appviewService})
   const prismClient = getPrismClient(pdsClient)
 
   let pdsUrl: string | undefined
@@ -87,11 +95,15 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   const unsubFeatures = subscribePrismFeatures(update)
   const stopProbe = startMembershipProbe(did, prismClient)
 
+  /* Labeler headers go on before the first read; options fill in as they load. */
+  const stopModeration = await startModeration({did, handle, pdsClient, appviewClient})
+
   return {
     clients,
     source,
     followingApi: () => withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient})),
     dispose() {
+      stopModeration()
       stopProbe()
       unsubMembership()
       unsubFeatures()
