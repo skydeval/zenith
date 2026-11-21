@@ -5,6 +5,7 @@ import {Avatar} from '../components/Avatar'
 import {FeedList} from '../components/FeedList'
 import {EditProfile} from '../components/EditProfile'
 import {openLightbox} from '../components/Lightbox'
+import {ProfileMenu} from '../components/ProfileMenu'
 import {RichText} from '../components/RichText'
 import type {ProfileTab} from '../horizon/feeds'
 import {displayName, profilePath} from '../lib/paths'
@@ -113,16 +114,22 @@ export function Profile() {
                 <h1 id="profile-name">{displayName(p())}</h1>
                 <p class="handle">
                   @{p().handle}
+                  <Show when={p().pronouns}>
+                    {(pr) => <span class="pronouns"> · {pr()}</span>}
+                  </Show>
                   <Show when={p().viewer?.followedBy}>
                     <span class="pill">Follows you</span>
                   </Show>
                 </p>
               </div>
-              <Show when={p().did === bridge.clients.did}>
-                <button type="button" class="btn follow-btn" onClick={() => setEditing(true)}>
-                  Edit profile
-                </button>
-              </Show>
+              <div class="profile-actions">
+                <ProfileMenu profile={p()} onChanged={() => void refetch()} />
+                <Show when={p().did === bridge.clients.did}>
+                  <button type="button" class="btn follow-btn" onClick={() => setEditing(true)}>
+                    Edit profile
+                  </button>
+                </Show>
+              </div>
               <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
                 <button
                   type="button"

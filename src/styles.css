@@ -238,6 +238,25 @@ main:focus { outline: none; }
 .member { display: flex; align-items: center; gap: 8px; }
 .member-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
 .member .btn { font-size: 12px; padding: 4px 8px; }
+.profile-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.pronouns { color: var(--muted); }
+.menu { position: relative; display: inline-block; }
+.menu-btn { min-width: 36px; }
+.menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 25; list-style: none; margin: 0; padding: 4px; min-width: 200px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.2); }
+.menu-item { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.menu-item:hover, .menu-item:focus-visible { background: color-mix(in srgb, var(--fg) 7%, transparent); outline: none; }
+.menu-item.danger { color: var(--danger); }
+.menu-divider { height: 1px; margin: 4px 0; background: var(--line); }
+.report-desc { font-weight: 400; font-size: 13px; }
+.edit-profile { max-height: 75vh; overflow-y: auto; }
+.edit-avatar { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; }
+.edit-banner { width: 100%; aspect-ratio: 3 / 1; object-fit: cover; border-radius: 8px; }
+.frame-picker { border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: grid; gap: 6px; }
+.frame-preview { max-width: 100%; border-radius: 8px; background: var(--line); }
+.frame-preview.avatar { width: 120px; height: 120px; border-radius: 50%; }
+.pronoun-rows { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.pronoun-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pronoun-row .input { flex: 1; min-width: 10ch; }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }

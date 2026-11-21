@@ -316,6 +316,7 @@ declare module '#/lib/api/index' {
 }
 
 declare module '#/lib/strings/url-helpers' {
+  export function toShareUrl(url: string): string
   export function postUriToRelativePath(uri: string): string | undefined
   export function toBskyAppUrl(path: string): string
 }
@@ -596,4 +597,22 @@ declare module '#/horizon/profile-alt/write' {
 declare module '#/lib/api/upload-blob' {
   import type {Client} from '@atproto/lex'
   export function uploadBlob(client: Client, input: string | Blob, encoding?: string): Promise<{blob: unknown}>
+}
+
+declare module '#/horizon/member-labelers/ids' {
+  export function isMemberLabelerId(did: string | undefined): boolean
+}
+
+declare module '#/horizon/member-labelers/reports' {
+  import type {Client} from '@atproto/lex'
+  export function createDirectReport(
+    pdsClient: Client,
+    input: {labeler: string; subject: {$type: string; did?: string; uri?: string; cid?: string}; reasonType: string; reason?: string},
+  ): Promise<unknown>
+}
+
+declare module '#/horizon/report/kryphocron-report' {
+  export function isKryphocronReportSubject(nsid: string | undefined): boolean
+  export function reportPostCollection(uri: string): string
+  export function canReceiveKryphocronReport(input: {did: string; collections: string[] | undefined; nsid: string; bskyModerationDid: string}): boolean
 }
