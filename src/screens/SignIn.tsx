@@ -1,6 +1,6 @@
 import {createSignal, Show} from 'solid-js'
 
-import {signIn} from '../auth'
+import {signIn, signUp} from '../auth'
 
 export function SignIn(props: {error?: string}) {
   const [handle, setHandle] = createSignal('')
@@ -50,6 +50,24 @@ export function SignIn(props: {error?: string}) {
           </p>
         </Show>
       </form>
+      <div class="signin-form signup">
+        <p class="muted">New here? Create an account on Bluesky’s server, then you’ll come back here signed in.</p>
+        <button
+          type="button"
+          class="btn"
+          disabled={busy()}
+          onClick={() => {
+            setBusy(true)
+            setError(undefined)
+            void signUp().catch((err) => {
+              setBusy(false)
+              setError(err instanceof Error ? err.message : String(err))
+            })
+          }}
+        >
+          Create an account
+        </button>
+      </div>
     </main>
   )
 }

@@ -38,6 +38,8 @@ export type AppSettings = {
   bskyModerationOff: boolean
   /** Posts hidden with "Hide post for me", as the shared code keeps them: on this device. */
   hiddenPosts: string[]
+  /** The Home welcome card was dismissed. */
+  welcomeDismissed: boolean
 }
 
 export type LanguageSettings = {
@@ -96,6 +98,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   subtitlesEnabled: true,
   bskyModerationOff: false,
   hiddenPosts: [],
+  welcomeDismissed: false,
 }
 
 const key = (did: string) => `horizon-solid:settings:${did}`

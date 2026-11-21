@@ -118,6 +118,15 @@ export async function signIn(handle: string): Promise<never> {
   return c.signInRedirect(handle, {scope: SCOPE})
 }
 
+/**
+ * Create an account on `server` (Bluesky's by default): its own sign-up page,
+ * through OAuth's `prompt=create`, then back here signed in. Does not return.
+ */
+export async function signUp(server = 'https://bsky.social'): Promise<never> {
+  const c = await getClient()
+  return c.signInRedirect(server, {scope: SCOPE, prompt: 'create'})
+}
+
 /** Sign this account out; another signed-in account, if any, opens next. */
 export async function signOut(session: OAuthSession) {
   const did = session.sub
