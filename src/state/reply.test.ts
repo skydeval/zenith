@@ -1,5 +1,4 @@
 import {type Client} from '@atproto/lex'
-import {post as postAction} from '@bsky/sdk'
 import {describe, expect, it} from 'vitest'
 
 import type {PostView} from '../types'
@@ -9,12 +8,15 @@ import {
   CHECK_FAILED_TEXT,
   KRYPHOCRON_TEXT,
   replyBlockedReason,
-  sendPublicReply,
+  type SendDeps,
+  sendCompose,
+  type Target,
 } from './reply'
 
 const ME = 'did:plc:me'
 const ALICE = 'did:plc:alice'
 const OWNER = 'did:plc:owner'
+const PP = 'tools.kryphocron.feed.postPrivate'
 
 function postBy(did: string, rkey: string, over: Partial<PostView> = {}): PostView {
   return {
@@ -33,10 +35,9 @@ type Rel = {blocking?: string; blockedBy?: string; blockingByList?: string; bloc
 function fakeAppview(rels: Record<string, Rel | 'missing'>, fail = false) {
   const calls: unknown[] = []
   const client = {
-    async call(_method: unknown, params: {others?: string[]; handle?: string}) {
+    async call(_method: unknown, params: {others?: string[]}) {
       calls.push(params)
       if (fail) throw new Error('down')
-      if (params.handle) return {did: 'did:plc:mentioned'}
       return {
         relationships: (params.others ?? [])
           .filter((d) => rels[d] !== 'missing')
@@ -47,22 +48,27 @@ function fakeAppview(rels: Record<string, Rel | 'missing'>, fail = false) {
   return {client, calls}
 }
 
-function fakePds() {
-  const writes: Array<{action: unknown; input: Record<string, unknown>}> = []
-  const client = {
-    async call(action: unknown, input: Record<string, unknown>) {
-      writes.push({action, input})
-      return {uri: `at://${ME}/app.bsky.feed.post/new`, cid: 'cid-new'}
+/** Deps with a recording stand-in for the shared post(). */
+function deps(appview: Client, over: Partial<SendDeps> = {}) {
+  const sent: Array<{target: Target; text: string}> = []
+  const d: SendDeps = {
+    clients: {did: ME, appviewClient: appview},
+    canKryphocron: false,
+    composeIsKryphocron: () => false,
+    send: async (target, text) => {
+      sent.push({target, text})
+      return ['at://did:plc:me/app.bsky.feed.post/new']
     },
-  } as unknown as Client
-  return {client, writes}
+    ...over,
+  }
+  return {d, sent}
 }
 
 const replyTo = (rootUri: string, rootCid: string) => ({
   reply: {root: {uri: rootUri, cid: rootCid}, parent: {uri: rootUri, cid: rootCid}},
 })
 
-describe('reply block check', () => {
+describe('reply rules', () => {
   it('checks the parent author and the thread owner, never the viewer', () => {
     const root = postBy(OWNER, 'root')
     const parent = postBy(ALICE, 'p', {record: {text: 'x', createdAt: '', ...replyTo(root.uri, root.cid)}})
@@ -70,75 +76,75 @@ describe('reply block check', () => {
     expect(blockPairs(ME, postBy(ME, 'mine'))).toEqual([])
   })
 
-  it('writes nothing when the parent author is blocked', async () => {
-    const appview = fakeAppview({[ALICE]: {blockedBy: 'at://x'}})
-    const pds = fakePds()
-    await expect(sendPublicReply({did: ME, appviewClient: appview.client, pdsClient: pds.client}, postBy(ALICE, 'a'), 'hi')).rejects.toThrow(
-      BLOCKED_TEXT,
-    )
-    expect(pds.writes).toEqual([])
+  it('sends nothing when the parent author is blocked', async () => {
+    const {d, sent} = deps(fakeAppview({[ALICE]: {blockedBy: 'at://x'}}).client)
+    await expect(sendCompose(d, {replyTo: postBy(ALICE, 'a')}, 'hi')).rejects.toThrow(BLOCKED_TEXT)
+    expect(sent).toEqual([])
   })
 
-  it('writes nothing when a list block exists with the thread owner', async () => {
+  it('sends nothing when a list block exists with the thread owner', async () => {
     const root = postBy(OWNER, 'root')
     const parent = postBy(ALICE, 'p', {record: {text: 'x', createdAt: '', ...replyTo(root.uri, root.cid)}})
-    const appview = fakeAppview({[ALICE]: {}, [OWNER]: {blockingByList: 'at://list'}})
-    const pds = fakePds()
-    await expect(sendPublicReply({did: ME, appviewClient: appview.client, pdsClient: pds.client}, parent, 'hi')).rejects.toThrow(BLOCKED_TEXT)
-    expect(pds.writes).toEqual([])
+    const {d, sent} = deps(fakeAppview({[ALICE]: {}, [OWNER]: {blockingByList: 'at://list'}}).client)
+    await expect(sendCompose(d, {replyTo: parent}, 'hi')).rejects.toThrow(BLOCKED_TEXT)
+    expect(sent).toEqual([])
   })
 
-  it('writes nothing when the check cannot be made', async () => {
-    const pds = fakePds()
-    const down = fakeAppview({}, true)
-    await expect(sendPublicReply({did: ME, appviewClient: down.client, pdsClient: pds.client}, postBy(ALICE, 'a'), 'hi')).rejects.toThrow(
-      CHECK_FAILED_TEXT,
-    )
-    const missing = fakeAppview({[ALICE]: 'missing'})
-    await expect(sendPublicReply({did: ME, appviewClient: missing.client, pdsClient: pds.client}, postBy(ALICE, 'a'), 'hi')).rejects.toThrow(
-      CHECK_FAILED_TEXT,
-    )
-    expect(pds.writes).toEqual([])
+  it('sends nothing when the check cannot be made', async () => {
+    const down = deps(fakeAppview({}, true).client)
+    await expect(sendCompose(down.d, {replyTo: postBy(ALICE, 'a')}, 'hi')).rejects.toThrow(CHECK_FAILED_TEXT)
+    const missing = deps(fakeAppview({[ALICE]: 'missing'}).client)
+    await expect(sendCompose(missing.d, {replyTo: postBy(ALICE, 'a')}, 'hi')).rejects.toThrow(CHECK_FAILED_TEXT)
+    expect(down.sent).toEqual([])
+    expect(missing.sent).toEqual([])
   })
 
-  it('never sends a public reply to a kryphocron post, and asks nothing', async () => {
-    const kp = postBy(ALICE, 'k', {uri: `at://${ALICE}/tools.kryphocron.feed.postPrivate/k`})
-    expect(replyBlockedReason(kp)).toBe(KRYPHOCRON_TEXT)
+  it('refuses a kryphocron reply from a non-member, sending and asking nothing', async () => {
+    const kp = postBy(ALICE, 'k', {uri: `at://${ALICE}/${PP}/k`})
+    expect(replyBlockedReason(kp, false)).toBe(KRYPHOCRON_TEXT)
     const appview = fakeAppview({[ALICE]: {}})
-    const pds = fakePds()
-    await expect(sendPublicReply({did: ME, appviewClient: appview.client, pdsClient: pds.client}, kp, 'hi')).rejects.toThrow(KRYPHOCRON_TEXT)
+    const {d, sent} = deps(appview.client)
+    await expect(sendCompose(d, {replyTo: kp}, 'hi')).rejects.toThrow(KRYPHOCRON_TEXT)
     expect(appview.calls).toEqual([])
-    expect(pds.writes).toEqual([])
+    expect(sent).toEqual([])
   })
 
-  it('refuses a reply in a kryphocron thread even when the parent is public', () => {
-    const parent = postBy(ALICE, 'p', {
-      record: {text: 'x', createdAt: '', ...replyTo(`at://${OWNER}/tools.kryphocron.feed.postPrivate/r`, 'c')},
-    })
-    expect(replyBlockedReason(parent)).toBe(KRYPHOCRON_TEXT)
+  it('treats a reply anywhere in a kryphocron thread as kryphocron', () => {
+    const parent = postBy(ALICE, 'p', {record: {text: 'x', createdAt: '', ...replyTo(`at://${OWNER}/${PP}/r`, 'c')}})
+    expect(replyBlockedReason(parent, false)).toBe(KRYPHOCRON_TEXT)
+    expect(replyBlockedReason(parent, true)).toBeUndefined()
   })
 
-  it('writes one post with the thread root and parent when clear', async () => {
+  it("hands a member's kryphocron reply to the shared path without the public check", async () => {
+    const kp = postBy(ALICE, 'k', {uri: `at://${ALICE}/${PP}/k`})
+    const appview = fakeAppview({[ALICE]: {blockedBy: 'at://x'}})
+    const {d, sent} = deps(appview.client, {canKryphocron: true})
+    await sendCompose(d, {replyTo: kp}, 'hi')
+    expect(appview.calls).toEqual([])
+    expect(sent).toHaveLength(1)
+  })
+
+  it('sends a clear public reply once', async () => {
     const root = postBy(OWNER, 'root')
     const parent = postBy(ALICE, 'p', {record: {text: 'x', createdAt: '', ...replyTo(root.uri, root.cid)}})
-    const appview = fakeAppview({[ALICE]: {}, [OWNER]: {}})
-    const pds = fakePds()
-    const res = await sendPublicReply({did: ME, appviewClient: appview.client, pdsClient: pds.client}, parent, '  hello there  ')
-    expect(res.uri).toBe(`at://${ME}/app.bsky.feed.post/new`)
-    expect(pds.writes).toHaveLength(1)
-    expect(pds.writes[0]!.action).toBe(postAction)
-    expect(pds.writes[0]!.input.text).toBe('hello there')
-    expect(pds.writes[0]!.input.reply).toEqual({
-      root: {uri: root.uri, cid: root.cid},
-      parent: {uri: parent.uri, cid: parent.cid},
-    })
+    const {d, sent} = deps(fakeAppview({[ALICE]: {}, [OWNER]: {}}).client)
+    await sendCompose(d, {replyTo: parent}, 'hello')
+    expect(sent).toEqual([{target: {replyTo: parent}, text: 'hello'}])
   })
 
   it('skips the check for a reply to your own post in your own thread', async () => {
     const appview = fakeAppview({})
-    const pds = fakePds()
-    await sendPublicReply({did: ME, appviewClient: appview.client, pdsClient: pds.client}, postBy(ME, 'mine'), 'note')
+    const {d, sent} = deps(appview.client)
+    await sendCompose(d, {replyTo: postBy(ME, 'mine')}, 'note')
     expect(appview.calls).toEqual([])
-    expect(pds.writes).toHaveLength(1)
+    expect(sent).toHaveLength(1)
+  })
+
+  it('sends a new post with no check at all', async () => {
+    const appview = fakeAppview({})
+    const {d, sent} = deps(appview.client)
+    await sendCompose(d, {}, 'hello world')
+    expect(appview.calls).toEqual([])
+    expect(sent).toHaveLength(1)
   })
 })

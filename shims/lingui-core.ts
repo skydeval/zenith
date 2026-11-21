@@ -35,3 +35,21 @@ export function msg(strings: TemplateStringsArray | MessageDescriptor, ...exprs:
 
 export const t = (strings: TemplateStringsArray, ...exprs: unknown[]) => render(msg(strings, ...exprs))
 export const defineMessage = msg
+
+const cardinal = new Intl.PluralRules('en')
+const ordinal = new Intl.PluralRules('en', {type: 'ordinal'})
+
+/** `plural(n, {one: '# item', other: '# items', '=0': 'none'})`, as the macro renders it. */
+export function plural(n: number, forms: Record<string, string>): string {
+  const pick = forms[`=${n}`] ?? forms[cardinal.select(n)] ?? forms.other ?? ''
+  return pick.replace(/#/g, String(n))
+}
+
+export function selectOrdinal(n: number, forms: Record<string, string>): string {
+  const pick = forms[`=${n}`] ?? forms[ordinal.select(n)] ?? forms.other ?? ''
+  return pick.replace(/#/g, String(n))
+}
+
+export function select(value: string, forms: Record<string, string>): string {
+  return forms[value] ?? forms.other ?? ''
+}

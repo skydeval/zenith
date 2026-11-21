@@ -4,6 +4,7 @@ import {createEffect, createResource, For, Match, onMount, Show, Switch} from 's
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
 import {PP_COLLECTION} from '#/horizon/private/uri'
 
+import {LocalReplies} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
 import {displayName} from '../lib/paths'
 import type {PostView} from '../types'
@@ -82,6 +83,7 @@ export function KryphocronThread() {
                       <div ref={focus} class="focus-anchor">
                         <PostCard post={(item.value as {post: PostView}).post} variant="focus" />
                       </div>
+                      <LocalReplies parentUri={(item.value as {post: PostView}).post.uri} />
                     </Show>
                   </Show>
                 </li>

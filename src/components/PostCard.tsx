@@ -6,12 +6,13 @@ import {displayName, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {isOn, shownCount, toggle} from '../state/interactions'
-import {openReply, replyBlockedReason} from '../state/reply'
+import {canPostKryphocron} from '../horizon/compose'
+import {openComposer, openReply, replyBlockedReason} from '../state/reply'
 import {prewarmThread} from '../state/threads'
 import type {PostView, ProfileBasic} from '../types'
 import {Avatar} from './Avatar'
 import {Embed} from './Embed'
-import {HeartIcon, ReplyIcon, RepostIcon} from './Icons'
+import {HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
 import {RichText} from './RichText'
 
 type Variant = 'feed' | 'focus' | 'reply' | 'parent'
@@ -142,11 +143,11 @@ export function PostCard(props: {
               <button
                 type="button"
                 class="act reply"
-                aria-disabled={!!replyBlockedReason(props.post)}
-                aria-describedby={replyBlockedReason(props.post) ? `rb-${nameId()}` : undefined}
-                title={replyBlockedReason(props.post)}
+                aria-disabled={!!replyBlockedReason(props.post, canPostKryphocron(bridge))}
+                aria-describedby={replyBlockedReason(props.post, canPostKryphocron(bridge)) ? `rb-${nameId()}` : undefined}
+                title={replyBlockedReason(props.post, canPostKryphocron(bridge))}
                 onClick={() => {
-                  if (!replyBlockedReason(props.post)) openReply(props.post)
+                  if (!replyBlockedReason(props.post, canPostKryphocron(bridge))) openReply(props.post)
                 }}
               >
                 <ReplyIcon />
@@ -154,7 +155,7 @@ export function PostCard(props: {
                 <span>{count(props.post.replyCount)}</span>
                 <span class="sr"> replies</span>
               </button>
-              <Show when={replyBlockedReason(props.post)}>
+              <Show when={replyBlockedReason(props.post, canPostKryphocron(bridge))}>
                 {(why) => (
                   <span id={`rb-${nameId()}`} class="sr">
                     {why()}
@@ -171,6 +172,10 @@ export function PostCard(props: {
                 <span class="sr">Repost, </span>
                 <span>{count(shownCount(props.post, 'repost'))}</span>
                 <span class="sr"> reposts</span>
+              </button>
+              <button type="button" class="act quote" onClick={() => openComposer({quote: props.post})}>
+                <QuoteIcon />
+                <span class="sr">Quote post</span>
               </button>
               <button
                 type="button"

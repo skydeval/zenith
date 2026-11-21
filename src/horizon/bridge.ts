@@ -16,12 +16,14 @@ import {isPrivateMember, startMembershipProbe, subscribeMembership} from '#/hori
 import {getPrismClient} from '#/horizon/routing/prism'
 import {PRIVATE_READING} from '#/horizon/switches'
 import {createLexClient} from '#/lib/lexClient'
-import {BLUESKY_PROXY_HEADER} from '#/lib/constants'
+import {BLUESKY_PROXY_HEADER, CHAT_PROXY_SERVICE} from '#/lib/constants'
 import {withBlockState} from '#/horizon/blocks/state'
 import {withMemberLabels} from '#/horizon/member-labelers/labels'
 import {getPublicAppviewService} from '#/horizon/routing/public-appview'
 
 import type {OAuthSession} from '../auth'
+import {showMessage} from '../state/interactions'
+import {startOutbox} from './compose'
 import {startModeration} from './moderation'
 
 /*
@@ -34,6 +36,7 @@ import {startModeration} from './moderation'
 
 export type Bridge = {
   clients: CurrentClients
+  chatClient: Client
   /** The kryphocron source, once the account is a member and prism serves it. */
   source: Accessor<PrivateFeedSource | undefined>
   /** The Following feed, kryphocron posts merged in when there is a source. */
@@ -57,6 +60,8 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   const appviewService = getPublicAppviewService(BLUESKY_PROXY_HEADER.get())
   const appviewClient: Client = createLexClient(appviewAgent, {service: appviewService})
   const prismClient = getPrismClient(pdsClient)
+  /* chat calls proxied to the chat service. */
+  const chatClient: Client = createLexClient(agent, {service: CHAT_PROXY_SERVICE})
 
   let pdsUrl: string | undefined
   let handle: string = did
@@ -79,6 +84,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     pdsClient,
     prismClient,
     appviewClient,
+    chatClient,
     queryClient: new QueryClient(),
   }
   publishCurrentClients(clients)
@@ -97,12 +103,16 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
 
   /* Labeler headers go on before the first read; options fill in as they load. */
   const stopModeration = await startModeration({did, handle, pdsClient, appviewClient})
+  /* Kryphocron composes waiting in the outbox are picked up. */
+  const stopOutbox = startOutbox(did, showMessage)
 
   return {
     clients,
+    chatClient,
     source,
     followingApi: () => withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient})),
     dispose() {
+      stopOutbox()
       stopModeration()
       stopProbe()
       unsubMembership()

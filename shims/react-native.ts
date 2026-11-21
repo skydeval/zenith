@@ -28,3 +28,13 @@ export const AppState = {
 }
 
 export type Insets = {top?: number; left?: number; bottom?: number; right?: number}
+
+export const Dimensions = {
+  get(_what: 'window' | 'screen') {
+    return {width: window.innerWidth, height: window.innerHeight, scale: window.devicePixelRatio || 1, fontScale: 1}
+  },
+  addEventListener(_type: 'change', listener: () => void) {
+    window.addEventListener('resize', listener)
+    return {remove: () => window.removeEventListener('resize', listener)}
+  },
+}

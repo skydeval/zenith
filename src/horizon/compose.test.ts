@@ -1,0 +1,78 @@
+import {describe, expect, it} from 'vitest'
+
+import type {PostView} from '../types'
+import type {Bridge} from './bridge'
+import {chooseVisibility, currentVisibility, sendCompose} from './compose'
+
+/*
+ * The guarantee that matters most in posting: a kryphocron compose, or any
+ * reply to a kryphocron post, never writes a public post record. These run
+ * the shared real post() through the same imports the composer uses.
+ */
+function fakes() {
+  const writes: unknown[] = []
+  const pdsClient = {
+    assertDid: 'did:plc:tester',
+    did: 'did:plc:tester',
+    async call(_m: unknown, input: unknown) {
+      writes.push(input)
+      return {}
+    },
+  }
+  /*
+   * Answers the reply lookup (getPosts) as a real AppView would, so a reply
+   * that wrongly took the public path would succeed and write, and the test
+   * would see it. Anything else is refused.
+   */
+  const appviewClient = {
+    async call(_m: unknown, params: {uris?: string[]}) {
+      if (params?.uris) {
+        return {
+          posts: params.uris.map((uri) => ({
+            uri,
+            cid: 'bafyreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy',
+            record: {$type: 'app.bsky.feed.post', text: 'parent', createdAt: new Date().toISOString()},
+          })),
+        }
+      }
+      throw new Error('not answered in this test')
+    },
+  }
+  const queryClient = {getQueryData: () => undefined, getQueriesData: () => [], setQueryData() {}, invalidateQueries() {}}
+  const bridge = {clients: {did: 'did:plc:tester', pdsClient, appviewClient, queryClient}, chatClient: appviewClient} as unknown as Bridge
+  const publicPostWrites = () => writes.filter((w) => JSON.stringify(w ?? {}).includes('"app.bsky.feed.post"')).length
+  return {bridge, writes, publicPostWrites}
+}
+
+const kryphocronPost: PostView = {
+  uri: 'at://did:plc:x/tools.kryphocron.feed.postPrivate/abc',
+  cid: 'c',
+  author: {did: 'did:plc:x', handle: 'x.test'},
+  record: {text: 'k', createdAt: new Date().toISOString()},
+  indexedAt: new Date().toISOString(),
+}
+
+describe('kryphocron composes never go public', () => {
+  it('refuses a kryphocron compose with no audience, writing nothing public', async () => {
+    const f = fakes()
+    chooseVisibility({visibility: 'private', audience: {kind: 'unpicked'}})
+    expect(currentVisibility().visibility).toBe('private')
+    await expect(sendCompose(f.bridge, {}, 'secret')).rejects.toThrow(/Choose who can see this post/)
+    expect(f.publicPostWrites()).toBe(0)
+  })
+
+  it('takes the kryphocron path for a reply to a kryphocron post even when the compose says Public', async () => {
+    const f = fakes()
+    chooseVisibility({visibility: 'public', audience: {kind: 'unpicked'}})
+    await expect(sendCompose(f.bridge, {replyTo: kryphocronPost}, 'reply')).rejects.toThrow()
+    expect(f.publicPostWrites()).toBe(0)
+  })
+
+  it('writes one public post for a public compose', async () => {
+    const f = fakes()
+    chooseVisibility({visibility: 'public', audience: {kind: 'mode', mode: 'everyone'}})
+    const uris = await sendCompose(f.bridge, {}, 'hello #test')
+    expect(uris).toHaveLength(1)
+    expect(f.publicPostWrites()).toBe(1)
+  })
+})

@@ -11,6 +11,14 @@ function hook(name: string) {
   }
 }
 
+/** react-query's identity helper for typed query options; plain at runtime. */
+export function queryOptions<T>(options: T): T {
+  return options
+}
+export function infiniteQueryOptions<T>(options: T): T {
+  return options
+}
+
 export const useQueryClient = hook('useQueryClient')
 export const useQuery = hook('useQuery')
 export const useQueries = hook('useQueries')

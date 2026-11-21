@@ -20,5 +20,9 @@ function make(prefix = '') {
 }
 
 export const logger = make()
-export const Logger = {create: (context?: string) => make(context ? `[${context}] ` : '')}
+/** the shared `Logger.create(Logger.Context.X)`: any context name works. */
+export const Logger = {
+  create: (context?: string) => make(context ? `[${context}] ` : ''),
+  Context: new Proxy({}, {get: (_t, k) => String(k)}) as Record<string, string>,
+}
 export default logger

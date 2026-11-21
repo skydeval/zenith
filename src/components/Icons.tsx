@@ -24,6 +24,14 @@ export function HeartIcon() {
   )
 }
 
+export function QuoteIcon() {
+  return (
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 8h5v5H8l-2 3M14 8h5v5h-3l-2 3" />
+    </svg>
+  )
+}
+
 export function BackIcon() {
   return (
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">

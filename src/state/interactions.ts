@@ -40,6 +40,11 @@ const state = createRoot(() => {
 export const interactionError = state.error
 export const clearInteractionError = () => state.setError(undefined)
 
+/** Show any message in the shared message area. */
+export function showMessage(text: string) {
+  state.setError(text)
+}
+
 /** Show a write failure in the shared message area. */
 export function reportWriteError(what: string, e: unknown) {
   const why = e instanceof Error && e.message ? ` ${e.message}` : ''

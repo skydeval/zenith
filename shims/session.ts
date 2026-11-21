@@ -12,6 +12,18 @@ export function useSession(): never {
 export function useAgent(): never {
   throw new Error('React session hook called in Zenith')
 }
+export function useAppviewClient(): never {
+  throw new Error('React session hook called in Zenith')
+}
+export function useChatClient(): never {
+  throw new Error('React session hook called in Zenith')
+}
+export function useMaybeChatClient(): never {
+  throw new Error('React session hook called in Zenith')
+}
+export function usePdsClient(): never {
+  throw new Error('React session hook called in Zenith')
+}
 
 /** Plain fetch: Zenith has no network-reachability tracker yet. */
 export const networkAwareFetch: typeof fetch = (input, init) => fetch(input, init)

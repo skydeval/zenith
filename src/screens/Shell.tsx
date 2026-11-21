@@ -3,7 +3,8 @@ import {createResource, Show, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {Backdrop} from '../components/Backdrop'
-import {ReplyComposer} from '../components/ReplyComposer'
+import {Composer} from '../components/Composer'
+import {openComposer} from '../state/reply'
 import {BackIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
@@ -41,6 +42,9 @@ export function Shell(props: {children?: JSX.Element}) {
           </A>
         </Show>
         <nav class="topnav" aria-label="Account">
+          <button type="button" class="btn primary" onClick={() => openComposer({})}>
+            New post
+          </button>
           <Show when={!me.error && me()}>
             {(p) => (
               <A href={profilePath(p().handle)} class="me">
@@ -57,7 +61,7 @@ export function Shell(props: {children?: JSX.Element}) {
       <main id="main" tabIndex={-1}>
         {props.children}
       </main>
-      <ReplyComposer />
+      <Composer />
       <div class="toast-region" role="status" aria-live="polite">
         <Show when={interactionError()}>
           {(msg) => (

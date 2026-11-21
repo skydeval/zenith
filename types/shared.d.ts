@@ -81,6 +81,7 @@ declare module '#/horizon/routing/prism' {
 
 declare module '#/horizon/switches' {
   export const PRIVATE_READING: boolean
+  export const PRIVATE_POSTING: boolean
   export const BACKDROPS: boolean
 }
 
@@ -235,6 +236,68 @@ declare module '#/state/session/moderation' {
 declare module '#/lib/constants' {
   import type {Service} from '@atproto/lex'
   export const BLUESKY_PROXY_HEADER: {get(): Service}
+  export const CHAT_PROXY_SERVICE: Service
+}
+
+declare module '#/lib/api/index' {
+  import type {Client} from '@atproto/lex'
+  export type PostOpts = {
+    thread: never
+    replyTo?: string
+    onStateChange?: (state: string) => void
+    langs?: string[]
+    appviewClient: Client
+    chatClient: Client
+    pdsClient: Client
+  }
+  export function post(queryClient: never, opts: PostOpts): Promise<{uris: string[]}>
+}
+
+declare module '#/lib/strings/url-helpers' {
+  export function postUriToRelativePath(uri: string): string | undefined
+  export function toBskyAppUrl(path: string): string
+}
+
+declare module '#/horizon/private/api/audiences' {
+  import type {Client} from '@atproto/lex'
+  export type AudienceEntry = {uri: string; rkey: string; mode: string; name?: string; members: string[]}
+  export function loadAudiences(clients: {did: string; pdsClient: Client; prismClient: Client}): Promise<AudienceEntry[]>
+}
+
+declare module '#/horizon/private/composer/state' {
+  export type ComposeAudience =
+    | {kind: 'mode'; mode: 'everyone' | 'followers' | 'following' | 'nobody'}
+    | {kind: 'list'; uri: string}
+    | {kind: 'parent'; uri?: string}
+    | {kind: 'unpicked'; why?: string}
+  export type ComposeVisibility = {visibility: 'public' | 'private'; audience: ComposeAudience; locked: boolean}
+  export function getComposeVisibility(): ComposeVisibility
+  export function chooseComposeVisibility(change: Partial<Pick<ComposeVisibility, 'visibility' | 'audience'>>): void
+  export function startComposeVisibility(initial: ComposeVisibility): void
+  export function applyLateComposeDefaults(replyToUri: string | undefined, defaults: unknown, quoteUri?: string): void
+  export function initialComposeVisibility(replyToUri: string | undefined, defaults?: unknown, quoteUri?: string): ComposeVisibility
+  export function setComposeReplyRef(ref: {uri: string; cid: string; text: string; author: never; embed?: never} | undefined): void
+}
+
+declare module '#/horizon/private/defaults/query' {
+  import type {Client} from '@atproto/lex'
+  export function readDeviceDefaults(did: string): unknown
+  export function fetchPostingDefaults(client: Client, did: string): Promise<unknown>
+}
+
+declare module '#/horizon/private/outbox' {
+  export function outboxNextUse(did: string): Promise<void>
+  export function subscribeOutboxNotices(listener: (notice: {text: string; type?: string}) => void): () => void
+}
+
+declare module '#/state/queries/postgate/util' {
+  export function createPostgateRecord(input: {post: string; embeddingRules: unknown[]}): unknown
+}
+
+declare module '#/state/queries/threadgate/util' {
+  export function threadgateRecordToAllowUISetting(record: unknown): unknown
+  export function createThreadgateRecord(input: unknown): unknown
+  export function threadgateAllowUISettingToAllowRecordValue(input: unknown): unknown
 }
 
 declare module '#/horizon/blocks/state' {
@@ -260,6 +323,7 @@ declare module '#/horizon/private/feed/legacy' {
 
 declare module '#/horizon/private/feed/keys' {
   export function privateTabDescriptor(did: string): string
+  export function withPrivateKey(feedDesc: string, key: unknown[]): unknown[]
 }
 
 declare module '#/horizon/private/api/reply-block' {
@@ -276,4 +340,6 @@ declare module '#/horizon/private/api/reply-block' {
 declare module '#/horizon/private/uri' {
   export const PP_COLLECTION: string
   export function isPrivatePostUri(uri: string | undefined): boolean
+  export function privatePostPath(handleOrDid: string, rkey: string): string
+  export function privateShareUrl(path: string): string
 }
