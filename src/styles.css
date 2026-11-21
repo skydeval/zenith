@@ -611,3 +611,5 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .gif-item:focus-visible { border-color: var(--accent); }
 .gif-item img { display: block; width: 100%; height: auto; }
 .compose-gif img { max-width: 220px; height: auto; border-radius: 8px; }
+.compose-video video { max-width: 260px; max-height: 200px; border-radius: 8px; background: #000; }
+.compose-video progress { width: 100%; }

@@ -92,4 +92,26 @@ describe('kryphocron composes never go public', () => {
     expect(all).toContain('app.bsky.feed.postgate#disableRule')
     expect(all).toContain('"langs":["de"]')
   })
+
+  it('posts an uploaded video as the shared video embed, with its alt text and shape', async () => {
+    const f = fakes()
+    chooseVisibility({visibility: 'public', audience: {kind: 'mode', mode: 'everyone'}})
+    const blobRef = {$type: 'blob', ref: {$link: 'bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy'}, mimeType: 'video/mp4', size: 1000}
+    await sendCompose(f.bridge, {}, 'a clip', undefined, [], {
+      firstVideo: {
+        status: 'done',
+        progress: 1,
+        asset: {uri: 'blob:x', width: 640.4, height: 360},
+        video: {mimeType: 'video/mp4'},
+        altText: 'a dog running',
+        captions: [],
+        pendingPublish: {blobRef},
+      },
+    })
+    const all = JSON.stringify(f.writes)
+    expect(all).toContain('"$type":"app.bsky.embed.video"')
+    expect(all).toContain('"alt":"a dog running"')
+    expect(all).toContain('"aspectRatio":{"width":640,"height":360}')
+    expect(all).toContain('bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy')
+  })
 })

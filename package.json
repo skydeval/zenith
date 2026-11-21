@@ -23,6 +23,7 @@
     "idb-keyval": "6.2.2",
     "js-sha256": "0.9.0",
     "lodash.chunk": "4.2.0",
+    "mediabunny": "1.49.0",
     "multiformats": "13.4.2",
     "nanoid": "5.1.11",
     "@solidjs/router": "0.15.3",

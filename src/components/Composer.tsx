@@ -1,5 +1,5 @@
 import {nanoid} from 'nanoid'
-import {createEffect, createResource, createSignal, For, Show} from 'solid-js'
+import {createEffect, createResource, createSignal, For, Show, untrack} from 'solid-js'
 
 import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
 import {chooseComposeVisibility} from '#/horizon/private/composer/state'
@@ -34,6 +34,13 @@ import {Dialog} from './Dialog'
 import {GifPicker} from './GifPicker'
 import type {Gif} from '../horizon/gifs'
 import {gifPreviewUrl} from '../horizon/gifs'
+import {createVideoState, processVideo, type VideoState, videoReducer} from '#/view/com/composer/state/video'
+import {getVideoMetadata} from '#/view/com/composer/videos/metadata'
+import {i18n} from '../../shims/lingui-core'
+
+/* the shared video telemetry, not sent from this client: every report is a no-op. */
+const NO_TELEMETRY = new Proxy({}, {get: () => () => {}})
+const VIDEO_TYPES = 'video/mp4,video/mpeg,video/webm,video/quicktime,image/gif'
 import {InteractionForm} from './InteractionForm'
 
 const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : undefined
@@ -77,6 +84,51 @@ export function Composer() {
   /* A GIF in the first post, in place of images, with its alt text. */
   const [gif, setGif] = createSignal<{gif: Gif; alt: string}>()
   const [pickingGif, setPickingGif] = createSignal(false)
+  /* A video in the first post, through the shared pipeline: compress, upload, process. */
+  const [video, setVideo] = createSignal<VideoState>()
+  const videoDone = () => video()?.status === 'done'
+  const videoBusy = () => !!video() && !videoDone() && video()!.status !== 'error'
+  const addVideo = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const asset = await getVideoMetadata(file)
+      const abort = new AbortController()
+      setVideo(createVideoState(asset, abort, NO_TELEMETRY))
+      const c = bridge.clients
+      void processVideo(
+        asset,
+        (action) => setVideo((cur) => (cur && cur.abortController.signal === action.signal ? videoReducer(cur, action) : cur)),
+        c.pdsClient,
+        (c as {pdsUrl?: string}).pdsUrl ?? '',
+        abort.signal,
+        i18n,
+        NO_TELEMETRY,
+      )
+    } catch (e) {
+      composer.setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+  const removeVideo = () => {
+    video()?.abortController.abort()
+    setVideo(undefined)
+  }
+  const videoStatus = () => {
+    const v = video()
+    if (!v) return ''
+    const pct = `${Math.round((v.progress ?? 0) * 100)}%`
+    switch (v.status) {
+      case 'compressing':
+        return `Compressing video… ${pct}`
+      case 'uploading':
+        return `Uploading video… ${pct}`
+      case 'processing':
+        return 'Processing video…'
+      case 'done':
+        return 'Video ready'
+      default:
+        return v.error ?? 'The video could not be added.'
+    }
+  }
   const [vis, setVis] = createSignal(currentVisibility())
   /* The thread's other posts, its first post's id (keys its content warning), and the choices beyond text. */
   const [firstId, setFirstId] = createSignal(nanoid())
@@ -103,10 +155,12 @@ export function Composer() {
   }
   let activeField: HTMLTextAreaElement | undefined
   /* Accessibility setting: "Require alt text before posting". */
-  const missingAlt = () => settings.requireAltText && (images().some((i) => !i.alt.trim()) || (!!gif() && !gif()!.alt.trim()))
+  const missingAlt = () =>
+    settings.requireAltText && (images().some((i) => !i.alt.trim()) || (!!gif() && !gif()!.alt.trim()) || (!!video() && !video()!.altText.trim()))
   const missingAltAll = () => missingAlt() || (settings.requireAltText && more().some((p) => p.images.some((i) => !i.alt.trim())))
   const moreOk = () => more().every((p) => (p.text.trim() || p.images.length) && MAX_GRAPHEMES - graphemes(p.text) >= 0)
-  const canSend = () => (!!text().trim() || images().length > 0 || !!gif()) && left() >= 0 && !missingAltAll() && moreOk()
+  const canSend = () =>
+    (!!text().trim() || images().length > 0 || !!gif() || videoDone()) && !videoBusy() && video()?.status !== 'error' && left() >= 0 && !missingAltAll() && moreOk()
 
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return
@@ -160,6 +214,9 @@ export function Composer() {
       setImages([])
       setGif(undefined)
       setPickingGif(false)
+      /* Untracked: reading the video here would make this effect clear every video as it's added. */
+      untrack(video)?.abortController.abort()
+      setVideo(undefined)
       setFirstId(nanoid())
       setMore([])
       setSpoilered(new Set<string>())
@@ -235,6 +292,7 @@ export function Composer() {
             firstId: firstId(),
             firstLabels: attached.length ? imageLabels : [],
             firstGif: gif(),
+            firstVideo: videoDone() ? video() : undefined,
             more: more().map((p) => ({...p, labels: p.images.length ? imageLabels : []})),
             threadgate: t.replyTo || !gate() ? undefined : (allowFrom(gate()!) as unknown[]),
             quotes: t.replyTo ? undefined : quotes(),
@@ -362,6 +420,36 @@ export function Composer() {
                 </div>
               )}
             </Show>
+            <Show when={video()}>
+              {(v) => (
+                <div class="compose-image compose-video">
+                  <video src={v().asset?.uri} muted playsinline preload="metadata" aria-hidden="true" />
+                  <p class="muted" role="status" aria-live="polite">
+                    {videoStatus()}
+                  </p>
+                  <Show when={v().status === 'compressing' || v().status === 'uploading'}>
+                    <progress max="1" value={v().progress} aria-label={videoStatus()} />
+                  </Show>
+                  <label for="alt-video" class="compose-alt-label">
+                    Alt text for the video
+                  </label>
+                  <textarea
+                    id="alt-video"
+                    rows={2}
+                    maxLength={2000}
+                    value={v().altText}
+                    placeholder="Describe the video for people who can’t see it"
+                    onInput={(e) => {
+                      const altText = e.currentTarget.value
+                      setVideo((cur) => (cur ? videoReducer(cur, {type: 'update_alt_text', altText, signal: cur.abortController.signal}) : cur))
+                    }}
+                  />
+                  <button type="button" class="btn" onClick={removeVideo}>
+                    Remove video
+                  </button>
+                </div>
+              )}
+            </Show>
             <Show when={cw() !== undefined}>
               <label for="compose-cw" class="field-label">
                 Content warning
@@ -405,10 +493,23 @@ export function Composer() {
               )}
             </For>
             <div class="compose-tools" role="toolbar" aria-label="Post options">
-              <Show when={!images().length && !gif()}>
+              <Show when={!images().length && !gif() && !video()}>
                 <button type="button" class="btn" onClick={() => setPickingGif(true)}>
                   Add GIF
                 </button>
+                <label class="btn" for="compose-video">
+                  Add video
+                </label>
+                <input
+                  id="compose-video"
+                  class="sr"
+                  type="file"
+                  accept={VIDEO_TYPES}
+                  onChange={(e) => {
+                    void addVideo(e.currentTarget.files?.[0])
+                    e.currentTarget.value = ''
+                  }}
+                />
               </Show>
               <Show when={pickingGif()}>
                 <GifPicker
@@ -419,7 +520,7 @@ export function Composer() {
                   }}
                 />
               </Show>
-              <Show when={images().length < MAX_IMAGES && !gif()}>
+              <Show when={images().length < MAX_IMAGES && !gif() && !video()}>
                 <label class="btn" for="compose-files">
                   Add images
                 </label>

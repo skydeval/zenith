@@ -800,3 +800,37 @@ declare module '#/screens/Onboarding/util' {
   import type {Client} from '@atproto/lex'
   export function bulkWriteFollows(pdsClient: Client, appviewClient: Client, dids: string[], via?: {uri: string; cid: string}): Promise<Map<string, string>>
 }
+
+declare module '#/view/com/composer/state/video' {
+  import type {Client} from '@atproto/lex'
+  export type VideoAsset = {uri: string; width: number; height: number; mimeType?: string; [k: string]: unknown}
+  export type VideoState = {
+    status: 'compressing' | 'uploading' | 'processing' | 'done' | 'error'
+    progress: number
+    abortController: AbortController
+    asset: VideoAsset | null
+    video?: {mimeType: string; [k: string]: unknown} | null
+    error?: string
+    altText: string
+    captions: Array<{lang: string; file: File}>
+    pendingPublish?: {blobRef: unknown}
+    [k: string]: unknown
+  }
+  export type VideoAction = {type: string; signal: AbortSignal; [k: string]: unknown}
+  export function createVideoState(asset: VideoAsset, abortController: AbortController, telemetry: unknown): VideoState
+  export function videoReducer(state: VideoState, action: VideoAction): VideoState
+  export function processVideo(
+    asset: VideoAsset,
+    dispatch: (action: VideoAction) => void,
+    client: Client,
+    dispatchUrl: string | URL,
+    signal: AbortSignal,
+    i18n: unknown,
+    telemetry: unknown,
+  ): Promise<void>
+}
+
+declare module '#/view/com/composer/videos/metadata' {
+  import type {VideoAsset} from '#/view/com/composer/state/video'
+  export function getVideoMetadata(file: File): Promise<VideoAsset>
+}

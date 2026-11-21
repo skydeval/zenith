@@ -94,6 +94,7 @@ export default defineConfig(({mode}) => {
        */
       dedupe: [
         '@atproto/lex-password-session',
+        'mediabunny',
         'bcp-47-match',
         'lande',
         '@atproto/common-web',
