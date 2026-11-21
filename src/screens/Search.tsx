@@ -1,14 +1,77 @@
-import {useSearchParams} from '@solidjs/router'
-import {createMemo, createSignal, For, onMount, Show} from 'solid-js'
+import {addSavedFeeds} from '@bsky/sdk'
+import {A, useSearchParams} from '@solidjs/router'
+import {createMemo, createResource, createSignal, For, onMount, Show} from 'solid-js'
 
+import {Avatar} from '../components/Avatar'
 import {FeedList} from '../components/FeedList'
 import {PeopleList} from '../components/PeopleList'
 import {searchKryphocron, searchPeople, searchPosts} from '../horizon/extras'
+import {app} from '../lexicons'
+import {accountPrefs, changeAccountPrefs, loadAccountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
+import {showMessage} from '../state/interactions'
+import {feedPath} from '../state/saved-feeds'
+import type {ProfileDetailed} from '../types'
 import {createFeed} from '../state/feed'
 
-type Tab = 'top' | 'latest' | 'people' | 'kryphocron'
-const LABEL: Record<Tab, string> = {top: 'Top', latest: 'Latest', people: 'People', kryphocron: 'Kryphocron'}
+type Tab = 'top' | 'latest' | 'people' | 'feeds' | 'kryphocron'
+const LABEL: Record<Tab, string> = {top: 'Top', latest: 'Latest', people: 'People', feeds: 'Feeds', kryphocron: 'Kryphocron'}
+
+type FeedView = {uri: string; displayName: string; avatar?: string; description?: string; likeCount?: number; creator: {handle: string}}
+
+/** Feeds as the shared code lists them in Search and Explore: open, or save to your feeds. */
+function FeedResults(props: {load: () => Promise<FeedView[]>; label: string; empty: string}) {
+  const {bridge} = useApp()
+  const pdsClient = bridge.clients.pdsClient
+  const [feeds] = createResource(props.load)
+  const savedUris = () => new Set((accountPrefs()?.savedFeeds ?? []).map((s) => s.value as string))
+  const [justSaved, setJustSaved] = createSignal(new Set<string>(), {equals: false})
+  const save = (f: FeedView) =>
+    void changeAccountPrefs(
+      (p) => p,
+      (pds) => pds.call(addSavedFeeds, [{type: 'feed', value: f.uri as never, pinned: true}]),
+    ).then(
+      () => {
+        setJustSaved((s) => (s.add(f.uri), s))
+        /* Read the preferences back, so the feed tabs pick up the new feed. */
+        if (pdsClient) void loadAccountPrefs(pdsClient).catch(() => {})
+      },
+      () => showMessage('Couldn’t save this feed.'),
+    )
+  return (
+    <Show when={!feeds.loading} fallback={<p class="muted pad">Loading…</p>}>
+      <Show when={!feeds.error && feeds()?.length} fallback={<p class="muted pad">{feeds.error ? 'Couldn’t load feeds.' : props.empty}</p>}>
+        <ul class="people" aria-label={props.label}>
+          <For each={feeds()}>
+            {(f) => (
+              <li class="person">
+                <A href={feedPath('feed', f.uri)} class="person-link">
+                  <Avatar profile={{did: f.uri, handle: f.displayName, avatar: f.avatar}} size={40} />
+                  <span class="person-names">
+                    <b>{f.displayName}</b>
+                    <span class="handle">
+                      Feed by @{f.creator.handle}
+                      {f.likeCount ? ` · Liked by ${f.likeCount}` : ''}
+                    </span>
+                    <Show when={f.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
+                  </span>
+                </A>
+                <Show
+                  when={!savedUris().has(f.uri) && !justSaved().has(f.uri)}
+                  fallback={<span class="muted pill">Saved</span>}
+                >
+                  <button type="button" class="btn follow-btn" onClick={() => save(f)}>
+                    Save<span class="sr"> {f.displayName}</span>
+                  </button>
+                </Show>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </Show>
+  )
+}
 
 /*
  * Search: posts (Top, Latest), people, and for a member kryphocron posts
@@ -19,7 +82,8 @@ export function Search() {
   const [params, setParams] = useSearchParams<{q?: string; tab?: Tab}>()
   const [draft, setDraft] = createSignal(params.q ?? '')
   const q = () => (params.q ?? '').trim()
-  const tabs = (): Tab[] => (bridge.source() ? ['top', 'latest', 'people', 'kryphocron'] : ['top', 'latest', 'people'])
+  const tabs = (): Tab[] => (bridge.source() ? ['top', 'latest', 'people', 'feeds', 'kryphocron'] : ['top', 'latest', 'people', 'feeds'])
+  const av = bridge.clients.appviewClient
   const tab = (): Tab => (params.tab && tabs().includes(params.tab) ? params.tab : 'top')
 
   onMount(() => {
@@ -29,7 +93,7 @@ export function Search() {
   const feed = createMemo(() => {
     const query = q()
     const t = tab()
-    if (!query || t === 'people') return undefined
+    if (!query || t === 'people' || t === 'feeds') return undefined
     return createFeed((cursor) =>
       t === 'kryphocron' ? searchKryphocron(bridge, query, cursor) : searchPosts(bridge, query, t === 'top' ? 'top' : 'latest', cursor),
     )
@@ -79,6 +143,19 @@ export function Search() {
             )}
           </For>
         </nav>
+        <Show when={tab() === 'feeds'}>
+          <Show when={q()} keyed>
+            {(query) => (
+              <FeedResults
+                label={`Feeds matching ${query}`}
+                empty="No feeds found."
+                load={async () =>
+                  ((await av.call(app.bsky.unspecced.getPopularFeedGenerators, {query, limit: 30} as never)) as unknown as {feeds: FeedView[]}).feeds
+                }
+              />
+            )}
+          </Show>
+        </Show>
         <Show
           when={tab() !== 'people'}
           fallback={
@@ -91,6 +168,23 @@ export function Search() {
             {(f) => <FeedList feed={f} label={`${LABEL[tab()]} results for ${q()}`} empty="No posts found." />}
           </Show>
         </Show>
+      </Show>
+      <Show when={!q()}>
+        <h2 class="explore-head">Suggested accounts</h2>
+        <PeopleList
+          label="Suggested accounts"
+          empty="No suggestions right now."
+          load={async (cursor) => {
+            const r = (await av.call(app.bsky.actor.getSuggestions, {limit: 10, cursor} as never)) as unknown as {actors: ProfileDetailed[]; cursor?: string}
+            return {items: r.actors, cursor: undefined}
+          }}
+        />
+        <h2 class="explore-head">Discover new feeds</h2>
+        <FeedResults
+          label="Suggested feeds"
+          empty="No suggestions right now."
+          load={async () => ((await av.call(app.bsky.feed.getSuggestedFeeds, {limit: 10} as never)) as unknown as {feeds: FeedView[]}).feeds}
+        />
       </Show>
     </section>
   )

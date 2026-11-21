@@ -13,7 +13,7 @@ import {PeopleList} from '../components/PeopleList'
 import {Choice} from '../components/settings'
 import {app, com} from '../lexicons'
 import {displayName, profilePath} from '../lib/paths'
-import {accountPrefs, changeAccountPrefs} from '../state/account-prefs'
+import {accountPrefs, changeAccountPrefs, loadAccountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
 import {listFeed} from '../state/home'
 import {showMessage} from '../state/interactions'
@@ -228,7 +228,10 @@ export function ListScreen() {
       (p) => p,
       (pds) => pds.call(addSavedFeeds, [{type: 'list', value: uri() as never, pinned: true}]),
     ).then(
-      () => showMessage('Saved to your feeds'),
+      () => {
+        showMessage('Saved to your feeds')
+        void loadAccountPrefs(c.pdsClient).catch(() => {})
+      },
       () => showMessage('Couldn’t save this list.'),
     )
 
