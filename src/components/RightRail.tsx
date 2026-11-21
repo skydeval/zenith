@@ -1,23 +1,36 @@
 import {A, useLocation, useNavigate} from '@solidjs/router'
-import {createSignal, For, Show} from 'solid-js'
+import {createResource, createSignal, For, Show} from 'solid-js'
 
+import {getTrends, trendHref} from '../horizon/trends'
 import {useApp} from '../state/api-context'
+import {accountPrefs} from '../state/account-prefs'
+import {settings} from '../state/settings'
 import {savedFeeds} from '../state/saved-feeds'
 import {FeedbackDialog} from './FeedbackDialog'
 
 /*
  * the shared desktop right rail: a search box (not on the search screen
- * itself), your pinned feeds with "More feeds", and the footer: Feedback,
+ * itself), your pinned feeds with "More feeds", trending topics, and the footer: Feedback,
  * Privacy, Terms, Help. Shown beside the column on wide screens only.
  */
 export function RightRail() {
-  const {api} = useApp()
+  const {api, bridge} = useApp()
   const navigate = useNavigate()
   const location = useLocation()
   const feeds = savedFeeds(api)
   const [q, setQ] = createSignal('')
   const [feedback, setFeedback] = createSignal(false)
   const pinned = () => feeds().filter((f) => f.pinned)
+  /* the shared sidebar trending topics, unless turned off in Content and media. */
+  const [trends] = createResource(
+    () => (settings.trendingDisabled || !accountPrefs() ? undefined : accountPrefs()),
+    (prefs) =>
+      getTrends(bridge, {
+        interests: (prefs.interests?.tags ?? []) as string[],
+        contentLanguages: settings.languages.contentLanguages,
+        mutedWords: (prefs.moderationPrefs?.mutedWords ?? []) as unknown[],
+      }),
+  )
   return (
     <aside class="right-rail" aria-label="Sidebar">
       <Show when={!location.pathname.startsWith('/search')}>
@@ -54,6 +67,24 @@ export function RightRail() {
           </li>
         </ul>
       </nav>
+      <Show when={!settings.trendingDisabled && !trends.error && trends()?.length}>
+        <nav class="rail-card" aria-labelledby="rail-trending">
+          <h2 id="rail-trending" class="rail-head">
+            Trending
+          </h2>
+          <ul class="rail-trends">
+            <For each={trends()}>
+              {(t) => (
+                <li>
+                  <A href={trendHref(t.link)} aria-label={`Browse topic ${t.displayName}`}>
+                    {t.displayName}
+                  </A>
+                </li>
+              )}
+            </For>
+          </ul>
+        </nav>
+      </Show>
       <div class="rail-card rail-footer">
         <button type="button" class="linklike" onClick={() => setFeedback(true)}>
           Feedback

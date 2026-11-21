@@ -40,6 +40,8 @@ export type AppSettings = {
   hiddenPosts: string[]
   /** The Home welcome card was dismissed. */
   welcomeDismissed: boolean
+  /** the shared "Enable trending topics", off. */
+  trendingDisabled: boolean
 }
 
 export type LanguageSettings = {
@@ -99,6 +101,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   bskyModerationOff: false,
   hiddenPosts: [],
   welcomeDismissed: false,
+  trendingDisabled: false,
 }
 
 const key = (did: string) => `horizon-solid:settings:${did}`

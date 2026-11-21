@@ -1,4 +1,4 @@
-import {useParams} from '@solidjs/router'
+import {useNavigate, useParams} from '@solidjs/router'
 import {createEffect, createMemo, createSignal, Show} from 'solid-js'
 
 import {FeedHeader, type Generator} from '../components/FeedHeader'
@@ -13,14 +13,23 @@ import {generatorUri, listUri, savedFeeds} from '../state/saved-feeds'
 export function FeedScreen(props: {kind: 'feed' | 'list'}) {
   const params = useParams<{did: string; rkey: string}>()
   const {api, bridge} = useApp()
+  /* A link with a handle (trending feeds, the shared links) is opened by its DID, as every post path is. */
+  const navigate = useNavigate()
+  createEffect(() => {
+    const actor = decodeURIComponent(params.did)
+    if (actor.startsWith('did:')) return
+    void api.profile(actor).then(
+      (p) => navigate(`/${props.kind}/${encodeURIComponent((p as {did: string}).did)}/${params.rkey}`, {replace: true}),
+      () => {},
+    )
+  })
   const uri = () => {
     const did = decodeURIComponent(params.did)
     const rkey = decodeURIComponent(params.rkey)
     return props.kind === 'feed' ? generatorUri(did, rkey) : listUri(did, rkey)
   }
-  const feed = createMemo(() =>
-    props.kind === 'feed' ? generatorFeed(api, bridge, uri()) : listFeed(api, bridge, uri()),
-  )
+  const ready = () => decodeURIComponent(params.did).startsWith('did:')
+  const feed = createMemo(() => (!ready() ? undefined : props.kind === 'feed' ? generatorFeed(api, bridge, uri()) : listFeed(api, bridge, uri())))
   const saved = savedFeeds(api)
   /* The header's name for a feed you haven't saved. */
   const [loadedName, setLoadedName] = createSignal<string>()
@@ -39,7 +48,7 @@ export function FeedScreen(props: {kind: 'feed' | 'list'}) {
   return (
     <section aria-label={name()}>
       <FeedTabs />
-      <Show when={props.kind === 'feed'}>
+      <Show when={props.kind === 'feed' && ready()}>
         <FeedHeader uri={uri()} onName={setLoadedName} onView={setGenerator} />
       </Show>
       <FeedFeedbackContext.Provider value={feedback}>

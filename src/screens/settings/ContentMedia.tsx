@@ -37,6 +37,9 @@ export function ContentAndMediaSettings() {
           onChange={(v) => setSettings('disableAutoplay', !v)}
         />
       </Group>
+      <Group title="Trending">
+        <Toggle id="trending" label="Enable trending topics" checked={!settings.trendingDisabled} onChange={(v) => setSettings('trendingDisabled', !v)} />
+      </Group>
     </SettingsPage>
   )
 }
