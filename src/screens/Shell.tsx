@@ -3,6 +3,7 @@ import {createResource, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-j
 
 import {Avatar} from '../components/Avatar'
 import {Backdrop} from '../components/Backdrop'
+import {Lightbox} from '../components/Lightbox'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 const Composer = lazy(() => import('../components/Composer').then((m) => ({default: m.Composer})))
 import {openComposer} from '../state/reply'
@@ -86,6 +87,7 @@ export function Shell(props: {children?: JSX.Element}) {
       <Suspense>
         <Composer />
       </Suspense>
+      <Lightbox />
       <div class="toast-region" role="status" aria-live="polite">
         <Show when={interactionError()}>
           {(msg) => (

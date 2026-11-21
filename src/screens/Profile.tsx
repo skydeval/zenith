@@ -3,6 +3,7 @@ import {createEffect, createMemo, createResource, createSignal, For, Show} from 
 
 import {Avatar} from '../components/Avatar'
 import {FeedList} from '../components/FeedList'
+import {openLightbox} from '../components/Lightbox'
 import {RichText} from '../components/RichText'
 import type {ProfileTab} from '../horizon/feeds'
 import {displayName, profilePath} from '../lib/paths'
@@ -81,9 +82,31 @@ export function Profile() {
       <Show when={loaded()}>
         {(p) => (
           <header class="profile-head">
-            <Show when={p().banner}>{(b) => <img class="banner" src={b()} alt="" />}</Show>
+            <Show when={p().banner}>
+              {(b) => (
+                <button
+                  type="button"
+                  class="banner-btn"
+                  onClick={() => openLightbox([{src: b(), alt: `${displayName(p())}’s banner`, kind: 'banner'}])}
+                >
+                  <img class="banner" src={b()} alt="" />
+                  <span class="sr">Open {displayName(p())}’s banner</span>
+                </button>
+              )}
+            </Show>
             <div class="profile-id">
-              <Avatar profile={p()} size={72} />
+              <Show when={p().avatar} fallback={<Avatar profile={p()} size={72} />}>
+                {(src) => (
+                  <button
+                    type="button"
+                    class="avatar-btn"
+                    onClick={() => openLightbox([{src: src(), alt: `${displayName(p())}’s profile picture`, kind: 'avatar'}])}
+                  >
+                    <Avatar profile={p()} size={72} />
+                    <span class="sr">Open {displayName(p())}’s profile picture</span>
+                  </button>
+                )}
+              </Show>
               <div class="profile-names">
                 <h1 id="profile-name">{displayName(p())}</h1>
                 <p class="handle">

@@ -292,6 +292,12 @@ main:focus { outline: none; }
 .lightbox figure { margin: 0; display: grid; gap: 8px; }
 .lightbox img { max-width: 96vw; max-height: 84vh; object-fit: contain; margin: 0 auto; }
 .lightbox figcaption { color: #e6e9f0; font-size: 14px; max-width: 70ch; margin: 0 auto; padding: 0 12px; }
+.lightbox.avatar img { border-radius: 50%; max-width: min(80vw, 640px); max-height: min(80vh, 640px); aspect-ratio: 1; object-fit: cover; }
+.lightbox-count { color: #e6e9f0; text-align: center; margin: 4px 0 0; font-size: 13px; }
+.lightbox-controls { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
+.banner-btn, .avatar-btn { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; }
+.banner-btn { width: 100%; }
+.avatar-btn { border-radius: 50%; }
 .lightbox-close { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); }
 
 .video { position: relative; margin-top: 8px; border-radius: 12px; overflow: hidden; background: #000; max-height: 520px; }
