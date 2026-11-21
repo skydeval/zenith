@@ -86,6 +86,37 @@ function Policy(props: {title: string; sections: Section[]}) {
   )
 }
 
+/** Help, as the shared support screen; the Feedback section joins when the feedback form does. */
+export function Support() {
+  return (
+    <SettingsPage title="Support">
+      <Group title="Contact">
+        <p>
+          Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+        </p>
+      </Group>
+      <Group title="Account, sign-in or moderation problems">
+        <p>
+          Your account lives on its own server (your PDS), which handles sign-in, passwords and account moderation. For accounts on bsky.social, see{' '}
+          <a href="https://bsky.social/about/support" target="_blank" rel="noopener noreferrer">
+            Bluesky’s help
+          </a>
+          .
+        </p>
+      </Group>
+      <Group title="Policies">
+        <LinkRows
+          label="Policies"
+          rows={[
+            {href: '/about/support/privacy-policy', label: 'Privacy policy'},
+            {href: '/about/support/tos', label: 'Terms of use'},
+          ]}
+        />
+      </Group>
+    </SettingsPage>
+  )
+}
+
 export const PrivacyPolicy = () => <Policy title="Privacy Policy" sections={PRIVACY_SECTIONS} />
 export const TermsOfService = () => <Policy title="Terms of Service" sections={TERMS_SECTIONS} />
 

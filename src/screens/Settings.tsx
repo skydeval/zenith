@@ -11,17 +11,20 @@ import {useApp} from '../state/api-context'
  */
 type Row = {href: string; label: string; detail?: string}
 
+/* the shared order (screens/Settings/Settings.tsx), with its Horizon rows. */
 const ROWS: Row[] = [
   {href: '/settings/account', label: 'Account', detail: 'Email, password, handle, birthday, your data'},
   {href: '/settings/privacy-and-security', label: 'Privacy and security', detail: 'Two-factor, app passwords, visibility'},
+  {href: '/moderation', label: 'Moderation tools', detail: 'Content filters, muted words, blocks, moderation services'},
+  {href: '/moderation/interaction-settings', label: 'Interaction settings', detail: 'Who can reply and quote, kryphocron defaults'},
   {href: '/settings/notifications', label: 'Notifications', detail: 'Which activity notifies you, and from whom'},
   {href: '/messages/settings', label: 'Chat', detail: 'Who can message you, chat notifications'},
-  {href: '/moderation', label: 'Moderation', detail: 'Content filters, moderation services'},
   {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
   {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops'},
   {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text'},
   {href: '/settings/language', label: 'Languages', detail: 'App, translation, posts, feeds'},
   {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
+  {href: '/about/support', label: 'Help'},
   {href: '/settings/about', label: 'About', detail: 'Terms, privacy, version'},
 ]
 
