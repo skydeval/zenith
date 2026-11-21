@@ -1,78 +1,111 @@
-import {useParams} from '@solidjs/router'
-import {createEffect, createResource, For, Match, onMount, Show, Switch} from 'solid-js'
+import {A, useParams} from '@solidjs/router'
+import {createEffect, createMemo, createResource, createSignal, For, Match, onMount, Show, Switch} from 'solid-js'
 
 import {LocalReplies} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
-import {displayName, postUri} from '../lib/paths'
+import {displayName, postPath, postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
-import {loadThread} from '../state/threads'
-import {isThreadPost, type PostView, type ThreadNode} from '../types'
+import {loadOtherReplies, loadThread, threadParams, type ThreadItem} from '../state/threads'
+import type {PostView} from '../types'
 
-type ThreadPost = Extract<ThreadNode, {$type: 'app.bsky.feed.defs#threadViewPost'}>
+/*
+ * A thread: parents above, the post, then replies in your
+ * sort. Linear view shows each reply with its own chain below it; tree view
+ * indents replies by depth. A reply with more below it links on to its own
+ * thread. Replies the author hid or you muted wait behind "Show more
+ * replies".
+ */
+type PostItem = ThreadItem & {value: Extract<ThreadItem['value'], {post: PostView}>}
+const isPost = (i: ThreadItem): i is PostItem => i.value.$type === 'app.bsky.unspecced.defs#threadItemPost'
 
-function ancestors(node: ThreadPost): Array<ThreadNode> {
-  const out: ThreadNode[] = []
-  let p = node.parent
-  while (p) {
-    out.unshift(p)
-    p = isThreadPost(p) ? p.parent : undefined
+function Missing(props: {item: ThreadItem}) {
+  const text = () => {
+    switch (props.item.value.$type) {
+      case 'app.bsky.unspecced.defs#threadItemBlocked':
+        return 'Post from an account you blocked or that blocked you.'
+      case 'app.bsky.unspecced.defs#threadItemNoUnauthenticated':
+        return 'This post is only visible to signed-in users.'
+      default:
+        return 'This post was deleted.'
+    }
   }
-  return out
+  return <div class="post post-hidden">{text()}</div>
 }
 
-function Missing(props: {node: ThreadNode}) {
+function Reply(props: {item: ThreadItem; tree: boolean; note?: string}) {
+  const depth = () => Math.max(0, props.item.depth - 1)
   return (
-    <div class="post post-hidden">
-      {props.node.$type === 'app.bsky.feed.defs#blockedPost'
-        ? 'Post from an account you blocked or that blocked you.'
-        : 'This post was deleted.'}
-    </div>
-  )
-}
-
-/** A reply and its own replies, a few levels deep. */
-function Replies(props: {nodes: ThreadNode[] | undefined; parent: PostView; depth: number}) {
-  return (
-    <Show when={props.nodes?.length}>
-      <ol class="replies" classList={{nested: props.depth > 0}}>
-        <For each={props.nodes}>
-          {(n) => (
-            <li>
-              <Show when={isThreadPost(n) && n} fallback={<Missing node={n} />}>
-                {(r) => (
-                  <>
-                    <PostCard post={r().post} variant="reply" />
-                    <Show when={props.depth < 3}>
-                      <Replies nodes={r().replies} parent={r().post} depth={props.depth + 1} />
-                    </Show>
-                  </>
-                )}
-              </Show>
-            </li>
-          )}
-        </For>
-      </ol>
-    </Show>
+    <li class="thread-reply" style={props.tree ? {'--depth': String(Math.min(depth(), 6))} : undefined} classList={{tree: props.tree, chained: !props.tree && depth() > 0}}>
+      <Show when={isPost(props.item) && (props.item as PostItem)} fallback={<Missing item={props.item} />}>
+        {(it) => (
+          <>
+            <Show when={props.note}>
+              <p class="reply-note muted">{props.note}</p>
+            </Show>
+            <PostCard post={it().value.post} variant="reply" />
+            <Show when={it().value.moreReplies > 0}>
+              <A class="more-replies" href={postPath(it().value.post.uri)}>
+                {it().value.moreReplies} more {it().value.moreReplies === 1 ? 'reply' : 'replies'}
+              </A>
+            </Show>
+          </>
+        )}
+      </Show>
+    </li>
   )
 }
 
 export function Thread() {
   const params = useParams<{actor: string; rkey: string}>()
-  const {api} = useApp()
+  const {bridge} = useApp()
   const uri = () => postUri(decodeURIComponent(params.actor), decodeURIComponent(params.rkey))
-  const [thread] = createResource(uri, (u) => loadThread(api, u))
+  const [thread] = createResource(
+    () => `${uri()}|${threadParams().sort}|${threadParams().view}`,
+    () => loadThread(bridge, uri()),
+  )
+  const [others, setOthers] = createSignal<ThreadItem[]>()
+  const [loadingOthers, setLoadingOthers] = createSignal(false)
+  const [othersError, setOthersError] = createSignal<string>()
   let focus: HTMLDivElement | undefined
+
+  const items = () => (thread.error ? [] : (thread()?.thread ?? []))
+  const anchor = createMemo(() => items().find((i) => i.depth === 0))
+  const parents = () => items().filter((i) => i.depth < 0)
+  const replies = () => items().filter((i) => i.depth > 0)
+  const tree = () => threadParams().view === 'tree'
 
   onMount(() => window.scrollTo(0, 0))
 
+  createEffect(() => {
+    uri()
+    setOthers(undefined)
+  })
+
   /* Bring the focused post into view under its parents, and set the tab title. */
   createEffect(() => {
-    if (thread.error) return
-    const t = thread()
-    if (!isThreadPost(t)) return
-    document.title = `${displayName(t.post.author)}: “${t.post.record.text.slice(0, 40)}” · Horizon`
-    if (t.parent) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
+    const a = anchor()
+    if (!a || !isPost(a)) return
+    document.title = `${displayName(a.value.post.author)}: “${a.value.post.record.text.slice(0, 40)}” · Horizon`
+    if (parents().length) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
   })
+
+  const showOthers = async () => {
+    setLoadingOthers(true)
+    setOthersError(undefined)
+    try {
+      setOthers(await loadOtherReplies(bridge, uri()))
+    } catch (e) {
+      setOthersError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLoadingOthers(false)
+    }
+  }
+  const otherNote = (i: ThreadItem) => {
+    if (!isPost(i)) return undefined
+    if (i.value.hiddenByThreadgate) return 'Hidden by the thread author'
+    if (i.value.mutedByViewer) return 'From someone you muted'
+    return undefined
+  }
 
   return (
     <section aria-label="Thread">
@@ -85,28 +118,52 @@ export function Thread() {
         <Match when={thread.loading && !thread()}>
           <p class="muted pad">Loading…</p>
         </Match>
-        <Match when={thread()}>
-          {(t) => (
-            <Show when={isThreadPost(t()) && (t() as ThreadPost)} fallback={<Missing node={t()} />}>
+        <Match when={anchor()}>
+          {(a) => (
+            <Show when={isPost(a()) && (a() as PostItem)} fallback={<Missing item={a()} />}>
               {(main) => (
                 <>
+                  <Show when={(parents()[0] && isPost(parents()[0]!) && (parents()[0] as PostItem).value.moreParents) || false}>
+                    <A class="more-replies" href={postPath((parents()[0] as PostItem).value.post.uri)}>
+                      Show earlier posts
+                    </A>
+                  </Show>
                   <ol class="ancestors">
-                    <For each={ancestors(main())}>
-                      {(a) => (
+                    <For each={parents()}>
+                      {(p) => (
                         <li>
-                          <Show when={isThreadPost(a) && a} fallback={<Missing node={a} />}>
-                            {(p) => <PostCard post={p().post} variant="parent" linked />}
+                          <Show when={isPost(p) && (p as PostItem)} fallback={<Missing item={p} />}>
+                            {(pp) => <PostCard post={pp().value.post} variant="parent" linked />}
                           </Show>
                         </li>
                       )}
                     </For>
                   </ol>
                   <div ref={focus} class="focus-anchor">
-                    <PostCard post={main().post} variant="focus" />
+                    <PostCard post={main().value.post} variant="focus" />
                   </div>
                   <h2 class="sr">Replies</h2>
-                  <LocalReplies parentUri={main().post.uri} />
-                  <Replies nodes={main().replies} parent={main().post} depth={0} />
+                  <LocalReplies parentUri={main().value.post.uri} />
+                  <ol class="replies" classList={{'tree-view': tree()}}>
+                    <For each={replies()}>{(r) => <Reply item={r} tree={tree()} />}</For>
+                  </ol>
+                  <Show when={thread()?.hasOtherReplies && !others()}>
+                    <div class="feed-end">
+                      <button type="button" class="btn" disabled={loadingOthers()} aria-busy={loadingOthers()} onClick={() => void showOthers()}>
+                        {loadingOthers() ? 'Loading…' : 'Show more replies'}
+                      </button>
+                      <Show when={othersError()}>
+                        <p class="setting-error-inline" role="alert">
+                          Couldn't load: {othersError()}
+                        </p>
+                      </Show>
+                    </div>
+                  </Show>
+                  <Show when={others()?.length}>
+                    <ol class="replies other-replies" aria-label="Other replies" classList={{'tree-view': tree()}}>
+                      <For each={others()}>{(r) => <Reply item={r} tree={tree()} note={otherNote(r)} />}</For>
+                    </ol>
+                  </Show>
                 </>
               )}
             </Show>

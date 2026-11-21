@@ -661,3 +661,11 @@ declare module '#/horizon/media-spoilers/read' {
   export function mediaSpoilerState(record: unknown, view: never): {flags: boolean[]; contentWarning: boolean}
   export function mediaItemKeys(view: never): string[]
 }
+
+declare module '#/horizon/private/thread/replies' {
+  export function withPrivateBranches(
+    anchor: string,
+    opts: {below: number; branchingFactor?: number; sort?: string},
+    fetchStock: () => Promise<never>,
+  ): Promise<unknown>
+}

@@ -44,7 +44,7 @@ export function PostCard(props: {
   const nameId = () => `n-${variant()}-${props.post.cid}`
 
   const warm = () => {
-    if (variant() !== 'focus' && !isKryphocron(props.post.uri)) prewarmThread(api, props.post.uri)
+    if (variant() !== 'focus' && !isKryphocron(props.post.uri)) prewarmThread(bridge, props.post.uri)
   }
 
   /*

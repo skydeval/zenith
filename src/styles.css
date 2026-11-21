@@ -299,6 +299,13 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .image.covered { cursor: pointer; }
 .media-pill { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 6px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .media-cover { background: transparent; }
+.thread-reply { list-style: none; }
+.thread-reply.chained { margin-left: 20px; border-left: 2px solid var(--line); }
+.tree-view .thread-reply.tree { margin-left: calc(var(--depth, 0) * 16px); border-left: 2px solid var(--line); }
+.tree-view .thread-reply.tree[style*="--depth: 0"] { border-left: 0; }
+.more-replies { display: block; padding: 6px 16px 10px; font-size: 14px; }
+.reply-note { margin: 6px 16px 0; font-size: 13px; }
+.other-replies { border-top: 1px solid var(--line); }
 .saved-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .saved-feed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }
