@@ -123,3 +123,23 @@ export function convoTitle(c: Convo, me: string) {
   const others = c.members.filter((m) => m.did !== me)
   return others.map((m) => m.displayName?.trim() || m.handle).join(', ') || 'Just you'
 }
+
+/* Group chats: make one, rename it, and add or remove members. */
+export async function createGroup(bridge: Bridge, name: string, members: string[]) {
+  return ((await callOf(bridge)(chat.bsky.group.createGroup, {name, members} as never)) as {convo: Convo}).convo
+}
+export const editGroup = (bridge: Bridge, convoId: string, name: string) => callOf(bridge)(chat.bsky.group.editGroup, {convoId, name} as never)
+export const addMembers = (bridge: Bridge, convoId: string, members: string[]) => callOf(bridge)(chat.bsky.group.addMembers, {convoId, members} as never)
+export const removeMembers = (bridge: Bridge, convoId: string, members: string[]) => callOf(bridge)(chat.bsky.group.removeMembers, {convoId, members} as never)
+export async function getMembers(bridge: Bridge, convoId: string): Promise<ProfileBasic[]> {
+  const out: ProfileBasic[] = []
+  let cursor: string | undefined
+  for (let i = 0; i < 10; i++) {
+    const r = (await callOf(bridge)(chat.bsky.convo.getConvoMembers, {convoId, limit: 100, cursor} as never)) as {members: ProfileBasic[]; cursor?: string}
+    out.push(...r.members)
+    if (!r.cursor) break
+    cursor = r.cursor
+  }
+  return out
+}
+export const isGroup = (c: Convo | undefined) => c?.kind?.$type === 'chat.bsky.convo.defs#groupConvo'

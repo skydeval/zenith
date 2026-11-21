@@ -9,8 +9,14 @@ import {RichText} from '../components/RichText'
 import {
   acceptConvo,
   type Convo,
+  addMembers,
   convoTitle,
   convoWith,
+  createGroup,
+  editGroup,
+  getMembers,
+  isGroup,
+  removeMembers,
   deleteForMe,
   getConvo,
   getMessages,
@@ -24,6 +30,7 @@ import {
   sendMessage,
 } from '../horizon/chat'
 import {app} from '../lexicons'
+import {systemText, type SystemData} from '../lib/chat-system'
 import {displayName, profilePath} from '../lib/paths'
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
@@ -34,13 +41,14 @@ import type {EmbedView, PostView, ProfileBasic} from '../types'
  * Chat, as the shared Messages screens: your conversations and requests, a
  * new chat with anyone who takes messages from you, and a conversation with
  * its messages kept current, reactions, delete for me, accept a request,
- * mute and leave.
+ * mute and leave. Group chats: make one, its name and members, and the
+ * lines it shows when someone joins, leaves or renames it.
  */
 const QUICK_REACTIONS = ['👍', '😆', '❤️', '👀', '😢']
 
-
 function lastText(c: Convo) {
   const m = c.lastMessage as Message | undefined
+  if (m?.$type === 'chat.bsky.convo.defs#systemMessageView') return 'The group changed'
   if (!m || m.$type === 'chat.bsky.convo.defs#deletedMessageView') return m ? 'Message deleted' : 'No messages yet'
   return m.text || (m.embed ? 'Shared a post' : '')
 }
@@ -52,6 +60,24 @@ export function Messages() {
   const [tab, setTab] = createSignal<'accepted' | 'request'>('accepted')
   const [convos, {refetch}] = createResource(tab, (t) => listConvos(bridge, t))
   const [newChat, setNewChat] = createSignal(false)
+  /* New group chat: its name and the people picked so far. */
+  const [groupMode, setGroupMode] = createSignal(false)
+  const [groupName, setGroupName] = createSignal('')
+  const [picked, setPicked] = createSignal<ProfileBasic[]>([])
+  const [creating, setCreating] = createSignal(false)
+  const makeGroup = async () => {
+    if (!groupName().trim() || !picked().length || creating()) return
+    setCreating(true)
+    try {
+      const c = await createGroup(bridge, groupName().trim(), picked().map((p) => p.did))
+      setNewChat(false)
+      navigate(`/messages/${encodeURIComponent(c.id)}`)
+    } catch (e) {
+      showMessage(`Couldn’t make the group: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setCreating(false)
+    }
+  }
   const [q, setQ] = createSignal('')
   const [results] = createResource(
     () => q().trim() || undefined,
@@ -127,7 +153,32 @@ export function Messages() {
           </ul>
         </Show>
       </Show>
-      <Dialog open={newChat()} onClose={() => setNewChat(false)} title="New chat">
+      <Dialog open={newChat()} onClose={() => setNewChat(false)} title={groupMode() ? 'New group chat' : 'New chat'}>
+        <label class="check">
+          <input type="checkbox" checked={groupMode()} onChange={(e) => setGroupMode(e.currentTarget.checked)} />
+          <span>Make a group chat</span>
+        </label>
+        <Show when={groupMode()}>
+          <label for="group-name" class="field-label">
+            Group name
+          </label>
+          <input id="group-name" class="input" maxLength={50} value={groupName()} onInput={(e) => setGroupName(e.currentTarget.value)} />
+          <Show when={picked().length}>
+            <ul class="member-list" aria-label="People in the group">
+              <For each={picked()}>
+                {(p) => (
+                  <li class="member">
+                    <Avatar profile={p} size={24} />
+                    <span class="member-name">{displayName(p)}</span>
+                    <button type="button" class="btn" onClick={() => setPicked((all) => all.filter((x) => x.did !== p.did))}>
+                      Remove<span class="sr"> {displayName(p)}</span>
+                    </button>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+        </Show>
         <label for="chat-search" class="field-label">
           Search for someone
         </label>
@@ -140,15 +191,118 @@ export function Messages() {
                 <span class="member-name">
                   {displayName(p)} <span class="muted">@{p.handle}</span>
                 </span>
-                <button type="button" class="btn" onClick={() => void start(p)}>
-                  Chat<span class="sr"> with {displayName(p)}</span>
-                </button>
+                <Show
+                  when={groupMode()}
+                  fallback={
+                    <button type="button" class="btn" onClick={() => void start(p)}>
+                      Chat<span class="sr"> with {displayName(p)}</span>
+                    </button>
+                  }
+                >
+                  <button
+                    type="button"
+                    class="btn"
+                    disabled={picked().some((x) => x.did === p.did)}
+                    onClick={() => setPicked((all) => [...all, p])}
+                  >
+                    {picked().some((x) => x.did === p.did) ? 'Added' : 'Add'}
+                    <span class="sr"> {displayName(p)}</span>
+                  </button>
+                </Show>
               </li>
             )}
           </For>
         </ul>
+        <Show when={groupMode()}>
+          <div class="dialog-actions">
+            <button type="button" class="btn primary" disabled={!groupName().trim() || !picked().length || creating()} onClick={() => void makeGroup()}>
+              {creating() ? 'Making…' : 'Make group'}
+            </button>
+          </div>
+        </Show>
       </Dialog>
     </section>
+  )
+}
+
+/** A group chat's name and members, as the shared group settings: rename, add, remove. */
+function GroupDialog(props: {convoId: string; name: string; onClose: () => void; onRenamed: (name: string) => void}) {
+  const {bridge} = useApp()
+  const me = bridge.clients.did
+  const [name, setName] = createSignal(props.name)
+  const [members, {refetch}] = createResource(() => getMembers(bridge, props.convoId))
+  const [q, setQ] = createSignal('')
+  const [results] = createResource(
+    () => q().trim() || undefined,
+    async (term) =>
+      ((await bridge.clients.appviewClient.call(app.bsky.actor.searchActorsTypeahead, {q: term, limit: 8} as never)) as unknown as {actors: ProfileBasic[]}).actors.filter(
+        (a) => a.did !== me && !(members() ?? []).some((m) => m.did === a.did),
+      ),
+  )
+  const fail = (what: string) => (e: unknown) => showMessage(`Couldn’t ${what}: ${e instanceof Error ? e.message : String(e)}`)
+  return (
+    <Dialog open onClose={props.onClose} title="Group chat">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          const n = name().trim()
+          if (!n || n === props.name) return
+          void editGroup(bridge, props.convoId, n).then(() => props.onRenamed(n), fail('rename the group'))
+        }}
+      >
+        <label for="group-rename" class="field-label">
+          Group name
+        </label>
+        <span class="row-actions">
+          <input id="group-rename" class="input" maxLength={50} value={name()} onInput={(e) => setName(e.currentTarget.value)} />
+          <button type="submit" class="btn" disabled={!name().trim() || name().trim() === props.name}>
+            Rename
+          </button>
+        </span>
+      </form>
+      <h3 class="field-label">Members</h3>
+      <Show when={!members.loading} fallback={<p class="muted">Loading…</p>}>
+        <ul class="member-list" aria-label="Members">
+          <For each={members.error ? [] : (members() ?? [])}>
+            {(m) => (
+              <li class="member">
+                <Avatar profile={m} size={24} />
+                <span class="member-name">
+                  {displayName(m)} <span class="muted">@{m.handle}</span>
+                </span>
+                <Show when={m.did !== me}>
+                  <button type="button" class="btn" onClick={() => void removeMembers(bridge, props.convoId, [m.did]).then(() => void refetch(), fail('remove them'))}>
+                    Remove<span class="sr"> {displayName(m)}</span>
+                  </button>
+                </Show>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+      <label for="group-add" class="field-label">
+        Add people
+      </label>
+      <input id="group-add" class="input" type="search" autocomplete="off" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+      <ul class="member-list" aria-live="polite">
+        <For each={results.error ? [] : (results() ?? [])}>
+          {(p) => (
+            <li class="member">
+              <Avatar profile={p} size={24} />
+              <span class="member-name">{displayName(p)}</span>
+              <button type="button" class="btn" onClick={() => void addMembers(bridge, props.convoId, [p.did]).then(() => (setQ(''), void refetch()), fail('add them'))}>
+                Add<span class="sr"> {displayName(p)}</span>
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+      <div class="dialog-actions">
+        <button type="button" class="btn" onClick={props.onClose}>
+          Done
+        </button>
+      </div>
+    </Dialog>
   )
 }
 
@@ -258,6 +412,8 @@ export function Conversation() {
     return [...out.entries()]
   }
   const sender = (did: string) => convo()?.members.find((m) => m.did === did)
+  const nameOf = (did: string) => (did === me ? 'You' : sender(did) ? displayName(sender(did)!) : 'Someone')
+  const [groupOpen, setGroupOpen] = createSignal(false)
 
   return (
     <section class="conversation" aria-labelledby="convo-title">
@@ -275,6 +431,7 @@ export function Conversation() {
             <Menu
               label="Conversation options"
               items={[
+                {label: 'Group members and name', hidden: !isGroup(c()), onSelect: () => setGroupOpen(true)},
                 {
                   label: c().muted ? 'Unmute conversation' : 'Mute conversation',
                   onSelect: () =>
@@ -314,6 +471,14 @@ export function Conversation() {
       <ol ref={list} class="messages" aria-label={`Messages with ${title()}`} aria-live="polite">
         <For each={messages()}>
           {(m) => (
+            <Show
+              when={m.$type !== 'chat.bsky.convo.defs#systemMessageView'}
+              fallback={
+                <li class="message system">
+                  <p class="muted">{systemText((m as unknown as {data: SystemData}).data, nameOf)}</p>
+                </li>
+              }
+            >
             <Show
               when={m.$type !== 'chat.bsky.convo.defs#deletedMessageView'}
               fallback={
@@ -365,9 +530,23 @@ export function Conversation() {
                 </div>
               </li>
             </Show>
+            </Show>
           )}
         </For>
       </ol>
+      <Show when={groupOpen() && convo()}>
+        {(c) => (
+          <GroupDialog
+            convoId={c().id}
+            name={c().kind?.name ?? ''}
+            onClose={() => setGroupOpen(false)}
+            onRenamed={(name) => {
+              setConvo({...c(), kind: {...(c().kind ?? {$type: 'chat.bsky.convo.defs#groupConvo'}), name}})
+              showMessage('Group renamed')
+            }}
+          />
+        )}
+      </Show>
       <Show
         when={!isRequest()}
         fallback={
