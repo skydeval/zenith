@@ -25,6 +25,7 @@ import {Shell} from './screens/Shell'
 import {SignIn} from './screens/SignIn'
 import {Thread} from './screens/Thread'
 import {ApiContext} from './state/api-context'
+import {loadSettings} from './state/settings'
 import './styles.css'
 
 function NotFound() {
@@ -34,6 +35,8 @@ function NotFound() {
 async function boot() {
   const session = await initSession()
   if (!session) return undefined
+  /* Zenith's own settings for this account, before anything renders. */
+  loadSettings(session.did)
   const bridge = await startBridge(session)
   return {session, bridge}
 }

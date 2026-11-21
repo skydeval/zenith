@@ -7,7 +7,6 @@ import {post as corePost} from '#/lib/api/index'
 import {postUriToRelativePath, toBskyAppUrl} from '#/lib/strings/url-helpers'
 import {type AudienceEntry, loadAudiences} from '#/horizon/private/api/audiences'
 import {
-  applyLateComposeDefaults,
   chooseComposeVisibility,
   type ComposeAudience,
   type ComposeVisibility,
@@ -16,13 +15,13 @@ import {
   setComposeReplyRef,
   startComposeVisibility,
 } from '#/horizon/private/composer/state'
-import {fetchPostingDefaults, readDeviceDefaults} from '#/horizon/private/defaults/query'
 import {outboxNextUse, subscribeOutboxNotices} from '#/horizon/private/outbox'
 import {isPrivatePostUri, privatePostPath, privateShareUrl} from '#/horizon/private/uri'
 import {createPostgateRecord} from '#/state/queries/postgate/util'
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {PRIVATE_POSTING} from '#/horizon/switches'
 
+import {settings} from '../state/settings'
 import type {PostView} from '../types'
 import type {Bridge} from './bridge'
 
@@ -45,7 +44,6 @@ export type {AudienceEntry, ComposeAudience, ComposeVisibility}
  * been read and applied (they may change the starting visibility).
  */
 export async function startCompose(bridge: Bridge, target: ComposeTarget): Promise<void> {
-  const {did, pdsClient} = bridge.clients
   const replyUri = target.replyTo?.uri
   const quoteUri = target.quote?.uri
   setComposeReplyRef(
@@ -59,15 +57,12 @@ export async function startCompose(bridge: Bridge, target: ComposeTarget): Promi
         }
       : undefined,
   )
+  /*
+   * Zenith's own posting defaults (state/settings.ts), not
+   * the shared record, while the client is built.
+   */
   const member = !!bridge.source()
-  startComposeVisibility(initialComposeVisibility(replyUri, member ? readDeviceDefaults(did) : undefined, quoteUri))
-  if (member) {
-    try {
-      applyLateComposeDefaults(replyUri, await fetchPostingDefaults(pdsClient, did), quoteUri)
-    } catch {
-      /* The device copy stands. */
-    }
-  }
+  startComposeVisibility(initialComposeVisibility(replyUri, member ? {...settings.postingDefaults} : undefined, quoteUri))
 }
 
 export function endCompose() {

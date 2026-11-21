@@ -86,15 +86,30 @@ declare module '#/horizon/switches' {
 }
 
 declare module '#/horizon/appearance/model' {
+  export type CustomMode = 'solid' | 'twoTone' | 'stripes'
+  export type CustomConfig = {mode: CustomMode; a: string; b: string; pattern?: 'dots' | 'grid' | 'lines'; stripes?: string[]}
   export type Appearance = {
     backdrop: string
-    custom: unknown
+    custom: CustomConfig
     presets: unknown[]
     colorMode?: 'system' | 'light' | 'dark'
     darkTheme?: 'dim' | 'dark'
     font?: 'system' | 'theme'
     fontSize?: 'smaller' | 'default' | 'larger'
   }
+  export const DEFAULT_APPEARANCE: Appearance
+  export const DEFAULT_CUSTOM: CustomConfig
+}
+
+declare module '#/horizon/backdrops/softness' {
+  export type SoftnessValues = {dim: number; dark: number}
+  export const DEFAULT_SOFTNESS: SoftnessValues
+  export function softnessAmount(values: SoftnessValues, theme: 'light' | 'dim' | 'dark'): number
+}
+
+declare module '#/horizon/private/defaults/record' {
+  export type PrivateDefaults = {startAs: 'public' | 'private'; audience?: unknown}
+  export const DEFAULT_PRIVATE_DEFAULTS: PrivateDefaults
 }
 
 declare module '#/horizon/appearance/prism' {

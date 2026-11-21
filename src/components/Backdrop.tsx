@@ -1,21 +1,23 @@
-import {createEffect, createMemo, createResource, createSignal, onCleanup, Show} from 'solid-js'
+import {createEffect, createMemo, createSignal, onCleanup, Show} from 'solid-js'
 
 import {type Appearance} from '#/horizon/appearance/model'
 import {compileBackdrop} from '#/horizon/backdrops/compile'
 import {cssLayers} from '#/horizon/backdrops/css'
 import {resolveBackdrop} from '#/horizon/backdrops/registry'
+import {softnessAmount} from '#/horizon/backdrops/softness'
 import {BACKDROPS} from '#/horizon/switches'
 
-import {loadAppearance} from '../horizon/appearance'
-import {useApp} from '../state/api-context'
+import {settings} from '../state/settings'
 
 type ThemeName = 'light' | 'dim' | 'dark'
 
 /*
- * The account's backdrop as one fixed layer behind the page, painted with
- * the shared compiler and web painter. It also applies the appearance's theme
- * choice (light, dark, dim) to the page. "Time of day" and "Follow the
- * season" are re-resolved every few minutes.
+ * The backdrop as one fixed layer behind the page, painted with the shared code's
+ * compiler and web painter, from Zenith's own settings (not
+ * the shared code's, while the client is built). Softness and grain are applied as
+ * the shared active.ts applies them. It also sets the page theme (light,
+ * dark, dim). "Time of day" and "Follow the season" are re-resolved every
+ * few minutes.
  */
 const RESOLVE_EVERY_MS = 5 * 60_000
 
@@ -51,15 +53,13 @@ function themeFor(appearance: Appearance | null | undefined, prefersDark: boolea
 }
 
 export function Backdrop() {
-  const {bridge} = useApp()
-  const [appearance] = createResource(() => loadAppearance(bridge))
   const prefersDark = usePrefersDark()
   const frame = useViewport()
   const [tick, setTick] = createSignal(0)
   const timer = setInterval(() => setTick((n) => n + 1), RESOLVE_EVERY_MS)
   onCleanup(() => clearInterval(timer))
 
-  const current = () => (appearance.error ? null : appearance())
+  const current = () => settings.appearance
   const theme = createMemo(() => themeFor(current(), prefersDark()))
 
   createEffect(() => {
@@ -73,8 +73,11 @@ export function Backdrop() {
     void tick()
     const a = current()
     if (!BACKDROPS || !a) return undefined
-    const def = resolveBackdrop(a)
-    if (!def) return undefined
+    const resolved = resolveBackdrop(a, undefined, {month: new Date().getMonth(), southern: settings.southern})
+    if (!resolved) return undefined
+    /* the device's softness for this theme, and grain. */
+    const soften = softnessAmount(settings.softness, theme())
+    const def = soften > 0 || settings.grain ? {...resolved, ...(soften > 0 ? {soften} : {}), ...(settings.grain ? {grain: true} : {})} : resolved
     const compiled = compileBackdrop(def, theme(), frame())
     if (!compiled) return undefined
     const css = cssLayers(compiled, frame())
