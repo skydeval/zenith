@@ -631,14 +631,14 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
  * scroll sideways, each scrolling on its own. On a phone the whole row
  * scrolls, a column at a time.
  */
-:root { --col-w: 390px; --menu-w: 250px; }
 .pad-x { padding-inline: 16px; }
 .deck-row { flex: 1; min-height: 0; display: flex; }
 .menu-col {
-  flex: 0 0 var(--menu-w); overflow-y: auto; display: grid; align-content: start; gap: 18px;
+  flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; display: grid; align-content: start; gap: 18px;
   padding: 14px 12px max(14px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
   background: var(--surface); border-right: 1px solid var(--line);
 }
+.menu-wrap { position: relative; flex: 0 0 var(--w, 250px); min-height: 0; display: flex; }
 .menu-head { font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px 6px; }
 .menu-feeds, .menu-trends { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .menu-feed {
@@ -657,25 +657,28 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .menu-footer a { color: inherit; }
 .deck { flex: 1; min-width: 0; display: flex; gap: 10px; padding: 10px; overflow-x: auto; overflow-y: hidden; }
 .column {
-  flex: 0 0 var(--col-w); max-width: calc(100vw - 20px); min-height: 0; display: flex; flex-direction: column;
+  position: relative; flex: 0 0 var(--w, 470px); max-width: calc(100vw - 20px); min-height: 0; display: flex; flex-direction: column;
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
 }
-.column.over { outline: 3px dashed var(--accent); outline-offset: -3px; }
+.column.over { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .column.held { opacity: 0.55; }
 .col-head {
-  flex: none; display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 4px 6px 4px 4px;
+  flex: none; display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 4px 6px 4px 8px;
   border-bottom: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none;
 }
-.col-grip { width: 22px; text-align: center; color: var(--muted); font-size: 16px; line-height: 1; }
 .col-title { flex: 1; min-width: 0; margin: 0 4px; font-family: var(--display); font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-title:focus { outline: none; }
 .col-title:focus-visible { outline: 2px solid var(--accent); }
 .col-btn { width: 30px; height: 30px; font-size: 18px; line-height: 1; color: var(--muted); }
 .col-btn:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
-.col-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.empty-col { background: color-mix(in srgb, var(--surface) 45%, transparent); border: 2px dashed var(--line); display: grid; place-items: center; }
-.col-empty { padding: 24px; text-align: center; max-width: 30ch; }
-.col-empty p { margin: 4px 0; }
+.col-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.empty-col { background: color-mix(in srgb, var(--surface) 30%, transparent); border-color: transparent; }
+/* A column's right edge: drag (or focus and use the arrow keys) to resize. */
+.resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; z-index: 2; }
+.resizer:hover, .resizer:focus-visible, html.resizing .resizer:active { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+html.resizing, html.resizing * { cursor: col-resize !important; user-select: none; }
+/* Scrollbars: a soft thumb on a clear track, so the backdrop shows through. */
+.deck, .col-body, .menu-col { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 30%, transparent) transparent; }
 .drag-ghost {
   position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; max-width: 260px; padding: 6px 12px; border-radius: 8px;
   background: var(--accent); color: var(--accent-ink); font-weight: 600; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
@@ -684,8 +687,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 html.dragging, html.dragging * { cursor: grabbing !important; user-select: none; }
 @media (max-width: 720px) {
   .deck-row { overflow-x: auto; scroll-snap-type: x mandatory; }
-  .menu-col { flex-basis: min(85vw, 320px); scroll-snap-align: start; }
+  .menu-wrap { flex-basis: min(85vw, 320px); scroll-snap-align: start; }
+  .resizer { display: none; }
   .deck { flex: none; overflow: visible; padding: 0; gap: 0; }
   .column { flex-basis: 100vw; max-width: none; border-radius: 0; border-width: 0 1px 0 0; scroll-snap-align: start; }
-  .empty-col { border-width: 0 1px 0 0; border-style: solid; }
 }

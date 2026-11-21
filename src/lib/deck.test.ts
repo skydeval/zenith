@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {closeBox, fromSaved, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
+import {closeBox, COL, fromSaved, MENU, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
 
 const feed = (name: string) => ({kind: 'feed' as const, uri: `at://did:plc:x/app.bsky.feed.generator/${name}`, name})
 const kinds = (s: Slot[]) => s.map((x) => (x.kind === 'feed' ? x.name : x.kind))
@@ -93,5 +93,20 @@ describe('column deck', () => {
     expect(withPage(s, true)).toBe(s)
     s = withPage(s, false)
     expect(kinds(s)).toEqual(['following', 'empty', 'empty', 'empty'])
+  })
+
+  it('keeps column and menu widths, held within their limits', () => {
+    const s = openBox(fromSaved(undefined), feed('a')).slots
+    ;(s[1] as {width?: number}).width = 600
+    const saved = toSaved(s, 300)
+    expect(saved.menu).toBe(300)
+    expect(saved.slots[1]).toEqual({...feed('a'), width: 600})
+    const back = fromSaved(saved)
+    expect((back[1] as {width?: number}).width).toBe(600)
+    expect((back[0] as {width?: number}).width).toBeUndefined()
+    expect(savedMenuWidth(saved)).toBe(300)
+    expect((fromSaved({v: 1, slots: [{...feed('a'), width: 50}]})[0] as {width?: number}).width).toBe(COL.min)
+    expect(savedMenuWidth({v: 1, slots: [], menu: 5000})).toBe(MENU.max)
+    expect(savedMenuWidth(undefined)).toBe(MENU.initial)
   })
 })

@@ -2,6 +2,10 @@ import {createRoot, createSignal} from 'solid-js'
 
 import {
   type BoxContent,
+  clampWidth,
+  COL,
+  MENU,
+  savedMenuWidth,
   closeBox,
   contentKey,
   fromSaved,
@@ -25,8 +29,9 @@ const store = createRoot(() => {
   const [slots, setSlots] = createSignal<Slot[]>(fromSaved(undefined))
   const [announce, setAnnounce] = createSignal('')
   /** Which column should take focus and scroll into view next. */
+  const [menuWidth, setMenuWidth] = createSignal(MENU.initial)
   const [focusId, setFocusId] = createSignal<{id: string; sel?: string}>()
-  return {slots, setSlots, announce, setAnnounce, focusId, setFocusId}
+  return {slots, setSlots, announce, setAnnounce, focusId, setFocusId, menuWidth, setMenuWidth}
 })
 
 let did: string | undefined
@@ -46,16 +51,42 @@ export function loadDeck(account: string) {
     saved = undefined
   }
   store.setSlots(fromSaved(saved))
+  store.setMenuWidth(savedMenuWidth(saved))
 }
+
+export const menuWidth = store.menuWidth
 
 function commit(next: Slot[]) {
   store.setSlots(next)
+  persist()
+}
+
+function persist() {
   if (!did) return
   try {
-    localStorage.setItem(key(did), JSON.stringify(toSaved(next)))
+    localStorage.setItem(key(did), JSON.stringify(toSaved(store.slots(), store.menuWidth())))
   } catch {
     /* Storage full or blocked: the layout still works for this visit. */
   }
+}
+
+/* Widths change while dragging; they're kept once the drag or key press ends. */
+let widthTimer: ReturnType<typeof setTimeout> | undefined
+const persistSoon = () => {
+  clearTimeout(widthTimer)
+  widthTimer = setTimeout(persist, 250)
+}
+
+export function setMenuWidth(w: number) {
+  store.setMenuWidth(clampWidth(w, MENU))
+  persistSoon()
+}
+
+/** Kept on the box itself, so the column isn't re-created (and reloaded) when it changes. */
+export function setBoxWidth(box: Slot, w: number) {
+  if (box.kind === 'empty') return
+  box.width = clampWidth(w, COL)
+  persistSoon()
 }
 
 export const nameOf = (c: BoxContent | Slot, pageTitle = 'Page') =>

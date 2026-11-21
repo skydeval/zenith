@@ -10,11 +10,18 @@ export type BoxContent =
   /** Whatever page the address shows (a thread, a profile, settings…). */
   | {kind: 'page'}
 
-export type Box = BoxContent & {id: string}
+/** `width`: the column's own width in pixels, once resized. */
+export type Box = BoxContent & {id: string; width?: number}
 export type Empty = {kind: 'empty'; id: string}
 export type Slot = Box | Empty
 
 export const MIN_SLOTS = 4
+
+/* Widths in pixels. A column is never so narrow that posts need a sideways scroll. */
+export const COL = {min: 440, initial: 470, max: 960}
+export const MENU = {min: 200, initial: 250, max: 420}
+export const clampWidth = (w: unknown, r: {min: number; initial: number; max: number}) =>
+  typeof w === 'number' && Number.isFinite(w) ? Math.round(Math.min(r.max, Math.max(r.min, w))) : r.initial
 
 let n = 0
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(n++).toString(36)}`
@@ -88,11 +95,12 @@ export function closeBox(slots: Slot[], i: number): Slot[] {
 }
 
 /** What's saved: the boxes in their places, without the page (which follows the address). */
-export type SavedDeck = {v: 1; slots: (BoxContent | null)[]}
+export type SavedDeck = {v: 1; slots: ((BoxContent & {width?: number}) | null)[]; menu?: number}
 
-export function toSaved(slots: Slot[]): SavedDeck {
+export function toSaved(slots: Slot[], menu?: number): SavedDeck {
   return {
     v: 1,
+    ...(menu === undefined ? {} : {menu}),
     slots: slots.map((s) => {
       if (s.kind === 'empty' || s.kind === 'page') return null
       const {id: _id, ...content} = s
@@ -114,10 +122,15 @@ export function fromSaved(saved: unknown): Slot[] {
         ((c.kind === 'feed' || c.kind === 'list') && typeof c.uri === 'string' && c.uri.startsWith('at://') && typeof c.name === 'string'))
     if (!ok || seen.has(contentKey(c))) return empty()
     seen.add(contentKey(c))
-    return makeBox(c)
+    const {width, ...content} = c as BoxContent & {width?: number}
+    const box = makeBox(content as BoxContent)
+    if (width !== undefined) box.width = clampWidth(width, COL)
+    return box
   })
   return normalize(slots)
 }
+
+export const savedMenuWidth = (saved: unknown) => clampWidth((saved as Partial<SavedDeck> | null)?.menu, MENU)
 
 /** Where the address's page goes: where it already is, else the first empty slot. */
 export function withPage(slots: Slot[], shown: boolean): Slot[] {

@@ -2,7 +2,7 @@ import {A, useNavigate} from '@solidjs/router'
 import {createEffect, createMemo, createResource, createSignal, For, type JSX, Match, on, onCleanup, Show, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
-import {type BoxContent, type Slot} from '../lib/deck'
+import {type BoxContent, COL, MENU, type Slot} from '../lib/deck'
 import {Welcome} from '../screens/Home'
 import {useApp} from '../state/api-context'
 import {accountPrefs} from '../state/account-prefs'
@@ -15,10 +15,13 @@ import {
   deckSlots,
   dragHeld,
   dragOver,
+  menuWidth,
   moveInDeck,
   nameOf,
   openInDeck,
   sameContent,
+  setBoxWidth,
+  setMenuWidth,
   startDrag,
 } from '../state/deck'
 import {FeedFeedbackContext, takesFeedback} from '../state/feed-feedback'
@@ -65,85 +68,143 @@ export function MenuColumn() {
   const where = (c: BoxContent) => deckSlots().findIndex((s) => sameContent(c, s))
 
   return (
-    <nav class="menu-col" aria-label="Menu">
-      <section aria-labelledby="menu-feeds">
-        <h2 id="menu-feeds" class="menu-head">
-          Feeds
-        </h2>
-        <p id="menu-feeds-tip" class="sr">
-          Opens in the first empty column. You can also drag a feed onto a column.
-        </p>
-        <ul class="menu-feeds">
-          <For each={ordered()}>
-            {(f) => {
-              const c = () => contentOf(f)
-              const at = () => where(c())
-              return (
-                <li>
-                  <button
-                    type="button"
-                    class="menu-feed"
-                    classList={{open: at() >= 0}}
-                    data-drag
-                    aria-describedby="menu-feeds-tip"
-                    onPointerDown={(e) => startDrag(e, {content: c()}, f.name)}
-                    onClick={() => {
-                      if (consumeDragClick()) return
-                      openInDeck(c())
-                    }}
-                  >
-                    <Show when={f.type !== 'timeline'} fallback={<span class="menu-feed-glyph" aria-hidden="true" />}>
-                      <Avatar profile={{did: f.uri, handle: f.name, avatar: f.avatar}} size={22} />
-                    </Show>
-                    <span class="menu-feed-name">{f.name}</span>
-                    <Show when={at() >= 0}>
-                      <span class="menu-feed-at" aria-hidden="true">
-                        {at() + 2}
-                      </span>
-                      <span class="sr">, open in column {at() + 2}</span>
-                    </Show>
-                  </button>
-                </li>
-              )
-            }}
-          </For>
-          <li>
-            <A href="/feeds" class="menu-more">
-              All feeds
-            </A>
-          </li>
-        </ul>
-      </section>
-      <Show when={!settings.trendingDisabled && !trends.error && trends()?.length}>
-        <section aria-labelledby="menu-trending" class="menu-section">
-          <h2 id="menu-trending" class="menu-head">
-            Trending
+    <div class="menu-wrap" style={{'--w': `${menuWidth()}px`}}>
+      <nav class="menu-col" aria-label="Menu">
+        <section aria-labelledby="menu-feeds">
+          <h2 id="menu-feeds" class="menu-head">
+            Feeds
           </h2>
-          <ol class="menu-trends">
-            <For each={trends()}>
-              {(t) => (
-                <li>
-                  <A href={trendHref(t.link)} aria-label={`Browse topic ${t.displayName}`}>
-                    {t.displayName}
-                  </A>
-                </li>
-              )}
+          <p id="menu-feeds-tip" class="sr">
+            Opens in the first empty column. You can also drag a feed onto a column.
+          </p>
+          <ul class="menu-feeds">
+            <For each={ordered()}>
+              {(f) => {
+                const c = () => contentOf(f)
+                const at = () => where(c())
+                return (
+                  <li>
+                    <button
+                      type="button"
+                      class="menu-feed"
+                      classList={{open: at() >= 0}}
+                      data-drag
+                      aria-describedby="menu-feeds-tip"
+                      onPointerDown={(e) => startDrag(e, {content: c()}, f.name)}
+                      onClick={() => {
+                        if (consumeDragClick()) return
+                        openInDeck(c())
+                      }}
+                    >
+                      <Show when={f.type !== 'timeline'} fallback={<span class="menu-feed-glyph" aria-hidden="true" />}>
+                        <Avatar profile={{did: f.uri, handle: f.name, avatar: f.avatar}} size={22} />
+                      </Show>
+                      <span class="menu-feed-name">{f.name}</span>
+                      <Show when={at() >= 0}>
+                        <span class="menu-feed-at" aria-hidden="true">
+                          {at() + 2}
+                        </span>
+                        <span class="sr">, open in column {at() + 2}</span>
+                      </Show>
+                    </button>
+                  </li>
+                )
+              }}
             </For>
-          </ol>
+            <li>
+              <A href="/feeds" class="menu-more">
+                All feeds
+              </A>
+            </li>
+          </ul>
         </section>
-      </Show>
-      <div class="menu-section menu-footer">
-        <button type="button" class="linklike" onClick={() => setFeedback(true)}>
-          Feedback
-        </button>
-        <A href="/about/support/privacy-policy">Privacy</A>
-        <A href="/about/support/tos">Terms</A>
-        <A href="/about/support">Help</A>
-      </div>
-      <Show when={feedback()}>
-        <FeedbackDialog onClose={() => setFeedback(false)} />
-      </Show>
-    </nav>
+        <Show when={!settings.trendingDisabled && !trends.error && trends()?.length}>
+          <section aria-labelledby="menu-trending" class="menu-section">
+            <h2 id="menu-trending" class="menu-head">
+              Trending
+            </h2>
+            <ol class="menu-trends">
+              <For each={trends()}>
+                {(t) => (
+                  <li>
+                    <A href={trendHref(t.link)} aria-label={`Browse topic ${t.displayName}`}>
+                      {t.displayName}
+                    </A>
+                  </li>
+                )}
+              </For>
+            </ol>
+          </section>
+        </Show>
+        <div class="menu-section menu-footer">
+          <button type="button" class="linklike" onClick={() => setFeedback(true)}>
+            Feedback
+          </button>
+          <A href="/about/support/privacy-policy">Privacy</A>
+          <A href="/about/support/tos">Terms</A>
+          <A href="/about/support">Help</A>
+        </div>
+        <Show when={feedback()}>
+          <FeedbackDialog onClose={() => setFeedback(false)} />
+        </Show>
+      </nav>
+      <Resizer label="Resize the menu" range={MENU} width={menuWidth} onWidth={setMenuWidth} />
+    </div>
+  )
+}
+
+/*
+ * A column's right edge, to drag wider or narrower. With the keyboard it's
+ * a focusable separator: arrow keys step it, Home and End go to the
+ * narrowest and widest.
+ */
+function Resizer(props: {label: string; range: {min: number; max: number}; width: () => number; onWidth: (w: number) => void}) {
+  const down = (e: PointerEvent) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const el = e.currentTarget as HTMLElement
+    const sx = e.clientX
+    const start = props.width()
+    try {
+      el.setPointerCapture(e.pointerId)
+    } catch {
+      /* Pointer already gone. */
+    }
+    document.documentElement.classList.add('resizing')
+    const move = (ev: PointerEvent) => props.onWidth(start + ev.clientX - sx)
+    const up = () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      document.documentElement.classList.remove('resizing')
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+  }
+  const key = (e: KeyboardEvent) => {
+    const step = e.shiftKey ? 80 : 20
+    const next =
+      e.key === 'ArrowRight' ? props.width() + step : e.key === 'ArrowLeft' ? props.width() - step : e.key === 'Home' ? props.range.min : e.key === 'End' ? props.range.max : undefined
+    if (next === undefined) return
+    e.preventDefault()
+    props.onWidth(next)
+  }
+  return (
+    <div
+      class="resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={props.label}
+      aria-valuemin={props.range.min}
+      aria-valuemax={props.range.max}
+      aria-valuenow={props.width()}
+      aria-valuetext={`${props.width()} pixels wide`}
+      tabIndex={0}
+      onPointerDown={down}
+      onKeyDown={key}
+    />
   )
 }
 
@@ -199,12 +260,7 @@ export function Columns(props: {page: () => JSX.Element}) {
 
 function EmptyColumn(props: {index: number}) {
   return (
-    <section class="column empty-col" data-slot={props.index} classList={{over: dragOver() === props.index}} aria-label={`Column ${props.index + 2}, empty`}>
-      <div class="col-empty">
-        <p>Empty column</p>
-        <p class="muted">Pick a feed in the menu to open it here, or drag one onto this column.</p>
-      </div>
-    </section>
+    <section class="column empty-col" data-slot={props.index} classList={{over: dragOver() === props.index}} aria-label={`Column ${props.index + 2}, empty`} />
   )
 }
 
@@ -212,6 +268,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   const navigate = useNavigate()
   let body: HTMLDivElement | undefined
   const [info, setInfo] = createSignal(false)
+  const [width, setWidth] = createSignal(props.slot.width ?? COL.initial)
   const name = () => nameOf(props.slot, props.pageTitle())
   const titleId = `col-${props.slot.id}`
   const held = () => {
@@ -241,11 +298,9 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
       data-slot={props.index()}
       data-box-id={props.slot.id}
       aria-labelledby={titleId}
+      style={{'--w': `${width()}px`}}
     >
       <header class="col-head" onPointerDown={(e) => startDrag(e, {from: props.index()}, name())}>
-        <span class="col-grip" aria-hidden="true" title="Drag to move this column">
-          ⠿
-        </span>
         <Show when={props.slot.kind === 'page'}>
           <button type="button" class="btn icon-btn" onClick={() => (history.length > 1 ? history.back() : navigate('/'))}>
             <BackIcon />
@@ -296,6 +351,15 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
           </Switch>
         </ScrollRoot.Provider>
       </div>
+      <Resizer
+        label={`Resize ${name()}`}
+        range={COL}
+        width={width}
+        onWidth={(w) => {
+          setBoxWidth(props.slot, w)
+          setWidth(props.slot.width!)
+        }}
+      />
     </section>
   )
 }
