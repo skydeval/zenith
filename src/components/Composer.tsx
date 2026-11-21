@@ -1,5 +1,5 @@
 import {nanoid} from 'nanoid'
-import {createEffect, createResource, createSignal, For, Show, untrack} from 'solid-js'
+import {createEffect, createResource, createSignal, For, on, Show, untrack} from 'solid-js'
 
 import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
 import {chooseComposeVisibility} from '#/horizon/private/composer/state'
@@ -200,58 +200,60 @@ export function Composer() {
   let editing = false
   let sending = false
   let opens = 0
-  createEffect(() => {
-    const t = composer.target()
-    if (!dialog) return
-    if (t) {
-      opens++
-      const editId = takeStagedOutboxEdit()
-      const restore = editId ? editRestoreFor(editId) : undefined
-      if (editId && !restore) clearComposerEdit()
-      editing = !!restore
-      sending = false
-      setText(composer.drafts.get(draftKey(t)) ?? '')
-      setImages([])
-      setGif(undefined)
-      setPickingGif(false)
-      /* Untracked: reading the video here would make this effect clear every video as it's added. */
-      untrack(video)?.abortController.abort()
-      setVideo(undefined)
-      setFirstId(nanoid())
-      setMore([])
-      setSpoilered(new Set<string>())
-      setCw(undefined)
-      setLabels([])
-      setLang(settings.languages.postLanguage)
-      setGate(undefined)
-      setQuotes(undefined)
-      replaceComposeSpoilers(EMPTY_COMPOSE_SPOILERS)
-      if (restore) {
-        const [first, ...rest] = restore.record.posts
-        setText(first?.text ?? '')
-        setLabels(first?.labels ?? [])
-        setMore(rest.map((p) => ({id: nanoid(), text: p.text, images: [], labels: p.labels})))
-        if (recordHasMedia(restore.record)) composer.setError(mediaDroppedText(recordHasMediaFlags(restore.record)))
+  /* Follows the composer's target only: nothing it reads while resetting (settings, the video) may re-run it. */
+  createEffect(
+    on(composer.target, (t) => {
+      if (!dialog) return
+      if (t) {
+        opens++
+        const editId = takeStagedOutboxEdit()
+        const restore = editId ? editRestoreFor(editId) : undefined
+        if (editId && !restore) clearComposerEdit()
+        editing = !!restore
+        sending = false
+        setText(composer.drafts.get(draftKey(t)) ?? '')
+        setImages([])
+        setGif(undefined)
+        setPickingGif(false)
+        /* Untracked: reading the video here would make this effect clear every video as it's added. */
+        untrack(video)?.abortController.abort()
+        setVideo(undefined)
+        setFirstId(nanoid())
+        setMore([])
+        setSpoilered(new Set<string>())
+        setCw(undefined)
+        setLabels([])
+        setLang(settings.languages.postLanguage)
+        setGate(undefined)
+        setQuotes(undefined)
+        replaceComposeSpoilers(EMPTY_COMPOSE_SPOILERS)
+        if (restore) {
+          const [first, ...rest] = restore.record.posts
+          setText(first?.text ?? '')
+          setLabels(first?.labels ?? [])
+          setMore(rest.map((p) => ({id: nanoid(), text: p.text, images: [], labels: p.labels})))
+          if (recordHasMedia(restore.record)) composer.setError(mediaDroppedText(recordHasMediaFlags(restore.record)))
+        }
+        const r = restore?.record
+        /* After the defaults, even if they couldn't be read, so an Edit keeps its audience. */
+        void startCompose(bridge, t)
+          .catch(() => undefined)
+          .then(() => {
+            if (r) chooseComposeVisibility({visibility: r.visibility, audience: r.audience})
+            setVis(currentVisibility())
+          })
+        setVis(currentVisibility())
+        if (!dialog.open) dialog.showModal()
+        requestAnimationFrame(() => field?.focus())
+      } else {
+        if (editing && !sending) {
+          editing = false
+          clearComposerEdit()
+        }
+        if (dialog.open) dialog.close()
       }
-      const r = restore?.record
-      /* After the defaults, even if they couldn't be read, so an Edit keeps its audience. */
-      void startCompose(bridge, t)
-        .catch(() => undefined)
-        .then(() => {
-          if (r) chooseComposeVisibility({visibility: r.visibility, audience: r.audience})
-          setVis(currentVisibility())
-        })
-      setVis(currentVisibility())
-      if (!dialog.open) dialog.showModal()
-      requestAnimationFrame(() => field?.focus())
-    } else {
-      if (editing && !sending) {
-        editing = false
-        clearComposerEdit()
-      }
-      if (dialog.open) dialog.close()
-    }
-  })
+    }),
+  )
 
   const keepDraft = () => {
     const t = composer.target()
