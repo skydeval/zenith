@@ -185,17 +185,15 @@ export function PostCard(props: {
                   <AudienceLabel uri={props.post.uri} ownerHandle={props.post.author.handle} />
                 </Show>
               </p>
-              <Show when={!isKryphocron(props.post.uri)}>
-                <p class="post-who">
-                  <A href={`${href()}/liked-by`}>See who liked this</A>
-                  <A href={`${href()}/reposted-by`}>See who reposted this</A>
-                  <Show when={(props.post.quoteCount ?? 0) > 0}>
-                    <A href={`${href()}/quotes`}>
-                      See {count(props.post.quoteCount)} {props.post.quoteCount === 1 ? 'quote' : 'quotes'}
-                    </A>
-                  </Show>
-                </p>
-              </Show>
+              <p class="post-who">
+                <A href={`${href()}/liked-by`}>See who liked this</A>
+                <A href={`${href()}/reposted-by`}>See who reposted this</A>
+                <Show when={(props.post.quoteCount ?? 0) > 0}>
+                  <A href={`${href()}/quotes`}>
+                    See {count(props.post.quoteCount)} {props.post.quoteCount === 1 ? 'quote' : 'quotes'}
+                  </A>
+                </Show>
+              </p>
               <Show when={replyRules()}>{(text) => <p class="who-can-reply muted">{text()}</p>}</Show>
             </Show>
             <div class="post-actions" role="group" aria-label="Post actions">

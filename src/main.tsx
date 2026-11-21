@@ -141,13 +141,16 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/profile/:actor/known-followers" component={() => <People kind="known-followers" />} />
         <Route path="/profile/:actor/post/:rkey/liked-by" component={() => <People kind="liked-by" />} />
         <Route path="/profile/:actor/post/:rkey/reposted-by" component={() => <People kind="reposted-by" />} />
-        <Route path="/profile/:actor/post/:rkey/quotes" component={Quotes} />
+        <Route path="/profile/:actor/post/:rkey/quotes" component={() => <Quotes />} />
         <Route path="/feed/:did/:rkey" component={() => <FeedScreen kind="feed" />} />
         <Route path="/list/:did/:rkey" component={ListScreen} />
         <Route path="/lists" component={() => <MyLists kind="all" />} />
         <Route path="/moderation/modlists" component={() => <MyLists kind="mod" />} />
         <Route path="/profile/:actor" component={Profile} />
         <Route path="/profile/:actor/post/:rkey" component={Thread} />
+        <Route path="/profile/:actor/ppost/:rkey/liked-by" component={() => <People kind="liked-by" kryphocron />} />
+        <Route path="/profile/:actor/ppost/:rkey/reposted-by" component={() => <People kind="reposted-by" kryphocron />} />
+        <Route path="/profile/:actor/ppost/:rkey/quotes" component={() => <Quotes kryphocron />} />
         <Route path="/profile/:actor/ppost/:rkey" component={KryphocronThread} />
         <Route path="*" component={NotFound} />
       </Router>

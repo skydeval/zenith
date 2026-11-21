@@ -16,7 +16,7 @@ const TITLE: Record<Kind, string> = {
 }
 
 /** Followers and following of a profile, or who liked or reposted a post. */
-export function People(props: {kind: Kind}) {
+export function People(props: {kind: Kind; kryphocron?: boolean}) {
   const params = useParams<{actor: string; rkey?: string}>()
   const {bridge} = useApp()
   const actor = () => decodeURIComponent(params.actor)
@@ -32,9 +32,9 @@ export function People(props: {kind: Kind}) {
       case 'known-followers':
         return knownFollowers(bridge, actor(), cursor)
       case 'liked-by':
-        return likedBy(bridge, postUri(actor(), decodeURIComponent(params.rkey!)), cursor)
+        return likedBy(bridge, postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
       case 'reposted-by':
-        return repostedBy(bridge, postUri(actor(), decodeURIComponent(params.rkey!)), cursor)
+        return repostedBy(bridge, postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
     }
   }
   return (

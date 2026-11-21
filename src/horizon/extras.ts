@@ -5,6 +5,7 @@ import {
   deletePrivateBookmark,
   fetchPrivateBookmarksPage,
 } from '#/horizon/private/api/bookmarks'
+import {fetchPrivateLikesPage, fetchPrivateQuotesPage, fetchPrivateRepostedByPage} from '#/horizon/private/api/interactions'
 import {fetchPrivateSearchLoad} from '#/horizon/private/search/fetch'
 import {isPrivatePostUri} from '#/horizon/private/uri'
 
@@ -61,11 +62,19 @@ export async function follows(bridge: Bridge, actor: string, cursor?: string): P
 }
 
 export async function likedBy(bridge: Bridge, uri: string, cursor?: string): Promise<Page<ProfileDetailed>> {
+  if (isPrivatePostUri(uri)) {
+    const p = await fetchPrivateLikesPage(uri, cursor, 50)
+    return {items: p.likes.map((l) => l.actor as ProfileDetailed), cursor: p.cursor}
+  }
   const r = await call<{likes: Array<{actor: ProfileDetailed}>; cursor?: string}>(bridge, app.bsky.feed.getLikes, {uri, limit: 50, cursor})
   return {items: r.likes.map((l) => l.actor), cursor: r.cursor}
 }
 
 export async function repostedBy(bridge: Bridge, uri: string, cursor?: string): Promise<Page<ProfileDetailed>> {
+  if (isPrivatePostUri(uri)) {
+    const p = await fetchPrivateRepostedByPage(uri, cursor, 50)
+    return {items: p.repostedBy as ProfileDetailed[], cursor: p.cursor}
+  }
   const r = await call<{repostedBy: ProfileDetailed[]; cursor?: string}>(bridge, app.bsky.feed.getRepostedBy, {uri, limit: 50, cursor})
   return {items: r.repostedBy, cursor: r.cursor}
 }
@@ -102,4 +111,12 @@ export async function setSaved(bridge: Bridge, post: PostView, saved: boolean) {
   const av = bridge.clients.appviewClient as unknown as {call: (m: unknown, b: unknown) => Promise<unknown>}
   if (saved) await av.call(app.bsky.bookmark.createBookmark, {uri: post.uri as AtUriString, cid: post.cid})
   else await av.call(app.bsky.bookmark.deleteBookmark, {uri: post.uri as AtUriString})
+}
+
+/** A post's quotes; a kryphocron post's from prism */
+export async function quotes(bridge: Bridge, uri: string, cursor?: string): Promise<{feed: FeedItem[]; cursor?: string}> {
+  const r = isPrivatePostUri(uri)
+    ? ((await fetchPrivateQuotesPage(uri, cursor, 30)) as unknown as {posts: PostView[]; cursor?: string})
+    : await call<{posts: PostView[]; cursor?: string}>(bridge, app.bsky.feed.getQuotes, {uri, limit: 30, cursor})
+  return {feed: r.posts.map((post) => ({post}) as FeedItem), cursor: r.cursor}
 }

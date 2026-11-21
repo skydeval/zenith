@@ -22,8 +22,8 @@ export function profilePath(actor: string) {
   return `/profile/${encodeURIComponent(actor)}`
 }
 
-export function postUri(actorDid: string, rkey: string) {
-  return `at://${actorDid}/app.bsky.feed.post/${rkey}`
+export function postUri(actorDid: string, rkey: string, kryphocron = false) {
+  return `at://${actorDid}/${kryphocron ? PP_COLLECTION : 'app.bsky.feed.post'}/${rkey}`
 }
 
 export function displayName(p: {displayName?: string; handle: string}) {

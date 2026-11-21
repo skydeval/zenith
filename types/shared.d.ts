@@ -706,3 +706,10 @@ declare module '#/horizon/media-spoilers/compose-store' {
   export function setImageSpoiler(id: string, on: boolean): void
   export function setContentWarning(postId: string, line: string | undefined): void
 }
+
+declare module '#/horizon/private/api/interactions' {
+  type Actor = {did: string; handle: string; [k: string]: unknown}
+  export function fetchPrivateLikesPage(uri: string, cursor: string | undefined, limit: number): Promise<{uri: string; cursor?: string; likes: Array<{actor: Actor}>}>
+  export function fetchPrivateRepostedByPage(uri: string, cursor: string | undefined, limit: number): Promise<{uri: string; cursor?: string; repostedBy: Actor[]}>
+  export function fetchPrivateQuotesPage(uri: string, cursor: string | undefined, limit: number): Promise<{uri: string; cursor?: string; posts: unknown[]}>
+}
