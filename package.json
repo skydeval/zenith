@@ -14,6 +14,7 @@
   "dependencies": {
     "@atproto/common-web": "0.5.10",
     "@atproto/lex": "0.3.8",
+    "@atproto/lex-password-session": "0.2.2",
     "@atproto/oauth-client-browser": "0.5.4",
     "@atproto/syntax": "0.7.5",
     "@bsky.app/alf": "0.1.15",

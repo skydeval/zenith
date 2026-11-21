@@ -93,6 +93,7 @@ export default defineConfig(({mode}) => {
        * the shared code/node_modules that may not exist.
        */
       dedupe: [
+        '@atproto/lex-password-session',
         'bcp-47-match',
         'lande',
         '@atproto/common-web',

@@ -3,6 +3,7 @@ import {createResource, createSignal, For, type JSX, Show} from 'solid-js'
 
 import {Dialog} from '../../components/Dialog'
 import {Group, SettingsPage} from '../../components/settings'
+import {NeedsTwoFactor, type OpenSession, openPasswordSession} from '../../horizon/password-session'
 import {chat, com} from '../../lexicons'
 import {formatCode} from '../../lib/settings-edits'
 import {accountPrefs, changeAccountPrefs} from '../../state/account-prefs'
@@ -11,7 +12,9 @@ import {useApp} from '../../state/api-context'
 /*
  * Account: email (verify, change), password, handle,
  * birthday, export, deactivate and delete. Each flow follows the shared code's
- * calls and order. Automation label comes with Edit profile; the
+ * calls and order. The server refuses email, handle, deactivate and delete
+ * over OAuth, so those dialogs ask for the password first and use a password
+ * session for that dialog only (horizon/password-session). Automation label comes with Edit profile; the
  * kryphocron Unsent outbox comes with the kryphocron screens.
  */
 type Flow = 'verify' | 'email' | 'password' | 'handle' | 'birthday' | 'export' | 'deactivate' | 'delete' | undefined
@@ -80,7 +83,14 @@ export function AccountSettings() {
   const pds = bridge.clients.pdsClient
   const [flow, setFlow] = createSignal<Flow>()
   const [notice, setNotice] = createSignal<string>()
-  const close = () => setFlow(undefined)
+  /* The password session for the open dialog, if it needs one. */
+  const [gate, setGate] = createSignal<OpenSession>()
+  const close = () => {
+    void gate()?.close()
+    setGate(undefined)
+    setFlow(undefined)
+  }
+  const secure = () => gate()!.client
   const [session, {refetch}] = createResource(async () => {
     const s = await pds.call(com.atproto.server.getSession)
     return s as unknown as {email?: string; emailConfirmed?: boolean; handle: string}
@@ -202,6 +212,7 @@ export function AccountSettings() {
       </Group>
 
       <Dialog open={flow() === 'verify'} onClose={close} title="Verify your email">
+        <Gate open={gate} onOpen={setGate} onCancel={close} account={bridge.clients}>
         <Show
           when={verifySent()}
           fallback={
@@ -209,7 +220,7 @@ export function AccountSettings() {
               action="Send confirmation email"
               onCancel={close}
               onSubmit={async () => {
-                await pds.call(com.atproto.server.requestEmailConfirmation)
+                await secure().call(com.atproto.server.requestEmailConfirmation)
                 setVerifySent(true)
               }}
             >
@@ -221,7 +232,7 @@ export function AccountSettings() {
             action="Confirm"
             onCancel={close}
             onSubmit={async () => {
-              await pds.call(com.atproto.server.confirmEmail, {email: email()!, token: formatCode(code())})
+              await secure().call(com.atproto.server.confirmEmail, {email: email()!, token: formatCode(code())})
               done('Email verified')
             }}
           >
@@ -229,9 +240,11 @@ export function AccountSettings() {
             <Field id="verify-code" label="Confirmation code" value={code()} onInput={setCode} autocomplete="one-time-code" />
           </StepForm>
         </Show>
+        </Gate>
       </Dialog>
 
       <Dialog open={flow() === 'email'} onClose={close} title="Update email">
+        <Gate open={gate} onOpen={setGate} onCancel={close} account={bridge.clients}>
         <Show
           when={needsToken() !== undefined}
           fallback={
@@ -240,7 +253,7 @@ export function AccountSettings() {
               onCancel={close}
               onSubmit={async () => {
                 /* the shared code asks the server first: a confirmed email needs a code sent to it. */
-                const res = (await pds.call(com.atproto.server.requestEmailUpdate)) as unknown as {tokenRequired?: boolean}
+                const res = (await secure().call(com.atproto.server.requestEmailUpdate)) as unknown as {tokenRequired?: boolean}
                 setNeedsToken(!!res?.tokenRequired)
               }}
             >
@@ -252,7 +265,7 @@ export function AccountSettings() {
             action="Update email"
             onCancel={close}
             onSubmit={async () => {
-              await pds.call(com.atproto.server.updateEmail, {
+              await secure().call(com.atproto.server.updateEmail, {
                 email: newEmail().trim(),
                 token: needsToken() ? formatCode(code()) : undefined,
               } as never)
@@ -266,6 +279,7 @@ export function AccountSettings() {
             <Field id="new-email" label="New email address" type="email" value={newEmail()} onInput={setNewEmail} autocomplete="email" />
           </StepForm>
         </Show>
+        </Gate>
       </Dialog>
 
       <Dialog open={flow() === 'password'} onClose={close} title="Change password">
@@ -301,6 +315,7 @@ export function AccountSettings() {
       </Dialog>
 
       <Dialog open={flow() === 'handle'} onClose={close} title="Change handle">
+        <Gate open={gate} onOpen={setGate} onCancel={close} account={bridge.clients}>
         <StepForm
           action={handleMode() === 'domain' ? 'Verify and update' : 'Save'}
           onCancel={close}
@@ -313,7 +328,7 @@ export function AccountSettings() {
               const res = (await pds.call(com.atproto.identity.resolveHandle, {handle: full as never})) as unknown as {did?: string}
               if (res?.did !== bridge.clients.did) throw new Error('That domain doesn’t point to your account yet.')
             }
-            await pds.call(com.atproto.identity.updateHandle, {handle: full as never})
+            await secure().call(com.atproto.identity.updateHandle, {handle: full as never})
             done(`Handle changed to @${full}. It shows everywhere once your profile reloads.`)
           }}
         >
@@ -342,6 +357,7 @@ export function AccountSettings() {
             </p>
           </Show>
         </StepForm>
+        </Gate>
       </Dialog>
 
       <Dialog open={flow() === 'birthday'} onClose={close} title="Birthday" description="This information is private and not shared with other users.">
@@ -379,21 +395,25 @@ export function AccountSettings() {
         title="Deactivate account"
         description="Your profile, posts, feeds, and lists will no longer be visible to other Bluesky users. You can reactivate your account at any time by logging in."
       >
+        <Gate open={gate} onOpen={setGate} onCancel={close} account={bridge.clients}>
         <StepForm
           action="Yes, deactivate"
           danger
           onCancel={close}
           onSubmit={async () => {
-            await pds.call(com.atproto.server.deactivateAccount, {})
+            await secure().call(com.atproto.server.deactivateAccount, {})
+            await gate()?.close()
             await signOut()
           }}
         >
           <p class="muted">There is no time limit for account deactivation, come back any time.</p>
           <p class="muted">If you're trying to change your handle or email, do so before you deactivate.</p>
         </StepForm>
+        </Gate>
       </Dialog>
 
       <Dialog open={flow() === 'delete'} onClose={close} title="Delete account">
+        <Gate open={gate} onOpen={setGate} onCancel={close} account={bridge.clients}>
         <Show
           when={deleteSent()}
           fallback={
@@ -401,7 +421,7 @@ export function AccountSettings() {
               action="Send email"
               onCancel={close}
               onSubmit={async () => {
-                await pds.call(com.atproto.server.requestAccountDelete)
+                await secure().call(com.atproto.server.requestAccountDelete)
                 setDeleteSent(true)
               }}
             >
@@ -418,11 +438,12 @@ export function AccountSettings() {
               if (!password()) throw new Error('Please enter your password.')
               /* the shared code tells the chat service first; it throws if that fails, so nothing is half done. */
               await bridge.chatClient.call(chat.bsky.actor.deleteAccount)
-              await pds.call(com.atproto.server.deleteAccount, {
+              await secure().call(com.atproto.server.deleteAccount, {
                 did: bridge.clients.did as never,
                 password: password(),
                 token: formatCode(code()),
               })
+              await gate()?.close()
               await signOut()
             }}
           >
@@ -432,8 +453,49 @@ export function AccountSettings() {
             <Field id="delete-password" label="Password" type="password" value={password()} onInput={setPassword} autocomplete="current-password" />
           </StepForm>
         </Show>
+        </Gate>
       </Dialog>
     </SettingsPage>
+  )
+}
+
+/** Asks for the password (and a sign-in code if the account uses one), then shows the flow. */
+function Gate(props: {
+  open: () => OpenSession | undefined
+  onOpen: (s: OpenSession) => void
+  onCancel: () => void
+  account: {did: string; pdsUrl?: string}
+  children: JSX.Element
+}) {
+  const [password, setPassword] = createSignal('')
+  const [code, setCode] = createSignal('')
+  const [needsCode, setNeedsCode] = createSignal(false)
+  return (
+    <Show
+      when={props.open()}
+      fallback={
+        <StepForm
+          action="Continue"
+          onCancel={props.onCancel}
+          onSubmit={async () => {
+            try {
+              props.onOpen(await openPasswordSession(props.account, {password: password(), authFactorToken: needsCode() ? code() : undefined}))
+            } catch (e) {
+              if (e instanceof NeedsTwoFactor) setNeedsCode(true)
+              throw e
+            }
+          }}
+        >
+          <p>For your security, enter your account password to continue. It’s used only for this and isn’t kept.</p>
+          <Field id="gate-password" label="Password" type="password" value={password()} onInput={setPassword} autocomplete="current-password" />
+          <Show when={needsCode()}>
+            <Field id="gate-code" label="Sign-in code" value={code()} onInput={setCode} autocomplete="one-time-code" />
+          </Show>
+        </StepForm>
+      }
+    >
+      {props.children}
+    </Show>
   )
 }
 
