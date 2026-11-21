@@ -25,6 +25,7 @@ import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons
 import {HoverCard} from './HoverCard'
 import {NameBadges} from './NameBadges'
 import {PostMenu} from './PostMenu'
+import {ShareMenu} from './ShareMenu'
 import {PendingStatus, usePendingStatus} from './Unsent'
 import {AuthorPronouns, useFronterNames} from './PostIdentity'
 import {RichText} from './RichText'
@@ -266,6 +267,7 @@ export function PostCard(props: {
                   <span>{count(shownCount(props.post, 'like'))}</span>
                   <span class="sr"> likes</span>
                 </button>
+                <ShareMenu post={props.post} />
                 <PostMenu post={props.post} />
               </div>
               }

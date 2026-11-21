@@ -262,8 +262,8 @@ main:focus { outline: none; }
 .identity-badge { cursor: pointer; border: 1px solid var(--line); background: none; color: inherit; font: inherit; }
 .fronting { margin: 0; width: 100%; }
 .member-swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
-.post-menu { margin-left: auto; }
-.post-menu .menu-btn { border: 0; background: none; padding: 4px 8px; color: var(--muted); }
+.share-menu { margin-left: auto; }
+.post-menu .menu-btn, .share-menu .menu-btn { border: 0; background: none; padding: 4px 8px; color: var(--muted); }
 .video { position: relative; margin-top: 8px; border-radius: 12px; overflow: hidden; background: #000; max-height: 560px; }
 .video video { width: 100%; height: 100%; display: block; object-fit: contain; }
 .video-play { position: absolute; inset: 0; display: grid; place-items: center; border: 0; background: rgb(0 0 0 / 0.25); color: #fff; cursor: pointer; }
@@ -592,3 +592,10 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .pending-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; }
 .pending-status .outbox-actions { display: grid; gap: 4px; flex: 1; }
 .pending-status p { margin: 0; }
+.pick-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow: auto; }
+.pick-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; background: none; border: 0; border-radius: 8px; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.pick-row:hover, .pick-row:focus-visible { background: var(--hover, rgba(127, 127, 127, 0.12)); }
+.segmented { display: flex; flex-wrap: wrap; gap: 12px; border: 0; padding: 0; margin: 0 0 8px; }
+.segmented legend { font-weight: 600; margin-bottom: 4px; width: 100%; }
+.message-shared { display: grid; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+.message-shared .btn { justify-self: start; }

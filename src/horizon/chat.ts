@@ -116,3 +116,10 @@ export function refreshChatUnread(bridge: Bridge) {
     () => {},
   )
 }
+
+/** A conversation's name: a group's own, else the other members'. */
+export function convoTitle(c: Convo, me: string) {
+  if (c.kind?.$type === 'chat.bsky.convo.defs#groupConvo' && c.kind.name) return c.kind.name
+  const others = c.members.filter((m) => m.did !== me)
+  return others.map((m) => m.displayName?.trim() || m.handle).join(', ') || 'Just you'
+}

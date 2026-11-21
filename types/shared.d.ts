@@ -570,6 +570,7 @@ declare module '#/horizon/private/uri' {
   export function privatePostPath(handleOrDid: string, rkey: string): string
   export function privateShareUrl(path: string): string
   export function isPrivateRead(uri: string | undefined): boolean
+  export function hidesBlueskyShare(uri: string | undefined): boolean
 }
 
 declare module '#/locale/languages' {

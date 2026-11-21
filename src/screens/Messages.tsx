@@ -1,4 +1,4 @@
-import {A, useNavigate, useParams} from '@solidjs/router'
+import {A, useNavigate, useParams, useSearchParams} from '@solidjs/router'
 import {createMemo, createResource, createSignal, For, onCleanup, onMount, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
@@ -9,6 +9,7 @@ import {RichText} from '../components/RichText'
 import {
   acceptConvo,
   type Convo,
+  convoTitle,
   convoWith,
   deleteForMe,
   getConvo,
@@ -27,7 +28,7 @@ import {displayName, profilePath} from '../lib/paths'
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {showMessage} from '../state/interactions'
-import type {EmbedView, ProfileBasic} from '../types'
+import type {EmbedView, PostView, ProfileBasic} from '../types'
 
 /*
  * Chat, as the shared Messages screens: your conversations and requests, a
@@ -37,11 +38,6 @@ import type {EmbedView, ProfileBasic} from '../types'
  */
 const QUICK_REACTIONS = ['👍', '😆', '❤️', '👀', '😢']
 
-function convoTitle(c: Convo, me: string) {
-  if (c.kind?.$type === 'chat.bsky.convo.defs#groupConvo' && c.kind.name) return c.kind.name
-  const others = c.members.filter((m) => m.did !== me)
-  return others.map(displayName).join(', ') || 'Just you'
-}
 
 function lastText(c: Convo) {
   const m = c.lastMessage as Message | undefined
@@ -169,6 +165,22 @@ export function Conversation() {
   const [text, setText] = createSignal('')
   const [sending, setSending] = createSignal(false)
   let list: HTMLOListElement | undefined
+  /* A post shared from its Share menu (Send via chat), attached until sent or removed. */
+  const [search, setSearch] = useSearchParams<{embed?: string}>()
+  const [shared] = createResource(
+    () => search.embed,
+    async (uri) => {
+      const r = (await bridge.clients.appviewClient.call(app.bsky.feed.getPosts, {uris: [uri as never]})) as unknown as {posts: PostView[]}
+      return r.posts[0] ?? null
+    },
+  )
+  /* Only while the link still names it: a resource keeps its last value once its source goes. */
+  const sharedPost = () => (!search.embed || shared.error ? undefined : (shared() ?? undefined))
+  const sharedView = (p: PostView) =>
+    ({
+      $type: 'app.bsky.embed.record#view',
+      record: {$type: 'app.bsky.embed.record#viewRecord', uri: p.uri, cid: p.cid, author: p.author, value: p.record, indexedAt: p.indexedAt, embeds: p.embed ? [p.embed] : []},
+    }) as unknown as EmbedView
 
   const merge = (incoming: Message[]) => {
     const byId = new Map(messages().map((m) => [m.id, m]))
@@ -207,11 +219,13 @@ export function Conversation() {
   const send = async (e: Event) => {
     e.preventDefault()
     const body = text().trim()
-    if (!body || sending()) return
+    const post = sharedPost()
+    if ((!body && !post) || sending()) return
     setSending(true)
     try {
-      const sent = await sendMessage(bridge, convoId(), body)
+      const sent = await sendMessage(bridge, convoId(), body, post ? {$type: 'app.bsky.embed.record', record: {uri: post.uri, cid: post.cid}} : undefined)
       setText('')
+      if (post) setSearch({embed: undefined})
       merge([sent])
       requestAnimationFrame(() => list?.lastElementChild?.scrollIntoView({block: 'end'}))
     } catch (err) {
@@ -379,6 +393,16 @@ export function Conversation() {
           </div>
         }
       >
+        <Show when={sharedPost()}>
+          {(p) => (
+            <div class="message-shared" role="group" aria-label="Post to send">
+              <Embed embed={sharedView(p())} blurMedia={false} />
+              <button type="button" class="btn" onClick={() => setSearch({embed: undefined})}>
+                Remove post
+              </button>
+            </div>
+          )}
+        </Show>
         <form class="message-form" onSubmit={send}>
           <label for="message-text" class="sr">
             Write a message
@@ -398,7 +422,7 @@ export function Conversation() {
               }
             }}
           />
-          <button type="submit" class="btn primary" disabled={!text().trim() || sending()}>
+          <button type="submit" class="btn primary" disabled={(!text().trim() && !sharedPost()) || sending()}>
             Send
           </button>
         </form>
