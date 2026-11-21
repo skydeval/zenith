@@ -2,6 +2,7 @@ import {useParams} from '@solidjs/router'
 import {createEffect, createResource, For, Match, onMount, Show, Switch} from 'solid-js'
 
 import {PostCard} from '../components/PostCard'
+import {localRepliesTo} from '../state/reply'
 import {displayName, postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {loadThread} from '../state/threads'
@@ -26,6 +27,31 @@ function Missing(props: {node: ThreadNode}) {
         ? 'Post from an account you blocked or that blocked you.'
         : 'This post was deleted.'}
     </div>
+  )
+}
+
+/*
+ * Replies written in this session, shown at once under the post they answer.
+ * A sent one stays until the thread is read again with it in.
+ */
+function LocalReplies(props: {parentUri: string}) {
+  return (
+    <For each={localRepliesTo(props.parentUri)}>
+      {(r) => (
+        <div class="post post-local" aria-busy={r.status === 'sending'}>
+          <div class="post-meta">
+            <b>You</b>
+            <span class="dot" aria-hidden="true">
+              ·
+            </span>
+            <span class="muted" role="status">
+              {r.status === 'sending' ? 'Sending…' : 'Sent'}
+            </span>
+          </div>
+          <p class="post-text">{r.text}</p>
+        </div>
+      )}
+    </For>
   )
 }
 
@@ -104,6 +130,7 @@ export function Thread() {
                     <PostCard post={main().post} variant="focus" />
                   </div>
                   <h2 class="sr">Replies</h2>
+                  <LocalReplies parentUri={main().post.uri} />
                   <Replies nodes={main().replies} parent={main().post} depth={0} />
                 </>
               )}

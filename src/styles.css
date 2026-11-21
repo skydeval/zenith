@@ -191,6 +191,29 @@ main:focus { outline: none; }
 @keyframes pop { 50% { transform: scale(1.25); } }
 @media (prefers-reduced-motion: reduce) { .act .icon { animation: none !important; } }
 
+.act.reply[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.act.reply[aria-disabled="true"]:hover { background: transparent; }
+
+.post-local { cursor: default; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.post-local[aria-busy="true"] .post-text { opacity: 0.7; }
+
+.composer-dialog {
+  border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(560px, calc(100vw - 32px));
+  background: var(--surface); color: var(--fg); box-shadow: 0 12px 40px rgb(0 0 0 / 0.3);
+}
+.composer-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.composer-form { display: grid; gap: 10px; padding: 16px; }
+.composer-title { font-family: var(--display); font-size: 17px; margin: 0; }
+.composer-parent { margin: 0; padding: 8px 10px; border-left: 3px solid var(--line); color: var(--muted); font-size: 14px; display: grid; gap: 2px; max-height: 6.5em; overflow: hidden; }
+.composer-parent-name { font-weight: 600; }
+.composer-parent-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.composer-form textarea { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: vertical; min-height: 110px; }
+.composer-form textarea:focus-visible { outline: none; border-color: var(--accent); }
+.composer-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.composer-row .chars { margin-right: auto; }
+.chars { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chars.over { color: var(--danger); font-weight: 600; }
+
 .toast-region { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30; width: min(560px, calc(100vw - 32px)); }
 .toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--fg); color: var(--bg); box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); font-size: 14px; }
 .toast .btn { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--bg) 40%, transparent); }

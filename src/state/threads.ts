@@ -20,6 +20,11 @@ export function loadThread(api: Api, uri: string): Promise<ThreadNode> {
   return promise
 }
 
+/** Drop a cached thread, so its next open reads the server again. */
+export function forgetThread(uri: string) {
+  cache.delete(uri)
+}
+
 export function prewarmThread(api: Api, uri: string) {
   void loadThread(api, uri).catch(() => {})
 }

@@ -6,6 +6,7 @@ import {displayName, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {isOn, shownCount, toggle} from '../state/interactions'
+import {openReply, replyBlockedReason} from '../state/reply'
 import {prewarmThread} from '../state/threads'
 import type {PostView, ProfileBasic} from '../types'
 import {Avatar} from './Avatar'
@@ -17,7 +18,8 @@ type Variant = 'feed' | 'focus' | 'reply' | 'parent'
 
 /*
  * Like and repost are real buttons that update at once (state/interactions).
- * The reply count is text until the reply composer arrives.
+ * Reply opens the shared composer; when replying isn't possible the button
+ * stays focusable, says why, and does nothing.
  */
 export function PostCard(props: {
   post: PostView
@@ -127,11 +129,28 @@ export function PostCard(props: {
               </p>
             </Show>
             <div class="post-actions" role="group" aria-label="Post actions">
-              <span class="post-stat">
+              <button
+                type="button"
+                class="act reply"
+                aria-disabled={!!replyBlockedReason(props.post)}
+                aria-describedby={replyBlockedReason(props.post) ? `rb-${nameId()}` : undefined}
+                title={replyBlockedReason(props.post)}
+                onClick={() => {
+                  if (!replyBlockedReason(props.post)) openReply(props.post)
+                }}
+              >
                 <ReplyIcon />
+                <span class="sr">Reply, </span>
                 <span>{count(props.post.replyCount)}</span>
                 <span class="sr"> replies</span>
-              </span>
+              </button>
+              <Show when={replyBlockedReason(props.post)}>
+                {(why) => (
+                  <span id={`rb-${nameId()}`} class="sr">
+                    {why()}
+                  </span>
+                )}
+              </Show>
               <button
                 type="button"
                 class="act repost"

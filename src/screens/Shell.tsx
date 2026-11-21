@@ -3,6 +3,7 @@ import {createResource, Show, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {Backdrop} from '../components/Backdrop'
+import {ReplyComposer} from '../components/ReplyComposer'
 import {BackIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
@@ -56,6 +57,7 @@ export function Shell(props: {children?: JSX.Element}) {
       <main id="main" tabIndex={-1}>
         {props.children}
       </main>
+      <ReplyComposer />
       <div class="toast-region" role="status" aria-live="polite">
         <Show when={interactionError()}>
           {(msg) => (

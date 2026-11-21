@@ -160,6 +160,17 @@ declare module '#/horizon/private/thread/fetch' {
   ): Promise<PrivateThreadResult>
 }
 
+declare module '#/horizon/private/api/reply-block' {
+  import type {Client} from '@atproto/lex'
+  export type BlockVerdict = 'clear' | 'blocked' | 'unknown'
+  export function readAppviewRelationships(
+    appviewClient: Client,
+    did: string,
+    others: readonly string[],
+  ): Promise<Map<string, BlockVerdict>>
+  export function combineVerdicts(verdicts: BlockVerdict[]): BlockVerdict
+}
+
 declare module '#/horizon/private/uri' {
   export const PP_COLLECTION: string
   export function isPrivatePostUri(uri: string | undefined): boolean

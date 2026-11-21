@@ -31,10 +31,13 @@ export type Facet = {
   >
 }
 
+export type StrongRef = {uri: string; cid: string}
+
 export type PostRecord = {
   text: string
   createdAt: string
   facets?: Facet[]
+  reply?: {root: StrongRef; parent: StrongRef}
 }
 
 export type ImageView = {
@@ -91,7 +94,7 @@ export type PostView = {
   quoteCount?: number
   indexedAt: string
   labels?: Label[]
-  viewer?: {like?: string; repost?: string}
+  viewer?: {like?: string; repost?: string; replyDisabled?: boolean}
 }
 
 export type FeedItem = {
