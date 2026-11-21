@@ -495,3 +495,13 @@ declare module '#/state/session/additional-moderation-authorities' {
 declare module '#/horizon/mutes/track' {
   export function withAccountMuteNoted<T>(did: string, muted: boolean, write: () => Promise<T>): Promise<T>
 }
+
+declare module '#/horizon/private/notifications/preferences' {
+  import type {Client} from '@atproto/lex'
+  export type PrivateNotificationPreference = {include: 'all' | 'follows'; list: boolean; push: boolean}
+  export type PrivateNotificationPreferences = Record<'like' | 'reply' | 'mention' | 'quote' | 'repost', PrivateNotificationPreference> & {
+    subscribedPost: {list: boolean; push: boolean}
+  }
+  export function getPrivateNotificationPreferences(prism: Client): Promise<PrivateNotificationPreferences>
+  export function putPrivateNotificationPreference(prism: Client, write: unknown): Promise<PrivateNotificationPreferences>
+}
