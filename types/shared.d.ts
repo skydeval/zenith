@@ -148,6 +148,18 @@ declare module '#/horizon/backdrops/css' {
   export function cssLayers(compiled: Compiled, frame: Frame): WebBackgroundStyle
 }
 
+declare module '#/horizon/private/thread/fetch' {
+  export type PrivateThreadResult = {
+    /** getPostThreadV2 items: {uri, depth, value}. */
+    thread: unknown[]
+    hasOtherReplies: boolean
+  }
+  export function fetchPrivateThreadV2(
+    anchor: string,
+    opts: {below: number; branchingFactor?: number; sort?: string},
+  ): Promise<PrivateThreadResult>
+}
+
 declare module '#/horizon/private/uri' {
   export const PP_COLLECTION: string
   export function isPrivatePostUri(uri: string | undefined): boolean
