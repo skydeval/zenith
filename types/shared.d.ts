@@ -60,6 +60,7 @@ declare module '#/horizon/routing/current-clients' {
   }
   export function publishCurrentClients(next: CurrentClients): void
   export function clearCurrentClients(published?: CurrentClients): void
+  export function getCurrentPdsClient(): Client | undefined
 }
 
 declare module '#/horizon/routing/features' {
@@ -841,4 +842,13 @@ declare module '#/horizon/private/composer/drafts' {
   export function recordDraftVisibility(draftId: string, captured: CapturedDraftVisibility | undefined): void
   export function applyDraftVisibility(draftId: string): void
   export function isPrivateDraft(draftId: string): boolean
+}
+
+declare module '#/horizon/lexicons' {
+  export const nearhorizon: {feedbackSubmit: unknown; [k: string]: unknown}
+}
+
+declare module '#/horizon/push/config' {
+  import type {Service} from '@atproto/lex'
+  export const HORIZON_PUSH_SERVICE: Service
 }

@@ -617,3 +617,16 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .draft-row .pick-row { flex: 1; }
 .draft-text { display: grid; gap: 2px; min-width: 0; }
 .draft-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the shared desktop right rail, beside the column on wide screens. */
+.right-rail { display: none; }
+@media (min-width: 1240px) {
+  .right-rail { display: grid; gap: 12px; align-content: start; position: fixed; top: 16px; left: calc(50% + var(--col) / 2 + 20px); width: 300px; max-height: calc(100vh - 32px); overflow: auto; }
+}
+.rail-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.rail-feeds { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rail-feeds a { color: inherit; text-decoration: none; padding: 2px 0; display: block; }
+.rail-feeds a.active { font-weight: 600; }
+.rail-footer { font-size: 0.875rem; color: var(--muted); }
+.rail-footer a { color: inherit; }
+.linklike { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }

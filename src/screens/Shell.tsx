@@ -1,7 +1,9 @@
 import {A, useLocation, useNavigate} from '@solidjs/router'
-import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
+import {createEffect, createResource, createSignal, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
+import {FeedbackDialog} from '../components/FeedbackDialog'
+import {RightRail} from '../components/RightRail'
 import {Backdrop} from '../components/Backdrop'
 import {Lightbox} from '../components/Lightbox'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
@@ -20,6 +22,7 @@ export function Shell(props: {children?: JSX.Element}) {
   onCleanup(startUnreadPolling(bridge))
   onCleanup(startChatUnreadPolling(bridge))
   const [me] = createResource(() => api.profile(api.did))
+  const [feedback, setFeedback] = createSignal(false)
   const location = useLocation()
   const navigate = useNavigate()
   /* Feed pages are top level: no Back button there. */
@@ -132,11 +135,16 @@ export function Shell(props: {children?: JSX.Element}) {
               'divider',
               {label: 'Moderation', onSelect: () => navigate('/moderation')},
               {label: 'Settings', onSelect: () => navigate('/settings')},
+              {label: 'Feedback', onSelect: () => setFeedback(true)},
               {label: 'Help', onSelect: () => navigate('/about/support')},
             ]}
           />
+          <Show when={feedback()}>
+            <FeedbackDialog onClose={() => setFeedback(false)} />
+          </Show>
         </nav>
       </header>
+      <RightRail />
       <main id="main" tabIndex={-1}>
         {props.children}
       </main>
