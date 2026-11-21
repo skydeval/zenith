@@ -15,6 +15,8 @@ import {openComposer, openReply, replyBlockedReason} from '../state/reply'
 import {isDeleted} from '../state/post-actions'
 import {isSaved, toggleSaved} from '../state/saved'
 import {prewarmThread} from '../state/threads'
+import {detachedOverride} from '../state/gates'
+import {withDetachedQuote} from '../lib/detach'
 import type {PostView, ProfileBasic} from '../types'
 import {AudienceLabel} from './AudienceLabel'
 import {Avatar} from './Avatar'
@@ -51,6 +53,9 @@ export function PostCard(props: {
   const coverId = () => `cover-${variant()}-${props.post.cid}`
   const href = () => postPath(props.post.uri)
   const nameId = () => `n-${variant()}-${props.post.cid}`
+
+  /* A quote of your post you just detached shows the placeholder at once. */
+  const shownEmbed = () => (detachedOverride(props.post.uri) ? withDetachedQuote(props.post.embed) : props.post.embed)
 
   /* Your kryphocron post while it is still sending, or after it failed: its status in place of the action row. */
   const pending = usePendingStatus(() => props.post.uri, bridge.clients.did)
@@ -179,7 +184,7 @@ export function PostCard(props: {
                 <SpoilerText text={props.post.record.text} facets={props.post.record.facets} class="post-text" />
               </Show>
             </Show>
-            <Show when={props.post.embed}>
+            <Show when={shownEmbed()}>
               {(e) => <Embed embed={e()} record={props.post.record} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} />}
             </Show>
             <Show when={variant() === 'focus'}>

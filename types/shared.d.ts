@@ -511,13 +511,16 @@ declare module '#/horizon/private/composer/blockers' {
 }
 
 declare module '#/state/queries/postgate/util' {
-  export function createPostgateRecord(input: {post: string; embeddingRules: unknown[]}): unknown
+  export function createPostgateRecord(input: {post: string; embeddingRules?: unknown[]; detachedEmbeddingUris?: string[]}): unknown
+  export function mergePostgateRecords(prev: never, next: {detachedEmbeddingUris?: string[]; embeddingRules?: unknown[]}): unknown
+  export function getMaybeDetachedQuoteEmbed(input: {viewerDid: string; post: never}): unknown
 }
 
 declare module '#/state/queries/threadgate/util' {
   export function threadgateRecordToAllowUISetting(record: unknown): unknown
   export function createThreadgateRecord(input: unknown): unknown
   export function threadgateAllowUISettingToAllowRecordValue(input: unknown): unknown
+  export function mergeThreadgateRecords(prev: never, next: {hiddenReplies?: string[]; allow?: unknown[]}): unknown
 }
 
 declare module '#/horizon/blocks/state' {

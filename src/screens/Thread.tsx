@@ -5,6 +5,7 @@ import {LocalReplies} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
 import {displayName, postPath, postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
+import {noteHiddenReplies} from '../state/gates'
 import {loadOtherReplies, loadThread, threadParams, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 
@@ -69,6 +70,10 @@ export function Thread() {
   let focus: HTMLDivElement | undefined
 
   const items = () => (thread.error ? [] : (thread()?.thread ?? []))
+  /* Replies the thread's author hid for everyone, for the post menu's Show reply for everyone. */
+  const noteHidden = (list: ThreadItem[]) =>
+    noteHiddenReplies(list.filter((i) => isPost(i) && (i as PostItem).value.hiddenByThreadgate).map((i) => (i as PostItem).value.post.uri))
+  createEffect(() => noteHidden(items()))
   const anchor = createMemo(() => items().find((i) => i.depth === 0))
   const parents = () => items().filter((i) => i.depth < 0)
   const replies = () => items().filter((i) => i.depth > 0)
@@ -93,7 +98,9 @@ export function Thread() {
     setLoadingOthers(true)
     setOthersError(undefined)
     try {
-      setOthers(await loadOtherReplies(bridge, uri()))
+      const more = await loadOtherReplies(bridge, uri())
+      noteHidden(more)
+      setOthers(more)
     } catch (e) {
       setOthersError(e instanceof Error ? e.message : String(e))
     } finally {

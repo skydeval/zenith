@@ -8,14 +8,20 @@ import {withAccountMuteNoted} from '#/horizon/mutes/track'
 import {isPrivatePostUri, isPrivateRead} from '#/horizon/private/uri'
 import {reportPostCollection} from '#/horizon/report/kryphocron-report'
 import {toShareUrl} from '#/lib/strings/url-helpers'
+import {getMaybeDetachedQuoteEmbed} from '#/state/queries/postgate/util'
 
+import {readInteraction, setQuoteDetached, setReplyHidden, writeInteraction} from '../horizon/gates'
+import {allowFrom, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {displayName, postPath} from '../lib/paths'
 import {useApp} from '../state/api-context'
+import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} from '../state/gates'
+import {forgetThread} from '../state/threads'
 import {showMessage} from '../state/interactions'
 import {isPinned, isThreadMuted, removePost, setPinned, setThreadMute} from '../state/post-actions'
 import {setSettings, settings} from '../state/settings'
 import type {PostView} from '../types'
 import {Dialog} from './Dialog'
+import {InteractionForm} from './InteractionForm'
 import {Menu, type MenuItem} from './Menu'
 import {ReportDialog} from './ReportDialog'
 
@@ -24,17 +30,61 @@ import {ReportDialog} from './ReportDialog'
  * translate, copy text, copy link, mute thread, mute words, hide for me,
  * mute or block the author, report, copy at:// URI, and delete (your own).
  * Muting a kryphocron thread waits for prism's thread mutes.
+ * In your threads: hide a reply for everyone; on a quote of your post:
+ * detach it; on your own post: edit its interaction settings. Those three
+ * are for public posts only (kryphocron gates are prism's).
  */
 export function PostMenu(props: {post: PostView}) {
   const {bridge} = useApp()
   const c = bridge.clients
   const navigate = useNavigate()
-  const [confirm, setConfirm] = createSignal<'delete' | 'hide' | 'block'>()
+  const [confirm, setConfirm] = createSignal<'delete' | 'hide' | 'block' | 'hideReply' | 'detach'>()
+  const [editing, setEditing] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
   const p = () => props.post
   const isAuthor = () => p().author.did === c.did
   const rootUri = () => (p().record.reply?.root?.uri as string | undefined) ?? p().uri
   const author = () => displayName(p().author)
+  const isReply = () => !!p().record.reply
+  const isRootAuthor = () => rootUri().split('/')[2] === c.did
+  const isPublic = () => !isPrivatePostUri(p().uri) && !isPrivatePostUri(rootUri())
+  const canHideReply = () => isPublic() && !isAuthor() && isRootAuthor() && isReply() && !settings.hiddenPosts.includes(p().uri)
+  const quote = () => {
+    const q = getMaybeDetachedQuoteEmbed({viewerDid: c.did, post: p() as never}) as {uri: string; isOwnedByViewer: boolean; isDetached: boolean} | undefined
+    if (!q || !q.isOwnedByViewer || isPrivatePostUri(q.uri) || isPrivatePostUri(p().uri)) return undefined
+    return {...q, isDetached: detachedOverride(p().uri) ?? q.isDetached}
+  }
+
+  const toggleReplyHidden = () => {
+    const hide = !isReplyHidden(p().uri)
+    setHiddenLocally(p().uri, hide)
+    void setReplyHidden(c.pdsClient, c.did, rootUri(), p().uri, hide).then(
+      () => {
+        forgetThread(rootUri())
+        showMessage(hide ? 'Reply was successfully hidden' : 'Reply visibility updated')
+      },
+      (e) => {
+        setHiddenLocally(p().uri, !hide)
+        showMessage(e instanceof Error && /up to/.test(e.message) ? e.message : 'Updating reply visibility failed')
+      },
+    )
+  }
+  const toggleDetached = () => {
+    const q = quote()
+    if (!q) return
+    const detach = !q.isDetached
+    setDetachedLocally(p().uri, detach)
+    void setQuoteDetached(c.pdsClient, c.did, q.uri, p().uri, detach).then(
+      () => {
+        forgetThread(rootUri())
+        showMessage(detach ? 'Quote post was successfully detached' : 'Quote post was re-attached')
+      },
+      () => {
+        setDetachedLocally(p().uri, undefined)
+        showMessage('Updating quote attachment failed')
+      },
+    )
+  }
 
   const say = (done: string) => () => showMessage(done)
   const fail = (e: unknown) => showMessage(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
@@ -66,7 +116,17 @@ export function PostMenu(props: {post: PostView}) {
       },
     },
     {label: 'Mute words & tags', onSelect: () => navigate('/moderation/muted-words')},
-    {label: 'Hide post for me', hidden: isAuthor() || settings.hiddenPosts.includes(p().uri), onSelect: () => setConfirm('hide')},
+    {label: isReply() ? 'Hide reply for me' : 'Hide post for me', hidden: isAuthor() || settings.hiddenPosts.includes(p().uri), onSelect: () => setConfirm('hide')},
+    {
+      label: isReplyHidden(p().uri) ? 'Show reply for everyone' : 'Hide reply for everyone',
+      hidden: !canHideReply(),
+      onSelect: () => (isReplyHidden(p().uri) ? toggleReplyHidden() : setConfirm('hideReply')),
+    },
+    {
+      label: quote()?.isDetached ? 'Re-attach quote' : 'Detach quote',
+      hidden: !quote(),
+      onSelect: () => (quote()?.isDetached ? toggleDetached() : setConfirm('detach')),
+    },
     'divider',
     {
       label: (p().author.viewer as {muted?: boolean} | undefined)?.muted ? 'Unmute account' : 'Mute account',
@@ -82,6 +142,7 @@ export function PostMenu(props: {post: PostView}) {
     },
     {label: 'Block account', hidden: isAuthor() || !!p().author.viewer?.blocking, danger: true, onSelect: () => setConfirm('block')},
     {label: 'Report post', hidden: isAuthor(), danger: true, onSelect: () => setReporting(true)},
+    {label: 'Edit interaction settings', hidden: !isAuthor() || isPrivatePostUri(p().uri), onSelect: () => setEditing(true)},
     {label: 'Copy at:// URI', onSelect: () => copy(p().uri)},
     {label: 'Delete post', hidden: !isAuthor(), danger: true, onSelect: () => setConfirm('delete')},
   ]
@@ -94,11 +155,19 @@ export function PostMenu(props: {post: PostView}) {
       setSettings('hiddenPosts', (list) => [...list, p().uri])
       showMessage('Post hidden')
     }
+    if (what === 'hideReply') toggleReplyHidden()
+    if (what === 'detach') toggleDetached()
     if (what === 'block') void c.pdsClient.call(blockActor, {did: p().author.did as DidString}).then(say('Account blocked'), fail)
   }
   const TEXT = {
     delete: {title: 'Delete this post?', body: 'If you remove this post, you won’t be able to recover it.', go: 'Delete'},
-    hide: {title: 'Hide this post?', body: 'This post will be hidden from feeds and threads. This cannot be undone.', go: 'Hide'},
+    hide: {title: isReply() ? 'Hide this reply?' : 'Hide this post?', body: 'This post will be hidden from feeds and threads. This cannot be undone.', go: 'Hide'},
+    hideReply: {
+      title: 'Hide this reply?',
+      body: 'This reply will be sorted into a hidden section at the bottom of your thread and will mute notifications for subsequent replies - both for yourself and others.',
+      go: 'Yes, hide',
+    },
+    detach: {title: 'Detach quote post?', body: 'This will remove your post from this quote post for all users, and replace it with a placeholder.', go: 'Yes, detach'},
     block: {title: 'Block account?', body: 'Blocked accounts cannot reply in your threads, mention you, or otherwise interact with you.', go: 'Block'},
   }
 
@@ -119,6 +188,9 @@ export function PostMenu(props: {post: PostView}) {
           </Dialog>
         )}
       </Show>
+      <Show when={editing()}>
+        <PostInteractionDialog post={p()} replyLocked={isReply()} onClose={() => setEditing(false)} />
+      </Show>
       <Show when={reporting()}>
         <ReportDialog
           subject={{type: 'post', uri: p().uri as AtUriString, cid: p().cid, nsid: reportPostCollection(p().uri)}}
@@ -128,5 +200,62 @@ export function PostMenu(props: {post: PostView}) {
         />
       </Show>
     </>
+  )
+}
+
+/**
+ * the shared PostInteractionSettingsDialog: who can reply (a thread's root
+ * only; a reply follows its thread) and whether quotes are allowed, read
+ * from the post's own gates and saved over them.
+ */
+function PostInteractionDialog(props: {post: PostView; replyLocked: boolean; onClose: () => void}) {
+  const {bridge} = useApp()
+  const c = bridge.clients
+  const [reply, setReply] = createSignal<ReplyChoice>({mode: 'everybody', some: []})
+  const [quotes, setQuotes] = createSignal(true)
+  const [ready, setReady] = createSignal(false)
+  const [saving, setSaving] = createSignal(false)
+  const [error, setError] = createSignal<string>()
+  void readInteraction(c.pdsClient, props.post.uri).then(
+    (r) => {
+      setReply(replyChoice(r.allow))
+      setQuotes(r.quotes)
+      setReady(true)
+    },
+    () => setError('Couldn’t load this post’s settings.'),
+  )
+  const save = () => {
+    setSaving(true)
+    setError(undefined)
+    void writeInteraction(c.pdsClient, c.did, props.post.uri, props.replyLocked ? undefined : allowFrom(reply()), quotes()).then(
+      () => {
+        forgetThread(props.post.uri)
+        props.onClose()
+      },
+      () => {
+        setSaving(false)
+        setError('There was an issue. Please check your internet connection and try again.')
+      },
+    )
+  }
+  return (
+    <Dialog open onClose={props.onClose} title="Post interaction settings">
+      <Show when={ready()} fallback={<p class="muted">{error() ?? 'Loading…'}</p>}>
+        <InteractionForm reply={reply()} onReply={setReply} quotes={quotes()} onQuotes={setQuotes} replyLocked={props.replyLocked} />
+        <Show when={error()}>
+          <p class="error" role="alert">
+            {error()}
+          </p>
+        </Show>
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={props.onClose}>
+            Cancel
+          </button>
+          <button type="button" class="btn primary" disabled={saving()} onClick={save}>
+            {saving() ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </Show>
+    </Dialog>
   )
 }
