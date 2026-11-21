@@ -21,6 +21,7 @@ import {Embed} from './Embed'
 import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
 import {NameBadges} from './NameBadges'
 import {PostMenu} from './PostMenu'
+import {AuthorPronouns, useFronterNames} from './PostIdentity'
 import {RichText} from './RichText'
 import {hasSpoilers, SpoilerText} from './SpoilerText'
 
@@ -47,6 +48,11 @@ export function PostCard(props: {
   const coverId = () => `cover-${variant()}-${props.post.cid}`
   const href = () => postPath(props.post.uri)
   const nameId = () => `n-${variant()}-${props.post.cid}`
+
+  const fronters = useFronterNames(
+    () => props.post.author.did,
+    () => props.post.record,
+  )
 
   /* the shared WhoCanReply line, on the focused post when it has a threadgate or quotes are off. */
   const replyRules = () => {
@@ -125,10 +131,14 @@ export function PostCard(props: {
           <div class="post-body">
             <div class="post-meta">
               <A class="post-name" id={nameId()} href={profilePath(props.post.author.handle)}>
-                {displayName(props.post.author)}
+                {fronters() ?? displayName(props.post.author)}
+                <Show when={fronters()}>
+                  <span class="sr">, fronting for {displayName(props.post.author)}</span>
+                </Show>
               </A>
               <NameBadges profile={props.post.author} />
               <span class="handle">@{props.post.author.handle}</span>
+              <AuthorPronouns did={props.post.author.did} fallback={(props.post.author as {pronouns?: string}).pronouns} />
               <Show when={isKryphocron(props.post.uri)}>
                 <span class="kryph-badge" title="Only its audience can see this post">
                   Kryphocron

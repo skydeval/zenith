@@ -669,3 +669,7 @@ declare module '#/horizon/private/thread/replies' {
     fetchStock: () => Promise<never>,
   ): Promise<unknown>
 }
+
+declare module '#/horizon/identity/fronters' {
+  export function readFronters(record: unknown): string[] | null
+}
