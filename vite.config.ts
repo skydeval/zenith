@@ -124,6 +124,8 @@ export default defineConfig(({mode}) => {
     esbuild: {tsconfigRaw: JSON.stringify({compilerOptions: {target: 'es2022', useDefineForClassFields: true}})},
     define: {
       __DEV__: JSON.stringify(dev),
+      /* Shown in Settings > About, so a report says which build it came from. */
+      __ZENITH_BUILD__: JSON.stringify(dev ? 'dev' : `build ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`),
       'process.env': JSON.stringify({EXPO_PUBLIC_ENV: dev ? 'development' : 'production'}),
     },
     server: {

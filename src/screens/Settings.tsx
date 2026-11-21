@@ -20,6 +20,8 @@ const ROWS: Row[] = [
   {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops'},
   {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text'},
   {href: '/settings/language', label: 'Languages', detail: 'App, translation, posts, feeds'},
+  {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
+  {href: '/settings/about', label: 'About', detail: 'Terms, privacy, version'},
 ]
 
 export function Settings() {

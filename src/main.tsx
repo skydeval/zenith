@@ -42,6 +42,11 @@ const privacyPages = () => import('./screens/settings/Privacy')
 const PrivacySettings = lazy(() => privacyPages().then((m) => ({default: m.PrivacySettings})))
 const AppPasswordsSettings = lazy(() => privacyPages().then((m) => ({default: m.AppPasswordsSettings})))
 const NotificationSettings = lazy(() => import('./screens/settings/Notifications').then((m) => ({default: m.NotificationSettings})))
+const aboutPages = () => import('./screens/settings/About')
+const AboutSettings = lazy(() => aboutPages().then((m) => ({default: m.AboutSettings})))
+const PrivacyPolicy = lazy(() => aboutPages().then((m) => ({default: m.PrivacyPolicy})))
+const TermsOfService = lazy(() => aboutPages().then((m) => ({default: m.TermsOfService})))
+const AppViewSettings = lazy(() => aboutPages().then((m) => ({default: m.AppViewSettings})))
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Shell} from './screens/Shell'
@@ -92,6 +97,10 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/settings" component={Settings} />
         <Route path="/settings/appearance" component={AppearanceSettings} />
         <Route path="/settings/account" component={AccountSettings} />
+        <Route path="/settings/about" component={AboutSettings} />
+        <Route path="/settings/appviews" component={AppViewSettings} />
+        <Route path="/about/support/privacy-policy" component={PrivacyPolicy} />
+        <Route path="/about/support/tos" component={TermsOfService} />
         <Route path="/settings/notifications" component={NotificationSettings} />
         <Route path="/settings/privacy-and-security" component={PrivacySettings} />
         <Route path="/settings/app-passwords" component={AppPasswordsSettings} />

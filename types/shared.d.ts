@@ -425,6 +425,8 @@ declare module '#/horizon/member-labelers/labels' {
 declare module '#/horizon/routing/public-appview' {
   import type {Service} from '@atproto/lex'
   export function getPublicAppviewService(fallback: Service): Service
+  export function readPublicAppviewChoice(): {did: string; url: string} | undefined
+  export function writePublicAppviewChoice(choice: {did: string; url: string} | undefined): void
 }
 
 declare module '#/horizon/private/feed/legacy' {
@@ -504,4 +506,19 @@ declare module '#/horizon/private/notifications/preferences' {
   }
   export function getPrivateNotificationPreferences(prism: Client): Promise<PrivateNotificationPreferences>
   export function putPrivateNotificationPreference(prism: Client, write: unknown): Promise<PrivateNotificationPreferences>
+}
+
+declare module '#/horizon/routing/appview-validation' {
+  export function validatePublicAppview(
+    input: string,
+  ): Promise<{ok: true; choice: {did: string; url: string}} | {ok: false; reason: 'empty' | 'invalid' | 'prism' | 'pds' | 'not-found'}>
+}
+
+declare module '#/horizon/support/content' {
+  export const POLICIES_UPDATED: string
+  export const CONTACT_EMAIL: string
+  export type Part = string | {text: string; to: string}
+  export type Section = {heading?: string; paragraphs: Part[][]}
+  export const PRIVACY_SECTIONS: Section[]
+  export const TERMS_SECTIONS: Section[]
 }
