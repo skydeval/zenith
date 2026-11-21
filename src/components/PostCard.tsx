@@ -16,6 +16,7 @@ import {isDeleted} from '../state/post-actions'
 import {isSaved, toggleSaved} from '../state/saved'
 import {prewarmThread} from '../state/threads'
 import type {PostView, ProfileBasic} from '../types'
+import {AudienceLabel} from './AudienceLabel'
 import {Avatar} from './Avatar'
 import {Embed} from './Embed'
 import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
@@ -180,6 +181,9 @@ export function PostCard(props: {
             <Show when={variant() === 'focus'}>
               <p class="post-fulltime">
                 <time datetime={props.post.record.createdAt}>{fullDate(props.post.record.createdAt)}</time>
+                <Show when={isKryphocron(props.post.uri)}>
+                  <AudienceLabel uri={props.post.uri} ownerHandle={props.post.author.handle} />
+                </Show>
               </p>
               <Show when={!isKryphocron(props.post.uri)}>
                 <p class="post-who">

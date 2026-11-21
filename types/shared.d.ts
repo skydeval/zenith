@@ -334,6 +334,28 @@ declare module '#/horizon/private/api/audiences' {
   export function createListAudience(queryClient: never, clients: Clients, input: {name: string; members: readonly string[]}): Promise<string>
   export function updateListAudience(queryClient: never, clients: Clients, input: {entry: AudienceEntry; name: string; members: readonly string[]}): Promise<void>
   export function deleteAudience(queryClient: never, clients: Clients, uri: string): Promise<void>
+  export function readAudienceRecordAt(client: Client, uri: string): Promise<AudienceEntry | undefined>
+  export function labelsFromServedAudience(served: {mode?: string; name?: string} | undefined): boolean
+  export function postAudienceLabel(source: {
+    audienceUri: string | undefined
+    currentDid: string | undefined
+    ownAudiences: readonly AudienceEntry[] | undefined
+    record: AudienceEntry | undefined
+    served?: {uri: string; mode?: string; name?: string}
+    ownerHandle: string | undefined
+    recordsHeld?: 'repo' | 'prism'
+  }): string | undefined
+}
+
+declare module '#/horizon/private/store' {
+  export type ServedAudience = {uri: string; mode?: string; name?: string}
+  export type PrivatePostFacts = {audienceUri?: string; isPending: boolean; servedAudience?: ServedAudience; [k: string]: unknown}
+  export function getPrivatePostFacts(uri: string): PrivatePostFacts | undefined
+  export function subscribePrivateStores(listener: () => void): () => void
+}
+
+declare module '#/state/queries/pds-detection' {
+  export function resolvePdsForIdentifier(identifier: string): Promise<{pdsUrl: string | null} | null>
 }
 
 declare module '#/horizon/routing/write-route' {
