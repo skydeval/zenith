@@ -13,6 +13,7 @@ import {displayName, postPath, postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {noteHiddenReplies} from '../state/gates'
 import {share} from '../lib/keep-same'
+import {type TreeRails, treeRails} from '../lib/thread-tree'
 import {composer, localRepliesTo, localReplyUris} from '../state/reply'
 import {forgetThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
@@ -27,6 +28,9 @@ import {useScrollRoot} from '../state/scroll-root'
  */
 /* How often a shown thread checks for new replies. */
 const REFRESH_MS = 20_000
+
+/* Tree view indents this many levels at most. */
+const MAX_TREE_DEPTH = 7
 
 /* Thread Lens's rendered depth bound: 10 in linear view, 6 in tree view on a wide window. */
 const renderedBelow = (view: 'tree' | 'linear') => (view === 'linear' ? 10 : 6)
@@ -52,12 +56,31 @@ function Missing(props: {item: ThreadItem}) {
 type Lens = {state?: LensState; queueId?: string; below: number}
 
 /** `linked`: in linear view, the next reply answers this one, so a line runs from this avatar down to it. */
-function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens; linked?: boolean}) {
+function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens; linked?: boolean; rails?: TreeRails}) {
   const depth = () => Math.max(0, props.item.depth - 1)
   /* Thread Lens: the lens's own row for more replies under this post. */
   const lensMore = () => props.lens?.state?.markers.get(props.item.uri)?.kind === 'replies'
   return (
-    <li class="thread-reply" style={props.tree ? {'--depth': String(Math.min(depth(), 6))} : undefined} classList={{tree: props.tree, chained: !props.tree && depth() > 0}}>
+    <li class="thread-reply" style={props.tree ? {'--indent': String(props.rails?.indent ?? 0)} : undefined} classList={{tree: props.tree, chained: !props.tree && depth() > 0}}>
+      {/* Tree view: the branch lines into this reply, and past it for the levels still going (lib/thread-tree.ts). */}
+      <Show when={props.tree && props.rails}>
+        {(r) => (
+          <>
+            <For each={r().pass}>{(on, k) => <Show when={on}><span class="tree-pass" aria-hidden="true" style={{'--at': String(k())}} /></Show>}</For>
+            <Show when={r().elbow}>
+              {(e) => (
+                <>
+                  <span class="tree-elbow" aria-hidden="true" style={{'--at': String(r().indent - 1)}} />
+                  {/* More replies to the same post below this one: the line carries on down. */}
+                  <Show when={e() === 'tee'}>
+                    <span class="tree-pass below" aria-hidden="true" style={{'--at': String(r().indent - 1)}} />
+                  </Show>
+                </>
+              )}
+            </Show>
+          </>
+        )}
+      </Show>
       <Show when={isPost(props.item) && (props.item as PostItem)} fallback={<Missing item={props.item} />}>
         {(it) => (
           <>
@@ -167,7 +190,13 @@ export function Thread(props: {uri?: string}) {
     const mine = localReplyUris()
     return items().filter((i) => i.depth > 0 && !mine.has(i.uri))
   }
-  /* Linear view: the replies whose next reply answers them, joined to it by the thread line. */
+  /* Tree view: each reply's branch lines (depths capped, as the indent is). */
+  const rails = createMemo(() => {
+    const list = replies()
+    const r = treeRails(list.map((x) => Math.min(x.depth, MAX_TREE_DEPTH)))
+    return new Map(list.map((x, i) => [x.uri, r[i]!]))
+  })
+  /* The replies whose next reply answers them: a line runs down from their avatar to it (in tree view, into its branch). */
   const chained = createMemo(() => {
     const list = replies()
     const out = new Set<string>()
@@ -276,7 +305,7 @@ export function Thread(props: {uri?: string}) {
                   </div>
                   <ol class="replies" classList={{'tree-view': tree()}}>
                     <KeyedFor each={replies()} by={(r) => r.uri}>
-                      {(r) => <Reply item={r()} tree={tree()} lens={lens()} linked={!tree() && chained().has(r().uri)} />}
+                      {(r) => <Reply item={r()} tree={tree()} lens={lens()} linked={chained().has(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} />}
                     </KeyedFor>
                   </ol>
                   <Show when={thread()?.hasOtherReplies && !others()}>
