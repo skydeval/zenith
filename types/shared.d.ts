@@ -288,6 +288,8 @@ declare module '#/horizon/member-labelers/moderation' {
 declare module '#/state/queries/preferences/const' {
   import type {LabelPreference} from '@bsky/sdk/moderation'
   export const DEFAULT_LOGGED_OUT_LABEL_PREFERENCES: Record<string, LabelPreference>
+  /** the shared preferences for a signed-out visitor (UsePreferencesQueryResponse). */
+  export const DEFAULT_LOGGED_OUT_PREFERENCES: Record<string, unknown>
 }
 
 declare module '#/state/session/moderation' {
@@ -301,6 +303,7 @@ declare module '#/lib/constants' {
   import type {Service} from '@atproto/lex'
   export const BLUESKY_PROXY_HEADER: {get(): Service}
   export const CHAT_PROXY_SERVICE: Service
+  export const PUBLIC_BSKY_SERVICE: string
   export const PROD_FEEDS: string[]
   export const STAGING_FEEDS: string[]
 }

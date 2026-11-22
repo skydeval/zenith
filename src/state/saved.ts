@@ -5,6 +5,7 @@ import type {Bridge} from '../horizon/bridge'
 import {setSaved} from '../horizon/extras'
 import type {PostView} from '../types'
 import {reportWriteError} from './interactions'
+import {needAccount} from './guest'
 
 /*
  * Saving posts, shown at once. Kryphocron posts are saved with prism, as in
@@ -42,6 +43,7 @@ async function sync(bridge: Bridge, post: PostView) {
 }
 
 export function toggleSaved(bridge: Bridge, post: PostView) {
+  if (!needAccount()) return
   if (!state.entries[post.uri]) state.setEntries(post.uri, {want: base(post), server: base(post), busy: false})
   state.setEntries(post.uri, 'want', (w) => !w)
   void sync(bridge, post)

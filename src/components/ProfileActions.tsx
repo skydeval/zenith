@@ -13,6 +13,7 @@ import {showMessage} from '../state/interactions'
 import type {ProfileDetailed} from '../types'
 import {Dialog} from './Dialog'
 import {BellIcon} from './Icons'
+import {isGuest, needAccount} from '../state/guest'
 
 /*
  * The profile header's round buttons: the post-alerts bell
@@ -47,7 +48,8 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
   const ringing = () => pub().post || pub().reply || kryphFlags().post || kryphFlags().reply
 
   const [availability] = createResource(
-    () => (props.bellOnly ? undefined : props.profile.did),
+    /* Signed out there's no one to message as. */
+    () => (props.bellOnly || isGuest() ? undefined : props.profile.did),
     async (did) =>
       (await bridge.chatClient.call(chat.bsky.convo.getConvoAvailability, {members: [did]} as never)) as unknown as {canChat: boolean; convo?: {id: string}},
   )
@@ -71,7 +73,7 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
           classList={{active: ringing()}}
           aria-label={`Get notified when ${displayName(props.profile)} posts`}
           aria-pressed={ringing()}
-          onClick={() => setBell(true)}
+          onClick={() => needAccount() && setBell(true)}
         >
           <BellIcon />
         </button>

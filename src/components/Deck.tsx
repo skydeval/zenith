@@ -53,6 +53,7 @@ import {lensSwitches} from '../state/thread-lens'
 import {setThreadPrefs, threadParams} from '../state/threads'
 import {settings} from '../state/settings'
 import {Avatar} from './Avatar'
+import {isGuest} from '../state/guest'
 import {openContextMenu} from './ContextMenuHost'
 import {Menu, type MenuItem} from './Menu'
 import {FeedbackDialog} from './FeedbackDialog'
@@ -272,9 +273,14 @@ function GoTo() {
     /* Home also brings the columns back to the far left. */
     {label: 'Home', icon: HomeIcon, href: '/', onSelect: scrollDeckHome},
     {label: 'Feeds', icon: HashIcon, href: '/feeds'},
-    {label: 'Lists', icon: ListIcon, href: '/lists'},
-    {label: 'Saved', icon: BookmarkIcon, onSelect: () => openInDeck({kind: 'saved'})},
-    {label: 'Moderation', icon: ShieldIcon, href: '/moderation'},
+    /* Lists, Saved and Moderation are an account's; signed out they aren't shown. */
+    ...(isGuest()
+      ? []
+      : [
+          {label: 'Lists', icon: ListIcon, href: '/lists'},
+          {label: 'Saved', icon: BookmarkIcon, onSelect: () => openInDeck({kind: 'saved'})},
+          {label: 'Moderation', icon: ShieldIcon, href: '/moderation'},
+        ]),
     {label: 'Settings', icon: GearIcon, href: '/settings'},
   ]
   return (

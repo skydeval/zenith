@@ -2,6 +2,10 @@ import type {Client} from '@atproto/lex'
 import {type BskyPreferences, getPreferences} from '@bsky/sdk'
 import {createRoot, createSignal} from 'solid-js'
 
+import {DEFAULT_LOGGED_OUT_PREFERENCES} from '#/state/queries/preferences/const'
+
+import {DISCOVER_FEED, needAccount} from './guest'
+
 /*
  * The account's Bluesky preferences (saved feeds, feed and thread view,
  * content filters, labelers, muted words, interests...). These belong to
@@ -55,6 +59,22 @@ export function resetAccountPrefs() {
   state.setError(undefined)
 }
 
+/**
+ * Signed out: the shared signed-out preferences, with Discover pinned as the
+ * one feed. There's no account to write them to.
+ */
+export function setGuestAccountPrefs(): BskyPreferences {
+  generation++
+  client = undefined
+  const p = {
+    ...DEFAULT_LOGGED_OUT_PREFERENCES,
+    savedFeeds: [{id: 'discover', type: 'feed', value: DISCOVER_FEED, pinned: true}],
+  } as unknown as BskyPreferences
+  state.setPrefs(p)
+  state.setError(undefined)
+  return p
+}
+
 /** Tests only. */
 export function setAccountPrefsForTests(p: BskyPreferences | undefined, c?: Client) {
   generation++
@@ -77,7 +97,10 @@ export function changeAccountPrefs<T>(
   write: (pds: Client) => Promise<T>,
 ): Promise<T> {
   const c = client
-  if (!c) return Promise.reject(new Error('Not signed in'))
+  if (!c) {
+    needAccount()
+    return Promise.reject(new Error('Sign in to change this.'))
+  }
   const gen = generation
   const before = state.prefs()
   if (before) state.setPrefs(local(before))

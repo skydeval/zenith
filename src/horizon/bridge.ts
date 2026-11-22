@@ -16,7 +16,7 @@ import {isPrivateMember, startMembershipProbe, subscribeMembership} from '#/hori
 import {getPrismClient} from '#/horizon/routing/prism'
 import {PRIVATE_READING} from '#/horizon/switches'
 import {createLexClient} from '#/lib/lexClient'
-import {BLUESKY_PROXY_HEADER, CHAT_PROXY_SERVICE} from '#/lib/constants'
+import {BLUESKY_PROXY_HEADER, CHAT_PROXY_SERVICE, PUBLIC_BSKY_SERVICE} from '#/lib/constants'
 import {withBlockState} from '#/horizon/blocks/state'
 import {withMemberLabels} from '#/horizon/member-labelers/labels'
 import {getPublicAppviewService} from '#/horizon/routing/public-appview'
@@ -24,7 +24,7 @@ import {getPublicAppviewService} from '#/horizon/routing/public-appview'
 import type {OAuthSession} from '../auth'
 import {showMessage} from '../state/interactions'
 import {loadPosting} from './posting'
-import {startModeration} from './moderation'
+import {startGuestModeration, startModeration} from './moderation'
 
 /*
  * The bridge between Zenith and the shared shared modules.
@@ -127,6 +127,37 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
       stopProbe()
       unsubMembership()
       unsubFeatures()
+      clearCurrentClients(clients)
+    },
+  }
+}
+
+/**
+ * Signed out: every client reads from the public AppView, with no account.
+ * Nothing account-only starts (membership, outbox, member labelers); the
+ * moderation is the shared stricter signed-out defaults.
+ */
+export async function startGuestBridge(): Promise<Bridge> {
+  const publicClient: Client = createLexClient({service: PUBLIC_BSKY_SERVICE})
+  const clients: CurrentClients = {
+    did: '',
+    handle: '',
+    pdsUrl: undefined,
+    pdsClient: publicClient,
+    prismClient: publicClient,
+    appviewClient: publicClient,
+    chatClient: publicClient,
+    queryClient: new QueryClient(),
+  }
+  publishCurrentClients(clients)
+  const stopModeration = await startGuestModeration(publicClient)
+  return {
+    clients,
+    chatClient: publicClient,
+    source: () => undefined,
+    followingApi: () => new FollowingFeedAPI({client: publicClient}),
+    dispose() {
+      stopModeration()
       clearCurrentClients(clients)
     },
   }

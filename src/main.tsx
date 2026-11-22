@@ -4,28 +4,37 @@ import {render} from 'solid-js/web'
 
 import {makeApi} from './api'
 import {initSession, knownAccounts, signOut, type OAuthSession} from './auth'
-import {startBridge} from './horizon/bridge'
+import {type Bridge, startBridge, startGuestBridge} from './horizon/bridge'
 import {AppRoutes} from './routes'
 import {Shell} from './screens/Shell'
 import {SignIn} from './screens/SignIn'
 import {ApiContext} from './state/api-context'
+import {setGuest} from './state/guest'
 import {loadSettings} from './state/settings'
 import './styles.css'
 
-async function boot() {
+async function boot(): Promise<{session?: OAuthSession; bridge: Bridge}> {
   const session = await initSession()
-  if (!session) return undefined
+  if (!session) {
+    /* Signed out: reading still works, from the public AppView. */
+    setGuest(true)
+    loadSettings(GUEST)
+    return {bridge: await startGuestBridge()}
+  }
   /* Zenith's own settings for this account, before anything renders. */
   loadSettings(session.did)
   const bridge = await startBridge(session)
   return {session, bridge}
 }
 
+/* Where a signed-out visitor's settings and columns are kept on this device. */
+const GUEST = 'guest'
+
 function errorText(e: unknown) {
   return e instanceof Error ? e.message : String(e)
 }
 
-function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<typeof startBridge>>}) {
+function SignedIn(props: {session?: OAuthSession; bridge: Bridge}) {
   onCleanup(() => props.bridge.dispose())
   return (
     <ApiContext.Provider
@@ -35,7 +44,7 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         bridge: props.bridge,
         signOut: async () => {
           props.bridge.dispose()
-          await signOut(props.session)
+          if (props.session) await signOut(props.session)
           location.replace('/')
         },
       }}

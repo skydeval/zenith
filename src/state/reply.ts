@@ -8,6 +8,7 @@ import {isKryphocron} from '../lib/paths'
 import type {PostView, StrongRef} from '../types'
 import {composeColumnFor} from './deck'
 import {forgetThread} from './threads'
+import {needAccount} from './guest'
 
 /*
  * Composing: new posts, replies and quotes. Sending goes through the shared code's
@@ -150,6 +151,7 @@ export const draftKey = (t: Target) => t.replyTo?.uri ?? (t.quote ? `quote:${t.q
  */
 let composeSeq = 0
 export function openComposer(target: Target, fromColumn?: string, opts: {error?: string} = {}): string {
+  if (!needAccount()) return ''
   const from = fromColumn ?? target.from
   const col = composeColumnFor(target.replyTo || target.quote ? from : undefined)
   const id = `compose-${++composeSeq}`

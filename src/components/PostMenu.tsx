@@ -101,6 +101,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
 
   const items = (): MenuItem[] => [
     {
+      needsAccount: true,
       label: isPinned(p()) ? 'Unpin from profile' : 'Pin to your profile',
       hidden: !isAuthor() || isPrivatePostUri(p().uri),
       onSelect: () => void setPinned(c.pdsClient, p(), !isPinned(p())).then(say(isPinned(p()) ? 'Post pinned' : 'Post unpinned'), fail),
@@ -113,9 +114,10 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
     {label: 'Copy post text', hidden: !p().record.text, onSelect: () => copy(p().record.text)},
     {label: 'Copy link to post', onSelect: () => copy(readableLink(toShareUrl(postPath(p().uri))))},
     'divider',
-    {label: 'Show more like this', hidden: !feedback(), onSelect: () => tellFeed('app.bsky.feed.defs#requestMore')},
-    {label: 'Show less like this', hidden: !feedback(), onSelect: () => tellFeed('app.bsky.feed.defs#requestLess')},
+    {needsAccount: true, label: 'Show more like this', hidden: !feedback(), onSelect: () => tellFeed('app.bsky.feed.defs#requestMore')},
+    {needsAccount: true, label: 'Show less like this', hidden: !feedback(), onSelect: () => tellFeed('app.bsky.feed.defs#requestLess')},
     {
+      needsAccount: true,
       label: isThreadMuted(p(), rootUri()) ? 'Unmute thread' : 'Mute thread',
       hidden: isPrivateRead(rootUri()),
       onSelect: () => {
@@ -126,20 +128,23 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
         )
       },
     },
-    {label: 'Mute words & tags', onSelect: () => navigate('/moderation/muted-words')},
-    {label: isReply() ? 'Hide reply for me' : 'Hide post for me', hidden: isAuthor() || settings.hiddenPosts.includes(p().uri), onSelect: () => setConfirm('hide')},
+    {needsAccount: true, label: 'Mute words & tags', onSelect: () => navigate('/moderation/muted-words')},
+    {needsAccount: true, label: isReply() ? 'Hide reply for me' : 'Hide post for me', hidden: isAuthor() || settings.hiddenPosts.includes(p().uri), onSelect: () => setConfirm('hide')},
     {
+      needsAccount: true,
       label: isReplyHidden(p().uri) ? 'Show reply for everyone' : 'Hide reply for everyone',
       hidden: !canHideReply(),
       onSelect: () => (isReplyHidden(p().uri) ? toggleReplyHidden() : setConfirm('hideReply')),
     },
     {
+      needsAccount: true,
       label: quote()?.isDetached ? 'Re-attach quote' : 'Detach quote',
       hidden: !quote(),
       onSelect: () => (quote()?.isDetached ? toggleDetached() : setConfirm('detach')),
     },
     'divider',
     {
+      needsAccount: true,
       label: (p().author.viewer as {muted?: boolean} | undefined)?.muted ? 'Unmute account' : 'Mute account',
       hidden: isAuthor(),
       onSelect: () => {
@@ -151,11 +156,11 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
         )
       },
     },
-    {label: 'Block account', hidden: isAuthor() || !!p().author.viewer?.blocking, danger: true, onSelect: () => setConfirm('block')},
-    {label: 'Report post', hidden: isAuthor(), danger: true, onSelect: () => setReporting(true)},
-    {label: 'Edit interaction settings', hidden: !isAuthor() || isPrivatePostUri(p().uri), onSelect: () => setEditing(true)},
+    {needsAccount: true, label: 'Block account', hidden: isAuthor() || !!p().author.viewer?.blocking, danger: true, onSelect: () => setConfirm('block')},
+    {needsAccount: true, label: 'Report post', hidden: isAuthor(), danger: true, onSelect: () => setReporting(true)},
+    {needsAccount: true, label: 'Edit interaction settings', hidden: !isAuthor() || isPrivatePostUri(p().uri), onSelect: () => setEditing(true)},
     {label: 'Copy at:// URI', onSelect: () => copy(p().uri)},
-    {label: 'Delete post', hidden: !isAuthor(), danger: true, onSelect: () => setConfirm('delete')},
+    {needsAccount: true, label: 'Delete post', hidden: !isAuthor(), danger: true, onSelect: () => setConfirm('delete')},
   ]
 
   const act = () => {

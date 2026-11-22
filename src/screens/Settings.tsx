@@ -1,18 +1,19 @@
 import {A} from '@solidjs/router'
 import {createResource, For, onMount, Show} from 'solid-js'
 
-import {knownAccounts, rememberAccount, switchAccount} from '../auth'
+import {knownAccounts, rememberAccount, signUp, switchAccount} from '../auth'
 
 import {Avatar} from '../components/Avatar'
 import {profilePath} from '../lib/paths'
-import {setAddingAccount} from './SignIn'
+import {isGuest, setSignInOpen} from '../state/guest'
 import {useApp} from '../state/api-context'
 
 /*
  * The settings hub, laid out as the shared main Settings page. Rows appear as
  * their pages arrive in Zenith (the inventory.md, batch A).
  */
-type Row = {href: string; label: string; detail?: string}
+/** `device`: kept on this device, so shown signed out too. */
+type Row = {href: string; label: string; detail?: string; device?: boolean}
 
 /* the shared order (screens/Settings/Settings.tsx), with its Horizon rows. */
 const ROWS: Row[] = [
@@ -23,12 +24,12 @@ const ROWS: Row[] = [
   {href: '/settings/notifications', label: 'Notifications', detail: 'Which activity notifies you, and from whom'},
   {href: '/messages/settings', label: 'Chat', detail: 'Who can message you, chat notifications'},
   {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
-  {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops'},
-  {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text'},
-  {href: '/settings/language', label: 'Languages', detail: 'App, translation, posts, feeds'},
+  {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops', device: true},
+  {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text', device: true},
+  {href: '/settings/language', label: 'Languages', detail: 'App, translation, posts, feeds', device: true},
   {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
-  {href: '/about/support', label: 'Help'},
-  {href: '/settings/about', label: 'About', detail: 'Terms, privacy, version'},
+  {href: '/about/support', label: 'Help', device: true},
+  {href: '/settings/about', label: 'About', detail: 'Terms, privacy, version', device: true},
 ]
 
 export function Settings() {
@@ -37,7 +38,8 @@ export function Settings() {
     document.title = 'Settings · Horizon'
   })
   /* Keep this account's handle and picture for the switcher. */
-  const [me] = createResource(async () => {
+  const guest = isGuest()
+  const [me] = createResource(!guest, async () => {
     const p = await api.profile(api.did)
     rememberAccount({did: p.did, handle: p.handle, avatar: p.avatar})
     return p
@@ -48,6 +50,23 @@ export function Settings() {
       <div class="screen-head">
         <h1 id="settings-title">Settings</h1>
       </div>
+      <Show
+        when={!guest}
+        fallback={
+          <section class="settings-group" aria-labelledby="guest-title">
+            <h2 id="guest-title">Not signed in</h2>
+            <p class="muted setting-desc">Sign in to post, like, follow, and keep your feeds and settings with your account.</p>
+            <div class="settings-guest-actions">
+              <button type="button" class="btn primary" onClick={() => setSignInOpen(true)}>
+                Sign in
+              </button>
+              <button type="button" class="btn" onClick={() => void signUp()}>
+                Create account
+              </button>
+            </div>
+          </section>
+        }
+      >
       <A href={profilePath(bridge.clients.handle)} class="settings-profile">
         <Avatar profile={{did: api.did, handle: bridge.clients.handle}} size={48} />
         <span>
@@ -76,13 +95,14 @@ export function Settings() {
             </For>
           </ul>
         </Show>
-        <button type="button" class="btn" onClick={() => setAddingAccount(true)}>
+        <button type="button" class="btn" onClick={() => setSignInOpen(true)}>
           Add another account
         </button>
       </section>
+      </Show>
       <nav aria-label="Settings sections">
         <ul class="settings-rows">
-          <For each={ROWS}>
+          <For each={guest ? ROWS.filter((r) => r.device) : ROWS}>
             {(r) => (
               <li>
                 <A href={r.href} class="settings-row">
@@ -101,11 +121,13 @@ export function Settings() {
           Content filters, labelers, feeds and mutes are your account’s and apply everywhere.
         </p>
       </div>
+      <Show when={!guest}>
       <div class="settings-group">
         <button type="button" class="btn" onClick={() => void signOut()}>
           Sign out
         </button>
       </div>
+      </Show>
     </section>
   )
 }

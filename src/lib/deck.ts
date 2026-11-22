@@ -180,9 +180,10 @@ export function toSaved(slots: Slot[], menu?: number, closed?: string[]): SavedD
 
 export const DEFAULT_DECK: SavedDeck = {v: 1, slots: [{kind: 'following'}]}
 
-export function fromSaved(saved: unknown): Slot[] {
+/** `fallback`: the deck to start with when nothing's saved (signed out, it's Discover). */
+export function fromSaved(saved: unknown, fallback: SavedDeck = DEFAULT_DECK): Slot[] {
   const d = saved as Partial<SavedDeck> | null
-  const raw = d && d.v === 1 && Array.isArray(d.slots) ? d.slots : DEFAULT_DECK.slots
+  const raw = d && d.v === 1 && Array.isArray(d.slots) ? d.slots : fallback.slots
   const seen = new Set<string>()
   const slots = raw.map((c): Slot => {
     const ok =

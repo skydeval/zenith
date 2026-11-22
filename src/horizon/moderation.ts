@@ -21,7 +21,7 @@ import {DEFAULT_LOGGED_OUT_LABEL_PREFERENCES} from '#/state/queries/preferences/
 import {applyLabelersToClient, configureModerationForAccount, saveLabelers} from '#/state/session/moderation'
 
 import {app} from '../lexicons'
-import {accountPrefs, loadAccountPrefs} from '../state/account-prefs'
+import {accountPrefs, loadAccountPrefs, setGuestAccountPrefs} from '../state/account-prefs'
 import {reloadAllFeeds} from '../state/home'
 import {settings} from '../state/settings'
 import {syncBskyModeration} from './bsky-moderation'
@@ -200,4 +200,16 @@ export async function startModeration(c: Clients, waitMs = 4_000): Promise<() =>
     clearInterval(timer)
     document.removeEventListener('visibilitychange', onVisible)
   }
+}
+
+/**
+ * Signed out: the shared signed-out preferences (every label hidden that can
+ * be) and the app's own labelers, as the shared code does for logged-out visitors.
+ */
+export async function startGuestModeration(appviewClient: Client): Promise<() => void> {
+  const prefs = setGuestAccountPrefs()
+  const dids = LexClient.appLabelers.map((d) => String(d))
+  const defs = await Promise.race([readLabelDefs({did: '', handle: '', pdsClient: appviewClient, appviewClient}, dids), new Promise<ModerationOpts['labelDefs']>((r) => setTimeout(() => r({}), 4_000))])
+  state.setOpts(stockOpts('', prefs, defs))
+  return () => state.setOpts(undefined)
 }

@@ -21,6 +21,7 @@ import {
   openNext,
   placeBox,
   type Slot,
+  type SavedDeck,
   toSaved,
   withPage,
   type Engagement,
@@ -50,7 +51,7 @@ export const deckAnnouncement = store.announce
 export const deckFocusId = store.focusId
 export const clearDeckFocus = () => store.setFocusId(undefined)
 
-export function loadDeck(account: string) {
+export function loadDeck(account: string, fallback?: SavedDeck) {
   did = account
   let saved: unknown
   try {
@@ -59,7 +60,7 @@ export function loadDeck(account: string) {
   } catch {
     saved = undefined
   }
-  store.setSlots(fromSaved(saved))
+  store.setSlots(fromSaved(saved, fallback))
   store.setMenuWidth(savedMenuWidth(saved))
   store.setClosed(savedClosed(saved))
 }

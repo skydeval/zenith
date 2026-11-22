@@ -4,7 +4,9 @@ import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX}
 import {Avatar} from '../components/Avatar'
 import {Menu, type MenuItem} from '../components/Menu'
 import {knownAccounts, rememberAccount, switchAccount} from '../auth'
-import {addingAccount, setAddingAccount, SignInDialog} from './SignIn'
+import {SignInDialog} from './SignIn'
+import {signUp} from '../auth'
+import {DISCOVER_FEED, isGuest, setSignInOpen, signInOpen} from '../state/guest'
 import {ContextMenuHost} from '../components/ContextMenuHost'
 import {LinkWarningDialog} from '../components/LinkWarning'
 import {Columns, MenuColumn, scrollDeckHome} from '../components/Deck'
@@ -22,12 +24,16 @@ import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
 
 export function Shell(props: {children?: JSX.Element}) {
   const {api, bridge} = useApp()
-  onCleanup(startUnreadPolling(bridge))
-  onCleanup(startChatUnreadPolling(bridge))
-  /* This account's columns, before the first one renders. */
-  loadDeck(api.did)
+  const guest = isGuest()
+  if (!guest) {
+    onCleanup(startUnreadPolling(bridge))
+    onCleanup(startChatUnreadPolling(bridge))
+  }
+  /* This account's columns, before the first one renders. Signed out, they start with Discover. */
+  if (guest) loadDeck('guest', {v: 1, slots: [{kind: 'feed', uri: DISCOVER_FEED, name: 'Discover'}]})
+  else loadDeck(api.did)
   /* Kept for the account menu, with its handle and picture. */
-  const [me] = createResource(async () => {
+  const [me] = createResource(!guest, async () => {
     const p = await api.profile(api.did)
     rememberAccount({did: p.did, handle: p.handle, avatar: p.avatar})
     return p
@@ -38,7 +44,7 @@ export function Shell(props: {children?: JSX.Element}) {
     return [
       ...others.map((a) => ({label: `Switch to ${a.handle ? `@${a.handle}` : a.did}`, onSelect: () => switchAccount(a.did)})),
       ...(others.length ? (['divider'] as const) : []),
-      {label: 'Add another account', onSelect: () => setAddingAccount(true)},
+      {label: 'Add another account', onSelect: () => setSignInOpen(true)},
     ]
   }
   const location = useLocation()
@@ -92,70 +98,72 @@ export function Shell(props: {children?: JSX.Element}) {
         Skip to content
       </a>
       <header class="topbar">
+        <Show when={!guest} fallback={<GuestNav />}>
         <nav class="topnav" aria-label="Main">
-          <Show when={!me.error && me()}>
-            {(p) => (
-              <span class="me-wrap">
-                <A href={profilePath(p().handle)} class="me">
-                  <Avatar profile={p()} size={28} noCard />
-                  <span class="sr">Your profile</span>
-                </A>
-                {/* The handle opens the account menu: switch account, add one. */}
-                <Menu
-                  label={`Accounts, signed in as @${p().handle}`}
-                  class="me-menu menu-start"
-                  items={accountItems()}
-                  button={
-                    <>
-                      <span class="me-handle">@{p().handle}</span>
-                      <span class="me-caret" aria-hidden="true">▾</span>
-                    </>
-                  }
-                />
-              </span>
-            )}
-          </Show>
-          {/* Chats and Search open (or come into view) as columns of their own. */}
-          <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'messages'})}>
-            <span aria-hidden="true" class="nav-glyph">💬</span>
-            <span class="sr">Chats</span>
-            <Show when={chatUnread() > 0}>
-              <span class="badge" aria-hidden="true">
-                {chatUnread() > 99 ? '99+' : chatUnread()}
-              </span>
-              <span class="sr">, {chatUnread()} unread</span>
+            <Show when={!me.error && me()}>
+              {(p) => (
+                <span class="me-wrap">
+                  <A href={profilePath(p().handle)} class="me">
+                    <Avatar profile={p()} size={28} noCard />
+                    <span class="sr">Your profile</span>
+                  </A>
+                  {/* The handle opens the account menu: switch account, add one. */}
+                  <Menu
+                    label={`Accounts, signed in as @${p().handle}`}
+                    class="me-menu menu-start"
+                    items={accountItems()}
+                    button={
+                      <>
+                        <span class="me-handle">@{p().handle}</span>
+                        <span class="me-caret" aria-hidden="true">▾</span>
+                      </>
+                    }
+                  />
+                </span>
+              )}
             </Show>
-          </button>
-          <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'search'}, 'input[type="search"]')}>
-            <SearchIcon />
-            <span class="sr">Search</span>
-          </button>
-          <A href="/settings" class="navlink" activeClass="active">
-            <GearIcon />
-            <span class="sr">Settings</span>
-          </A>
-          {/* Opens (or brings into view) the Notifications column. */}
-          <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'notifications'})}>
-            <BellIcon />
-            <span class="sr">Notifications</span>
-            <Show when={unreadCount() > 0}>
-              <span class="badge" aria-hidden="true">
-                {unreadCount() > 99 ? '99+' : unreadCount()}
-              </span>
-              <span class="sr">, {unreadCount()} unread</span>
-            </Show>
-          </button>
-          <button type="button" class="btn primary" onClick={() => openComposer({})}>
-            New post
-          </button>
-        </nav>
+            {/* Chats and Search open (or come into view) as columns of their own. */}
+            <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'messages'})}>
+              <span aria-hidden="true" class="nav-glyph">💬</span>
+              <span class="sr">Chats</span>
+              <Show when={chatUnread() > 0}>
+                <span class="badge" aria-hidden="true">
+                  {chatUnread() > 99 ? '99+' : chatUnread()}
+                </span>
+                <span class="sr">, {chatUnread()} unread</span>
+              </Show>
+            </button>
+            <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'search'}, 'input[type="search"]')}>
+              <SearchIcon />
+              <span class="sr">Search</span>
+            </button>
+            <A href="/settings" class="navlink" activeClass="active">
+              <GearIcon />
+              <span class="sr">Settings</span>
+            </A>
+            {/* Opens (or brings into view) the Notifications column. */}
+            <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'notifications'})}>
+              <BellIcon />
+              <span class="sr">Notifications</span>
+              <Show when={unreadCount() > 0}>
+                <span class="badge" aria-hidden="true">
+                  {unreadCount() > 99 ? '99+' : unreadCount()}
+                </span>
+                <span class="sr">, {unreadCount()} unread</span>
+              </Show>
+            </button>
+            <button type="button" class="btn primary" onClick={() => openComposer({})}>
+              New post
+            </button>
+          </nav>
+        </Show>
         <A href="/" class="brand" end onClick={scrollDeckHome}>
           <HorizonLogo />
           <span>Horizon</span>
         </A>
       </header>
       <LinkWarningDialog />
-      <SignInDialog open={addingAccount()} onClose={() => setAddingAccount(false)} current={api.did} />
+      <SignInDialog open={signInOpen()} onClose={() => setSignInOpen(false)} current={api.did || undefined} />
       <div class="deck-row">
         <MenuColumn />
         <main id="main" class="deck" tabIndex={-1} aria-label="Columns">
@@ -177,5 +185,27 @@ export function Shell(props: {children?: JSX.Element}) {
       </div>
       <ContextMenuHost />
     </div>
+  )
+}
+
+/* Signed out: search and settings, then signing in or making an account. */
+function GuestNav() {
+  return (
+    <nav class="topnav" aria-label="Main">
+      <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'search'}, 'input[type="search"]')}>
+        <SearchIcon />
+        <span class="sr">Search</span>
+      </button>
+      <A href="/settings" class="navlink" activeClass="active">
+        <GearIcon />
+        <span class="sr">Settings</span>
+      </A>
+      <button type="button" class="btn primary" onClick={() => setSignInOpen(true)}>
+        Sign in
+      </button>
+      <button type="button" class="btn" onClick={() => void signUp()}>
+        Create account
+      </button>
+    </nav>
   )
 }

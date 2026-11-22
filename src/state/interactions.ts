@@ -5,6 +5,7 @@ import {createRoot, createSignal} from 'solid-js'
 import {createStore, produce} from 'solid-js/store'
 
 import type {PostView} from '../types'
+import {needAccount} from './guest'
 
 /*
  * Likes and reposts, shown the moment they're tapped. Each post has a small
@@ -130,6 +131,7 @@ async function sync(client: Client, post: PostView, kind: Kind) {
 
 /** Flip like or repost on a post, optimistically. */
 export function toggle(client: Client, post: PostView, kind: Kind) {
+  if (!needAccount()) return
   const uri = post.uri
   if (!state.overrides[uri]?.[kind]) {
     state.setOverrides(

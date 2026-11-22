@@ -18,25 +18,26 @@ const PUBLIC = 'https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor
 const looksLikeHandle = (h: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(h) && !/^\d+(\.\d+)*$/.test(h)
 const clean = (h: string) => h.trim().replace(/^@/, '')
 
-/** Whether the add-account box is open: the top bar's account menu and Settings both open it. */
-export const [addingAccount, setAddingAccount] = createSignal(false)
-
 /** The page: signed out, or at /sign-in. */
 export function SignIn(props: {error?: string; adding?: boolean}) {
   return (
     <main class="signin-page">
       <SignInCard error={props.error} adding={props.adding} />
-      <p class="signin-note muted">You sign in on your account’s own server; Horizon never sees your password.</p>
+      <p class="signin-note muted">
+          You sign in on your account’s own server.
+          <br />
+          Horizon never sees your password.
+        </p>
     </main>
   )
 }
 
-/** The same card in a box over the app, for adding another account. `current`: the open account, left out of the list. */
+/** The same card in a box over the app: signing in when signed out, or adding another account. `current`: the open account, left out of the list. */
 export function SignInDialog(props: {open: boolean; onClose: () => void; current?: string}) {
   let el: HTMLDialogElement | undefined
   createEffect(() => {
     if (!el) return
-    if (props.open && !el.open) {
+    if (props.open && !el.open && el.isConnected) {
       el.showModal()
       /* Straight to the handle, not the first account in the list. */
       el.querySelector('input')?.focus()
@@ -57,8 +58,12 @@ export function SignInDialog(props: {open: boolean; onClose: () => void; current
     >
       {/* Fresh each time it opens: an empty field, the current list of accounts. */}
       <Show when={props.open}>
-        <SignInCard adding current={props.current} onCancel={props.onClose} titleId="signin-dialog-title" />
-        <p class="signin-note muted">You sign in on your account’s own server; Horizon never sees your password.</p>
+        <SignInCard adding={!!props.current} current={props.current} onCancel={props.onClose} titleId="signin-dialog-title" />
+        <p class="signin-note muted">
+          You sign in on your account’s own server.
+          <br />
+          Horizon never sees your password.
+        </p>
       </Show>
     </dialog>
   )

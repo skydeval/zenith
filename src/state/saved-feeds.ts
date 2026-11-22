@@ -4,6 +4,7 @@ import {createEffect, createMemo, createRoot, createSignal, untrack} from 'solid
 import type {Api} from '../api'
 import type {SavedFeed} from '../types'
 import {accountPrefs, accountPrefsError, changeAccountPrefs} from './account-prefs'
+import {isGuest} from './guest'
 
 export type ResolvedFeed = {
   id: string
@@ -71,8 +72,8 @@ async function resolveMeta(api: Api, saved: SavedFeed[]): Promise<Map<string, Me
   return meta
 }
 
-/** The account's saved feeds in order, with names; Following always present. */
-export function combineSaved(saved: SavedFeed[], meta: Map<string, Meta>): ResolvedFeed[] {
+/** The account's saved feeds in order, with names; Following always present unless signed out (`guest`). */
+export function combineSaved(saved: SavedFeed[], meta: Map<string, Meta>, guest = false): ResolvedFeed[] {
   const out: ResolvedFeed[] = []
   for (const s of saved) {
     if (s.type === 'timeline') {
@@ -84,7 +85,7 @@ export function combineSaved(saved: SavedFeed[], meta: Map<string, Meta>): Resol
     if (!m) continue
     out.push({id: s.id, type: s.type, uri: s.value, pinned: s.pinned, path: feedPath(s.type, s.value), ...m})
   }
-  if (!out.some((f) => f.type === 'timeline')) out.unshift(FOLLOWING)
+  if (!guest && !out.some((f) => f.type === 'timeline')) out.unshift(FOLLOWING)
   return out
 }
 
@@ -123,7 +124,7 @@ export function savedFeeds(api: Api): Saved {
           setLoading(false)
         })
       })
-      const read = (() => combineSaved(saved(), meta())) as Saved
+      const read = (() => combineSaved(saved(), meta(), isGuest())) as Saved
       Object.defineProperties(read, {
         loading: {get: () => !accountPrefs() || loading()},
         error: {get: () => accountPrefsError()},

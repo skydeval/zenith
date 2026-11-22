@@ -2,6 +2,7 @@ import {createSignal, createUniqueId, For, type JSX, onCleanup, onMount, Show} f
 import {Portal} from 'solid-js/web'
 
 import {provideContextMenu} from '../state/context-menu'
+import {isGuest} from '../state/guest'
 
 /*
  * A menu button, as the ARIA menu pattern: the button opens a list of
@@ -16,7 +17,8 @@ import {provideContextMenu} from '../state/context-menu'
  * `checked`: a choice that's on or off; with `radio`, one of a set (only one on). They're announced as such and
  * show a tick when on.
  */
-export type MenuItem = {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean; checked?: boolean; radio?: boolean} | 'divider'
+/** `needsAccount`: hidden when signed out. */
+export type MenuItem = {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean; checked?: boolean; radio?: boolean; needsAccount?: boolean} | 'divider'
 
 export function Menu(props: {label: string; items: MenuItem[]; button?: JSX.Element; class?: string; contextOf?: (menu: HTMLElement) => Element | null}) {
   const id = createUniqueId()
@@ -82,7 +84,11 @@ export function MenuList(props: {
   keep?: Element
 }) {
   let list: HTMLUListElement | undefined
-  const items = () => props.items.filter((i) => i === 'divider' || !i.hidden)
+  /* Shown items, with no divider at either end or two together. */
+  const items = () => {
+    const shown = props.items.filter((i) => i === 'divider' || !(i.hidden || (i.needsAccount && isGuest())))
+    return shown.filter((i, n) => i !== 'divider' || (n > 0 && n < shown.length - 1 && shown[n + 1] !== 'divider'))
+  }
   const buttons = () => [...(list?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? [])]
   const focusAt = (i: number) => {
     const all = buttons()

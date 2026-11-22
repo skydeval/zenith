@@ -6,6 +6,7 @@ import {createStore, produce} from 'solid-js/store'
 
 import type {ProfileDetailed} from '../types'
 import {reportWriteError} from './interactions'
+import {needAccount} from './guest'
 
 /*
  * Follow and unfollow, shown at once, with the same write queue as likes:
@@ -69,6 +70,7 @@ async function sync(client: Client, did: string) {
 }
 
 export function toggleFollow(client: Client, p: ProfileDetailed) {
+  if (!needAccount()) return
   if (!state.overrides[p.did]) {
     state.setOverrides(
       produce((all) => {
