@@ -1,8 +1,7 @@
 import {A} from '@solidjs/router'
-import {createResource, createSignal, For, onMount, Show} from 'solid-js'
+import {createResource, For, onMount, Show} from 'solid-js'
 
 import {knownAccounts, rememberAccount, switchAccount} from '../auth'
-import {AddAccountDialog} from '../components/AddAccountDialog'
 
 import {Avatar} from '../components/Avatar'
 import {profilePath} from '../lib/paths'
@@ -43,7 +42,6 @@ export function Settings() {
     return p
   })
   const others = () => (me(), knownAccounts().filter((a) => a.did !== api.did))
-  const [adding, setAdding] = createSignal(false)
   return (
     <section aria-labelledby="settings-title" class="settings">
       <div class="screen-head">
@@ -77,11 +75,11 @@ export function Settings() {
             </For>
           </ul>
         </Show>
-        <button type="button" class="btn" onClick={() => setAdding(true)}>
+        {/* A page of its own, outside the app. */}
+        <button type="button" class="btn" onClick={() => location.assign('/sign-in')}>
           Add another account
         </button>
       </section>
-      <AddAccountDialog open={adding()} onClose={() => setAdding(false)} />
       <nav aria-label="Settings sections">
         <ul class="settings-rows">
           <For each={ROWS}>

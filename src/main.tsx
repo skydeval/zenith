@@ -3,7 +3,7 @@ import {createResource, Match, onCleanup, Switch} from 'solid-js'
 import {render} from 'solid-js/web'
 
 import {makeApi} from './api'
-import {initSession, signOut, type OAuthSession} from './auth'
+import {initSession, knownAccounts, signOut, type OAuthSession} from './auth'
 import {startBridge} from './horizon/bridge'
 import {AppRoutes} from './routes'
 import {Shell} from './screens/Shell'
@@ -47,7 +47,11 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
   )
 }
 
+/* /sign-in is its own page, for adding another account: the app doesn't start behind it. */
+const SIGN_IN_PAGE = location.pathname === '/sign-in'
+
 function App() {
+  if (SIGN_IN_PAGE) return <SignIn adding={knownAccounts().length > 0} />
   const [booted] = createResource(boot)
 
   return (

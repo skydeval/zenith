@@ -1,8 +1,7 @@
 import {A, useLocation, useNavigate} from '@solidjs/router'
-import {createEffect, createResource, createSignal, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
+import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
-import {AddAccountDialog} from '../components/AddAccountDialog'
 import {Menu, type MenuItem} from '../components/Menu'
 import {knownAccounts, rememberAccount, switchAccount} from '../auth'
 import {ContextMenuHost} from '../components/ContextMenuHost'
@@ -32,14 +31,13 @@ export function Shell(props: {children?: JSX.Element}) {
     rememberAccount({did: p.did, handle: p.handle, avatar: p.avatar})
     return p
   })
-  const [adding, setAdding] = createSignal(false)
   /* The account menu: the other signed-in accounts to switch to, then adding one. */
   const accountItems = (): MenuItem[] => {
     const others = (me(), knownAccounts().filter((a) => a.did !== api.did))
     return [
       ...others.map((a) => ({label: `Switch to ${a.handle ? `@${a.handle}` : a.did}`, onSelect: () => switchAccount(a.did)})),
       ...(others.length ? (['divider'] as const) : []),
-      {label: 'Add another account', onSelect: () => setAdding(true)},
+      {label: 'Add another account', onSelect: () => window.location.assign('/sign-in')},
     ]
   }
   const location = useLocation()
@@ -156,7 +154,6 @@ export function Shell(props: {children?: JSX.Element}) {
         </A>
       </header>
       <LinkWarningDialog />
-      <AddAccountDialog open={adding()} onClose={() => setAdding(false)} />
       <div class="deck-row">
         <MenuColumn />
         <main id="main" class="deck" tabIndex={-1} aria-label="Columns">
