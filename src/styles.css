@@ -533,6 +533,9 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .lightbox-strip.single { justify-content: center; }
 .lightbox-slide { flex: none; margin: 0; display: grid; place-items: center; scroll-snap-align: center; }
 /* Each slide is as wide as its image, so the next one starts right beside it. */
+/* Over an image, a hand: it can be dragged along (and clicked to close). */
+.lightbox-slide img { cursor: grab; }
+.lightbox-strip.grabbing .lightbox-slide img { cursor: grabbing; }
 .lightbox-slide img { display: block; width: auto; height: auto; max-width: 80vw; max-height: 84vh; object-fit: contain; user-select: none; -webkit-user-drag: none; }
 .lightbox-strip.single .lightbox-slide img { max-width: 96vw; }
 .lightbox-slide[aria-hidden="true"] img { opacity: 0.55; }
