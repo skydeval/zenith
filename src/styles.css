@@ -768,4 +768,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .menu-nav.compact .menu-link-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* A hover card around an avatar keeps the avatar's own box. */
+.hover-trigger.avatar-card { display: inline-flex; vertical-align: middle; flex: none; }
 .post-avatar .hover-trigger, .notif-avatars .hover-trigger { display: block; }
+
+/* A right-click menu, where the pointer was. */
+.menu-list.at-point { position: fixed; right: auto; z-index: 1000; }

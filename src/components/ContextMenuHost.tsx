@@ -1,0 +1,98 @@
+import {createSignal, onCleanup, Show} from 'solid-js'
+import {Portal} from 'solid-js/web'
+
+import {toShareUrl} from '#/lib/strings/url-helpers'
+
+import {leaveToBrowser, providerOf} from '../state/context-menu'
+import {showMessage} from '../state/interactions'
+import {MenuList, type MenuItem} from './Menu'
+
+/*
+ * Catches right-clicks (and the menu key, or Shift+F10) across the app and
+ * opens Horizon's menu for whatever was clicked: the nearest thing that
+ * registered one, or for a plain link, Open, Open in a new tab and Copy
+ * link. Anything else, and anything with Shift held, gets the browser's.
+ */
+const PROFILE = /^\/profile\/([^/?#]+)$/
+
+const copy = (text: string) =>
+  void navigator.clipboard?.writeText(text).then(
+    () => showMessage('Copied to clipboard'),
+    () => showMessage('Couldn’t copy'),
+  )
+
+function linkItems(a: HTMLAnchorElement): MenuItem[] {
+  const href = a.getAttribute('href') ?? ''
+  let url: URL
+  try {
+    url = new URL(href, location.origin)
+  } catch {
+    return []
+  }
+  const inApp = url.origin === location.origin
+  const profile = inApp ? PROFILE.exec(url.pathname)?.[1] : undefined
+  const handle = profile && !decodeURIComponent(profile).startsWith('did:') ? decodeURIComponent(profile) : undefined
+  return [
+    {label: profile ? 'Open profile' : 'Open', onSelect: () => a.click()},
+    {label: 'Open in a new tab', onSelect: () => window.open(url.href, '_blank', 'noopener')},
+    'divider',
+    {label: 'Copy link', onSelect: () => copy(inApp ? toShareUrl(url.pathname + url.search) : url.href)},
+    {label: 'Copy handle', hidden: !handle, onSelect: () => copy(`@${handle}`)},
+  ]
+}
+
+type Open = {x: number; y: number; items: MenuItem[]; label: string; from: Element}
+const [menu, setMenu] = createSignal<Open>()
+
+/** Open a right-click menu with these items where the pointer was. For a provider to call; returns true. */
+export function openContextMenu(o: Open): true {
+  setMenu(o)
+  return true
+}
+
+export function ContextMenuHost() {
+  const onContext = (e: MouseEvent) => {
+    if (e.defaultPrevented || leaveToBrowser(e)) return
+    const target = e.target as Element
+    /* From the keyboard there's no pointer: open at the focused thing. */
+    let {clientX: x, clientY: y} = e
+    if (x === 0 && y === 0) {
+      const r = target.getBoundingClientRect()
+      x = r.left + 8
+      y = r.bottom
+    }
+    for (let el: Element | null = target; el && el !== document.body; el = el.parentElement) {
+      const p = providerOf(el)
+      if (p && p(x, y)) {
+        e.preventDefault()
+        return
+      }
+      if (el instanceof HTMLAnchorElement && el.hasAttribute('href')) {
+        const items = linkItems(el)
+        if (!items.length) return
+        e.preventDefault()
+        setMenu({x, y, items, label: 'Link options', from: el})
+        return
+      }
+    }
+  }
+  document.addEventListener('contextmenu', onContext)
+  onCleanup(() => document.removeEventListener('contextmenu', onContext))
+  return (
+    <Show when={menu()} keyed>
+      {(m) => (
+        <Portal>
+        <MenuList
+          label={m.label}
+          items={m.items}
+          at={{x: m.x, y: m.y}}
+          onClose={(refocus) => {
+            setMenu(undefined)
+            if (refocus && m.from instanceof HTMLElement) m.from.focus({preventScroll: true})
+          }}
+        />
+        </Portal>
+      )}
+    </Show>
+  )
+}

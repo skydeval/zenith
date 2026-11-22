@@ -184,7 +184,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
 
   return (
     <>
-      <Menu label="Open post options menu" items={items()} class="post-menu" />
+      <Menu label="Open post options menu" items={items()} class="post-menu" contextOf={(el) => el.closest('.post')} />
       <Show when={confirm()}>
         {(w) => (
           <Dialog open onClose={() => setConfirm(undefined)} title={TEXT[w()].title} description={TEXT[w()].body}>

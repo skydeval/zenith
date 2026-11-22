@@ -21,7 +21,7 @@ import {ProfileIdentity} from './ProfileIdentity'
 const SHOW_DELAY = 500
 const HIDE_DELAY = 150
 
-export function HoverCard(props: {actor: string; children: JSX.Element}) {
+export function HoverCard(props: {actor: string; class?: string; children: JSX.Element}) {
   const {api, bridge} = useApp()
   const [open, setOpen] = createSignal(false)
   const [pos, setPos] = createSignal({x: 0, y: 0})
@@ -56,7 +56,7 @@ export function HoverCard(props: {actor: string; children: JSX.Element}) {
   })
   const p = () => (profile.error ? undefined : profile())
   return (
-    <span ref={trigger} class="hover-trigger" onPointerEnter={(e) => e.pointerType === 'mouse' && show()} onPointerLeave={hide}>
+    <span ref={trigger} class={`hover-trigger ${props.class ?? ''}`} onPointerEnter={(e) => e.pointerType === 'mouse' && show()} onPointerLeave={hide}>
       {props.children}
       <Show when={open()}>
         <Portal>
@@ -66,7 +66,7 @@ export function HoverCard(props: {actor: string; children: JSX.Element}) {
                 <>
                   <div class="hover-card-head">
                     <A href={profilePath(pr().handle)} tabIndex={-1}>
-                      <Avatar profile={pr()} size={56} />
+                      <Avatar profile={pr()} size={56} noCard />
                     </A>
                     <Show when={pr().did !== bridge.clients.did && !pr().viewer?.blocking && !pr().viewer?.blockedBy}>
                       <button

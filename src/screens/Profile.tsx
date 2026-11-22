@@ -119,14 +119,14 @@ export function Profile(props: {actor?: string}) {
               )}
             </Show>
             <div class="profile-id">
-              <Show when={p().avatar} fallback={<Avatar profile={p()} size={72} />}>
+              <Show when={p().avatar} fallback={<Avatar profile={p()} size={72} noCard />}>
                 {(src) => (
                   <button
                     type="button"
                     class="avatar-btn"
                     onClick={() => openLightbox([{src: src(), alt: `${displayName(p())}’s profile picture`, kind: 'avatar'}])}
                   >
-                    <Avatar profile={p()} size={72} />
+                    <Avatar profile={p()} size={72} noCard />
                     <span class="sr">Open {displayName(p())}’s profile picture</span>
                   </button>
                 )}

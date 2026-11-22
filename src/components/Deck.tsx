@@ -31,6 +31,7 @@ import {
   setMenuWidth,
   startDrag,
 } from '../state/deck'
+import {provideContextMenu} from '../state/context-menu'
 import {FeedFeedbackContext, takesFeedback} from '../state/feed-feedback'
 import {generatorFeed, homeFeed, listFeed} from '../state/home'
 import {type ResolvedFeed, savedFeeds} from '../state/saved-feeds'
@@ -38,6 +39,7 @@ import {PostOpener, postUriFromHref} from '../state/open-post'
 import {ScrollRoot} from '../state/scroll-root'
 import {settings} from '../state/settings'
 import {Avatar} from './Avatar'
+import {openContextMenu} from './ContextMenuHost'
 import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
@@ -101,6 +103,22 @@ export function MenuColumn() {
                     <button
                       type="button"
                       class="menu-feed"
+                      ref={(el) =>
+                        onCleanup(
+                          provideContextMenu(el, (x, y) =>
+                            openContextMenu({
+                              x,
+                              y,
+                              from: el,
+                              label: `${f.name} options`,
+                              items: [
+                                {label: at() >= 0 ? `Show it in column ${at() + 2}` : 'Open in a column', onSelect: () => openInDeck(c())},
+                                {label: 'Close its column', hidden: at() < 0, onSelect: () => closeInDeck(at())},
+                              ],
+                            }),
+                          ),
+                        )
+                      }
                       classList={{open: at() >= 0}}
                       data-drag
                       aria-describedby="menu-feeds-tip"
@@ -499,7 +517,29 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
       aria-labelledby={titleId}
       style={{'--w': `${width()}px`}}
     >
-      <header class="col-head" onPointerDown={(e) => startDrag(e, {from: props.index()}, baseName())}>
+      <header
+        class="col-head"
+        onPointerDown={(e) => startDrag(e, {from: props.index()}, baseName())}
+        ref={(el) =>
+          onCleanup(
+            provideContextMenu(el, (x, y) =>
+              openContextMenu({
+                x,
+                y,
+                from: titleEl ?? el,
+                label: `${baseName()} options`,
+                items: [
+                  {label: `Back to ${below()}`, hidden: stack().length === 0, onSelect: back},
+                  {label: 'Move left', hidden: props.index() === 0, onSelect: () => moveInDeck(props.index(), props.index() - 1)},
+                  {label: 'Move right', onSelect: () => moveInDeck(props.index(), props.index() + 1)},
+                  'divider',
+                  {label: `Close ${baseName()}`, onSelect: close},
+                ],
+              }),
+            ),
+          )
+        }
+      >
         <Show when={isPage && pageSteps() > 0}>
           <button type="button" class="btn icon-btn" onClick={() => history.back()}>
             <BackIcon />

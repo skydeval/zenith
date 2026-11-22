@@ -1,0 +1,36 @@
+/*
+ * Horizon's own right-click menus. Things in the app (a post, a link, a
+ * column's title bar) register what their menu does; a right-click on one
+ * opens it in place of the browser's. The browser's menu stays for
+ * everything else: text you've selected, text boxes, empty space, and any
+ * right-click with Shift held.
+ *
+ * A provider is handed where the pointer was. It opens its own menu there
+ * and returns true, or returns false to pass the click on outward.
+ */
+export type ContextProvider = (x: number, y: number) => boolean
+
+const providers = new WeakMap<Element, ContextProvider>()
+
+/** Register `el`'s menu. Returns the undo. */
+export function provideContextMenu(el: Element, p: ContextProvider): () => void {
+  providers.set(el, p)
+  return () => {
+    if (providers.get(el) === p) providers.delete(el)
+  }
+}
+
+export function providerOf(el: Element): ContextProvider | undefined {
+  return providers.get(el)
+}
+
+/** Whether the browser's own menu should show for this right-click. */
+export function leaveToBrowser(e: MouseEvent): boolean {
+  if (e.shiftKey) return true
+  const t = e.target as Element | null
+  if (!t || !(t instanceof Element)) return true
+  if (t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], video, audio')) return true
+  const sel = window.getSelection()
+  if (sel && !sel.isCollapsed && sel.toString().trim()) return true
+  return false
+}

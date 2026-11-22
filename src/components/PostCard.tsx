@@ -144,9 +144,7 @@ export function PostCard(props: {
         </Show>
         <div class="post-grid">
           <A class="post-avatar" href={profilePath(props.post.author.handle)} tabIndex={-1} aria-hidden="true">
-            <HoverCard actor={props.post.author.did}>
-              <Avatar profile={props.post.author} size={variant() === 'focus' ? 48 : 40} />
-            </HoverCard>
+            <Avatar profile={props.post.author} size={variant() === 'focus' ? 48 : 40} />
           </A>
           <div class="post-body">
             <div class="post-meta">

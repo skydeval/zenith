@@ -1,40 +1,112 @@
-import {createSignal, createUniqueId, For, type JSX, onCleanup, Show} from 'solid-js'
+import {createSignal, createUniqueId, For, type JSX, onCleanup, onMount, Show} from 'solid-js'
+import {Portal} from 'solid-js/web'
+
+import {provideContextMenu} from '../state/context-menu'
 
 /*
  * A menu button, as the ARIA menu pattern: the button opens a list of
  * items; arrow keys, Home and End move between them, Enter or Space runs
  * one, Escape or a click elsewhere closes it, and focus returns to the
  * button.
+ *
+ * `contextOf`: the element whose right-click (or menu key) opens this same
+ * menu where the pointer is, in place of the browser's menu.
  */
 export type MenuItem = {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean} | 'divider'
 
-export function Menu(props: {label: string; items: MenuItem[]; button?: JSX.Element; class?: string}) {
+export function Menu(props: {label: string; items: MenuItem[]; button?: JSX.Element; class?: string; contextOf?: (menu: HTMLElement) => Element | null}) {
   const id = createUniqueId()
-  const [open, setOpen] = createSignal(false)
+  const [open, setOpen] = createSignal<false | 'below' | {x: number; y: number}>(false)
+  let wrap: HTMLDivElement | undefined
   let button: HTMLButtonElement | undefined
+  const close = (refocus = true) => {
+    setOpen(false)
+    if (refocus) button?.focus({preventScroll: true})
+  }
+  onMount(() => {
+    const at = props.contextOf && wrap ? props.contextOf(wrap) : null
+    if (at) onCleanup(provideContextMenu(at, (x, y) => (setOpen({x, y}), true)))
+  })
+  return (
+    <div class={`menu ${props.class ?? ''}`} ref={wrap}>
+      <button
+        ref={button}
+        type="button"
+        class="btn menu-btn"
+        aria-haspopup="menu"
+        aria-expanded={!!open()}
+        aria-controls={id}
+        aria-label={props.label}
+        onClick={() => (open() ? close() : setOpen('below'))}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            setOpen('below')
+          }
+        }}
+      >
+        {props.button ?? <span aria-hidden="true">⋯</span>}
+      </button>
+      <Show when={open()} keyed>
+        {(o) =>
+          o === 'below' ? (
+            <MenuList id={id} label={props.label} items={props.items} onClose={close} keep={button} />
+          ) : (
+            /* At the pointer: out of the column, so nothing clips it. */
+            <Portal>
+              <MenuList id={id} label={props.label} items={props.items} at={o} onClose={close} keep={button} />
+            </Portal>
+          )
+        }
+      </Show>
+    </div>
+  )
+}
+
+/*
+ * The open list itself, shared by menu buttons and right-click menus.
+ * `at`: where the pointer was, for a right-click menu (kept on screen);
+ * without it the list drops below its button. `keep`: an element whose
+ * presses don't count as a click elsewhere (its own button).
+ */
+export function MenuList(props: {
+  id?: string
+  label: string
+  items: MenuItem[]
+  at?: {x: number; y: number}
+  onClose: (refocus: boolean) => void
+  keep?: Element
+}) {
   let list: HTMLUListElement | undefined
   const items = () => props.items.filter((i) => i === 'divider' || !i.hidden)
   const buttons = () => [...(list?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]
   const focusAt = (i: number) => {
     const all = buttons()
     if (!all.length) return
-    all[(i + all.length) % all.length]!.focus()
+    all[(i + all.length) % all.length]!.focus({preventScroll: true})
   }
-  const close = (refocus = true) => {
-    setOpen(false)
-    if (refocus) button?.focus()
-  }
-  const show = (focus: 'first' | 'last' = 'first') => {
-    setOpen(true)
-    queueMicrotask(() => focusAt(focus === 'first' ? 0 : buttons().length - 1))
-  }
-  const onDocClick = (e: MouseEvent) => {
-    if (!open()) return
+  const [pos, setPos] = createSignal(props.at)
+  onMount(() => {
+    if (props.at && list) {
+      const r = list.getBoundingClientRect()
+      setPos({x: Math.max(4, Math.min(props.at.x, innerWidth - r.width - 4)), y: Math.max(4, Math.min(props.at.y, innerHeight - r.height - 4))})
+    }
+    queueMicrotask(() => focusAt(0))
+  })
+  const onDoc = (e: Event) => {
     const t = e.target as Node
-    if (!list?.contains(t) && !button?.contains(t)) close(false)
+    if (list?.contains(t) || props.keep?.contains(t)) return
+    props.onClose(false)
   }
-  document.addEventListener('mousedown', onDocClick)
-  onCleanup(() => document.removeEventListener('mousedown', onDocClick))
+  document.addEventListener('mousedown', onDoc, true)
+  document.addEventListener('contextmenu', onDoc, true)
+  const onScroll = () => props.at && props.onClose(false)
+  document.addEventListener('scroll', onScroll, {capture: true, passive: true})
+  onCleanup(() => {
+    document.removeEventListener('mousedown', onDoc, true)
+    document.removeEventListener('contextmenu', onDoc, true)
+    document.removeEventListener('scroll', onScroll, {capture: true})
+  })
   const onKey = (e: KeyboardEvent) => {
     const all = buttons()
     const at = all.indexOf(document.activeElement as HTMLButtonElement)
@@ -44,58 +116,46 @@ export function Menu(props: {label: string; items: MenuItem[]; button?: JSX.Elem
     else if (e.key === 'End') focusAt(all.length - 1)
     else if (e.key === 'Escape' || e.key === 'Tab') {
       if (e.key === 'Escape') e.preventDefault()
-      close(e.key === 'Escape')
+      props.onClose(e.key === 'Escape')
       return
     } else return
     e.preventDefault()
   }
   return (
-    <div class={`menu ${props.class ?? ''}`}>
-      <button
-        ref={button}
-        type="button"
-        class="btn menu-btn"
-        aria-haspopup="menu"
-        aria-expanded={open()}
-        aria-controls={id}
-        aria-label={props.label}
-        onClick={() => (open() ? close() : show())}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault()
-            show(e.key === 'ArrowDown' ? 'first' : 'last')
-          }
-        }}
-      >
-        {props.button ?? <span aria-hidden="true">⋯</span>}
-      </button>
-      <Show when={open()}>
-        <ul ref={list} id={id} role="menu" aria-label={props.label} class="menu-list" onKeyDown={onKey}>
-          <For each={items()}>
-            {(item) =>
-              item === 'divider' ? (
-                <li role="separator" class="menu-divider" />
-              ) : (
-                <li role="none">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    tabindex="-1"
-                    class="menu-item"
-                    classList={{danger: !!item.danger}}
-                    onClick={() => {
-                      close()
-                      item.onSelect()
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              )
-            }
-          </For>
-        </ul>
-      </Show>
-    </div>
+    <ul
+      ref={list}
+      id={props.id}
+      role="menu"
+      aria-label={props.label}
+      class="menu-list"
+      classList={{'at-point': !!props.at}}
+      style={pos() ? {left: `${pos()!.x}px`, top: `${pos()!.y}px`} : undefined}
+      onKeyDown={onKey}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <For each={items()}>
+        {(item) =>
+          item === 'divider' ? (
+            <li role="separator" class="menu-divider" />
+          ) : (
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                tabindex="-1"
+                class="menu-item"
+                classList={{danger: !!item.danger}}
+                onClick={() => {
+                  props.onClose(true)
+                  item.onSelect()
+                }}
+              >
+                {item.label}
+              </button>
+            </li>
+          )
+        }
+      </For>
+    </ul>
   )
 }

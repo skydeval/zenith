@@ -2,6 +2,7 @@ import {A, useLocation, useNavigate} from '@solidjs/router'
 import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
+import {ContextMenuHost} from '../components/ContextMenuHost'
 import {LinkWarningDialog} from '../components/LinkWarning'
 import {Columns, MenuColumn} from '../components/Deck'
 import {Backdrop} from '../components/Backdrop'
@@ -137,6 +138,7 @@ export function Shell(props: {children?: JSX.Element}) {
           )}
         </Show>
       </div>
+      <ContextMenuHost />
     </div>
   )
 }
