@@ -948,6 +948,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* On the opened post, the counts beside like, repost and quote open who did it. */
 .act-count { margin-left: -6px; padding: 6px 8px 6px 2px; border-radius: 999px; color: inherit; font-variant-numeric: tabular-nums; }
 .act-count:hover { color: var(--fg); text-decoration: none; }
+/* The count takes its button's colour once you've liked or reposted. */
+.act.like[aria-pressed="true"] + .act-count { color: var(--like); }
+.act.repost[aria-pressed="true"] + .act-count { color: var(--repost); }
 .post-actions .menu-btn:hover { border-color: transparent; background: none; color: var(--fg); }
 .post-focus .act { min-width: 0; }
 

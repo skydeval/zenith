@@ -68,9 +68,6 @@ export function PostCard(props: {
   const [revealed, setRevealed] = createSignal(false)
   const coverId = () => `cover-${variant()}-${props.post.cid}`
   const href = () => postPath(props.post.uri)
-  /* The opened post: its counts are links to who liked, reposted or quoted it (the buttons beside them still act). */
-  const focused = () => variant() === 'focus'
-
   /*
    * On a touch screen, holding like, repost or quote opens who liked,
    * reposted or quoted the post (beside its column), as the counts on an
@@ -330,33 +327,19 @@ export function PostCard(props: {
                 >
                   <RepostIcon />
                   <span class="sr">Repost</span>
-                  <Show when={!focused()}>
-                    <span class="sr">, </span>
-                    <span>{count(shownCount(props.post, 'repost'))}</span>
-                    <span class="sr"> reposts</span>
-                  </Show>
                 </button>
-                <Show when={focused()}>
-                  <A class="act-count" href={`${href()}/reposted-by`}>
-                    {count(shownCount(props.post, 'repost'))}
-                    <span class="sr"> reposts: see who reposted this</span>
-                  </A>
-                </Show>
+                <A class="act-count" href={`${href()}/reposted-by`}>
+                  {count(shownCount(props.post, 'repost'))}
+                  <span class="sr"> reposts: see who reposted this</span>
+                </A>
                 <button type="button" {...holdFor('quotes')} class="act quote-btn" onClick={() => !held() && openComposer({quote: props.post}, columnBox)}>
                   <QuoteIcon />
                   <span class="sr">Quote post</span>
-                  <Show when={!focused()}>
-                    <span class="sr">, </span>
-                    <span>{count(freshPost(props.post).quoteCount ?? 0)}</span>
-                    <span class="sr"> quotes</span>
-                  </Show>
                 </button>
-                <Show when={focused()}>
-                  <A class="act-count" href={`${href()}/quotes`}>
-                    {count(freshPost(props.post).quoteCount ?? 0)}
-                    <span class="sr"> quotes: see the quotes</span>
-                  </A>
-                </Show>
+                <A class="act-count" href={`${href()}/quotes`}>
+                  {count(freshPost(props.post).quoteCount ?? 0)}
+                  <span class="sr"> quotes: see the quotes</span>
+                </A>
                 <button
                   type="button"
                   {...holdFor('liked-by')}
@@ -366,18 +349,11 @@ export function PostCard(props: {
                 >
                   <HeartIcon />
                   <span class="sr">Like</span>
-                  <Show when={!focused()}>
-                    <span class="sr">, </span>
-                    <span>{count(shownCount(props.post, 'like'))}</span>
-                    <span class="sr"> likes</span>
-                  </Show>
                 </button>
-                <Show when={focused()}>
-                  <A class="act-count" href={`${href()}/liked-by`}>
-                    {count(shownCount(props.post, 'like'))}
-                    <span class="sr"> likes: see who liked this</span>
-                  </A>
-                </Show>
+                <A class="act-count" href={`${href()}/liked-by`}>
+                  {count(shownCount(props.post, 'like'))}
+                  <span class="sr"> likes: see who liked this</span>
+                </A>
                 <button
                   type="button"
                   class="act save"
