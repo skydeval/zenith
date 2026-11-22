@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
+import {reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
 
 const feed = (name: string) => ({kind: 'feed' as const, uri: `at://did:plc:x/app.bsky.feed.generator/${name}`, name})
 const kinds = (s: Slot[]) => s.map((x) => (x.kind === 'feed' ? x.name : x.kind))
@@ -172,5 +172,18 @@ describe('column deck', () => {
     expect(kinds(s)).toEqual(['saved', 'following', 'messages', 'search', 'empty'])
     expect(openBox(s, {kind: 'search'}).index).toBe(3)
     expect(kinds(fromSaved(toSaved(s)))).toEqual(['saved', 'following', 'messages', 'search', 'empty'])
+  })
+
+  it('works out where a dragged row lands, within its own group', () => {
+    const mids = [10, 30, 50, 70, 90]
+    const groups = [true, true, true, false, false]
+    expect(reorderTarget(mids, groups, 2, 5)).toBe(0)
+    expect(reorderTarget(mids, groups, 2, 25)).toBe(1)
+    expect(reorderTarget(mids, groups, 2, 35)).toBe(2)
+    expect(reorderTarget(mids, groups, 0, 45)).toBe(1)
+    expect(reorderTarget(mids, groups, 0, 200)).toBe(2)
+    expect(reorderTarget(mids, groups, 4, 0)).toBe(3)
+    expect([0, 1, 2, 3].map((i) => reorderShift(i, 0, 2))).toEqual([2, -1, -1, 0])
+    expect([0, 1, 2, 3].map((i) => reorderShift(i, 3, 1))).toEqual([0, 1, 1, -2])
   })
 })

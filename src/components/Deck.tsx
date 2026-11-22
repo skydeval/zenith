@@ -2,7 +2,7 @@ import {A, useLocation, useNavigate} from '@solidjs/router'
 import {createEffect, createMemo, createResource, createSignal, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
-import {type BoxContent, COL, MENU, type Slot} from '../lib/deck'
+import {type BoxContent, COL, MENU, reorderShift, type Slot} from '../lib/deck'
 import {isKryphocron, postUri} from '../lib/paths'
 import {Welcome} from '../screens/Home'
 import {Profile} from '../screens/Profile'
@@ -89,6 +89,12 @@ export function MenuColumn() {
       }),
   )
   const where = (c: BoxContent) => deckSlots().findIndex((s) => sameContent(c, s))
+  /* While one is dragged to a new place, the rows between slide aside to open the gap it would fill. */
+  const shiftOf = (i: number) => {
+    const o = reorderOver()
+    const n = o ? reorderShift(i, o.from, o.to) : 0
+    return n ? {transform: `translateY(${n * o!.pitch}px)`} : undefined
+  }
   /* Unlocked, the feeds can be dragged (or moved with Alt+arrows) into a new order. Locks again on reload. */
   const [locked, setLocked] = createSignal(true)
   const reorder = (next: SavedFeed[], id: string, name: string) => {
@@ -125,7 +131,7 @@ export function MenuColumn() {
           </p>
           <ul class="menu-feeds" classList={{unlocked: !locked()}}>
             <For each={ordered()}>
-              {(f) => {
+              {(f, index) => {
                 const c = () => contentOf(f)
                 const at = () => where(c())
                 return (
@@ -149,13 +155,11 @@ export function MenuColumn() {
                           ),
                         )
                       }
-                      classList={{
-                        open: at() >= 0,
-                        'drop-before': reorderOver()?.id === f.id && !reorderOver()!.after,
-                        'drop-after': reorderOver()?.id === f.id && reorderOver()!.after,
-                      }}
+                      classList={{open: at() >= 0, lifted: reorderOver()?.id === f.id}}
+                      style={shiftOf(index())}
                       data-drag
                       data-reorder-id={locked() ? undefined : f.id}
+                      data-reorder-group={f.pinned ? 'pinned' : 'saved'}
                       aria-describedby="menu-feeds-tip"
                       onPointerDown={(e) =>
                         startDrag(

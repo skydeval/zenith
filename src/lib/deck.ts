@@ -200,3 +200,23 @@ export function withPage(slots: Slot[], shown: boolean): Slot[] {
   if (shown) return at >= 0 ? slots : openBox(slots, {kind: 'page'}).slots
   return at >= 0 ? closeBox(slots, at) : slots
 }
+
+/*
+ * Where a row being dragged in a list would land: its new index, from the
+ * rows' midpoints as they were when the drag began (so the rows sliding
+ * aside don't change the answer under the pointer). `groups` keeps it
+ * among the rows of its own group, which sit together.
+ */
+export function reorderTarget(mids: number[], groups: unknown[], from: number, y: number): number {
+  const own = mids.map((_, i) => i).filter((i) => groups[i] === groups[from])
+  const before = own.filter((i) => i !== from && mids[i]! < y).length
+  return own[0]! + before
+}
+
+/** How far a row shifts while another moves from `from` to `to`, in rows: -1, 0 or 1 (the moving row itself: to - from). */
+export function reorderShift(i: number, from: number, to: number): number {
+  if (i === from) return to - from
+  if (from < to && i > from && i <= to) return -1
+  if (to < from && i >= to && i < from) return 1
+  return 0
+}

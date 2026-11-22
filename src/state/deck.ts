@@ -8,6 +8,7 @@ import {
   savedClosed,
   savedMenuWidth,
   closeBox,
+  reorderTarget,
   contentKey,
   fromSaved,
   indexOf,
@@ -208,7 +209,7 @@ export type Held = {from: number} | {content: BoxContent; reorder?: Reorder}
 const drag = createRoot(() => {
   const [held, setHeld] = createSignal<{what: Held; label: string; x: number; y: number}>()
   const [over, setOver] = createSignal<number>()
-  const [listOver, setListOver] = createSignal<{id: string; after: boolean}>()
+  const [listOver, setListOver] = createSignal<Spot>()
   return {held, setHeld, over, setOver, listOver, setListOver}
 })
 export const dragHeld = drag.held
@@ -229,16 +230,38 @@ function slotAt(x: number, y: number): number | undefined {
   return el ? Number(el.dataset.slot) : undefined
 }
 
-/** Where in the menu's feed list a reordering drag is: on which feed, and its top or bottom half. */
-function listSpotAt(x: number, y: number, self: string): {id: string; after: boolean} | undefined {
-  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-reorder-id]')
-  const id = el?.dataset.reorderId
-  if (!el || !id || id === self) return undefined
-  const r = el.getBoundingClientRect()
-  return {id, after: y > r.top + r.height / 2}
+/*
+ * A reordering drag in the menu's feed list: the held row's place (`from`)
+ * and where it would land (`to`), and the row pitch, so the rows between
+ * can slide aside to show the gap. `targetId`/`after`: the same, as the
+ * row it lands next to.
+ */
+export type Spot = {id: string; from: number; to: number; pitch: number; targetId: string; after: boolean}
+type Rows = {ids: string[]; mids: number[]; groups: (string | undefined)[]; box: DOMRect; pitch: number}
+
+function measureRows(handle: HTMLElement): Rows | undefined {
+  const list = handle.closest('ul, ol')
+  if (!list) return undefined
+  const els = [...list.querySelectorAll<HTMLElement>('[data-reorder-id]')]
+  const rects = els.map((el) => el.getBoundingClientRect())
+  return {
+    ids: els.map((el) => el.dataset.reorderId!),
+    mids: rects.map((r) => r.top + r.height / 2),
+    groups: els.map((el) => el.dataset.reorderGroup),
+    box: list.getBoundingClientRect(),
+    pitch: rects.length > 1 ? rects[1]!.top - rects[0]!.top : (rects[0]?.height ?? 0),
+  }
 }
 
-/** The menu feed a reordering drag would drop next to, for its marker. */
+function spotIn(rows: Rows, id: string, x: number, y: number): Spot | undefined {
+  const from = rows.ids.indexOf(id)
+  const b = rows.box
+  if (from < 0 || x < b.left - 24 || x > b.right + 24 || y < b.top - 40 || y > b.bottom + 40) return undefined
+  const to = reorderTarget(rows.mids, rows.groups, from, y)
+  return {id, from, to, pitch: rows.pitch, targetId: rows.ids[to]!, after: to > from}
+}
+
+/** The reordering drag under way in the menu's feed list, for the rows to slide aside. */
 export const reorderOver = () => drag.listOver()
 
 /** Wire on a handle's pointerdown. Only primary-button presses, and only after a little movement. */
@@ -263,6 +286,7 @@ export function startDrag(e: PointerEvent, what: Held, label: string) {
     raf = requestAnimationFrame(edgeScroll)
   }
 
+  let rows: Rows | undefined
   const move = (ev: PointerEvent) => {
     lastX = ev.clientX
     if (!active) {
@@ -275,10 +299,11 @@ export function startDrag(e: PointerEvent, what: Held, label: string) {
       }
       document.documentElement.classList.add('dragging')
       raf = requestAnimationFrame(edgeScroll)
+      if ('reorder' in what && what.reorder) rows = measureRows(handle)
     }
     ev.preventDefault()
     drag.setHeld({what, label, x: ev.clientX, y: ev.clientY})
-    const spot = 'reorder' in what && what.reorder ? listSpotAt(ev.clientX, ev.clientY, what.reorder.id) : undefined
+    const spot = rows && 'reorder' in what && what.reorder ? spotIn(rows, what.reorder.id, ev.clientX, ev.clientY) : undefined
     drag.setListOver(spot)
     drag.setOver(spot ? undefined : slotAt(ev.clientX, ev.clientY))
   }
@@ -297,7 +322,7 @@ export function startDrag(e: PointerEvent, what: Held, label: string) {
     if (!active) return
     suppressClick = true
     setTimeout(() => (suppressClick = false), 0)
-    if (drop && spot && 'reorder' in what && what.reorder) return what.reorder.drop(spot.id, spot.after)
+    if (drop && spot && 'reorder' in what && what.reorder) return spot.to === spot.from ? undefined : what.reorder.drop(spot.targetId, spot.after)
     if (!drop || to === undefined) return
     if ('from' in what) moveInDeck(what.from, to)
     else placeInDeck(what.content, to)
