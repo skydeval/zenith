@@ -260,6 +260,8 @@ main:focus { outline: none; }
 .menu-item { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .menu-item:hover, .menu-item:focus-visible { background: color-mix(in srgb, var(--fg) 7%, transparent); outline: none; }
 .menu-item.danger { color: var(--danger); }
+.menu-item.choice { display: flex; align-items: center; gap: 6px; }
+.menu-tick { flex: none; width: 1.1em; text-align: center; color: var(--accent); font-weight: 700; }
 .menu-divider { height: 1px; margin: 4px 0; background: var(--line); }
 .report-desc { font-weight: 400; font-size: calc(13px * var(--fs)); }
 .edit-profile { max-height: 75vh; overflow-y: auto; }
@@ -837,3 +839,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .typeahead-option:hover, .typeahead-option.active { background: color-mix(in srgb, var(--fg) 7%, transparent); text-decoration: none; }
 .typeahead-names { display: grid; min-width: 0; }
 .typeahead-names b, .typeahead-names .handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A column's thread options button sits with its other header buttons. */
+.col-head .col-menu .menu-btn { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; border-color: transparent; background: transparent; color: var(--muted); }
+.col-head .col-menu .menu-btn:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.col-head .col-menu .menu-list { top: calc(100% + 6px); }

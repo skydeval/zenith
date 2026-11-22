@@ -12,7 +12,11 @@ import {provideContextMenu} from '../state/context-menu'
  * `contextOf`: the element whose right-click (or menu key) opens this same
  * menu where the pointer is, in place of the browser's menu.
  */
-export type MenuItem = {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean} | 'divider'
+/**
+ * `checked`: a choice that's on or off; with `radio`, one of a set (only one on). They're announced as such and
+ * show a tick when on.
+ */
+export type MenuItem = {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean; checked?: boolean; radio?: boolean} | 'divider'
 
 export function Menu(props: {label: string; items: MenuItem[]; button?: JSX.Element; class?: string; contextOf?: (menu: HTMLElement) => Element | null}) {
   const id = createUniqueId()
@@ -79,7 +83,7 @@ export function MenuList(props: {
 }) {
   let list: HTMLUListElement | undefined
   const items = () => props.items.filter((i) => i === 'divider' || !i.hidden)
-  const buttons = () => [...(list?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]
+  const buttons = () => [...(list?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? [])]
   const focusAt = (i: number) => {
     const all = buttons()
     if (!all.length) return
@@ -141,15 +145,21 @@ export function MenuList(props: {
             <li role="none">
               <button
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? 'menuitem' : item.radio ? 'menuitemradio' : 'menuitemcheckbox'}
+                aria-checked={item.checked === undefined ? undefined : item.checked}
                 tabindex="-1"
                 class="menu-item"
-                classList={{danger: !!item.danger}}
+                classList={{danger: !!item.danger, choice: item.checked !== undefined}}
                 onClick={() => {
                   props.onClose(true)
                   item.onSelect()
                 }}
               >
+                <Show when={item.checked !== undefined}>
+                  <span class="menu-tick" aria-hidden="true">
+                    {item.checked ? '✓' : ''}
+                  </span>
+                </Show>
                 {item.label}
               </button>
             </li>

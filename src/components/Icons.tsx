@@ -123,3 +123,11 @@ export function ShieldIcon() {
     </svg>
   )
 }
+
+export function SlidersIcon() {
+  return (
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6" />
+    </svg>
+  )
+}

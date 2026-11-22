@@ -44,13 +44,15 @@ import type {SavedFeed} from '../types'
 import {ColumnBox, PostOpener, postUriFromHref} from '../state/open-post'
 import {composer} from '../state/reply'
 import {ScrollRoot} from '../state/scroll-root'
+import {setThreadPrefs, threadParams} from '../state/threads'
 import {settings} from '../state/settings'
 import {Avatar} from './Avatar'
 import {openContextMenu} from './ContextMenuHost'
+import {Menu, type MenuItem} from './Menu'
 import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
-import {BackIcon, BookmarkIcon, GearIcon, HashIcon, HomeIcon, ListIcon, ShieldIcon} from './Icons'
+import {BackIcon, BookmarkIcon, GearIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, ShieldIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const Search = lazy(() => import('../screens/Search').then((m) => ({default: m.Search})))
@@ -477,6 +479,9 @@ function engagementFromHref(href: string): {of: Engagement; uri: string} | undef
   }
 }
 
+/* The page column's address is a post's thread. */
+const THREAD_PATH = /^\/profile\/[^/]+\/p?post\/[^/]+\/?$/
+
 const viewName = (v: View) => (v.kind === 'post' ? 'Post' : v.kind === 'convo' ? 'Chat' : v.actor.startsWith('did:') ? 'Profile' : `@${v.actor}`)
 
 /*
@@ -578,6 +583,26 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
 
   const close = () => (isPage ? navigate('/') : closeInDeck(props.index()))
 
+  /* A thread on top: its header gets the thread options (view, sort, and the like). */
+  const showsThread = () => {
+    const s = stack()
+    const top = s[s.length - 1]
+    if (top) return top.kind === 'post'
+    if (props.slot.kind === 'post') return true
+    return isPage && THREAD_PATH.test(location.pathname)
+  }
+  const threadMenu = (): MenuItem[] => {
+    const p = threadParams()
+    return [
+      {label: 'Linear', radio: true, checked: p.view === 'linear', onSelect: () => void setThreadPrefs({lab_treeViewEnabled: false}).catch(() => {})},
+      {label: 'Threaded', radio: true, checked: p.view === 'tree', onSelect: () => void setThreadPrefs({lab_treeViewEnabled: true}).catch(() => {})},
+      'divider',
+      {label: 'Top replies first', radio: true, checked: p.sort === 'top', onSelect: () => void setThreadPrefs({sort: 'top'}).catch(() => {})},
+      {label: 'Oldest replies first', radio: true, checked: p.sort === 'oldest', onSelect: () => void setThreadPrefs({sort: 'oldest'}).catch(() => {})},
+      {label: 'Newest replies first', radio: true, checked: p.sort === 'newest', onSelect: () => void setThreadPrefs({sort: 'newest'}).catch(() => {})},
+    ]
+  }
+
   /*
    * The page column's Back is there only once you've gone somewhere from
    * where it opened; on a page just opened it would only close it, which ×
@@ -668,6 +693,9 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
             />
             <span aria-hidden="true">Live</span>
           </label>
+        </Show>
+        <Show when={showsThread()}>
+          <Menu label="Thread options" class="col-menu" button={<SlidersIcon />} items={threadMenu()} />
         </Show>
         <button
           type="button"

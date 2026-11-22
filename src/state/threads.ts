@@ -1,3 +1,4 @@
+import {setThreadViewPrefs} from '@bsky/sdk'
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
 import {withPrivateBranches} from '#/horizon/private/thread/replies'
 import {isPrivateRead} from '#/horizon/private/uri'
@@ -6,7 +7,7 @@ import type {Bridge} from '../horizon/bridge'
 import {app} from '../lexicons'
 import {normalizeSort} from '../lib/settings-edits'
 import type {PostView} from '../types'
-import {accountPrefs} from './account-prefs'
+import {accountPrefs, changeAccountPrefs} from './account-prefs'
 
 /*
  * Threads as the shared code reads them (state/queries/usePostThread): the
@@ -79,4 +80,12 @@ export function forgetThread(uri: string) {
 
 export function prewarmThread(bridge: Bridge, uri: string) {
   void loadThread(bridge, uri).catch(() => {})
+}
+
+/** Change how threads show (tree or linear, reply sort): shown at once, saved to the account behind, as the shared thread menu does. */
+export function setThreadPrefs(patch: {sort?: string; lab_treeViewEnabled?: boolean}) {
+  return changeAccountPrefs(
+    (p) => ({...p, threadViewPrefs: {...p.threadViewPrefs, ...patch}}),
+    (pds) => pds.call(setThreadViewPrefs, patch),
+  )
 }
