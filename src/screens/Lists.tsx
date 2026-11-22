@@ -61,7 +61,8 @@ function ListRow(props: {list: ListView}) {
   )
 }
 
-function ListEditor(props: {list?: ListView; purpose: string; onClose: () => void; onSaved: (uri: string) => void}) {
+/** Also used by the composer's New reply list. */
+export function ListEditor(props: {list?: ListView; purpose: string; lockPurpose?: boolean; onClose: () => void; onSaved: (uri: string) => void}) {
   const {bridge} = useApp()
   const c = bridge.clients
   const [name, setName] = createSignal(props.list?.name ?? '')
@@ -100,7 +101,7 @@ function ListEditor(props: {list?: ListView; purpose: string; onClose: () => voi
   return (
     <Dialog open onClose={props.onClose} title={props.list ? 'Edit list details' : purpose() === MOD ? 'Create moderation list' : 'Create user list'}>
       <form class="dialog-form" onSubmit={save}>
-        <Show when={!props.list}>
+        <Show when={!props.list && !props.lockPurpose}>
           <Choice
             legend="List type"
             name="list-purpose"

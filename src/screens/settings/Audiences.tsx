@@ -234,7 +234,8 @@ function MemberList(props: {entry: AudienceEntry; onPrism: boolean}) {
   )
 }
 
-function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; onSave: (name: string, members: string[]) => Promise<void>}) {
+/** Also used by the composer's New list. */
+export function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; onSave: (name: string, members: string[]) => Promise<void>}) {
   const {bridge} = useApp()
   const [name, setName] = createSignal(props.entry?.name ?? '')
   const [members, setMembers] = createSignal<string[]>([...(props.entry?.members ?? [])])

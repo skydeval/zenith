@@ -1168,3 +1168,10 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .menu-item.choice .menu-icon { margin-right: 6px; }
 .hdr-text { gap: 4px; padding: 0 8px; font-size: calc(13px * var(--fs)); font-weight: 600; max-width: 150px; }
 .hdr-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The composer's drag handle, and the space that pushes the menus right. */
+.cmp-spacer { flex: 1; }
+.cmp-grip .menu-btn { display: inline-grid; place-items: center; width: 30px; height: 32px; color: var(--muted); cursor: grab; touch-action: none; }
+.cmp-grip .menu-btn:hover { color: var(--fg); }
+.icon-grip { fill: currentColor; stroke: none; width: 20px; height: 20px; }
+.cmp-grip .menu-list { left: 0; right: auto; }

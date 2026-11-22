@@ -168,3 +168,14 @@ export const LockIcon = () => strokeIcon('M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0
 export const PeopleIcon = () => strokeIcon('M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5', 'M16 4.5a3.2 3.2 0 0 1 0 6.2M18 14.8c2 .7 3.2 2.5 3.5 5.2')
 export const ChevronDownIcon = () => strokeIcon('M7 10l5 5 5-5')
 export const CloseIcon = () => strokeIcon('M6 6l12 12M18 6L6 18')
+/* A drag handle: two columns of dots. */
+export const GripIcon = () => (
+  <svg class="icon icon-grip" viewBox="0 0 24 24" aria-hidden="true">
+    {[6, 12, 18].map((y) => (
+      <>
+        <circle cx="9" cy={y} r="1.6" />
+        <circle cx="15" cy={y} r="1.6" />
+      </>
+    ))}
+  </svg>
+)

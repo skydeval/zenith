@@ -2,6 +2,7 @@ import {createSignal, createUniqueId, For, type JSX, onCleanup, onMount, Show} f
 import {Portal} from 'solid-js/web'
 
 import {provideContextMenu} from '../state/context-menu'
+import {consumeDragClick} from '../state/deck'
 import {isGuest} from '../state/guest'
 
 /*
@@ -27,7 +28,15 @@ export type MenuItem =
   | {section: string; hidden?: boolean}
   | 'divider'
 
-export function Menu(props: {label: string; items: MenuItem[]; button?: JSX.Element; class?: string; contextOf?: (menu: HTMLElement) => Element | null}) {
+/** `onDragStart`: the button is also a drag handle (pressed and moved, it drags; a click still opens the menu). */
+export function Menu(props: {
+  label: string
+  items: MenuItem[]
+  button?: JSX.Element
+  class?: string
+  contextOf?: (menu: HTMLElement) => Element | null
+  onDragStart?: (e: PointerEvent) => void
+}) {
   const id = createUniqueId()
   const [open, setOpen] = createSignal<false | 'below' | {x: number; y: number}>(false)
   let wrap: HTMLDivElement | undefined
@@ -50,7 +59,13 @@ export function Menu(props: {label: string; items: MenuItem[]; button?: JSX.Elem
         aria-expanded={!!open()}
         aria-controls={id}
         aria-label={props.label}
-        onClick={() => (open() ? close() : setOpen('below'))}
+        data-drag={props.onDragStart ? '' : undefined}
+        onPointerDown={(e) => props.onDragStart?.(e)}
+        onClick={() => {
+          /* The press that ended a drag doesn't also open the menu. */
+          if (props.onDragStart && consumeDragClick()) return
+          open() ? close() : setOpen('below')
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()

@@ -7,7 +7,7 @@ import {clearComposerEdit, editRestoreFor, takeStagedOutboxEdit} from '#/horizon
 import {recordHasMedia, recordHasMediaFlags} from '#/horizon/private/outbox/record'
 import {mediaDroppedText} from '#/horizon/private/outbox/texts'
 import {LANGUAGES_MAP_CODE2} from '#/locale/languages'
-import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
+import {threadgateAllowUISettingToAllowRecordValue, threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 
 import {
   type AudienceEntry,
@@ -31,19 +31,23 @@ import type {ProfileBasic} from '../types'
 import {useApp} from '../state/api-context'
 import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice, toggleReplyGroup} from '../lib/settings-edits'
 import {app} from '../lexicons'
-import {accountPrefs} from '../state/account-prefs'
+import {accountPrefs, changeAccountPrefs} from '../state/account-prefs'
+import {setPostInteractionSettings} from '@bsky/sdk'
+import {createListAudience} from '#/horizon/private/api/audiences'
+import {ListEditor as AudienceListEditor} from '../screens/settings/Audiences'
+import {ListEditor as UserListEditor} from '../screens/Lists'
 import {styleForKey, styleSelection, STYLE_KEYS, STYLE_LABEL, type TextStyle} from '../lib/text-style'
 import {type Alphabet, ALPHABETS, plainLetters, toAlphabet} from '../lib/fancy-letters'
 import {Avatar} from './Avatar'
 import {ComposeField, insertAtCaret} from './ComposeField'
 import {EmojiButton} from './EmojiPicker'
-import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, GlobeIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon} from './Icons'
+import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, GlobeIcon, GripIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon} from './Icons'
 import {provideContextMenu} from '../state/context-menu'
 import {openContextMenu} from './ContextMenuHost'
 import {deckSlots, insertComposeColumn, startDrag} from '../state/deck'
 import {Menu, type MenuItem} from './Menu'
 import {closeCompose, composePlace, composer, moveCompose, type ComposeEntry, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
-import {settings} from '../state/settings'
+import {setSettings, settings} from '../state/settings'
 import {Dialog} from './Dialog'
 import {DraftsDialog} from './DraftsDialog'
 import {GifPicker} from './GifPicker'
@@ -306,7 +310,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const left = () => MAX_GRAPHEMES - graphemes(text())
   const member = () => canPostKryphocron(bridge)
   const isKryph = () => vis().visibility === 'private'
-  const [audiences] = createResource(
+  const [audiences, {refetch: refetchAudiences}] = createResource(
     () => (member() ? true : undefined),
     () => listAudiences(bridge).catch(() => [] as AudienceEntry[]),
   )
@@ -367,20 +371,33 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const audienceName = (a: ComposeAudience) =>
     a.kind === 'mode' ? (STANDING.find((x) => x.mode === a.mode)?.label ?? 'Kryphocron') : a.kind === 'list' ? `List: ${lists().find((l) => l.uri === a.uri)?.name ?? 'a list'}` : 'Choose who'
   const visLabel = () => (isKryph() ? 'Kryphocron' : 'Public')
+  const startAs = () => (isKryph() ? 'private' : 'public')
   const visItems = (): MenuItem[] => [
     {label: 'Public', icon: () => <GlobeIcon />, radio: true, checked: !isKryph(), onSelect: () => choose({visibility: 'public'})},
     {label: 'Kryphocron', icon: () => <LockIcon />, radio: true, checked: isKryph(), onSelect: () => choose({visibility: 'private'})},
+    'divider',
+    settings.postingDefaults.startAs === startAs()
+      ? {section: 'New posts start this way'}
+      : {label: `Start new posts as ${isKryph() ? 'Kryphocron' : 'Public'}`, onSelect: () => setSettings('postingDefaults', 'startAs', startAs())},
   ]
   const audienceItems = (): MenuItem[] => {
     const cur = audienceValue(vis().audience)
     return [
       ...STANDING.map((st): MenuItem => ({label: st.label, radio: true, checked: cur === `mode:${st.mode}`, onSelect: () => choose({audience: {kind: 'mode', mode: st.mode}})})),
       ...lists().map((l): MenuItem => ({label: `List: ${l.name}`, radio: true, checked: cur === `list:${l.uri}`, onSelect: () => choose({audience: {kind: 'list', uri: l.uri}})})),
+      {label: 'New list…', icon: () => <PlusIcon />, onSelect: () => setNewAudience(true)},
+      'divider',
+      vis().audience.kind === 'unpicked'
+        ? {section: 'Choose one to save it as your default'}
+        : JSON.stringify(settings.postingDefaults.audience ?? null) === JSON.stringify(vis().audience)
+          ? {section: 'This is your default audience'}
+          : {label: 'Save as my default audience', onSelect: () => setSettings('postingDefaults', 'audience', vis().audience as never)},
     ]
   }
+  const [newAudience, setNewAudience] = createSignal(false)
 
   /* Who can reply and quote, as a menu: Anyone, Nobody, or any mix of groups and lists; then quotes. Boxes stay open to tick several. */
-  const [replyLists] = createResource(
+  const [replyLists, {refetch: refetchReplyLists}] = createResource(
     () => (target().replyTo ? undefined : true),
     async () => {
       const res = await bridge.clients.appviewClient.call(app.bsky.graph.getLists, {actor: bridge.clients.did as never, limit: 100, purposes: ['curatelist']} as never)
@@ -401,9 +418,34 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       group('following', 'People you follow'),
       group('mention', 'People you mention'),
       ...(replyLists.error ? [] : (replyLists() ?? [])).map((l) => group(`list:${l.uri}`, `List: ${l.name}`)),
+      {label: 'New reply list…', icon: () => <PlusIcon />, onSelect: () => setNewReplyList(true)},
       'divider',
       {label: 'Allow quote posts', checked: q, keepOpen: true, onSelect: () => setQuotes(!q)},
+      'divider',
+      isDefaultGate()
+        ? {section: 'These are your defaults'}
+        : {label: 'Save as my defaults', onSelect: saveGateDefaults},
     ]
+  }
+  const [newReplyList, setNewReplyList] = createSignal(false)
+  const isDefaultGate = () => {
+    const d = defaultGate()
+    const g = gate() ?? d.reply
+    const sameReply = JSON.stringify(allowFrom(g)) === JSON.stringify(allowFrom(d.reply))
+    return sameReply && (quotes() ?? d.quotes) === d.quotes
+  }
+  const saveGateDefaults = () => {
+    const next = {
+      threadgateAllowRules: threadgateAllowUISettingToAllowRecordValue(allowFrom(gate() ?? defaultGate().reply) as never) as never,
+      postgateEmbeddingRules: ((quotes() ?? defaultGate().quotes) ? [] : [{$type: QUOTES_DISABLED}]) as never,
+    }
+    void changeAccountPrefs(
+      (p) => ({...p, postInteractionSettings: next}),
+      (pds) => pds.call(setPostInteractionSettings, next),
+    ).then(
+      () => showDraftNote('Saved as your defaults'),
+      () => setError('Couldn’t save your defaults. Please try again.'),
+    )
   }
 
   const send = (e: SubmitEvent) => {
@@ -555,6 +597,10 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     } else moveCompose(uid, insertComposeColumn(to), 0)
   }
   /* The same moves for the keyboard (and touch). */
+  const moveMenu = (): MenuItem[] => {
+    const items = moveItems()
+    return items.some((i) => i !== 'divider' && !('hidden' in i && i.hidden)) ? items : [{section: 'Drag to move it to another column'}]
+  }
   const moveItems = (): MenuItem[] => {
     const p = composePlace(uid)
     if (!p) return []
@@ -593,10 +639,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             }}
           >
             <div class="cmp-head">
-              {/* The title is the editor's handle: drag it within the column or onto another. */}
-              <h2 id={`${uid}-compose-title`} class="composer-title cmp-title" onPointerDown={(e) => startDrag(e, {drop: dropAt}, title())}>
+              {/* The handle: drag to move this editor within the column or onto another; press it for the same moves from the keyboard. */}
+              <h2 id={`${uid}-compose-title`} class="sr">
                 {title()}
               </h2>
+              <Menu label={`Move ${title()}`} class="hdr-menu cmp-grip" onDragStart={(e) => startDrag(e, {drop: dropAt}, title())} button={<GripIcon />} items={moveMenu()} />
+              <span class="cmp-spacer" />
               <Show when={draftNote()}>
                 <span class="cmp-note" role="status">
                   {draftNote()}
@@ -659,19 +707,6 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               <button type="button" class="cmp-link" onClick={openDrafts}>
                 Drafts
               </button>
-              <Menu
-                label={`More options for ${title()}`}
-                class="compose-move"
-                items={[
-                  {
-                    label: savingDraft() ? 'Saving…' : draftId() ? 'Save changes to draft' : 'Save draft',
-                    hidden: !canSaveDraft() || savingDraft(),
-                    onSelect: () => void doSaveDraft(),
-                  },
-                  'divider',
-                  ...moveItems(),
-                ]}
-              />
               <button type="button" class="tool cmp-close" aria-label={`Cancel ${title()}`} title="Cancel" onClick={cancel}>
                 <CloseIcon />
               </button>
@@ -1042,6 +1077,33 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   </button>
                 </div>
               </Dialog>
+            </Show>
+            <Show when={newAudience()}>
+              <Dialog open onClose={() => setNewAudience(false)} title="New list">
+                <AudienceListEditor
+                  onCancel={() => setNewAudience(false)}
+                  onSave={async (name, members) => {
+                    const c = bridge.clients
+                    const uri = await createListAudience(c.queryClient as never, {did: c.did, pdsClient: c.pdsClient, prismClient: c.prismClient}, {name, members})
+                    setNewAudience(false)
+                    await refetchAudiences()
+                    choose({audience: {kind: 'list', uri}})
+                  }}
+                />
+              </Dialog>
+            </Show>
+            <Show when={newReplyList()}>
+              <UserListEditor
+                purpose="app.bsky.graph.defs#curatelist"
+                lockPurpose
+                onClose={() => setNewReplyList(false)}
+                onSaved={(uri) => {
+                  setNewReplyList(false)
+                  void refetchReplyLists()
+                  const g = gate() ?? defaultGate().reply
+                  setGate(toggleReplyGroup(g, `list:${uri}`, true))
+                }}
+              />
             </Show>
             <Show when={pickingGif()}>
               <GifPicker
