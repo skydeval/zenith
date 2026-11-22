@@ -26,10 +26,17 @@ import {
   startCompose,
 } from '../horizon/compose'
 import {displayName} from '../lib/paths'
+import type {Api} from '../api'
+import type {ProfileBasic} from '../types'
 import {useApp} from '../state/api-context'
 import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {accountPrefs} from '../state/account-prefs'
 import {styleForKey, styleSelection, STYLE_KEYS, STYLE_LABEL, type TextStyle} from '../lib/text-style'
+import {type Alphabet, ALPHABETS, plainLetters, toAlphabet} from '../lib/fancy-letters'
+import {Avatar} from './Avatar'
+import {ComposeField, insertAtCaret} from './ComposeField'
+import {EmojiButton} from './EmojiPicker'
+import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, FilmIcon, GlobeIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon} from './Icons'
 import {provideContextMenu} from '../state/context-menu'
 import {openContextMenu} from './ContextMenuHost'
 import {deckSlots, insertComposeColumn, startDrag} from '../state/deck'
@@ -86,12 +93,49 @@ function parseAudience(v: string): ComposeAudience {
  * to a kryphocron post is locked to kryphocron under the parent's audience.
  */
 const STYLES: TextStyle[] = ['bold', 'italic', 'underline', 'strike']
+
+/* Your own profile, for your picture beside what you're writing; asked for once. */
+let mine: Promise<ProfileBasic> | undefined
+function myProfile(api: Api): Promise<ProfileBasic> {
+  mine ??= api.profile(api.did).catch((e) => {
+    mine = undefined
+    throw e
+  })
+  return mine
+}
+
+/* A new value for a text box, as one step Undo takes back, with the selection around what changed. */
+function replaceText(ta: HTMLTextAreaElement, r: {value: string; start: number; end: number}) {
+  if (r.value === ta.value) return
+  ta.focus()
+  ta.setSelectionRange(0, ta.value.length)
+  if (!document.execCommand?.('insertText', false, r.value)) {
+    ta.value = r.value
+    ta.dispatchEvent(new Event('input', {bubbles: true}))
+  }
+  ta.setSelectionRange(r.start, r.end)
+}
+
+/* Arrow keys move along a toolbar, as the toolbar pattern has it. */
+function toolbarKeys(e: KeyboardEvent) {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
+  const bar = e.currentTarget as HTMLElement
+  const items = [...bar.querySelectorAll<HTMLElement>('button:not(:disabled), input[type="file"]')]
+  const at = items.indexOf(document.activeElement as HTMLElement)
+  if (at < 0) return
+  e.preventDefault()
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length
+  items[next]!.focus()
+}
 const STYLE_GLYPH: Record<TextStyle, string> = {bold: 'B', italic: 'I', underline: 'U', strike: 'S'}
 
 export function ComposeEditor(props: {entry: ComposeEntry}) {
-  const {bridge} = useApp()
+  const {api, bridge} = useApp()
   const uid = props.entry.id
   const target = () => props.entry.target
+  const [meRes] = createResource(() => myProfile(api))
+  /* Without the profile (not loaded, or it failed), a plain circle stands in. */
+  const me = () => (meRes.error ? undefined : meRes())
   const [error, setError] = createSignal<string | undefined>(props.entry.error)
   let field: HTMLTextAreaElement | undefined
   const [text, setText] = createSignal('')
@@ -242,6 +286,18 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     }
     if (files.length > room) setError(`Posts can have up to ${MAX_IMAGES} images.`)
   }
+  /* Pasted or dropped: a video goes in as the video, images as images. */
+  const takeFiles = (files: File[]) => {
+    const vid = files.find((f) => f.type.startsWith('video/'))
+    if (vid) {
+      if (images().length || gif() || video()) return setError('A post can have images, a GIF or a video, not more than one of those.')
+      return void addVideo(vid)
+    }
+    if (gif() || video()) return setError('A post can have images, a GIF or a video, not more than one of those.')
+    const dt = new DataTransfer()
+    files.forEach((f) => dt.items.add(f))
+    void addFiles(dt.files)
+  }
   const removeImage = (id: string) => {
     const gone = images().find((i) => i.source.id === id)
     if (gone) URL.revokeObjectURL(gone.source.path)
@@ -384,13 +440,24 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   }
 
   /* Bold, italic, underline or strikethrough on the selected text, as text the post itself carries (lib/text-style.ts). */
-  const applyStyle = (ta: HTMLTextAreaElement, style: TextStyle) => {
-    const r = styleSelection(ta.value, ta.selectionStart, ta.selectionEnd, style)
-    if (r.value === ta.value) return
-    ta.value = r.value
-    ta.dispatchEvent(new Event('input', {bubbles: true}))
-    ta.focus()
-    ta.setSelectionRange(r.start, r.end)
+  const applyStyle = (ta: HTMLTextAreaElement, style: TextStyle) =>
+    replaceText(ta, styleSelection(ta.value, ta.selectionStart, ta.selectionEnd, style))
+  /* Fancy letters on the selection, or on all of this post's text when nothing's selected. */
+  const applyAlphabet = (ta: HTMLTextAreaElement, alphabet: Alphabet | 'plain') => {
+    const all = ta.selectionStart === ta.selectionEnd
+    const a = all ? 0 : ta.selectionStart
+    const b = all ? ta.value.length : ta.selectionEnd
+    const part = ta.value.slice(a, b)
+    const styled = alphabet === 'plain' ? plainLetters(part) : toAlphabet(part, alphabet)
+    replaceText(ta, {value: ta.value.slice(0, a) + styled + ta.value.slice(b), start: a, end: a + styled.length})
+  }
+  const fancyItems = (): MenuItem[] => {
+    const f = () => activeField ?? field!
+    return [
+      ...ALPHABETS.map((al) => ({label: `${al.sample}  (${al.label})`, onSelect: () => applyAlphabet(f(), al.id)})),
+      'divider',
+      {label: 'Plain letters', onSelect: () => applyAlphabet(f(), 'plain')},
+    ]
   }
   /* A right-click on selected post text offers the four styles. */
   const styleMenu = (el: HTMLTextAreaElement) =>
@@ -402,7 +469,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
           y,
           from: el,
           label: 'Text style',
-          items: STYLES.map((st) => ({label: `${STYLE_LABEL[st]}  (${STYLE_KEYS[st]})`, onSelect: () => applyStyle(el, st)})),
+          items: [
+            ...STYLES.map((st): MenuItem => ({label: `${STYLE_LABEL[st]}  (${STYLE_KEYS[st]})`, onSelect: () => applyStyle(el, st)})),
+            'divider',
+            ...ALPHABETS.map((al): MenuItem => ({label: `${al.sample}  (${al.label})`, onSelect: () => applyAlphabet(el, al.id)})),
+            {label: 'Plain letters', onSelect: () => applyAlphabet(el, 'plain')},
+          ],
         }),
       ),
     )
@@ -434,10 +506,13 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   }
 
   const t = target
+  /* The ring around the count fills as the post does; it turns red past the limit. */
+  const ring = () => Math.max(0, Math.min(1, 1 - left() / MAX_GRAPHEMES))
+  const onlyMedia = () => !images().length && !gif() && !video()
   return (
           <form
             onSubmit={send}
-            class="composer-form"
+            class="composer-form cmp"
             aria-labelledby={`${uid}-compose-title`}
             onKeyDown={(e) => {
               /* Cmd or Ctrl + Enter posts. */
@@ -455,12 +530,35 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               }
             }}
           >
-            <div class="compose-head">
+            <div class="cmp-head">
               {/* The title is the editor's handle: drag it within the column or onto another. */}
-              <h2 id={`${uid}-compose-title`} class="composer-title" onPointerDown={(e) => startDrag(e, {drop: dropAt}, title())}>
+              <h2 id={`${uid}-compose-title`} class="composer-title cmp-title" onPointerDown={(e) => startDrag(e, {drop: dropAt}, title())}>
                 {title()}
               </h2>
-              <Menu label={`Move ${title()}`} items={moveItems()} class="compose-move" />
+              <Show when={draftNote()}>
+                <span class="cmp-note" role="status">
+                  {draftNote()}
+                </span>
+              </Show>
+              <button type="button" class="cmp-link" onClick={openDrafts}>
+                Drafts
+              </button>
+              <Menu
+                label={`More options for ${title()}`}
+                class="compose-move"
+                items={[
+                  {
+                    label: savingDraft() ? 'Saving…' : draftId() ? 'Save changes to draft' : 'Save draft',
+                    hidden: !canSaveDraft() || savingDraft(),
+                    onSelect: () => void doSaveDraft(),
+                  },
+                  'divider',
+                  ...moveItems(),
+                ]}
+              />
+              <button type="button" class="tool cmp-close" aria-label={`Cancel ${title()}`} title="Cancel" onClick={cancel}>
+                <CloseIcon />
+              </button>
             </div>
             <Show when={t().replyTo ?? t().quote}>
               {(p) => (
@@ -470,309 +568,227 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </blockquote>
               )}
             </Show>
-            <label for={`${uid}-compose-text`} class="sr">
-              {t().replyTo ? 'Your reply' : 'Your post'}
-            </label>
-            <div class="style-bar" role="toolbar" aria-label="Text style" aria-controls={`${uid}-compose-text`}>
-              <For each={STYLES}>
-                {(st) => (
-                  <button
-                    type="button"
-                    class={`style-btn style-${st}`}
-                    aria-label={`${STYLE_LABEL[st]} (${STYLE_KEYS[st]})`}
-                    title={`${STYLE_LABEL[st]} (${STYLE_KEYS[st]})`}
-                    /* Pressing keeps the text box's selection; the style goes on what's selected there. */
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => applyStyle(activeField ?? field!, st)}
-                  >
-                    <span aria-hidden="true">{STYLE_GLYPH[st]}</span>
-                  </button>
-                )}
-              </For>
-            </div>
-            <textarea
-              ref={(el) => {
-                field = el
-                styleMenu(el)
-              }}
-              data-style-menu
-              id={`${uid}-compose-text`}
-              rows={5}
-              placeholder={t().replyTo ? 'Write your reply' : 'What’s up?'}
-              value={text()}
-              onInput={(e) => setText(e.currentTarget.value)}
-              onFocus={(e) => (activeField = e.currentTarget)}
-              aria-describedby={error() ? `${uid}-compose-error ${uid}-compose-count` : `${uid}-compose-count`}
-              aria-invalid={left() < 0}
-            />
-            <Show when={images().length}>
-              <ul class="compose-images" aria-label="Attached images">
-                <For each={images()}>
-                  {(img, i) => (
-                    <li class="compose-image">
-                      <img src={img.source.path} alt="" />
-                      <label for={`alt-${img.source.id}`} class="compose-alt-label">
-                        Alt text for image {i() + 1}
+            <div class="cmp-post">
+              <span class="cmp-avatar">
+                <Show when={me()} fallback={<span class="avatar" style={{width: '40px', height: '40px'}} aria-hidden="true" />}>
+                  {(p) => <Avatar profile={p()} size={40} noCard />}
+                </Show>
+              </span>
+              <div class="cmp-post-body">
+                <label for={`${uid}-compose-text`} class="sr">
+                  {t().replyTo ? 'Your reply' : 'Your post'}
+                </label>
+                <ComposeField
+                  id={`${uid}-compose-text`}
+                  ref={(el) => {
+                    field = el
+                    styleMenu(el)
+                  }}
+                  value={text()}
+                  onInput={setText}
+                  onFocus={(el) => (activeField = el)}
+                  limit={MAX_GRAPHEMES}
+                  placeholder={t().replyTo ? 'Write your reply' : 'What’s up?'}
+                  describedBy={error() ? `${uid}-compose-error ${uid}-compose-count` : `${uid}-compose-count`}
+                  invalid={left() < 0}
+                  onFiles={takeFiles}
+                />
+                <Show when={images().length}>
+                  <ul class="compose-images" aria-label="Attached images">
+                    <For each={images()}>
+                      {(img, i) => (
+                        <li class="compose-image">
+                          <div class="cmp-thumb">
+                            <img src={img.source.path} alt="" />
+                            <button type="button" class="cmp-thumb-x" aria-label={`Remove image ${i() + 1}`} onClick={() => removeImage(img.source.id)}>
+                              <CloseIcon />
+                            </button>
+                          </div>
+                          <label for={`alt-${img.source.id}`} class="compose-alt-label">
+                            Alt text for image {i() + 1}
+                          </label>
+                          <textarea
+                            id={`alt-${img.source.id}`}
+                            rows={2}
+                            value={img.alt}
+                            placeholder="Describe the image for people who can’t see it"
+                            onInput={(e) => setAlt(img.source.id, e.currentTarget.value)}
+                          />
+                          <label class="compose-spoiler-check">
+                            <input
+                              type="checkbox"
+                              checked={spoilered().has(img.source.id)}
+                              onChange={(e) => setSpoilered((s) => (e.currentTarget.checked ? s.add(img.source.id) : s.delete(img.source.id), s))}
+                            />
+                            <span>Spoiler</span>
+                          </label>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
+                <Show when={gif()}>
+                  {(g) => (
+                    <div class="compose-image compose-gif">
+                      <div class="cmp-thumb">
+                        <img src={gifPreviewUrl(g().gif.media_formats.tinygif.url)} alt="" />
+                        <button type="button" class="cmp-thumb-x" aria-label="Remove GIF" onClick={() => setGif(undefined)}>
+                          <CloseIcon />
+                        </button>
+                      </div>
+                      <label for={`${uid}-alt-gif`} class="compose-alt-label">
+                        Alt text for the GIF
                       </label>
                       <textarea
-                        id={`alt-${img.source.id}`}
+                        id={`${uid}-alt-gif`}
                         rows={2}
-                        value={img.alt}
-                        placeholder="Describe the image for people who can’t see it"
-                        onInput={(e) => setAlt(img.source.id, e.currentTarget.value)}
+                        maxLength={2000}
+                        value={g().alt}
+                        placeholder={g().gif.content_description || g().gif.title || 'Describe the GIF'}
+                        onInput={(e) => {
+                          const alt = e.currentTarget.value
+                          setGif((cur) => (cur ? {...cur, alt} : cur))
+                        }}
                       />
-                      <label class="compose-spoiler-check">
-                        <input
-                          type="checkbox"
-                          checked={spoilered().has(img.source.id)}
-                          onChange={(e) => setSpoilered((s) => (e.currentTarget.checked ? s.add(img.source.id) : s.delete(img.source.id), s))}
-                        />
-                        <span>Mark image {i() + 1} as a spoiler</span>
-                      </label>
-                      <button type="button" class="btn" onClick={() => removeImage(img.source.id)}>
-                        Remove image {i() + 1}
-                      </button>
-                    </li>
+                    </div>
                   )}
-                </For>
-              </ul>
-            </Show>
-            <Show when={gif()}>
-              {(g) => (
-                <div class="compose-image compose-gif">
-                  <img src={gifPreviewUrl(g().gif.media_formats.tinygif.url)} alt="" />
-                  <label for={`${uid}-alt-gif`} class="compose-alt-label">
-                    Alt text for the GIF
-                  </label>
-                  <textarea
-                    id={`${uid}-alt-gif`}
-                    rows={2}
-                    maxLength={2000}
-                    value={g().alt}
-                    placeholder={g().gif.content_description || g().gif.title || 'Describe the GIF'}
-                    onInput={(e) => {
-                      const alt = e.currentTarget.value
-                      setGif((cur) => (cur ? {...cur, alt} : cur))
-                    }}
-                  />
-                  <button type="button" class="btn" onClick={() => setGif(undefined)}>
-                    Remove GIF
-                  </button>
-                </div>
-              )}
-            </Show>
-            <Show when={video()}>
-              {(v) => (
-                <div class="compose-image compose-video">
-                  <video src={v().asset?.uri} muted playsinline preload="metadata" aria-hidden="true" />
-                  <p class="muted" role="status" aria-live="polite">
-                    {videoStatus()}
-                  </p>
-                  <Show when={v().status === 'compressing' || v().status === 'uploading'}>
-                    <progress max="1" value={v().progress} aria-label={videoStatus()} />
-                  </Show>
-                  <label for={`${uid}-alt-video`} class="compose-alt-label">
-                    Alt text for the video
-                  </label>
-                  <textarea
-                    id={`${uid}-alt-video`}
-                    rows={2}
-                    maxLength={2000}
-                    value={v().altText}
-                    placeholder="Describe the video for people who can’t see it"
-                    onInput={(e) => {
-                      const altText = e.currentTarget.value
-                      setVideo((cur) => (cur ? videoReducer(cur, {type: 'update_alt_text', altText, signal: cur.abortController.signal}) : cur))
-                    }}
-                  />
-                  <button type="button" class="btn" onClick={removeVideo}>
-                    Remove video
-                  </button>
-                </div>
-              )}
-            </Show>
-            <Show when={cw() !== undefined}>
-              <label for={`${uid}-compose-cw`} class="field-label">
-                Content warning
-              </label>
-              <input
-                id={`${uid}-compose-cw`}
-                class="input"
-                maxLength={100}
-                placeholder="What should readers know first?"
-                value={cw()}
-                onInput={(e) => setCw(e.currentTarget.value)}
-              />
-            </Show>
+                </Show>
+                <Show when={video()}>
+                  {(v) => (
+                    <div class="compose-image compose-video">
+                      <div class="cmp-thumb">
+                        <video src={v().asset?.uri} muted playsinline preload="metadata" aria-hidden="true" />
+                        <button type="button" class="cmp-thumb-x" aria-label="Remove video" onClick={removeVideo}>
+                          <CloseIcon />
+                        </button>
+                      </div>
+                      <p class="muted cmp-video-status" role="status" aria-live="polite">
+                        {videoStatus()}
+                      </p>
+                      <Show when={v().status === 'compressing' || v().status === 'uploading'}>
+                        <progress max="1" value={v().progress} aria-label={videoStatus()} />
+                      </Show>
+                      <label for={`${uid}-alt-video`} class="compose-alt-label">
+                        Alt text for the video
+                      </label>
+                      <textarea
+                        id={`${uid}-alt-video`}
+                        rows={2}
+                        maxLength={2000}
+                        value={v().altText}
+                        placeholder="Describe the video for people who can’t see it"
+                        onInput={(e) => {
+                          const altText = e.currentTarget.value
+                          setVideo((cur) => (cur ? videoReducer(cur, {type: 'update_alt_text', altText, signal: cur.abortController.signal}) : cur))
+                        }}
+                      />
+                    </div>
+                  )}
+                </Show>
+                <Show when={cw() !== undefined}>
+                  <div class="cmp-cw">
+                    <label for={`${uid}-compose-cw`} class="compose-alt-label">
+                      Content warning
+                    </label>
+                    <input
+                      id={`${uid}-compose-cw`}
+                      class="input"
+                      maxLength={100}
+                      placeholder="What should readers know first?"
+                      value={cw()}
+                      onInput={(e) => setCw(e.currentTarget.value)}
+                    />
+                  </div>
+                </Show>
+              </div>
+            </div>
             <For each={more()}>
               {(p, i) => (
-                <fieldset class="compose-more">
-                  <legend>Post {i() + 2} of the thread</legend>
-                  <label for={`compose-more-${p.id}`} class="sr">
-                    Post {i() + 2}
-                  </label>
-                  <textarea
-                    ref={styleMenu}
-                    data-style-menu
-                    id={`compose-more-${p.id}`}
-                    rows={3}
-                    value={p.text}
-                    onFocus={(e) => (activeField = e.currentTarget)}
-                    onInput={(e) => {
-                      const v = e.currentTarget.value
-                      setMore((all) => all.map((x) => (x.id === p.id ? {...x, text: v} : x)))
-                    }}
-                  />
-                  <div class="composer-row">
-                    <span class="chars" classList={{over: MAX_GRAPHEMES - graphemes(p.text) < 0}}>
-                      {MAX_GRAPHEMES - graphemes(p.text)}
-                      <span class="sr"> characters left in post {i() + 2}</span>
-                    </span>
-                    <button type="button" class="btn" onClick={() => setMore((all) => all.filter((x) => x.id !== p.id))}>
-                      Remove post {i() + 2}
-                    </button>
+                <div class="cmp-post cmp-more" role="group" aria-label={`Post ${i() + 2} of the thread`}>
+                  <span class="cmp-avatar cmp-avatar-small">
+                    <Show when={me()}>{(m) => <Avatar profile={m()} size={32} noCard />}</Show>
+                  </span>
+                  <div class="cmp-post-body">
+                    <label for={`compose-more-${p.id}`} class="sr">
+                      Post {i() + 2}
+                    </label>
+                    <ComposeField
+                      id={`compose-more-${p.id}`}
+                      ref={styleMenu}
+                      small
+                      value={p.text}
+                      limit={MAX_GRAPHEMES}
+                      onFocus={(el) => (activeField = el)}
+                      describedBy={`compose-more-${p.id}-count`}
+                      placeholder="Add another post"
+                      onInput={(v) => setMore((all) => all.map((x) => (x.id === p.id ? {...x, text: v} : x)))}
+                    />
+                    <div class="cmp-more-foot">
+                      <span id={`compose-more-${p.id}-count`} class="chars" classList={{over: MAX_GRAPHEMES - graphemes(p.text) < 0}}>
+                        {MAX_GRAPHEMES - graphemes(p.text)}
+                        <span class="sr"> characters left in post {i() + 2}</span>
+                      </span>
+                      <button type="button" class="cmp-link" onClick={() => setMore((all) => all.filter((x) => x.id !== p.id))}>
+                        Remove post {i() + 2}
+                      </button>
+                    </div>
                   </div>
-                </fieldset>
+                </div>
               )}
             </For>
-            <div class="compose-tools" role="toolbar" aria-label="Post options">
-              <button type="button" class="btn" onClick={openDrafts}>
-                Drafts
-              </button>
-              <button
-                type="button"
-                class="btn"
-                disabled={!canSaveDraft() || savingDraft()}
-                title={draftPosts().some((p) => p.text.length > DRAFT_MAX) ? 'You can only save drafts up to 1000 characters.' : undefined}
-                onClick={() => void doSaveDraft()}
-              >
-                {savingDraft() ? 'Saving…' : draftId() ? 'Save changes' : 'Save draft'}
-              </button>
-              <Show when={draftNote()}>
-                <span class="muted" role="status">
-                  {draftNote()}
-                </span>
-              </Show>
-              <Show when={draftsOpen()}>
-                <DraftsDialog onOpen={openDraft} onClose={() => setDraftsOpen(false)} />
-              </Show>
-              <Show when={askSave()}>
-                <Dialog
-                  open
-                  onClose={() => setAskSave(false)}
-                  title={canSaveDraft() ? (draftId() ? 'Save changes?' : 'Save draft?') : 'Discard draft?'}
-                  description={
-                    canSaveDraft()
-                      ? draftId()
-                        ? 'You have unsaved changes. Would you like to save them before viewing your drafts?'
-                        : 'Would you like to save this as a draft before viewing your drafts?'
-                      : 'You can only save drafts up to 1000 characters. Would you like to discard this post before viewing your drafts?'
-                  }
-                >
-                  <div class="dialog-actions">
-                    <Show when={canSaveDraft()}>
-                      <button
-                        type="button"
-                        class="btn primary"
-                        onClick={() =>
-                          void doSaveDraft().then((ok) => {
-                            if (!ok) return
-                            setAskSave(false)
-                            setDraftsOpen(true)
-                          })
-                        }
-                      >
-                        {draftId() ? 'Save changes' : 'Save draft'}
-                      </button>
-                    </Show>
-                    <button type="button" class="btn" onClick={() => setAskSave(false)}>
-                      Keep editing
-                    </button>
-                    <button
-                      type="button"
-                      class="btn danger"
-                      onClick={() => {
-                        setAskSave(false)
-                        setDraftsOpen(true)
-                      }}
-                    >
-                      Discard
-                    </button>
-                  </div>
-                </Dialog>
-              </Show>
-              <Show when={!images().length && !gif() && !video()}>
-                <button type="button" class="btn" onClick={() => setPickingGif(true)}>
-                  Add GIF
+            <div class="cmp-pills">
+              <Show when={!t().replyTo}>
+                <button type="button" class="pill" aria-haspopup="dialog" onClick={() => setGateOpen(true)}>
+                  <PeopleIcon />
+                  <span>{gateLabel()}</span>
+                  <ChevronDownIcon />
                 </button>
-                <label class="btn" for={`${uid}-compose-video`}>
-                  Add video
-                </label>
-                <input
-                  id={`${uid}-compose-video`}
-                  class="sr"
-                  type="file"
-                  accept={VIDEO_TYPES}
-                  onChange={(e) => {
-                    void addVideo(e.currentTarget.files?.[0])
-                    e.currentTarget.value = ''
-                  }}
-                />
               </Show>
-              <Show when={pickingGif()}>
-                <GifPicker
-                  onClose={() => setPickingGif(false)}
-                  onPick={(g) => {
-                    setGif({gif: g, alt: ''})
-                    setPickingGif(false)
-                  }}
-                />
+              <Show when={member()}>
+                <fieldset class="cmp-vis" disabled={vis().locked || composer.sending()}>
+                  <legend class="sr">Who can see</legend>
+                  <Show when={!vis().locked} fallback={<span class="pill pill-static"><LockIcon /> Kryphocron, as the post you’re replying to</span>}>
+                    <div class="pill-seg">
+                      <label class="pill-opt">
+                        <input type="radio" name={`${uid}-vis`} value="public" checked={!isKryph()} onChange={() => choose({visibility: 'public'})} />
+                        <GlobeIcon />
+                        <span>Public</span>
+                      </label>
+                      <label class="pill-opt">
+                        <input type="radio" name={`${uid}-vis`} value="private" checked={isKryph()} onChange={() => choose({visibility: 'private'})} />
+                        <LockIcon />
+                        <span>Kryphocron</span>
+                      </label>
+                    </div>
+                    <Show when={isKryph()}>
+                      <label for={`${uid}-compose-audience`} class="sr">
+                        Audience
+                      </label>
+                      <select
+                        id={`${uid}-compose-audience`}
+                        class="pill pill-select"
+                        value={audienceValue(vis().audience)}
+                        onChange={(e) => choose({audience: parseAudience(e.currentTarget.value)})}
+                      >
+                        <Show when={vis().audience.kind === 'unpicked'}>
+                          <option value="unpicked" disabled>
+                            Choose who can see this
+                          </option>
+                        </Show>
+                        <For each={STANDING}>{(s) => <option value={`mode:${s.mode}`}>{s.label}</option>}</For>
+                        <For each={lists()}>{(l) => <option value={`list:${l.uri}`}>List: {l.name}</option>}</For>
+                      </select>
+                    </Show>
+                  </Show>
+                </fieldset>
               </Show>
-              <Show when={images().length < MAX_IMAGES && !gif() && !video()}>
-                <label class="btn" for={`${uid}-compose-files`}>
-                  Add images
-                </label>
-                <input
-                  id={`${uid}-compose-files`}
-                  class="sr"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  multiple
-                  onChange={(e) => {
-                    void addFiles(e.currentTarget.files)
-                    e.currentTarget.value = ''
-                  }}
-                />
-              </Show>
-              <button
-                type="button"
-                class="btn"
-                title="Wrap the selected text in a spoiler"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  /* Wraps the selection in || markers; the shared post() writes them as spoiler facets. */
-                  const f = activeField ?? field
-                  if (!f) return
-                  const {selectionStart: a, selectionEnd: b, value} = f
-                  const next = `${value.slice(0, a)}||${value.slice(a, b)}||${value.slice(b)}`
-                  f.value = next
-                  f.dispatchEvent(new Event('input', {bubbles: true}))
-                  f.focus()
-                  f.setSelectionRange(a + 2, b + 2)
-                }}
-              >
-                Spoiler
-              </button>
-              <button type="button" class="btn" aria-pressed={cw() !== undefined} onClick={() => setCw(cw() === undefined ? '' : undefined)}>
-                Content warning
-              </button>
               <Show when={images().length || more().some((p) => p.images.length)}>
                 <label class="sr" for={`${uid}-compose-labels`}>
                   Content labels
                 </label>
                 <select
                   id={`${uid}-compose-labels`}
-                  class="select"
+                  class="pill pill-select"
                   value={labels()[0] ?? ''}
                   onChange={(e) => setLabels(e.currentTarget.value ? [e.currentTarget.value] : [])}
                 >
@@ -783,76 +799,131 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   <option value="graphic-media">Graphic media</option>
                 </select>
               </Show>
-              <label class="sr" for={`${uid}-compose-lang`}>
-                Post language
-              </label>
-              <select id={`${uid}-compose-lang`} class="select" value={lang().split(',')[0]} onChange={(e) => setLang(e.currentTarget.value)}>
-                <Show when={!LANGUAGES_MAP_CODE2[lang().split(',')[0] ?? '']}>
-                  <option value={lang()}>{lang() || 'Language'}</option>
-                </Show>
-                <For each={[...new Set([lang().split(',')[0]!, ...settings.languages.postLanguageHistory.map((h) => h.split(',')[0]!)])].filter((c) => LANGUAGES_MAP_CODE2[c])}>
-                  {(c) => <option value={c}>{LANGUAGES_MAP_CODE2[c]!.name}</option>}
-                </For>
-              </select>
-              <Show when={!t().replyTo}>
-                <button type="button" class="btn" aria-haspopup="dialog" onClick={() => setGateOpen(true)}>
-                  {gateLabel()}
-                </button>
-              </Show>
-              <button type="button" class="btn" onClick={() => setMore((all) => [...all, {id: nanoid(), text: '', images: []}])}>
-                Add another post
-              </button>
             </div>
-            <Show when={member()}>
-              <fieldset class="compose-vis" disabled={vis().locked || composer.sending()}>
-                <legend>Who can see</legend>
-                <Show
-                  when={!vis().locked}
-                  fallback={<p class="muted compose-vis-note">Kryphocron, the same audience as the post you’re replying to.</p>}
-                >
-                  <div class="seg">
-                    <label class="seg-opt">
-                      <input
-                        type="radio"
-                        name={`${uid}-vis`}
-                        value="public"
-                        checked={!isKryph()}
-                        onChange={() => choose({visibility: 'public'})}
-                      />
-                      <span>Public</span>
-                    </label>
-                    <label class="seg-opt">
-                      <input
-                        type="radio"
-                        name={`${uid}-vis`}
-                        value="private"
-                        checked={isKryph()}
-                        onChange={() => choose({visibility: 'private'})}
-                      />
-                      <span>Kryphocron</span>
-                    </label>
-                  </div>
-                  <Show when={isKryph()}>
-                    <label for={`${uid}-compose-audience`} class="compose-aud-label">
-                      Audience
-                    </label>
-                    <select
-                      id={`${uid}-compose-audience`}
-                      value={audienceValue(vis().audience)}
-                      onChange={(e) => choose({audience: parseAudience(e.currentTarget.value)})}
-                    >
-                      <Show when={vis().audience.kind === 'unpicked'}>
-                        <option value="unpicked" disabled>
-                          Choose who can see this
-                        </option>
-                      </Show>
-                      <For each={STANDING}>{(s) => <option value={`mode:${s.mode}`}>{s.label}</option>}</For>
-                      <For each={lists()}>{(l) => <option value={`list:${l.uri}`}>List: {l.name}</option>}</For>
-                    </select>
-                  </Show>
+            <div class="cmp-bar">
+              <div class="cmp-tools" role="toolbar" aria-label="Add to your post" onKeyDown={toolbarKeys}>
+                <Show when={images().length < MAX_IMAGES && !gif() && !video()}>
+                  <label class="tool" title="Add images">
+                    <ImageIcon />
+                    <input
+                      class="sr"
+                      type="file"
+                      aria-label="Add images"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      multiple
+                      onChange={(e) => {
+                        void addFiles(e.currentTarget.files)
+                        e.currentTarget.value = ''
+                      }}
+                    />
+                  </label>
                 </Show>
-              </fieldset>
-            </Show>
+                <Show when={onlyMedia()}>
+                  <label class="tool" title="Add video">
+                    <FilmIcon />
+                    <input
+                      class="sr"
+                      type="file"
+                      aria-label="Add video"
+                      accept={VIDEO_TYPES}
+                      onChange={(e) => {
+                        void addVideo(e.currentTarget.files?.[0])
+                        e.currentTarget.value = ''
+                      }}
+                    />
+                  </label>
+                  <button type="button" class="tool tool-text" aria-label="Add GIF" title="Add GIF" onClick={() => setPickingGif(true)}>
+                    GIF
+                  </button>
+                </Show>
+                <EmojiButton onPick={(e) => insertAtCaret(activeField ?? field!, e)} />
+                <span class="tool-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  class="tool"
+                  aria-label="Content warning"
+                  title="Content warning"
+                  aria-pressed={cw() !== undefined}
+                  onClick={() => setCw(cw() === undefined ? '' : undefined)}
+                >
+                  <AlertIcon />
+                </button>
+                <button
+                  type="button"
+                  class="tool"
+                  aria-label="Spoiler: hide the selected text"
+                  title="Spoiler (hide the selected text)"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    /* Wraps the selection in || markers; the shared post() writes them as spoiler facets. */
+                    const f = activeField ?? field
+                    if (!f) return
+                    const {selectionStart: a, selectionEnd: b, value} = f
+                    replaceText(f, {value: `${value.slice(0, a)}||${value.slice(a, b)}||${value.slice(b)}`, start: a + 2, end: b + 2})
+                  }}
+                >
+                  <EyeOffIcon />
+                </button>
+                <span class="tool-sep" aria-hidden="true" />
+                <For each={STYLES}>
+                  {(st) => (
+                    <button
+                      type="button"
+                      class={`tool style-${st}`}
+                      aria-label={`${STYLE_LABEL[st]} (${STYLE_KEYS[st]})`}
+                      title={`${STYLE_LABEL[st]} (${STYLE_KEYS[st]})`}
+                      /* Pressing keeps the text box's selection; the style goes on what's selected there. */
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyStyle(activeField ?? field!, st)}
+                    >
+                      <span aria-hidden="true">{STYLE_GLYPH[st]}</span>
+                    </button>
+                  )}
+                </For>
+                <Menu
+                  label="Fancy letters (screen readers read these poorly)"
+                  class="tool-menu"
+                  button={<span aria-hidden="true" class="tool-fancy">𝒜𝒶</span>}
+                  items={fancyItems()}
+                />
+                <span class="tool-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  class="tool"
+                  aria-label="Add another post to the thread"
+                  title="Add another post"
+                  onClick={() => setMore((all) => [...all, {id: nanoid(), text: '', images: []}])}
+                >
+                  <PlusIcon />
+                </button>
+              </div>
+              <div class="cmp-send">
+                <label class="sr" for={`${uid}-compose-lang`}>
+                  Post language
+                </label>
+                <select id={`${uid}-compose-lang`} class="pill pill-select pill-lang" value={lang().split(',')[0]} onChange={(e) => setLang(e.currentTarget.value)}>
+                  <Show when={!LANGUAGES_MAP_CODE2[lang().split(',')[0] ?? '']}>
+                    <option value={lang()}>{lang() || 'Language'}</option>
+                  </Show>
+                  <For each={[...new Set([lang().split(',')[0]!, ...settings.languages.postLanguageHistory.map((h) => h.split(',')[0]!)])].filter((c) => LANGUAGES_MAP_CODE2[c])}>
+                    {(c) => <option value={c}>{LANGUAGES_MAP_CODE2[c]!.name}</option>}
+                  </For>
+                </select>
+                <span id={`${uid}-compose-count`} class="cmp-count" classList={{over: left() < 0, near: left() >= 0 && left() <= 20}}>
+                  <svg viewBox="0 0 36 36" aria-hidden="true">
+                    <circle cx="18" cy="18" r="15" class="cmp-count-track" />
+                    <circle cx="18" cy="18" r="15" class="cmp-count-fill" style={{'stroke-dasharray': `${ring() * 94.25} 94.25`}} />
+                  </svg>
+                  <span class="cmp-count-n">
+                    <Show when={left() <= 20}>{left()}</Show>
+                  </span>
+                  <span class="sr">{left()} characters left</span>
+                </span>
+                <button type="submit" class="btn primary cmp-post-btn" disabled={!canSend()}>
+                  {t().replyTo ? 'Reply' : 'Post'}
+                </button>
+              </div>
+            </div>
             <Show when={missingAlt()}>
               <p class="error" role="status">
                 One or more images is missing alt text.
@@ -862,6 +933,63 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               <p id={`${uid}-compose-error`} class="error" role="alert">
                 {error()}
               </p>
+            </Show>
+            <Show when={draftsOpen()}>
+              <DraftsDialog onOpen={openDraft} onClose={() => setDraftsOpen(false)} />
+            </Show>
+            <Show when={askSave()}>
+              <Dialog
+                open
+                onClose={() => setAskSave(false)}
+                title={canSaveDraft() ? (draftId() ? 'Save changes?' : 'Save draft?') : 'Discard draft?'}
+                description={
+                  canSaveDraft()
+                    ? draftId()
+                      ? 'You have unsaved changes. Would you like to save them before viewing your drafts?'
+                      : 'Would you like to save this as a draft before viewing your drafts?'
+                    : 'You can only save drafts up to 1000 characters. Would you like to discard this post before viewing your drafts?'
+                }
+              >
+                <div class="dialog-actions">
+                  <Show when={canSaveDraft()}>
+                    <button
+                      type="button"
+                      class="btn primary"
+                      onClick={() =>
+                        void doSaveDraft().then((ok) => {
+                          if (!ok) return
+                          setAskSave(false)
+                          setDraftsOpen(true)
+                        })
+                      }
+                    >
+                      {draftId() ? 'Save changes' : 'Save draft'}
+                    </button>
+                  </Show>
+                  <button type="button" class="btn" onClick={() => setAskSave(false)}>
+                    Keep editing
+                  </button>
+                  <button
+                    type="button"
+                    class="btn danger"
+                    onClick={() => {
+                      setAskSave(false)
+                      setDraftsOpen(true)
+                    }}
+                  >
+                    Discard
+                  </button>
+                </div>
+              </Dialog>
+            </Show>
+            <Show when={pickingGif()}>
+              <GifPicker
+                onClose={() => setPickingGif(false)}
+                onPick={(g) => {
+                  setGif({gif: g, alt: ''})
+                  setPickingGif(false)
+                }}
+              />
             </Show>
             <Dialog open={gateOpen()} onClose={() => setGateOpen(false)} title="Post interaction settings">
               <InteractionForm
@@ -876,18 +1004,6 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </button>
               </div>
             </Dialog>
-            <div class="composer-row">
-              <span id={`${uid}-compose-count`} class="chars" classList={{over: left() < 0}}>
-                {left()}
-                <span class="sr"> characters left</span>
-              </span>
-              <button type="button" class="btn" onClick={cancel}>
-                Cancel
-              </button>
-              <button type="submit" class="btn primary" disabled={!canSend()}>
-                {t().replyTo ? 'Reply' : 'Post'}
-              </button>
-            </div>
           </form>
   )
 }

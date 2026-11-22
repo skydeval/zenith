@@ -1036,3 +1036,113 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .mc-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
 .mc-seek::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
 .mc-seek:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* ---- The composer ---- */
+.cmp { gap: 12px; }
+.cmp-head { display: flex; align-items: center; gap: 4px; min-height: 36px; }
+.cmp-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(15px * var(--fs)); color: var(--muted); cursor: grab; user-select: none; }
+.cmp-note { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.cmp-link { border: 0; background: none; padding: 8px 10px; border-radius: 8px; color: var(--accent); font: inherit; font-size: calc(14px * var(--fs)); font-weight: 600; cursor: pointer; }
+.cmp-link:hover { filter: brightness(1.3); }
+.cmp-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cmp .compose-move .menu-btn { border: 0; background: none; color: var(--muted); min-width: 36px; min-height: 36px; padding: 0; }
+.cmp-post { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+.cmp-avatar { padding-top: 2px; }
+.cmp-avatar-small { justify-self: center; }
+.cmp-more { grid-template-columns: 40px 1fr; padding-top: 10px; border-top: 1px dashed var(--line); }
+.cmp-post-body { display: grid; gap: 10px; min-width: 0; }
+.cmp-more-foot { display: flex; align-items: center; justify-content: space-between; }
+
+/* The text box: the real one, with its text drawn again behind it in colour. */
+.cf { display: grid; position: relative; }
+.cf > .cf-mirror, .cf > .cf-input {
+  grid-area: 1 / 1; margin: 0; padding: 6px 0; border: 0; min-height: calc(1.45em * 3 + 12px);
+  font: inherit; font-size: calc(18px * var(--fs)); line-height: 1.45; letter-spacing: normal;
+  white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; tab-size: 4;
+}
+.cf.small > .cf-mirror, .cf.small > .cf-input { font-size: calc(16px * var(--fs)); min-height: calc(1.45em * 2 + 12px); }
+.cf-mirror { color: var(--fg); pointer-events: none; }
+.cmp .cf-input { color: transparent; caret-color: var(--fg); background: transparent; resize: none; overflow: hidden; border-radius: 0; outline: none; min-height: 0; }
+.cf-input::placeholder { color: var(--muted); opacity: 1; }
+.cf-input::selection { color: transparent; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.cf-link, .cf-mention, .cf-tag { color: var(--accent); }
+.cf-marker { color: var(--muted); font-weight: 700; }
+.cf-over { background: color-mix(in srgb, var(--danger) 28%, transparent); border-radius: 3px; }
+/* High-contrast modes draw text in their own colours: the box's own text shows, and the copy behind only keeps the size. */
+@media (forced-colors: active) {
+  .cf-mirror { visibility: hidden; }
+  .cmp .cf-input { color: CanvasText; }
+}
+/* Where the composer's focus is: a line along the left of the post being written. */
+.cmp-post:focus-within .cmp-post-body { box-shadow: -2px 0 0 color-mix(in srgb, var(--accent) 60%, transparent); }
+.cmp-post-body { padding-left: 10px; margin-left: -10px; }
+
+.cmp-thumb { position: relative; }
+.cmp-thumb img, .cmp-thumb video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); display: block; background: #000; }
+.cmp-thumb-x { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.65); color: #fff; cursor: pointer; }
+.cmp-thumb-x .icon { width: 16px; height: 16px; }
+.cmp-thumb-x:hover { background: rgb(0 0 0 / 0.85); }
+.cmp-thumb-x:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.cmp .compose-gif, .cmp .compose-video { max-width: 280px; }
+.cmp-video-status { margin: 0; font-size: calc(13px * var(--fs)); }
+.cmp-cw { display: grid; gap: 4px; }
+
+/* Pills: who can reply, who can see, labels, language. */
+.cmp-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cmp-pills:empty { display: none; }
+.pill { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); font: inherit; font-size: calc(14px * var(--fs)); font-weight: 600; cursor: pointer; }
+.pill .icon { width: 17px; height: 17px; color: var(--muted); }
+.pill:hover { filter: brightness(1.3); }
+.pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pill-static { cursor: default; }
+.pill-select { appearance: auto; padding-right: 8px; }
+.cmp-vis { display: contents; }
+.cmp-vis[disabled] .pill-seg { opacity: 0.6; }
+.pill-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.pill-opt { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-radius: 999px; font-size: calc(14px * var(--fs)); font-weight: 600; color: var(--muted); cursor: pointer; }
+.pill-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.pill-opt .icon { width: 16px; height: 16px; }
+.pill-opt:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+.pill-opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The bar: tools on the left, language, count and Post on the right. */
+.cmp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.cmp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: -6px; }
+.tool { position: relative; display: inline-grid; place-items: center; min-width: 38px; height: 38px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.tool .icon { width: 21px; height: 21px; }
+.tool:hover { filter: brightness(1.3); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.tool:focus-visible, .tool:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tool[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.tool input[type="file"] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.tool-text { font-size: calc(14px * var(--fs)); font-weight: 800; letter-spacing: 0.02em; }
+.tool.style-bold span { font-weight: 800; font-size: calc(16px * var(--fs)); }
+.tool.style-italic span { font-style: italic; font-family: Georgia, serif; font-size: calc(17px * var(--fs)); }
+.tool.style-underline span { text-decoration: underline; font-size: calc(16px * var(--fs)); }
+.tool.style-strike span { text-decoration: line-through; font-size: calc(16px * var(--fs)); }
+.tool-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
+.cmp .tool-menu .menu-btn { min-width: 38px; height: 38px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--accent); }
+.cmp .tool-menu .menu-btn:hover { filter: brightness(1.3); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.tool-fancy { font-size: calc(17px * var(--fs)); }
+.cmp .tool-menu .menu-list { left: 0; right: auto; bottom: calc(100% + 4px); top: auto; }
+.cmp-send { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.pill-lang { background: none; color: var(--accent); }
+.cmp-count { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; }
+.cmp-count svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.cmp-count circle { fill: none; stroke-width: 3; }
+.cmp-count-track { stroke: var(--line); }
+.cmp-count-fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray 0.15s; }
+.cmp-count.near .cmp-count-fill { stroke: #d99a1e; }
+.cmp-count.over .cmp-count-fill { stroke: var(--danger); }
+.cmp-count-n { position: relative; font-size: calc(11px * var(--fs)); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+.cmp-count.over .cmp-count-n { color: var(--danger); }
+@media (prefers-reduced-motion: reduce) { .cmp-count-fill { transition: none; } }
+.cmp-post-btn { min-height: 38px; padding: 0 18px; border-radius: 999px; font-weight: 700; }
+
+/* The emoji picker, in Horizon's colours. */
+.emoji-pop { position: fixed; z-index: 1000; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); }
+.emoji-pop emoji-picker {
+  --background: var(--surface); --border-color: var(--line); --indicator-color: var(--accent); --input-border-color: var(--line);
+  --input-font-color: var(--fg); --input-placeholder-color: var(--muted); --outline-color: var(--accent); --category-font-color: var(--muted);
+  --button-active-background: color-mix(in srgb, var(--accent) 25%, transparent); --button-hover-background: color-mix(in srgb, var(--fg) 10%, transparent);
+  --num-columns: 8; --emoji-size: 1.5rem; width: min(352px, calc(100vw - 16px)); height: min(420px, calc(100vh - 16px));
+}
