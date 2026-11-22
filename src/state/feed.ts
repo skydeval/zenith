@@ -21,9 +21,12 @@ export function createFeed(fetchPage: (cursor?: string) => Promise<FeedPage>) {
   let started = false
   let scrollY = 0
   const seen = new Set<string>()
+  /* Goes up with each refresh: a page still loading from before it is dropped when it arrives. */
+  let gen = 0
 
   async function more() {
     if (loading() || done()) return
+    const g = gen
     setLoading(true)
     setError(undefined)
     try {
@@ -35,6 +38,7 @@ export function createFeed(fetchPage: (cursor?: string) => Promise<FeedPage>) {
       let added = 0
       for (let tries = 0; tries < MAX_PAGES_PER_LOAD && added < MIN_ITEMS_PER_LOAD && !done(); tries++) {
         const page = await fetchPage(cursor)
+        if (g !== gen) return
         cursor = page.cursor
         /* Keep one row per post, plus repost rows, so pages that overlap don't duplicate. */
         const fresh = page.feed.filter((it) => {
@@ -48,18 +52,39 @@ export function createFeed(fetchPage: (cursor?: string) => Promise<FeedPage>) {
         if (!cursor || (page.fetched ?? page.feed.length) === 0) setDone(true)
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (g === gen) setError(e instanceof Error ? e.message : String(e))
     } finally {
-      setLoading(false)
+      if (g === gen) setLoading(false)
     }
   }
 
+  /*
+   * Read again from the top. The newest page is fetched first and only then
+   * replaces what's shown, so the list never goes blank while it loads.
+   */
   async function refresh() {
-    cursor = undefined
-    seen.clear()
-    setDone(false)
-    setItems([])
-    await more()
+    const g = ++gen
+    setLoading(true)
+    setError(undefined)
+    try {
+      const page = await fetchPage(undefined)
+      if (g !== gen) return
+      cursor = page.cursor
+      seen.clear()
+      const fresh = page.feed.filter((it) => {
+        const key = `${it.post.uri}|${it.reason?.by?.did ?? ''}`
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      setItems(fresh)
+      setDone(!cursor || (page.fetched ?? page.feed.length) === 0)
+    } catch (e) {
+      if (g === gen) setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      if (g === gen) setLoading(false)
+    }
+    if (g === gen && !done() && items().length < MIN_ITEMS_PER_LOAD) await more()
   }
 
   return {

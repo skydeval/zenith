@@ -880,3 +880,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* A hover card's handle line, with Follows you beside it as on profiles. */
 .hover-card-handle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .hover-card .handle { font-size: calc(15px * var(--fs)); }
+
+/* A column's refresh button turns while the feed reads again (still under reduced motion). */
+.col-refresh.busy .icon { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .col-refresh.busy .icon { animation: none; opacity: 0.5; } }

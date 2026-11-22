@@ -48,7 +48,7 @@ import {showMessage} from '../state/interactions'
 import type {SavedFeed} from '../types'
 import {ColumnBox, PostOpener, postUriFromHref} from '../state/open-post'
 import {composer, type Target} from '../state/reply'
-import {ScrollRoot} from '../state/scroll-root'
+import {ColumnRefresh, type Refresher, ScrollRoot} from '../state/scroll-root'
 import {lensSwitches} from '../state/thread-lens'
 import {setThreadPrefs, threadParams} from '../state/threads'
 import {settings} from '../state/settings'
@@ -58,7 +58,7 @@ import {Menu, type MenuItem} from './Menu'
 import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
-import {BackIcon, BookmarkIcon, GearIcon, PinIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, ShieldIcon} from './Icons'
+import {BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, ShieldIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const ComposeEditor = lazy(() => import('./Composer').then((m) => ({default: m.ComposeEditor})))
@@ -561,6 +561,8 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   const [width, setWidth] = createSignal(props.slot.width ?? COL.initial)
   const [live, setLive] = createSignal(!!props.slot.live)
   const [stack, setStack] = createSignal<View[]>([])
+  /* What the column's refresh button does, when the column shows a feed. */
+  const [refresher, setRefresher] = createSignal<Refresher>()
   const isPage = props.slot.kind === 'page'
   /*
    * Posts open in a new column right after this one, from every column (on
@@ -768,6 +770,20 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         <h2 id={titleId} class="col-title" tabIndex={-1} ref={titleEl}>
           {name()}
         </h2>
+        {/* A feed in the column: back to its top and its newest posts. */}
+        <Show when={refresher() && stack().length === 0}>
+          <button
+            type="button"
+            class="btn icon-btn col-btn col-refresh"
+            classList={{busy: refresher()!.busy()}}
+            aria-label={`Refresh ${baseName()}`}
+            aria-busy={refresher()!.busy()}
+            title="Refresh"
+            onClick={() => refresher()?.run()}
+          >
+            <RefreshIcon />
+          </button>
+        </Show>
         <Show when={props.slot.kind === 'feed' && stack().length === 0}>
           <button type="button" class="btn icon-btn col-btn" aria-expanded={info()} aria-label={`About ${name()}`} onClick={() => setInfo((v) => !v)}>
             <span aria-hidden="true">ⓘ</span>
@@ -828,6 +844,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         <ErrorBoundary fallback={(err, reset) => <ColumnError error={err} reset={reset} />}>
         <ColumnBox.Provider value={props.slot.id}>
         <PostOpener.Provider value={isPage ? undefined : openPost}>
+          <ColumnRefresh.Provider value={setRefresher}>
           <Layer index={props.index} under={stack().length > 0}>
             <Switch>
               <Match when={isPage}>{props.page()}</Match>
@@ -875,6 +892,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
               </Match>
             </Switch>
           </Layer>
+          </ColumnRefresh.Provider>
           <For each={stack()}>
             {(v, i) => (
               <Layer index={props.index} under={i() < stack().length - 1}>

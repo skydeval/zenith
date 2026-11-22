@@ -1,7 +1,7 @@
-import {For, onCleanup, onMount, Show} from 'solid-js'
+import {For, onCleanup, onMount, Show, useContext} from 'solid-js'
 
 import type {Feed} from '../state/feed'
-import {useScrollRoot} from '../state/scroll-root'
+import {ColumnRefresh, useScrollRoot} from '../state/scroll-root'
 import {isPostView, type FeedItem} from '../types'
 import {PostCard} from './PostCard'
 
@@ -20,6 +20,19 @@ function parentAuthor(item: FeedItem) {
 export function FeedList(props: {feed: Feed; label: string; empty?: string}) {
   let sentinel: HTMLDivElement | undefined
   const scroll = useScrollRoot()
+
+  /* The column's refresh button: back to the top, and the newest posts. */
+  const register = useContext(ColumnRefresh)
+  register?.({
+    run: () => {
+      const el = scroll.root()
+      if (el) el.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})
+      else scroll.scrollTo(0)
+      void props.feed.refresh()
+    },
+    busy: () => props.feed.loading(),
+  })
+  onCleanup(() => register?.(undefined))
 
   onMount(() => {
     props.feed.start()

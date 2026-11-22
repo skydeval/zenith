@@ -18,3 +18,10 @@ export function useScrollRoot() {
     },
   }
 }
+
+/*
+ * A column's refresh button: the feed shown in the column registers how to
+ * go back to its top and read it again (and whether it's at it now).
+ */
+export type Refresher = {run: () => void; busy: () => boolean}
+export const ColumnRefresh = createContext<(r: Refresher | undefined) => void>()

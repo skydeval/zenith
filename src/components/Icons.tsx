@@ -140,3 +140,11 @@ export function PinIcon() {
     </svg>
   )
 }
+
+export function RefreshIcon() {
+  return (
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
+    </svg>
+  )
+}
