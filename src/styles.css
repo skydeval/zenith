@@ -855,9 +855,6 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .col-head .col-menu .menu-list { top: calc(100% + 6px); }
 
 
-/* Composes set aside beneath the one being written, each kept with its text. */
-.parked-list { list-style: none; margin: 0; padding: 0 16px 16px; display: grid; gap: 10px; }
-.parked { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
-.parked-title { margin: 0; font-weight: 600; font-size: calc(14px * var(--fs)); }
-.parked-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.parked-actions { display: flex; gap: 8px; }
+/* The compose column: each post being written in its own editor, one under another. */
+.compose-stack { list-style: none; margin: 0; padding: 0; }
+.compose-stack > li + li { border-top: 1px solid var(--line); }

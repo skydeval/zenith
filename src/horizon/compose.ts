@@ -44,9 +44,7 @@ export type {AudienceEntry, ComposeAudience, ComposeVisibility}
  * the shared composer does. Resolves once the account's posting defaults have
  * been read and applied (they may change the starting visibility).
  */
-export async function startCompose(bridge: Bridge, target: ComposeTarget): Promise<void> {
-  const replyUri = target.replyTo?.uri
-  const quoteUri = target.quote?.uri
+function setReplyRefFor(target: ComposeTarget) {
   setComposeReplyRef(
     target.replyTo
       ? {
@@ -58,6 +56,22 @@ export async function startCompose(bridge: Bridge, target: ComposeTarget): Promi
         }
       : undefined,
   )
+}
+
+/*
+ * Make the shared compose store hold one editor's compose (what it replies
+ * to, who can see it), as several editors share that store: right before
+ * that editor sends, and before it changes who can see it.
+ */
+export function applyCompose(target: ComposeTarget, vis: Pick<ComposeVisibility, 'visibility' | 'audience'>) {
+  setReplyRefFor(target)
+  chooseComposeVisibility({visibility: vis.visibility, audience: vis.audience})
+}
+
+export async function startCompose(bridge: Bridge, target: ComposeTarget): Promise<void> {
+  const replyUri = target.replyTo?.uri
+  const quoteUri = target.quote?.uri
+  setReplyRefFor(target)
   /*
    * Zenith's own posting defaults (state/settings.ts), not
    * the shared record, while the client is built.

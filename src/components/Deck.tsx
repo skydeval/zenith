@@ -45,7 +45,7 @@ import {moveSavedTo, stepSaved} from '../lib/settings-edits'
 import {showMessage} from '../state/interactions'
 import type {SavedFeed} from '../types'
 import {ColumnBox, PostOpener, postUriFromHref} from '../state/open-post'
-import {composer, discardParked, resumeParked, type Target} from '../state/reply'
+import {composer, type Target} from '../state/reply'
 import {ScrollRoot} from '../state/scroll-root'
 import {lensSwitches} from '../state/thread-lens'
 import {setThreadPrefs, threadParams} from '../state/threads'
@@ -59,6 +59,7 @@ import {FeedList} from './FeedList'
 import {BackIcon, BookmarkIcon, GearIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, ShieldIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
+const ComposeEditor = lazy(() => import('./Composer').then((m) => ({default: m.ComposeEditor})))
 const Search = lazy(() => import('../screens/Search').then((m) => ({default: m.Search})))
 const Saved = lazy(() => import('../screens/Saved').then((m) => ({default: m.Saved})))
 const chatPages = () => import('../screens/Messages')
@@ -619,8 +620,11 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     onCleanup(() => body?.removeEventListener('click', onBodyClick, true))
   })
 
-  const baseName = () =>
-    props.slot.kind === 'compose' ? (composer.target() ? titleOf(composer.target()!) : 'Set aside') : nameOf(props.slot, props.pageTitle())
+  const baseName = () => {
+    if (props.slot.kind !== 'compose') return nameOf(props.slot, props.pageTitle())
+    const open = composer.composes()
+    return open.length === 1 ? titleOf(open[0]!.target) : open.length ? `Writing ${open.length} posts` : 'New post'
+  }
   const name = () => {
     const s = stack()
     return s.length ? viewName(s[s.length - 1]!) : baseName()
@@ -896,54 +900,30 @@ const POSTS_BESIDE = true
 const titleOf = (t: Target) => (t.replyTo ? `Reply to ${displayName(t.replyTo.author)}` : t.quote ? `Quote ${displayName(t.quote.author)}` : 'New post')
 
 function ComposeHost(props: {index: () => number}) {
-  /* Sent or cancelled, the column closes, unless composes set aside are waiting in it. */
+  /* The last compose closed (sent or cancelled): the column goes. */
   createEffect(
     on(
-      () => !!composer.target()?.inColumn,
-      (open, was) => {
-        if (was && !open && !composer.parked().length) closeInDeck(props.index())
+      () => composer.composes().length,
+      (n, was) => {
+        if (was && !n) closeInDeck(props.index())
       },
       {defer: true},
     ),
   )
+  /* The column closed with composes still open: their text is kept as drafts, as Cancel keeps it. */
+  onCleanup(() => composer.setComposes([]))
   return (
-    <>
-      <div
-        class="compose-host"
-        ref={(el) => {
-          composer.setHost(el)
-          onCleanup(() => composer.host() === el && composer.setHost(undefined))
-        }}
-      />
-      <Show when={composer.parked().length}>
-        <h3 class="sr">Set aside</h3>
-        <ul class="parked-list">
-          <For each={composer.parked()}>
-            {(p) => (
-              <li class="parked">
-                <p class="parked-title">{titleOf(p.target)}</p>
-                <p class="parked-text">{p.text}</p>
-                <div class="parked-actions">
-                  <button type="button" class="btn" onClick={() => resumeParked(p.key)}>
-                    Continue
-                  </button>
-                  <button
-                    type="button"
-                    class="btn"
-                    onClick={() => {
-                      discardParked(p.key)
-                      if (!composer.target() && !composer.parked().length) closeInDeck(props.index())
-                    }}
-                  >
-                    Discard
-                  </button>
-                </div>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Show>
-    </>
+    <Suspense fallback={<p class="muted pad">Loading…</p>}>
+      <ol class="compose-stack" aria-label="Posts being written">
+        <For each={composer.composes()}>
+          {(entry) => (
+            <li>
+              <ComposeEditor entry={entry} />
+            </li>
+          )}
+        </For>
+      </ol>
+    </Suspense>
   )
 }
 

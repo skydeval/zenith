@@ -234,10 +234,13 @@ export function reorderShift(i: number, from: number, to: number): number {
  * There's only one; if it's open elsewhere, it moves.
  */
 export function placeCompose(slots: Slot[], fromId: string | undefined): {slots: Slot[]; index: number} | undefined {
+  /* The same box, moved: its column (and the editors in it) stays, only its place changes. */
+  const existing = slots.find((s) => s.kind === 'compose')
   const without: Slot[] = slots.filter((s) => s.kind !== 'compose')
   const from = fromId ? without.findIndex((s) => s.id === fromId) : -1
   if (fromId && from < 0) return undefined
   const next = [...without]
-  next.splice(from + 1, 0, makeBox({kind: 'compose'}))
+  next.splice(from + 1, 0, existing ?? makeBox({kind: 'compose'}))
+  if (existing && next.every((s, i) => s === slots[i])) return {slots, index: from + 1}
   return {slots: normalize(next), index: from + 1}
 }

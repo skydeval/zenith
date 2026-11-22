@@ -8,7 +8,6 @@ import {Columns, MenuColumn, scrollDeckHome} from '../components/Deck'
 import {Backdrop} from '../components/Backdrop'
 import {Lightbox} from '../components/Lightbox'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
-const Composer = lazy(() => import('../components/Composer').then((m) => ({default: m.Composer})))
 import {composer, draftKey, openComposer} from '../state/reply'
 import {BellIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
@@ -131,9 +130,6 @@ export function Shell(props: {children?: JSX.Element}) {
           <Columns page={() => props.children} />
         </main>
       </div>
-      <Suspense>
-        <Composer />
-      </Suspense>
       <Lightbox />
       <div class="toast-region" role="status" aria-live="polite">
         <Show when={interactionError()}>

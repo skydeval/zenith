@@ -204,8 +204,11 @@ describe('column deck', () => {
     let s = openBox(openBox(fromSaved(undefined), feed('a')).slots, feed('b')).slots
     let r = placeCompose(s, s[0]!.id)!
     expect(kinds(r.slots)).toEqual(['following', 'compose', 'a', 'b', 'empty'])
+    const box = r.slots[1]
     r = placeCompose(r.slots, r.slots[3]!.id)!
     expect(kinds(r.slots)).toEqual(['following', 'a', 'b', 'compose', 'empty'])
+    /* Moved, not made again, so the editors in it stay. */
+    expect(r.slots[3]).toBe(box)
     expect(r.index).toBe(3)
     expect(toSaved(r.slots).slots.map((x) => x?.kind ?? null)).toEqual(['following', 'feed', 'feed', null])
     expect(placeCompose(s, 'nope')).toBeUndefined()

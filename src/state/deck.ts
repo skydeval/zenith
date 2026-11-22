@@ -186,8 +186,9 @@ export function openRoute(path: string, fromId?: string) {
 export function openComposeColumn(fromId?: string) {
   const r = (fromId && placeCompose(store.slots(), fromId)) || placeCompose(store.slots(), undefined)
   if (!r) return
-  commit(r.slots)
-  store.setFocusId({id: r.slots[r.index]!.id, sel: 'textarea'})
+  if (r.slots !== store.slots()) commit(r.slots)
+  /* The new editor puts focus in its own text box once it's drawn. */
+  store.setFocusId({id: r.slots[r.index]!.id})
 }
 
 /** Who liked or reposted a post, or its quotes, opened from the column with this box id, in the column after it. */

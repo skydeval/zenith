@@ -1,5 +1,5 @@
 import {nanoid} from 'nanoid'
-import {createEffect, createResource, createSignal, For, on, Show, untrack} from 'solid-js'
+import {createResource, createSignal, For, onCleanup, onMount, Show, untrack} from 'solid-js'
 
 import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
 import {chooseComposeVisibility} from '#/horizon/private/composer/state'
@@ -21,6 +21,7 @@ import {
   imageFromFile,
   listAudiences,
   MAX_IMAGES,
+  applyCompose,
   sendCompose as coreSend,
   startCompose,
 } from '../horizon/compose'
@@ -28,8 +29,7 @@ import {displayName} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {accountPrefs} from '../state/account-prefs'
-import {Portal} from 'solid-js/web'
-import {closeComposer, composer, draftKey, parkCompose, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
+import {closeCompose, composer, type ComposeEntry, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {settings} from '../state/settings'
 import {Dialog} from './Dialog'
 import {DraftsDialog} from './DraftsDialog'
@@ -72,15 +72,19 @@ function parseAudience(v: string): ComposeAudience {
 }
 
 /*
- * One composer for the whole app, in a native modal <dialog> (focus trap,
- * Escape, focus return built in): new posts, replies and quotes. A member
- * also chooses who can see the post, Public or Kryphocron, and for
- * kryphocron the audience, in the shared compose-visibility store. A reply to
- * a kryphocron post is locked to kryphocron under the parent's audience.
+ * One editor in the compose column: a new post, a reply or a quote. Several
+ * can be open, one under another. A member also chooses who can see the
+ * post, Public or Kryphocron, and for kryphocron the audience. Each editor
+ * keeps its own choice; the shared compose store, which a send reads, is
+ * given this editor's compose right before it sends or changes the choice,
+ * and while any send is going no other editor sends or changes it. A reply
+ * to a kryphocron post is locked to kryphocron under the parent's audience.
  */
-export function Composer() {
+export function ComposeEditor(props: {entry: ComposeEntry}) {
   const {bridge} = useApp()
-  let dialog: HTMLDialogElement | undefined
+  const uid = props.entry.id
+  const target = () => props.entry.target
+  const [error, setError] = createSignal<string | undefined>(props.entry.error)
   let field: HTMLTextAreaElement | undefined
   const [text, setText] = createSignal('')
   const [images, setImages] = createSignal<ComposeImage[]>([])
@@ -115,7 +119,7 @@ export function Composer() {
         NO_TELEMETRY,
       )
     } catch (e) {
-      composer.setError(e instanceof Error ? e.message : String(e))
+      setError(e instanceof Error ? e.message : String(e))
     }
   }
   const removeVideo = () => {
@@ -179,8 +183,8 @@ export function Composer() {
     setTimeout(() => setDraftNote(undefined), 3000)
   }
   const doSaveDraft = async () => {
-    const t = composer.target()
-    if (!t || savingDraft()) return false
+    const t = target()
+    if (savingDraft()) return false
     setSavingDraft(true)
     try {
       const g = gate()
@@ -194,7 +198,7 @@ export function Composer() {
       showDraftNote('Draft saved')
       return true
     } catch {
-      composer.setError('Couldn’t save the draft. Please try again.')
+      setError('Couldn’t save the draft. Please try again.')
       return false
     } finally {
       setSavingDraft(false)
@@ -226,9 +230,9 @@ export function Composer() {
       const read = await Promise.all(picked.map(imageFromFile))
       setImages((prev) => [...prev, ...read])
     } catch (e) {
-      composer.setError(e instanceof Error ? e.message : String(e))
+      setError(e instanceof Error ? e.message : String(e))
     }
-    if (files.length > room) composer.setError(`Posts can have up to ${MAX_IMAGES} images.`)
+    if (files.length > room) setError(`Posts can have up to ${MAX_IMAGES} images.`)
   }
   const removeImage = (id: string) => {
     const gone = images().find((i) => i.source.id === id)
@@ -241,7 +245,7 @@ export function Composer() {
   const member = () => canPostKryphocron(bridge)
   const isKryph = () => vis().visibility === 'private'
   const [audiences] = createResource(
-    () => (member() && composer.target() ? true : undefined),
+    () => (member() ? true : undefined),
     () => listAudiences(bridge).catch(() => [] as AudienceEntry[]),
   )
   const lists = () => (audiences.error ? [] : (audiences() ?? []).filter((a) => a.mode === 'list' && a.name))
@@ -256,88 +260,64 @@ export function Composer() {
   let editing = false
   let sending = false
   let opens = 0
-  /* Follows the composer's target only: nothing it reads while resetting (settings, the video) may re-run it. */
-  createEffect(
-    on(composer.target, (t, prev) => {
-      if (!dialog) return
-      /* Another compose opened over this one: what's written here is set aside beneath it, not lost. */
-      if (t && prev && t !== prev && !sending && text().trim()) parkCompose(prev, text())
-      if (t) {
-        opens++
-        const editId = takeStagedOutboxEdit()
-        const restore = editId ? editRestoreFor(editId) : undefined
-        if (editId && !restore) clearComposerEdit()
-        editing = !!restore
-        sending = false
-        setText(composer.drafts.get(draftKey(t)) ?? '')
-        setImages([])
-        setGif(undefined)
-        setPickingGif(false)
-        setDraftId(undefined)
-        setDraftsOpen(false)
-        setAskSave(false)
-        /* Untracked: reading the video here would make this effect clear every video as it's added. */
-        untrack(video)?.abortController.abort()
-        setVideo(undefined)
-        setFirstId(nanoid())
-        setMore([])
-        setSpoilered(new Set<string>())
-        setCw(undefined)
-        setLabels([])
-        setLang(settings.languages.postLanguage)
-        setGate(undefined)
-        setQuotes(undefined)
-        replaceComposeSpoilers(EMPTY_COMPOSE_SPOILERS)
-        if (restore) {
-          const [first, ...rest] = restore.record.posts
-          setText(first?.text ?? '')
-          setLabels(first?.labels ?? [])
-          setMore(rest.map((p) => ({id: nanoid(), text: p.text, images: [], labels: p.labels})))
-          if (recordHasMedia(restore.record)) composer.setError(mediaDroppedText(recordHasMediaFlags(restore.record)))
-        }
-        const r = restore?.record
-        /* After the defaults, even if they couldn't be read, so an Edit keeps its audience. */
-        void startCompose(bridge, t)
-          .catch(() => undefined)
-          .then(() => {
-            if (r) chooseComposeVisibility({visibility: r.visibility, audience: r.audience})
-            setVis(currentVisibility())
-          })
+  /* Set up once, for this editor's compose. */
+  onMount(() => {
+    const t = target()
+    opens++
+    const editId = takeStagedOutboxEdit()
+    const restore = editId ? editRestoreFor(editId) : undefined
+    if (editId && !restore) clearComposerEdit()
+    editing = !!restore
+    setText(composer.drafts.get(draftKey(t)) ?? '')
+    setLang(settings.languages.postLanguage)
+    if (restore) {
+      const [first, ...rest] = restore.record.posts
+      setText(first?.text ?? '')
+      setLabels(first?.labels ?? [])
+      setMore(rest.map((p) => ({id: nanoid(), text: p.text, images: [], labels: p.labels})))
+      if (recordHasMedia(restore.record)) setError(mediaDroppedText(recordHasMediaFlags(restore.record)))
+    }
+    const r = restore?.record
+    /* The store starts this compose's defaults; this editor keeps its own copy from there. */
+    void startCompose(bridge, t)
+      .catch(() => undefined)
+      .then(() => {
+        if (r) chooseComposeVisibility({visibility: r.visibility, audience: r.audience})
         setVis(currentVisibility())
-        if (t.inColumn) {
-          if (dialog.open) dialog.close()
-        } else if (!dialog.open) dialog.showModal()
-        requestAnimationFrame(() => field?.focus())
-      } else {
-        if (editing && !sending) {
-          editing = false
-          clearComposerEdit()
-        }
-        if (dialog.open) dialog.close()
-      }
-    }),
-  )
+      })
+    setVis(currentVisibility())
+    requestAnimationFrame(() => field?.focus())
+  })
+  onCleanup(() => {
+    untrack(video)?.abortController.abort()
+    if (editing && !sending) clearComposerEdit()
+  })
 
   const keepDraft = () => {
-    const t = composer.target()
-    if (t && text().trim()) composer.drafts.set(draftKey(t), text())
+    if (text().trim()) composer.drafts.set(draftKey(target()), text())
   }
 
+  /* Change who can see this post: from this editor's own choice, never another editor's. */
   const choose = (change: Parameters<typeof chooseVisibility>[0]) => {
+    if (composer.sending()) return
+    applyCompose(target(), vis())
     chooseVisibility(change)
     setVis(currentVisibility())
   }
 
   const send = (e: SubmitEvent) => {
     e.preventDefault()
-    const t = composer.target()
-    if (!t || !canSend()) return
+    const t = target()
+    if (!canSend() || composer.sending()) return
     const attached = images()
     if (isKryph() && vis().audience.kind === 'unpicked') {
-      composer.setError('Choose who can see this post.')
+      setError('Choose who can see this post.')
       return
     }
     const c = bridge.clients
+    /* the shared store gets this editor's compose, and nothing else may change it until this send is through. */
+    applyCompose(t, vis())
+    composer.setSending(true)
     sending = true
     const wasEditing = editing
     const atOpen = opens
@@ -369,39 +349,38 @@ export function Composer() {
       },
       t,
       text(),
+      uid,
     )
       .then((ok) => {
         if (ok && postedDraft) void deleteDraft(bridge, postedDraft).catch(() => {})
       })
       .finally(() => {
+        composer.setSending(false)
         /* Only if no other composer has opened since (it took its own edit). */
         if (wasEditing && opens === atOpen) clearComposerEdit()
       })
   }
 
   const title = () => {
-    const t = composer.target()
+    const t = target()
     if (t?.replyTo) return `Reply to ${displayName(t.replyTo.author)}`
     if (t?.quote) return `Quote ${displayName(t.quote.author)}`
     return 'New post'
   }
 
-  /* Leaving: the text is kept as a draft for that post, and the composer closes. */
-  const dismiss = () => {
+  /* Leaving: the text is kept as a draft for that post, and this editor closes. */
+  const cancel = () => {
     keepDraft()
     endCompose()
-    closeComposer()
+    closeCompose(uid)
   }
-  const inColumn = () => !!composer.target()?.inColumn
-  const cancel = () => (inColumn() ? dismiss() : dialog?.close())
-  /* The Reply column was closed with the reply still open: leave it as from the modal. */
-  createEffect(on(composer.host, (h, prev) => !h && prev && composer.target()?.inColumn && dismiss(), {defer: true}))
 
-  /* The form, in the modal or, for a reply from a column, in the Reply column beside it. */
-  const form = (t: () => Target) => (
+  const t = target
+  return (
           <form
             onSubmit={send}
             class="composer-form"
+            aria-labelledby={`${uid}-compose-title`}
             onKeyDown={(e) => {
               /* Cmd or Ctrl + Enter posts. */
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
@@ -410,7 +389,7 @@ export function Composer() {
               }
             }}
           >
-            <h2 id="compose-title" class="composer-title">
+            <h2 id={`${uid}-compose-title`} class="composer-title">
               {title()}
             </h2>
             <Show when={t().replyTo ?? t().quote}>
@@ -421,18 +400,18 @@ export function Composer() {
                 </blockquote>
               )}
             </Show>
-            <label for="compose-text" class="sr">
+            <label for={`${uid}-compose-text`} class="sr">
               {t().replyTo ? 'Your reply' : 'Your post'}
             </label>
             <textarea
               ref={field}
-              id="compose-text"
+              id={`${uid}-compose-text`}
               rows={5}
               placeholder={t().replyTo ? 'Write your reply' : 'What’s up?'}
               value={text()}
               onInput={(e) => setText(e.currentTarget.value)}
               onFocus={(e) => (activeField = e.currentTarget)}
-              aria-describedby={composer.error() ? 'compose-error compose-count' : 'compose-count'}
+              aria-describedby={error() ? `${uid}-compose-error ${uid}-compose-count` : `${uid}-compose-count`}
               aria-invalid={left() < 0}
             />
             <Show when={images().length}>
@@ -471,11 +450,11 @@ export function Composer() {
               {(g) => (
                 <div class="compose-image compose-gif">
                   <img src={gifPreviewUrl(g().gif.media_formats.tinygif.url)} alt="" />
-                  <label for="alt-gif" class="compose-alt-label">
+                  <label for={`${uid}-alt-gif`} class="compose-alt-label">
                     Alt text for the GIF
                   </label>
                   <textarea
-                    id="alt-gif"
+                    id={`${uid}-alt-gif`}
                     rows={2}
                     maxLength={2000}
                     value={g().alt}
@@ -501,11 +480,11 @@ export function Composer() {
                   <Show when={v().status === 'compressing' || v().status === 'uploading'}>
                     <progress max="1" value={v().progress} aria-label={videoStatus()} />
                   </Show>
-                  <label for="alt-video" class="compose-alt-label">
+                  <label for={`${uid}-alt-video`} class="compose-alt-label">
                     Alt text for the video
                   </label>
                   <textarea
-                    id="alt-video"
+                    id={`${uid}-alt-video`}
                     rows={2}
                     maxLength={2000}
                     value={v().altText}
@@ -522,11 +501,11 @@ export function Composer() {
               )}
             </Show>
             <Show when={cw() !== undefined}>
-              <label for="compose-cw" class="field-label">
+              <label for={`${uid}-compose-cw`} class="field-label">
                 Content warning
               </label>
               <input
-                id="compose-cw"
+                id={`${uid}-compose-cw`}
                 class="input"
                 maxLength={100}
                 placeholder="What should readers know first?"
@@ -633,11 +612,11 @@ export function Composer() {
                 <button type="button" class="btn" onClick={() => setPickingGif(true)}>
                   Add GIF
                 </button>
-                <label class="btn" for="compose-video">
+                <label class="btn" for={`${uid}-compose-video`}>
                   Add video
                 </label>
                 <input
-                  id="compose-video"
+                  id={`${uid}-compose-video`}
                   class="sr"
                   type="file"
                   accept={VIDEO_TYPES}
@@ -657,11 +636,11 @@ export function Composer() {
                 />
               </Show>
               <Show when={images().length < MAX_IMAGES && !gif() && !video()}>
-                <label class="btn" for="compose-files">
+                <label class="btn" for={`${uid}-compose-files`}>
                   Add images
                 </label>
                 <input
-                  id="compose-files"
+                  id={`${uid}-compose-files`}
                   class="sr"
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
@@ -695,11 +674,11 @@ export function Composer() {
                 Content warning
               </button>
               <Show when={images().length || more().some((p) => p.images.length)}>
-                <label class="sr" for="compose-labels">
+                <label class="sr" for={`${uid}-compose-labels`}>
                   Content labels
                 </label>
                 <select
-                  id="compose-labels"
+                  id={`${uid}-compose-labels`}
                   class="select"
                   value={labels()[0] ?? ''}
                   onChange={(e) => setLabels(e.currentTarget.value ? [e.currentTarget.value] : [])}
@@ -711,10 +690,10 @@ export function Composer() {
                   <option value="graphic-media">Graphic media</option>
                 </select>
               </Show>
-              <label class="sr" for="compose-lang">
+              <label class="sr" for={`${uid}-compose-lang`}>
                 Post language
               </label>
-              <select id="compose-lang" class="select" value={lang().split(',')[0]} onChange={(e) => setLang(e.currentTarget.value)}>
+              <select id={`${uid}-compose-lang`} class="select" value={lang().split(',')[0]} onChange={(e) => setLang(e.currentTarget.value)}>
                 <Show when={!LANGUAGES_MAP_CODE2[lang().split(',')[0] ?? '']}>
                   <option value={lang()}>{lang() || 'Language'}</option>
                 </Show>
@@ -732,7 +711,7 @@ export function Composer() {
               </button>
             </div>
             <Show when={member()}>
-              <fieldset class="compose-vis" disabled={vis().locked}>
+              <fieldset class="compose-vis" disabled={vis().locked || composer.sending()}>
                 <legend>Who can see</legend>
                 <Show
                   when={!vis().locked}
@@ -742,7 +721,7 @@ export function Composer() {
                     <label class="seg-opt">
                       <input
                         type="radio"
-                        name="compose-vis"
+                        name={`${uid}-vis`}
                         value="public"
                         checked={!isKryph()}
                         onChange={() => choose({visibility: 'public'})}
@@ -752,7 +731,7 @@ export function Composer() {
                     <label class="seg-opt">
                       <input
                         type="radio"
-                        name="compose-vis"
+                        name={`${uid}-vis`}
                         value="private"
                         checked={isKryph()}
                         onChange={() => choose({visibility: 'private'})}
@@ -761,11 +740,11 @@ export function Composer() {
                     </label>
                   </div>
                   <Show when={isKryph()}>
-                    <label for="compose-audience" class="compose-aud-label">
+                    <label for={`${uid}-compose-audience`} class="compose-aud-label">
                       Audience
                     </label>
                     <select
-                      id="compose-audience"
+                      id={`${uid}-compose-audience`}
                       value={audienceValue(vis().audience)}
                       onChange={(e) => choose({audience: parseAudience(e.currentTarget.value)})}
                     >
@@ -786,9 +765,9 @@ export function Composer() {
                 One or more images is missing alt text.
               </p>
             </Show>
-            <Show when={composer.error()}>
-              <p id="compose-error" class="error" role="alert">
-                {composer.error()}
+            <Show when={error()}>
+              <p id={`${uid}-compose-error`} class="error" role="alert">
+                {error()}
               </p>
             </Show>
             <Dialog open={gateOpen()} onClose={() => setGateOpen(false)} title="Post interaction settings">
@@ -805,7 +784,7 @@ export function Composer() {
               </div>
             </Dialog>
             <div class="composer-row">
-              <span id="compose-count" class="chars" classList={{over: left() < 0}}>
+              <span id={`${uid}-compose-count`} class="chars" classList={{over: left() < 0}}>
                 {left()}
                 <span class="sr"> characters left</span>
               </span>
@@ -817,28 +796,6 @@ export function Composer() {
               </button>
             </div>
           </form>
-  )
-
-  return (
-    <>
-    <dialog
-      ref={dialog}
-      class="composer-dialog"
-      aria-labelledby="compose-title"
-      onClose={() => {
-        if (!inColumn()) dismiss()
-      }}
-    >
-      <Show when={!inColumn() && composer.target()}>{(t) => form(t)}</Show>
-    </dialog>
-    <Show when={inColumn() && composer.host()} keyed>
-      {(host) => (
-        <Portal mount={host}>
-          <Show when={composer.target()}>{(t) => form(t)}</Show>
-        </Portal>
-      )}
-    </Show>
-    </>
   )
 }
 

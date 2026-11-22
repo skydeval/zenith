@@ -118,55 +118,42 @@ export type LocalReply = {
   uri?: string
 }
 
+/*
+ * The composes open, in the order they were opened: each is its own editor
+ * in the compose column, one under another, so starting a new one never
+ * touches what's being written. `sending`: one is being sent; until it's
+ * through, no other sends or changes who can see it (they share the shared code's
+ * compose store, which a send reads as it goes).
+ */
+export type ComposeEntry = {id: string; target: Target; error?: string}
+
 export const composer = createRoot(() => {
-  const [target, setTarget] = createSignal<Target>()
-  const [error, setError] = createSignal<string>()
+  const [composes, setComposes] = createSignal<ComposeEntry[]>([])
+  const [sending, setSending] = createSignal(false)
   const [state, setState] = createSignal<string>()
   const drafts = new Map<string, string>()
   const [local, setLocal] = createStore<LocalReply[]>([])
   /* Goes up each time a reply is sent, so open threads read themselves again. */
   const [sent, setSent] = createSignal(0)
-  /* Where a reply in a column is written: the Reply column's body, while it's open. */
-  const [host, setHost] = createSignal<HTMLElement>()
-  /* Composes set aside when another was opened over them, newest first, each with its text: nothing written is lost. */
-  const [parked, setParked] = createSignal<Parked[]>([])
-  return {target, setTarget, error, setError, state, setState, drafts, local, setLocal, sent, setSent, host, setHost, parked, setParked}
+  return {composes, setComposes, sending, setSending, state, setState, drafts, local, setLocal, sent, setSent}
 })
-
-export type Parked = {key: string; target: Target; text: string}
-let parkSeq = 0
-
-/** Set aside the compose being written (it's being replaced by another), keeping its text. */
-export function parkCompose(target: Target, text: string) {
-  composer.setParked((list) => [{key: `parked-${++parkSeq}`, target, text}, ...list])
-}
-
-/** Take a set-aside compose back into the editor (the one there now is set aside in turn, if it has text). */
-export function resumeParked(key: string) {
-  const p = composer.parked().find((x) => x.key === key)
-  if (!p) return
-  composer.setParked((list) => list.filter((x) => x.key !== key))
-  composer.drafts.set(draftKey(p.target), p.text)
-  openComposer(p.target)
-}
-
-export function discardParked(key: string) {
-  composer.setParked((list) => list.filter((x) => x.key !== key))
-}
 
 export const draftKey = (t: Target) => t.replyTo?.uri ?? (t.quote ? `quote:${t.quote.uri}` : 'new')
 
 /*
- * Open the composer in its column: a new post goes first, moving the other
- * columns along; a reply or quote goes right after the column it came from
- * (`fromColumn`), or first when it came from outside the columns.
+ * Open a compose in the compose column, under any already open there: a new
+ * post's column goes first, moving the others along; a reply's or quote's
+ * goes right after the column it came from (`fromColumn`), or first when it
+ * came from outside the columns. `error`: why its last send failed. Returns
+ * its id.
  */
-export function openComposer(target: Target, fromColumn?: string) {
-  composer.setError(undefined)
-  composer.setState(undefined)
+let composeSeq = 0
+export function openComposer(target: Target, fromColumn?: string, opts: {error?: string} = {}): string {
   const from = fromColumn ?? target.from
   openComposeColumn(target.replyTo || target.quote ? from : undefined)
-  composer.setTarget({...target, inColumn: true, from})
+  const id = `compose-${++composeSeq}`
+  composer.setComposes((list) => [...list, {id, target: {...target, inColumn: true, from}, error: opts.error}])
+  return id
 }
 
 /** Reply to a post, in a column right after the one it came from. */
@@ -174,8 +161,9 @@ export function openReply(parent: PostView, fromColumn?: string) {
   openComposer({replyTo: parent}, fromColumn)
 }
 
-export function closeComposer() {
-  composer.setTarget(undefined)
+/** Close one compose (sent, cancelled, or its column closed). */
+export function closeCompose(id: string) {
+  composer.setComposes((list) => list.filter((c) => c.id !== id))
 }
 
 export function localRepliesTo(parentUri: string) {
@@ -189,8 +177,8 @@ export function localReplyUris(): Set<string> {
 
 let seq = 0
 
-/** Close the composer, show a reply at once, and send. */
-export async function submitCompose(deps: SendDeps, target: Target, text: string) {
+/** Close the compose `id`, show a reply at once, and send. */
+export async function submitCompose(deps: SendDeps, target: Target, text: string, id: string) {
   const key = `local-${++seq}`
   const parent = target.replyTo
   if (parent) {
@@ -208,7 +196,7 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
     )
   }
   composer.drafts.delete(draftKey(target))
-  closeComposer()
+  closeCompose(id)
   try {
     const uris = await sendCompose(deps, target, text)
     if (parent) {
@@ -221,9 +209,8 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
   } catch (e) {
     composer.setLocal((all) => all.filter((r) => r.key !== key))
     composer.drafts.set(draftKey(target), text)
-    /* Sending failed: back in its column, with what was written, saying why. */
-    openComposer(target)
-    composer.setError(e instanceof Error ? e.message : String(e))
+    /* Sending failed: back in the compose column, with what was written, saying why. */
+    openComposer(target, undefined, {error: e instanceof Error ? e.message : String(e)})
     return false
   }
 }
