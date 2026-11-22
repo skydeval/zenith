@@ -36,7 +36,7 @@ import {type Alphabet, ALPHABETS, plainLetters, toAlphabet} from '../lib/fancy-l
 import {Avatar} from './Avatar'
 import {ComposeField, insertAtCaret} from './ComposeField'
 import {EmojiButton} from './EmojiPicker'
-import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, FilmIcon, GlobeIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon} from './Icons'
+import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, GlobeIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon} from './Icons'
 import {provideContextMenu} from '../state/context-menu'
 import {openContextMenu} from './ContextMenuHost'
 import {deckSlots, insertComposeColumn, startDrag} from '../state/deck'
@@ -55,7 +55,8 @@ import {i18n} from '../../shims/lingui-core'
 
 /* the shared video telemetry, not sent from this client: every report is a no-op. */
 const NO_TELEMETRY = new Proxy({}, {get: () => () => {}})
-const VIDEO_TYPES = 'video/mp4,video/mpeg,video/webm,video/quicktime,image/gif'
+const VIDEO_TYPES = 'video/mp4,video/mpeg,video/webm,video/quicktime'
+const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif'
 import {InteractionForm} from './InteractionForm'
 
 const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : undefined
@@ -827,36 +828,24 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             </div>
             <div class="cmp-bar">
               <div class="cmp-tools" role="toolbar" aria-label="Add to your post" onKeyDown={toolbarKeys}>
+                <div class="tool-group">
                 <Show when={images().length < MAX_IMAGES && !gif() && !video()}>
-                  <label class="tool" title="Add images">
+                  <label class="tool" title={images().length ? 'Add images' : 'Add images or a video'}>
                     <ImageIcon />
                     <input
                       class="sr"
                       type="file"
-                      aria-label="Add images"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      aria-label={images().length ? 'Add images' : 'Add images or a video'}
+                      accept={images().length ? IMAGE_TYPES : `${IMAGE_TYPES},${VIDEO_TYPES}`}
                       multiple
                       onChange={(e) => {
-                        void addFiles(e.currentTarget.files)
+                        takeFiles([...(e.currentTarget.files ?? [])])
                         e.currentTarget.value = ''
                       }}
                     />
                   </label>
                 </Show>
                 <Show when={onlyMedia()}>
-                  <label class="tool" title="Add video">
-                    <FilmIcon />
-                    <input
-                      class="sr"
-                      type="file"
-                      aria-label="Add video"
-                      accept={VIDEO_TYPES}
-                      onChange={(e) => {
-                        void addVideo(e.currentTarget.files?.[0])
-                        e.currentTarget.value = ''
-                      }}
-                    />
-                  </label>
                   <button type="button" class="tool tool-text" aria-label="Add GIF" title="Add GIF" onClick={() => setPickingGif(true)}>
                     GIF
                   </button>
@@ -889,7 +878,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 >
                   <EyeOffIcon />
                 </button>
-                <span class="tool-sep" aria-hidden="true" />
+                </div>
+                {/* Text styles: one block, which moves to the next line as a whole when there isn't room. */}
+                <div class="tool-group" role="group" aria-label="Text style">
                 <For each={STYLES}>
                   {(st) => (
                     <button
@@ -911,18 +902,18 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   button={<span aria-hidden="true" class="tool-fancy">𝒜𝒶</span>}
                   items={fancyItems()}
                 />
-                <span class="tool-sep" aria-hidden="true" />
+                </div>
+              </div>
+              <div class="cmp-send">
                 <button
                   type="button"
-                  class="tool"
+                  class="tool cmp-add-post"
                   aria-label="Add another post to the thread"
                   title="Add another post"
                   onClick={() => setMore((all) => [...all, {id: nanoid(), text: '', images: []}])}
                 >
                   <PlusIcon />
                 </button>
-              </div>
-              <div class="cmp-send">
                 <label class="sr" for={`${uid}-compose-lang`}>
                   Post language
                 </label>
