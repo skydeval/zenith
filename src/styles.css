@@ -870,3 +870,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .style-italic span { font-style: italic; font-family: Georgia, serif; }
 .style-underline span { text-decoration: underline; }
 .style-strike span { text-decoration: line-through; }
+
+/* A pinned column's stickpin. */
+.col-head .col-pin { color: var(--accent); }
+.col-head .col-pin .icon { fill: currentColor; }
+.column.pinned .col-head { cursor: default; }

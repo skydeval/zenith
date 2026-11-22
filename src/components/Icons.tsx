@@ -131,3 +131,12 @@ export function SlidersIcon() {
     </svg>
   )
 }
+
+/** A stickpin: a pinned column. */
+export function PinIcon() {
+  return (
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7" />
+    </svg>
+  )
+}

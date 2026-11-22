@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {composeSlot, reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
+import {closeSide, composeSlot, reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
 
 const feed = (name: string) => ({kind: 'feed' as const, uri: `at://did:plc:x/app.bsky.feed.generator/${name}`, name})
 const kinds = (s: Slot[]) => s.map((x) => (x.kind === 'feed' ? x.name : x.kind))
@@ -220,4 +220,20 @@ describe('column deck', () => {
   })
 
 
+
+  it('keeps pinned columns where they are, and closes the others to one side', () => {
+    let s = openBox(fromSaved(undefined), feed('a')).slots
+    s = openBox(s, feed('b')).slots
+    s = openBox(s, feed('c')).slots
+    ;(s[1] as {pinned?: boolean}).pinned = true
+    expect(moveBox(s, 1, 2)).toBe(s)
+    expect(moveBox(s, 2, 1)).toBe(s)
+    expect(closeBox(s, 1)).toBe(s)
+    /* Close to the left of c: Following goes, pinned a stays, the rest closes up. */
+    expect(kinds(closeSide(s, 3, 'left'))).toEqual(['a', 'c', 'empty', 'empty'])
+    /* Close to the right of Following: b and c go, pinned a stays. */
+    expect(kinds(closeSide(s, 0, 'right'))).toEqual(['following', 'a', 'empty', 'empty'])
+    /* Pinned is kept. */
+    expect((fromSaved(toSaved(s))[1] as {pinned?: boolean}).pinned).toBe(true)
+  })
 })

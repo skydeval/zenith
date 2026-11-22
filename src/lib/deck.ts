@@ -26,8 +26,10 @@ export type BoxContent =
   | {kind: 'route'; path: string; from?: string}
 
 /** `width`: the column's own width in pixels, once resized. `live`: a notifications column shows new ones as they come. */
-export type Box = BoxContent & {id: string; width?: number; live?: boolean}
-type Kept = {width?: number; live?: boolean}
+/** `pinned`: stays where it is; it isn't moved, swapped or closed until unpinned. */
+export type Box = BoxContent & {id: string; width?: number; live?: boolean; pinned?: boolean}
+type Kept = {width?: number; live?: boolean; pinned?: boolean}
+const isPinned = (s: Slot | undefined) => !!s && s.kind !== 'empty' && !!s.pinned
 export type Empty = {kind: 'empty'; id: string}
 export type Slot = Box | Empty
 
@@ -97,9 +99,19 @@ export function openBox(slots: Slot[], c: BoxContent): {slots: Slot[]; index: nu
   return {slots: normalize(next), index}
 }
 
+/*
+ * "Close columns to the left" or "to the right" of column `i`: every column
+ * on that side goes, except pinned ones, and what's left closes up to the
+ * left.
+ */
+export function closeSide(slots: Slot[], i: number, side: 'left' | 'right'): Slot[] {
+  const next = slots.filter((s, k) => (side === 'left' ? k >= i : k <= i) || isPinned(s))
+  return next.length === slots.length ? slots : normalize(next)
+}
+
 /** A box dragged onto another slot: the two swap places (an empty slot just takes it). */
 export function moveBox(slots: Slot[], from: number, to: number): Slot[] {
-  if (from === to || !slots[from] || to < 0) return slots
+  if (from === to || !slots[from] || to < 0 || isPinned(slots[from]) || isPinned(slots[to])) return slots
   const next = [...slots]
   while (next.length <= to) next.push(empty())
   ;[next[from], next[to]] = [next[to]!, next[from]!]
@@ -140,7 +152,7 @@ export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {ki
 }
 
 export function closeBox(slots: Slot[], i: number): Slot[] {
-  if (!slots[i] || slots[i]!.kind === 'empty') return slots
+  if (!slots[i] || slots[i]!.kind === 'empty' || isPinned(slots[i])) return slots
   const next = [...slots]
   next.splice(i, 1)
   return normalize(next)
@@ -186,10 +198,11 @@ export function fromSaved(saved: unknown): Slot[] {
         ((c.kind === 'feed' || c.kind === 'list') && typeof c.uri === 'string' && c.uri.startsWith('at://') && typeof c.name === 'string'))
     if (!ok || seen.has(contentKey(c))) return empty()
     seen.add(contentKey(c))
-    const {width, live, ...content} = c as BoxContent & Kept
+    const {width, live, pinned, ...content} = c as BoxContent & Kept
     const box = makeBox(content as BoxContent)
     if (width !== undefined) box.width = clampWidth(width, COL)
     if (live === true) box.live = true
+    if (pinned === true) box.pinned = true
     return box
   })
   return normalize(slots)

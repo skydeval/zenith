@@ -28,6 +28,8 @@ import {
   openPostNext,
   openEngagementNext,
   openRoute,
+  closeSideInDeck,
+  setBoxPinned,
   announceDeck,
   reorderOver,
   sameContent,
@@ -56,7 +58,7 @@ import {Menu, type MenuItem} from './Menu'
 import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
-import {BackIcon, BookmarkIcon, GearIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, ShieldIcon} from './Icons'
+import {BackIcon, BookmarkIcon, GearIcon, PinIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, ShieldIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const ComposeEditor = lazy(() => import('./Composer').then((m) => ({default: m.ComposeEditor})))
@@ -641,6 +643,13 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   }
 
   const close = () => (isPage ? navigate('/') : closeInDeck(props.index()))
+  /* Pinned: stays where it is, not moved, swapped or closed until unpinned. */
+  const [pinned, setPinned] = createSignal(!!props.slot.pinned)
+  const togglePin = () => {
+    setBoxPinned(props.slot, !pinned())
+    setPinned(!!props.slot.pinned)
+    requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
+  }
 
   /* A thread on top: its header gets the thread options (view, sort, and the like). */
   const showsThread = () => {
@@ -711,7 +720,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   return (
     <section
       class="column"
-      classList={{over: dragOver() === props.index() && !held(), held: held(), page: isPage}}
+      classList={{over: dragOver() === props.index() && !held(), held: held(), page: isPage, pinned: pinned()}}
       data-slot={props.index()}
       data-box-id={props.slot.id}
       aria-labelledby={titleId}
@@ -719,7 +728,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     >
       <header
         class="col-head"
-        onPointerDown={(e) => startDrag(e, {from: props.index()}, baseName())}
+        onPointerDown={(e) => !pinned() && startDrag(e, {from: props.index()}, baseName())}
         ref={(el) =>
           onCleanup(
             provideContextMenu(el, (x, y) =>
@@ -730,10 +739,14 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
                 label: `${baseName()} options`,
                 items: [
                   {label: `Back to ${below()}`, hidden: stack().length === 0, onSelect: back},
-                  {label: 'Move left', hidden: props.index() === 0, onSelect: () => moveInDeck(props.index(), props.index() - 1)},
-                  {label: 'Move right', onSelect: () => moveInDeck(props.index(), props.index() + 1)},
+                  {label: pinned() ? 'Unpin column' : 'Pin column', onSelect: () => togglePin()},
+                  {label: 'Move left', hidden: pinned() || props.index() === 0, onSelect: () => moveInDeck(props.index(), props.index() - 1)},
+                  {label: 'Move right', hidden: pinned(), onSelect: () => moveInDeck(props.index(), props.index() + 1)},
                   'divider',
-                  {label: `Close ${baseName()}`, onSelect: close},
+                  /* Tidying up: every unpinned column on that side goes, and what's left closes up to the left. */
+                  {label: 'Close columns to the left', hidden: props.index() === 0, onSelect: () => closeSideInDeck(props.index(), 'left')},
+                  {label: 'Close columns to the right', onSelect: () => closeSideInDeck(props.index(), 'right')},
+                  {label: `Close ${baseName()}`, hidden: pinned(), onSelect: close},
                 ],
               }),
             ),
@@ -777,6 +790,15 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         <Show when={showsThread()}>
           <Menu label="Thread options" class="col-menu" button={<SlidersIcon />} items={threadMenu()} />
         </Show>
+        {/* Pinned: a stickpin (press to unpin) in place of the move and close buttons. */}
+        <Show
+          when={!pinned()}
+          fallback={
+            <button type="button" class="btn icon-btn col-btn col-pin" aria-pressed="true" aria-label={`Unpin ${baseName()}`} title="Pinned: press to unpin" onClick={togglePin}>
+              <PinIcon />
+            </button>
+          }
+        >
         <button
           type="button"
           class="btn icon-btn col-btn"
@@ -799,6 +821,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         <button type="button" class="btn icon-btn col-btn" aria-label={`Close ${baseName()}`} onClick={close}>
           <span aria-hidden="true">×</span>
         </button>
+        </Show>
       </header>
       <div class="col-body" ref={body}>
         {/* A failure inside a column stays in that column: it says so, with a way to try again, and the rest of the page goes on. */}

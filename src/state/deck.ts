@@ -9,6 +9,7 @@ import {
   savedClosed,
   savedMenuWidth,
   closeBox,
+  closeSide,
   composeSlot,
   insertCompose,
   reorderTarget,
@@ -111,6 +112,25 @@ export function setBoxLive(box: Slot, live: boolean) {
   if (live) box.live = true
   else delete box.live
   persist()
+}
+
+export function setBoxPinned(box: Slot, pinned: boolean) {
+  if (box.kind === 'empty') return
+  if (pinned) box.pinned = true
+  else delete box.pinned
+  persist()
+  say(`${nameOf(box)} ${pinned ? 'pinned' : 'unpinned'}`)
+}
+
+/** Close every unpinned column to one side of column `i`; the rest closes up to the left. */
+export function closeSideInDeck(i: number, side: 'left' | 'right') {
+  const before = store.slots()
+  const next = closeSide(before, i, side)
+  if (next === before) return
+  commit(next)
+  const box = before[i]
+  if (box) store.setFocusId({id: box.id})
+  say(`Closed the columns to the ${side}`)
 }
 
 export const nameOf = (c: BoxContent | Slot, pageTitle = 'Page') =>
