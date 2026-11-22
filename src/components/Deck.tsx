@@ -41,7 +41,7 @@ import {Avatar} from './Avatar'
 import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
-import {BackIcon} from './Icons'
+import {BackIcon, BookmarkIcon, GearIcon, HashIcon, HomeIcon, ListIcon, ShieldIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const Search = lazy(() => import('../screens/Search').then((m) => ({default: m.Search})))
@@ -86,6 +86,7 @@ export function MenuColumn() {
   return (
     <div class="menu-wrap" style={{'--w': `${menuWidth()}px`}}>
       <nav class="menu-col" aria-label="Menu">
+        <GoTo />
         <Drawer name="feeds" title="Feeds">
           <p id="menu-feeds-tip" class="sr">
             Opens in the first empty column. You can also drag a feed onto a column.
@@ -165,6 +166,56 @@ export function MenuColumn() {
       </nav>
       <Resizer label="Resize the menu" range={MENU} width={menuWidth} onWidth={setMenuWidth} />
     </div>
+  )
+}
+
+/*
+ * The menu's first section: where to go. Open, each is an icon and its
+ * name, one under another; shut, just the icons in a row (each still
+ * named, for screen readers and as a tooltip). Remembered.
+ */
+function GoTo() {
+  const open = () => drawerOpen('nav')
+  const items: Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void}> = [
+    {label: 'Home', icon: HomeIcon, href: '/'},
+    {label: 'Feeds', icon: HashIcon, href: '/feeds'},
+    {label: 'Lists', icon: ListIcon, href: '/lists'},
+    {label: 'Saved', icon: BookmarkIcon, onSelect: () => openInDeck({kind: 'saved'})},
+    {label: 'Moderation', icon: ShieldIcon, href: '/moderation'},
+    {label: 'Settings', icon: GearIcon, href: '/settings'},
+  ]
+  return (
+    <section class="menu-nav" classList={{compact: !open()}} aria-labelledby="menu-nav-head">
+      <h2 id="menu-nav-head" class="menu-head-row">
+        <button type="button" class="menu-summary menu-toggle" aria-expanded={open()} aria-controls="menu-nav-list" onClick={() => setDrawerOpen('nav', !open())}>
+          <span class="menu-head">Go to</span>
+        </button>
+      </h2>
+      <ul id="menu-nav-list" class="menu-links">
+        <For each={items}>
+          {(it) => (
+            <li>
+              <Show
+                when={it.href}
+                fallback={
+                  <button type="button" class="menu-link" title={open() ? undefined : it.label} onClick={() => it.onSelect?.()}>
+                    {it.icon()}
+                    <span class="menu-link-label">{it.label}</span>
+                  </button>
+                }
+              >
+                {(href) => (
+                  <A href={href()} class="menu-link" activeClass="active" end={href() === '/'} title={open() ? undefined : it.label}>
+                    {it.icon()}
+                    <span class="menu-link-label">{it.label}</span>
+                  </A>
+                )}
+              </Show>
+            </li>
+          )}
+        </For>
+      </ul>
+    </section>
   )
 }
 

@@ -1,15 +1,13 @@
 import {A, useLocation, useNavigate} from '@solidjs/router'
-import {createEffect, createResource, createSignal, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
+import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
-import {FeedbackDialog} from '../components/FeedbackDialog'
 import {LinkWarningDialog} from '../components/LinkWarning'
 import {Columns, MenuColumn} from '../components/Deck'
 import {Backdrop} from '../components/Backdrop'
 import {Lightbox} from '../components/Lightbox'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 const Composer = lazy(() => import('../components/Composer').then((m) => ({default: m.Composer})))
-import {Menu} from '../components/Menu'
 import {composer, draftKey, openComposer} from '../state/reply'
 import {BellIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
@@ -26,7 +24,6 @@ export function Shell(props: {children?: JSX.Element}) {
   /* This account's columns, before the first one renders. */
   loadDeck(api.did)
   const [me] = createResource(() => api.profile(api.did))
-  const [feedback, setFeedback] = createSignal(false)
   const location = useLocation()
   const navigate = useNavigate()
   /* Home is the columns alone; any other address also gets a column for its page. */
@@ -70,21 +67,6 @@ export function Shell(props: {children?: JSX.Element}) {
       </a>
       <header class="topbar">
         <nav class="topnav" aria-label="Main">
-          <Menu
-            label="More"
-            class="menu-start"
-            items={[
-              {label: 'Home', onSelect: () => navigate('/')},
-              {label: 'Feeds', onSelect: () => navigate('/feeds')},
-              {label: 'Lists', onSelect: () => navigate('/lists')},
-              {label: 'Saved posts', onSelect: () => openInDeck({kind: 'saved'})},
-              'divider',
-              {label: 'Moderation', onSelect: () => navigate('/moderation')},
-              {label: 'Settings', onSelect: () => navigate('/settings')},
-              {label: 'Feedback', onSelect: () => setFeedback(true)},
-              {label: 'Help', onSelect: () => navigate('/about/support')},
-            ]}
-          />
           <Show when={!me.error && me()}>
             {(p) => (
               <A href={profilePath(p().handle)} class="me">
@@ -126,9 +108,6 @@ export function Shell(props: {children?: JSX.Element}) {
           <button type="button" class="btn primary" onClick={() => openComposer({})}>
             New post
           </button>
-          <Show when={feedback()}>
-            <FeedbackDialog onClose={() => setFeedback(false)} />
-          </Show>
         </nav>
         <A href="/" class="brand" end>
           <HorizonLogo />

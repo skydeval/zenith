@@ -754,3 +754,16 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 @media (prefers-reduced-transparency: reduce) {
   .topbar, .menu-col { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* The menu's Go to section: icon and name, one under another; shut, just the icons in a row. */
+.menu-head-row { margin: 0; font: inherit; }
+.menu-toggle { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.menu-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
+.menu-links { list-style: none; margin: 0; padding: 4px 0 0; display: grid; gap: 2px; }
+.menu-link { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: var(--fg); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.menu-link .icon { width: 20px; height: 20px; color: var(--muted); }
+.menu-link:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); text-decoration: none; }
+.menu-link.active, .menu-link.active .icon { color: var(--accent); font-weight: 600; }
+.menu-nav.compact .menu-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px; }
+.menu-nav.compact .menu-link { width: auto; padding: 7px 6px; }
+.menu-nav.compact .menu-link-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
