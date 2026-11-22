@@ -10,7 +10,7 @@ import {PeopleList} from '../components/PeopleList'
 import {ReportDialog} from '../components/ReportDialog'
 import {RichText} from '../components/RichText'
 import {app} from '../lexicons'
-import {displayName, profilePath, starterPackPath} from '../lib/paths'
+import {displayName, profilePath, starterPackPath, readableLink} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {markFollowed} from '../state/follows'
 import {listFeed} from '../state/home'
@@ -115,7 +115,7 @@ export function StarterPack() {
       label: 'Copy link',
       onSelect: () => {
         const sp = p()
-        if (sp) void navigator.clipboard?.writeText(toShareUrl(starterPackPath(sp.uri))).then(() => showMessage('Copied to clipboard'))
+        if (sp) void navigator.clipboard?.writeText(readableLink(toShareUrl(starterPackPath(sp.uri)))).then(() => showMessage('Copied to clipboard'))
       },
     },
     {label: 'Report Starter Pack', hidden: isOwn(), danger: true, onSelect: () => setReporting(true)},

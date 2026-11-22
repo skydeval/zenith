@@ -6,7 +6,7 @@ import {toShareUrl} from '#/lib/strings/url-helpers'
 
 import {app} from '../lexicons'
 import {editSaved} from '../lib/settings-edits'
-import {profilePath} from '../lib/paths'
+import {profilePath, readableLink} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {accountPrefs, changeAccountPrefs, loadAccountPrefs} from '../state/account-prefs'
@@ -160,7 +160,7 @@ export function FeedHeader(props: {uri: string; onName?: (name: string) => void;
             <button
               type="button"
               class="btn"
-              onClick={() => void navigator.clipboard?.writeText(toShareUrl(feedPath('feed', v().uri))).then(() => showMessage('Copied to clipboard'))}
+              onClick={() => void navigator.clipboard?.writeText(readableLink(toShareUrl(feedPath('feed', v().uri)))).then(() => showMessage('Copied to clipboard'))}
             >
               Copy link
             </button>

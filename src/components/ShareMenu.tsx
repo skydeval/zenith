@@ -7,7 +7,7 @@ import {toBskyAppUrl, toShareUrl} from '#/lib/strings/url-helpers'
 import {convoTitle, convoWith, listConvos} from '../horizon/chat'
 import {searchPeople} from '../horizon/extras'
 import {type ColorMode, embedSnippet} from '../lib/embed-snippet'
-import {displayName, postPath} from '../lib/paths'
+import {displayName, postPath, readableLink} from '../lib/paths'
 import {fullDate} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {showMessage} from '../state/interactions'
@@ -29,8 +29,8 @@ export function ShareMenu(props: {post: PostView}) {
   const signedInOnly = () => !!props.post.author.labels?.some((l) => l.val === '!no-unauthenticated')
   const copy = (text: string) => void navigator.clipboard?.writeText(text).then(() => showMessage('Copied to clipboard'))
   const items = (): MenuItem[] => [
-    {label: 'Copy link to post', onSelect: () => copy(toShareUrl(path()))},
-    {label: 'Copy bsky.app link to post', hidden: hidesBlueskyShare(props.post.uri), onSelect: () => copy(toBskyAppUrl(path()))},
+    {label: 'Copy link to post', onSelect: () => copy(readableLink(toShareUrl(path())))},
+    {label: 'Copy bsky.app link to post', hidden: hidesBlueskyShare(props.post.uri), onSelect: () => copy(readableLink(toBskyAppUrl(path())))},
     {label: 'Send via chat', hidden: hidesBlueskyShare(props.post.uri), onSelect: () => setChatting(true)},
     {label: 'Embed post', hidden: hidesBlueskyShare(props.post.uri) || signedInOnly(), onSelect: () => setEmbedding(true)},
   ]

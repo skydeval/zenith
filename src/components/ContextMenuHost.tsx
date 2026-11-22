@@ -3,6 +3,7 @@ import {Portal} from 'solid-js/web'
 
 import {toShareUrl} from '#/lib/strings/url-helpers'
 
+import {readableLink} from '../lib/paths'
 import {leaveToBrowser, providerOf} from '../state/context-menu'
 import {showMessage} from '../state/interactions'
 import {MenuList, type MenuItem} from './Menu'
@@ -36,7 +37,7 @@ function linkItems(a: HTMLAnchorElement): MenuItem[] {
     {label: profile ? 'Open profile' : 'Open', onSelect: () => a.click()},
     {label: 'Open in a new tab', onSelect: () => window.open(url.href, '_blank', 'noopener')},
     'divider',
-    {label: 'Copy link', onSelect: () => copy(inApp ? toShareUrl(url.pathname + url.search) : url.href)},
+    {label: 'Copy link', onSelect: () => copy(inApp ? readableLink(toShareUrl(url.pathname + url.search)) : url.href)},
     {label: 'Copy handle', hidden: !handle, onSelect: () => copy(`@${handle}`)},
   ]
 }

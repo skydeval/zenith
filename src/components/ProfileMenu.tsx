@@ -7,7 +7,7 @@ import {forgetBlock} from '#/horizon/blocks/state'
 import {withAccountMuteNoted} from '#/horizon/mutes/track'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 
-import {displayName} from '../lib/paths'
+import {displayName, readableLink} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {isFollowing, toggleFollow} from '../state/follows'
 import {showMessage} from '../state/interactions'
@@ -44,7 +44,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       () => showMessage(done),
       () => showMessage('Couldn’t copy to the clipboard.'),
     )
-  const shareLink = () => copy(toShareUrl(`/profile/${props.profile.handle}`), 'Copied to clipboard')
+  const shareLink = () => copy(readableLink(toShareUrl(`/profile/${props.profile.handle}`)), 'Copied to clipboard')
   const loggedOutHidden = () => !self() && !!props.profile.labels?.some((l) => l.val === '!no-unauthenticated')
 
   const run = async (next: Viewer, write: () => Promise<unknown>, done: string) => {

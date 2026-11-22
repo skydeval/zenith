@@ -35,3 +35,9 @@ export function starterPackPath(uri: string) {
   const m = AT.exec(uri)
   return m ? `/starter-pack/${encodeURIComponent(m[1]!)}/${encodeURIComponent(m[3]!)}` : '/'
 }
+
+/**
+ * A link as people copy it: the colons in an account's ID left as they are
+ * (did:plc:…), not escaped as %3A. Both open the same page.
+ */
+export const readableLink = (url: string) => url.replace(/%3A/gi, ':')
