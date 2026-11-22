@@ -112,7 +112,10 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
         <Match when={['reply', 'quote', 'mention'].includes(props.n.type) && props.n.post}>
           {(p) => (
             <div classList={{unread: !props.n.isRead}}>
-              <PostCard post={p()} replyTo={props.n.type === 'reply' && props.n.parent?.type === 'post' ? props.n.parent.post.author : undefined} />
+              <Show when={props.n.type === 'reply' && props.n.parent?.type && props.n.parent.type !== 'post'}>
+                <p class="post-replyto pad-x reply-parent-missing">Replying to a post that isn’t available</p>
+              </Show>
+              <PostCard post={p()} replyParent={props.n.type === 'reply' && props.n.parent?.type === 'post' ? props.n.parent.post : undefined} />
             </div>
           )}
         </Match>

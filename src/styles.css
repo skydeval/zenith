@@ -812,3 +812,13 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .media-rehide { display: inline-block; margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
 .post-rehide { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 0 0 6px; font-size: calc(13px * var(--fs)); }
 .post-rehide .linklike { color: var(--muted); }
+
+/* A reply notification says what it answers: whose post, and a line of it. */
+.reply-parent { display: flex; gap: 6px; min-width: 0; margin: 1px 0 2px; color: var(--muted); }
+.reply-parent:hover { text-decoration: none; }
+.reply-parent:hover .reply-parent-text { text-decoration: underline; }
+.reply-parent-who { flex: none; }
+.reply-parent-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reply-parent-text::before { content: '“'; }
+.reply-parent-text::after { content: '”'; }
+.reply-parent-missing { margin: 10px 0 -6px; }

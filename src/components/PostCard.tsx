@@ -44,6 +44,8 @@ export function PostCard(props: {
   variant?: Variant
   repostedBy?: ProfileBasic
   replyTo?: ProfileBasic
+  /** The post this one answers, when it's known: its author's handle and a line of its text, linking to it (notifications). */
+  replyParent?: PostView
   /** Draws the line down to the next post in a thread. */
   linked?: boolean
   /** The feed's context for this post and the page's request id, for feed feedback. */
@@ -193,8 +195,22 @@ export function PostCard(props: {
                 </A>
               </Show>
             </div>
-            <Show when={props.replyTo}>
-              {(to) => <div class="post-replyto">Replying to {displayName(to())}</div>}
+            <Show
+              when={props.replyParent}
+              fallback={
+                <Show when={props.replyTo}>
+                  {(to) => <div class="post-replyto">Replying to {displayName(to())}</div>}
+                </Show>
+              }
+            >
+              {(parent) => (
+                <A href={postPath(parent().uri)} class="post-replyto reply-parent">
+                  <span class="reply-parent-who">Replying to @{parent().author.handle}</span>
+                  <Show when={parent().record.text?.trim()}>
+                    {(text) => <span class="reply-parent-text">{text()}</span>}
+                  </Show>
+                </A>
+              )}
             </Show>
             <Show when={mod().notes.length}>
               <ul class="label-notes" aria-label="Labels">
