@@ -1,13 +1,12 @@
-import {createResource, createSignal, For, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
 
 import {knownAccounts, signIn, signUp, switchAccount, type KnownAccount} from '../auth'
 import {HorizonLogo} from '../components/Icons'
 
 /*
- * The sign-in page, a page of its own rather than a box over the app. It's
- * what you see signed out, and at /sign-in when adding another account
- * (`adding`): then your signed-in accounts are listed above the form, to
- * switch to, with a way back.
+ * Signing in, as a card: the page you see signed out (SignIn), and the box
+ * over the app for adding another account (SignInDialog). When adding, your
+ * other signed-in accounts are listed above the form to switch to.
  *
  * As you type a full handle, the account it names is shown (its picture and
  * name, from the public directory), so you can see who you're signing in as
@@ -19,11 +18,58 @@ const PUBLIC = 'https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor
 const looksLikeHandle = (h: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(h) && !/^\d+(\.\d+)*$/.test(h)
 const clean = (h: string) => h.trim().replace(/^@/, '')
 
+/** Whether the add-account box is open: the top bar's account menu and Settings both open it. */
+export const [addingAccount, setAddingAccount] = createSignal(false)
+
+/** The page: signed out, or at /sign-in. */
 export function SignIn(props: {error?: string; adding?: boolean}) {
+  return (
+    <main class="signin-page">
+      <SignInCard error={props.error} adding={props.adding} />
+      <p class="signin-note muted">You sign in on your account’s own server; Horizon never sees your password.</p>
+    </main>
+  )
+}
+
+/** The same card in a box over the app, for adding another account. `current`: the open account, left out of the list. */
+export function SignInDialog(props: {open: boolean; onClose: () => void; current?: string}) {
+  let el: HTMLDialogElement | undefined
+  createEffect(() => {
+    if (!el) return
+    if (props.open && !el.open) {
+      el.showModal()
+      /* Straight to the handle, not the first account in the list. */
+      el.querySelector('input')?.focus()
+    }
+    if (!props.open && el.open) el.close()
+  })
+  onCleanup(() => el?.open && el.close())
+  return (
+    <dialog
+      ref={el}
+      class="signin-dialog"
+      aria-labelledby="signin-dialog-title"
+      onClose={() => props.onClose()}
+      onClick={(e) => {
+        /* A click on the backdrop (the dialog element itself) closes it. */
+        if (e.target === el) props.onClose()
+      }}
+    >
+      {/* Fresh each time it opens: an empty field, the current list of accounts. */}
+      <Show when={props.open}>
+        <SignInCard adding current={props.current} onCancel={props.onClose} titleId="signin-dialog-title" />
+        <p class="signin-note muted">You sign in on your account’s own server; Horizon never sees your password.</p>
+      </Show>
+    </dialog>
+  )
+}
+
+function SignInCard(props: {error?: string; adding?: boolean; current?: string; onCancel?: () => void; titleId?: string}) {
+  const ids = createUniqueId()
   const [handle, setHandle] = createSignal('')
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal(props.error)
-  const accounts = knownAccounts()
+  const accounts = knownAccounts().filter((a) => a.did !== props.current)
   let field: HTMLInputElement | undefined
   onMount(() => field?.focus())
 
@@ -68,20 +114,19 @@ export function SignIn(props: {error?: string; adding?: boolean}) {
   }
 
   return (
-    <main class="signin-page">
       <div class="signin-card">
         <header class="signin-head">
           <span class="signin-logo">
             <HorizonLogo />
           </span>
-          <h1>{props.adding ? 'Add an account' : 'Sign in to Horizon'}</h1>
-          <p class="muted">{props.adding ? 'Your other accounts stay signed in. Switch between them from your handle in the top bar.' : 'Use your Bluesky account, or any account on the AT Protocol.'}</p>
+          <h1 id={props.titleId}>{props.adding ? 'Add an account' : 'Sign in to Horizon'}</h1>
+          <p class="muted">{props.adding ? 'Your accounts stay signed in. Switch between them from your handle in the top bar.' : 'Use your Bluesky account, or any account on the AT Protocol.'}</p>
         </header>
 
         <Show when={props.adding && accounts.length}>
-          <section class="signin-accounts" aria-labelledby="signin-accounts-title">
-            <h2 id="signin-accounts-title" class="signin-sub">
-              Signed in
+          <section class="signin-accounts" aria-labelledby={`${ids}-accounts`}>
+            <h2 id={`${ids}-accounts`} class="signin-sub">
+              {props.current ? 'Your other accounts' : 'Signed in'}
             </h2>
             <ul>
               <For each={accounts}>
@@ -103,9 +148,9 @@ export function SignIn(props: {error?: string; adding?: boolean}) {
         </Show>
 
         <form onSubmit={submit} class="signin-form">
-          <label for="handle">Handle</label>
+          <label for={`${ids}-handle`}>Handle</label>
           <input
-            id="handle"
+            id={`${ids}-handle`}
             name="handle"
             type="text"
             autocomplete="username"
@@ -114,12 +159,12 @@ export function SignIn(props: {error?: string; adding?: boolean}) {
             placeholder="you.bsky.social"
             value={handle()}
             onInput={(e) => onInput(e.currentTarget.value)}
-            aria-describedby={error() ? 'signin-hint signin-error' : 'signin-hint'}
+            aria-describedby={error() ? `${ids}-hint ${ids}-error` : `${ids}-hint`}
             aria-invalid={!!error()}
             required
             ref={field}
           />
-          <p id="signin-hint" class="signin-hint muted">
+          <p id={`${ids}-hint`} class="signin-hint muted">
             Or your server’s address, to choose an account there.
           </p>
           {/* Who you're about to sign in as. */}
@@ -142,7 +187,7 @@ export function SignIn(props: {error?: string; adding?: boolean}) {
             {busy() ? 'Opening sign-in…' : shown() ? `Continue as @${shown()!.handle}` : 'Continue'}
           </button>
           <Show when={error()}>
-            <p id="signin-error" class="error" role="alert">
+            <p id={`${ids}-error`} class="error" role="alert">
               {error()}
             </p>
           </Show>
@@ -172,14 +217,21 @@ export function SignIn(props: {error?: string; adding?: boolean}) {
               </>
             }
           >
-            <a class="signin-link" href="/">
-              ‹ Back to Horizon
-            </a>
+            <Show
+              when={props.onCancel}
+              fallback={
+                <a class="signin-link" href="/">
+                  ‹ Back to Horizon
+                </a>
+              }
+            >
+              <button type="button" class="btn-plain signin-link" onClick={() => props.onCancel?.()}>
+                Cancel
+              </button>
+            </Show>
           </Show>
         </div>
       </div>
-      <p class="signin-note muted">You sign in on your account’s own server; Horizon never sees your password.</p>
-    </main>
   )
 }
 

@@ -4,6 +4,7 @@ import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX}
 import {Avatar} from '../components/Avatar'
 import {Menu, type MenuItem} from '../components/Menu'
 import {knownAccounts, rememberAccount, switchAccount} from '../auth'
+import {addingAccount, setAddingAccount, SignInDialog} from './SignIn'
 import {ContextMenuHost} from '../components/ContextMenuHost'
 import {LinkWarningDialog} from '../components/LinkWarning'
 import {Columns, MenuColumn, scrollDeckHome} from '../components/Deck'
@@ -37,7 +38,7 @@ export function Shell(props: {children?: JSX.Element}) {
     return [
       ...others.map((a) => ({label: `Switch to ${a.handle ? `@${a.handle}` : a.did}`, onSelect: () => switchAccount(a.did)})),
       ...(others.length ? (['divider'] as const) : []),
-      {label: 'Add another account', onSelect: () => window.location.assign('/sign-in')},
+      {label: 'Add another account', onSelect: () => setAddingAccount(true)},
     ]
   }
   const location = useLocation()
@@ -154,6 +155,7 @@ export function Shell(props: {children?: JSX.Element}) {
         </A>
       </header>
       <LinkWarningDialog />
+      <SignInDialog open={addingAccount()} onClose={() => setAddingAccount(false)} current={api.did} />
       <div class="deck-row">
         <MenuColumn />
         <main id="main" class="deck" tabIndex={-1} aria-label="Columns">

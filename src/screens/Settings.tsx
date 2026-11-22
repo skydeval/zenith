@@ -5,6 +5,7 @@ import {knownAccounts, rememberAccount, switchAccount} from '../auth'
 
 import {Avatar} from '../components/Avatar'
 import {profilePath} from '../lib/paths'
+import {setAddingAccount} from './SignIn'
 import {useApp} from '../state/api-context'
 
 /*
@@ -75,8 +76,7 @@ export function Settings() {
             </For>
           </ul>
         </Show>
-        {/* A page of its own, outside the app. */}
-        <button type="button" class="btn" onClick={() => location.assign('/sign-in')}>
+        <button type="button" class="btn" onClick={() => setAddingAccount(true)}>
           Add another account
         </button>
       </section>
