@@ -1,4 +1,3 @@
-import {addSavedFeeds} from '@bsky/sdk'
 import {A, useSearchParams} from '@solidjs/router'
 import {createStore} from 'solid-js/store'
 import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
@@ -10,10 +9,10 @@ import {searchKryphocron, searchPeople, searchPosts} from '../horizon/extras'
 import {app} from '../lexicons'
 import {editSaved} from '../lib/settings-edits'
 import type {SavedFeed} from '../types'
-import {accountPrefs, changeAccountPrefs, loadAccountPrefs} from '../state/account-prefs'
+import {accountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
 import {showMessage} from '../state/interactions'
-import {feedPath, writeSavedFeeds} from '../state/saved-feeds'
+import {addSavedFeed, feedPath, writeSavedFeeds} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
 import {exactActor, withExactFirst} from '../lib/handle-query'
 import {displayName, profilePath} from '../lib/paths'
@@ -32,8 +31,6 @@ type FeedView = {uri: string; displayName: string; avatar?: string; description?
  * just above.
  */
 export function FeedResults(props: {load: () => Promise<FeedView[]>; label: string; empty: string; hidePinned?: boolean}) {
-  const {bridge} = useApp()
-  const pdsClient = bridge.clients.pdsClient
   const [feeds] = createResource(props.load)
   const saved = () => (accountPrefs()?.savedFeeds ?? []) as SavedFeed[]
   const [justSaved, setJustSaved] = createSignal(new Set<string>(), {equals: false})
@@ -46,17 +43,8 @@ export function FeedResults(props: {load: () => Promise<FeedView[]>; label: stri
       setJustSaved((s) => (s.add(f.uri), s))
       return void writeSavedFeeds(editSaved(saved(), had.id, 'pin')).catch(() => showMessage('Couldn’t pin this feed.'))
     }
-    void changeAccountPrefs(
-      (p) => p,
-      (pds) => pds.call(addSavedFeeds, [{type: 'feed', value: f.uri as never, pinned: true}]),
-    ).then(
-      () => {
-        setJustSaved((s) => (s.add(f.uri), s))
-        /* Read the preferences back, so the feed tabs pick up the new feed. */
-        if (pdsClient) void loadAccountPrefs(pdsClient).catch(() => {})
-      },
-      () => showMessage('Couldn’t pin this feed.'),
-    )
+    setJustSaved((s) => (s.add(f.uri), s))
+    void addSavedFeed('feed', f.uri, true).catch(() => showMessage('Couldn’t pin this feed.'))
   }
   return (
     <Show when={!feeds.loading} fallback={<p class="muted pad">Loading…</p>}>

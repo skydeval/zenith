@@ -1,9 +1,9 @@
-import {overwriteSavedFeeds} from '@bsky/sdk'
+import {addSavedFeeds, overwriteSavedFeeds} from '@bsky/sdk'
 import {createEffect, createMemo, createRoot, createSignal, untrack} from 'solid-js'
 
 import type {Api} from '../api'
 import type {SavedFeed} from '../types'
-import {accountPrefs, accountPrefsError, changeAccountPrefs} from './account-prefs'
+import {accountPrefs, accountPrefsError, changeAccountPrefs, reloadAccountPrefs} from './account-prefs'
 import {isGuest} from './guest'
 
 export type ResolvedFeed = {
@@ -144,4 +144,17 @@ export function writeSavedFeeds(next: SavedFeed[]): Promise<unknown> {
     (p) => ({...p, savedFeeds: next as never}),
     (pds) => pds.call(overwriteSavedFeeds, next as never),
   )
+}
+
+let localIds = 0
+/**
+ * Add a feed or list to the saved feeds (pinned or not): shown at once, then
+ * written, and the preferences read back for the id the server gave it.
+ * Signed out, it's kept on this device.
+ */
+export function addSavedFeed(type: 'feed' | 'list', uri: string, pinned: boolean): Promise<unknown> {
+  return changeAccountPrefs(
+    (p) => ({...p, savedFeeds: [...p.savedFeeds, {id: `local-${Date.now()}-${++localIds}`, type, value: uri, pinned}] as never}),
+    (pds) => pds.call(addSavedFeeds, [{type, value: uri as never, pinned}]),
+  ).then(() => reloadAccountPrefs())
 }

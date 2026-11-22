@@ -1,5 +1,5 @@
 import {type AtUriString, type DidString} from '@atproto/syntax'
-import {addSavedFeeds, blockActorList, muteActorList, unblockActorList, unmuteActorList} from '@bsky/sdk'
+import {blockActorList, muteActorList, unblockActorList, unmuteActorList} from '@bsky/sdk'
 import {A, useNavigate, useParams} from '@solidjs/router'
 import {createMemo, createResource, createSignal, For, onMount, Show} from 'solid-js'
 
@@ -13,11 +13,11 @@ import {PeopleList} from '../components/PeopleList'
 import {Choice} from '../components/settings'
 import {app, com} from '../lexicons'
 import {displayName, profilePath} from '../lib/paths'
-import {accountPrefs, changeAccountPrefs, loadAccountPrefs} from '../state/account-prefs'
+import {accountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
 import {listFeed} from '../state/home'
 import {showMessage} from '../state/interactions'
-import {feedPath, listUri} from '../state/saved-feeds'
+import {addSavedFeed, feedPath, listUri} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
 import {setScreenTitle} from '../state/titles'
 
@@ -225,14 +225,8 @@ export function ListScreen() {
 
   const saved = () => (accountPrefs()?.savedFeeds ?? []).some((s) => s.value === uri())
   const save = () =>
-    void changeAccountPrefs(
-      (p) => p,
-      (pds) => pds.call(addSavedFeeds, [{type: 'list', value: uri() as never, pinned: true}]),
-    ).then(
-      () => {
-        showMessage('Saved to your feeds')
-        void loadAccountPrefs(c.pdsClient).catch(() => {})
-      },
+    void addSavedFeed('list', uri(), true).then(
+      () => showMessage('Saved to your feeds'),
       () => showMessage('Couldn’t save this list.'),
     )
 

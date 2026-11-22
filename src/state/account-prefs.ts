@@ -4,7 +4,7 @@ import {createRoot, createSignal} from 'solid-js'
 
 import {DEFAULT_LOGGED_OUT_PREFERENCES} from '#/state/queries/preferences/const'
 
-import {DISCOVER_FEED, needAccount} from './guest'
+import {DISCOVER_FEED, isGuest, needAccount} from './guest'
 
 /*
  * The account's Bluesky preferences (saved feeds, feed and thread view,
@@ -51,6 +51,11 @@ export async function loadAccountPrefs(pdsClient: Client): Promise<BskyPreferenc
   }
 }
 
+/** Read the preferences again from the account (nothing to read signed out). */
+export function reloadAccountPrefs(): Promise<unknown> {
+  return client ? loadAccountPrefs(client).catch(() => {}) : Promise.resolve()
+}
+
 /** Sign-out: forget the account's preferences. */
 export function resetAccountPrefs() {
   generation++
@@ -69,10 +74,36 @@ export function setGuestAccountPrefs(): BskyPreferences {
   const p = {
     ...DEFAULT_LOGGED_OUT_PREFERENCES,
     savedFeeds: [{id: 'discover', type: 'feed', value: DISCOVER_FEED, pinned: true}],
+    ...loadGuestPrefs(),
   } as unknown as BskyPreferences
   state.setPrefs(p)
   state.setError(undefined)
   return p
+}
+
+/* What a signed-out visitor changes is kept on this device: these parts only (moderation stays at the signed-out defaults). */
+const GUEST_PREFS_KEY = 'horizon-solid:guest-prefs'
+const GUEST_KEPT = ['savedFeeds', 'threadViewPrefs', 'feedViewPrefs', 'interests'] as const
+
+function saveGuestPrefs(p: BskyPreferences) {
+  try {
+    const kept: Record<string, unknown> = {}
+    for (const k of GUEST_KEPT) kept[k] = (p as unknown as Record<string, unknown>)[k]
+    localStorage.setItem(GUEST_PREFS_KEY, JSON.stringify(kept))
+  } catch {
+    /* Storage blocked: the change lasts for this visit. */
+  }
+}
+
+function loadGuestPrefs(): Record<string, unknown> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GUEST_PREFS_KEY) ?? '{}') as Record<string, unknown>
+    const kept: Record<string, unknown> = {}
+    for (const k of GUEST_KEPT) if (raw[k] !== undefined) kept[k] = raw[k]
+    return kept
+  } catch {
+    return {}
+  }
 }
 
 /** Tests only. */
@@ -97,6 +128,16 @@ export function changeAccountPrefs<T>(
   write: (pds: Client) => Promise<T>,
 ): Promise<T> {
   const c = client
+  if (!c && isGuest()) {
+    /* Signed out: kept on this device instead (pinned feeds, thread view and the like). */
+    const before = state.prefs()
+    if (before) {
+      const next = local(before)
+      state.setPrefs(next)
+      saveGuestPrefs(next)
+    }
+    return Promise.resolve(undefined as T)
+  }
   if (!c) {
     needAccount()
     return Promise.reject(new Error('Sign in to change this.'))
