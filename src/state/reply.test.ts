@@ -7,6 +7,7 @@ import {
   blockPairs,
   CHECK_FAILED_TEXT,
   KRYPHOCRON_TEXT,
+  quoteBlockedReason,
   replyBlockedReason,
   type SendDeps,
   sendCompose,
@@ -107,6 +108,16 @@ describe('reply rules', () => {
     await expect(sendCompose(d, {replyTo: kp}, 'hi')).rejects.toThrow(KRYPHOCRON_TEXT)
     expect(appview.calls).toEqual([])
     expect(sent).toEqual([])
+  })
+
+  it('says why reply and quote are closed: limits, blocks, quotes off', () => {
+    const open = postBy(ALICE, 'o')
+    expect(replyBlockedReason(open, true)).toBeUndefined()
+    expect(quoteBlockedReason(open)).toBeUndefined()
+    expect(replyBlockedReason(postBy(ALICE, 'l', {viewer: {replyDisabled: true}}), true)).toMatch(/limits who can reply/)
+    expect(replyBlockedReason(postBy(ALICE, 'b', {author: {did: ALICE, handle: 'a.test', viewer: {blocking: 'at://x'}}} as never), true)).toMatch(/blocked this account/)
+    expect(replyBlockedReason(postBy(ALICE, 'c', {author: {did: ALICE, handle: 'a.test', viewer: {blockedBy: true}}} as never), true)).toMatch(/blocked you/)
+    expect(quoteBlockedReason(postBy(ALICE, 'q', {viewer: {embeddingDisabled: true}} as never))).toMatch(/turned off quotes/)
   })
 
   it('treats a reply anywhere in a kryphocron thread as kryphocron', () => {

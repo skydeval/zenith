@@ -49,6 +49,16 @@ export function repliesKryphocron(parent: PostView) {
 export function replyBlockedReason(parent: PostView, canKryphocron: boolean): string | undefined {
   if (repliesKryphocron(parent) && !canKryphocron) return KRYPHOCRON_TEXT
   if (parent.viewer?.replyDisabled) return 'The author limits who can reply to this post.'
+  /* Horizon doesn't send a reply across a block with the post's author. */
+  const v = parent.author.viewer as {blocking?: string; blockedBy?: boolean} | undefined
+  if (v?.blocking) return 'You’ve blocked this account. Unblock them to reply.'
+  if (v?.blockedBy) return 'This account has blocked you, so you can’t reply.'
+  return undefined
+}
+
+/** Why the viewer can't quote this post, if they can't: its author turned quotes off. */
+export function quoteBlockedReason(post: PostView): string | undefined {
+  if ((post.viewer as {embeddingDisabled?: boolean} | undefined)?.embeddingDisabled) return 'The author has turned off quotes for this post.'
   return undefined
 }
 

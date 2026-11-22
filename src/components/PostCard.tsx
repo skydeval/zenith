@@ -13,7 +13,7 @@ import {isOn, shownCount, toggle} from '../state/interactions'
 import {freshPost, notePost} from '../state/post-fresh'
 import {isQuoted} from '../state/quoted'
 import {canPostKryphocron} from '../horizon/posting'
-import {openComposer, openReply, replyBlockedReason} from '../state/reply'
+import {openComposer, openReply, quoteBlockedReason, replyBlockedReason} from '../state/reply'
 import {isDeleted} from '../state/post-actions'
 import {isSaved, toggleSaved} from '../state/saved'
 import {prewarmThread} from '../state/threads'
@@ -338,7 +338,10 @@ export function PostCard(props: {
                   {...holdFor('quotes')}
                   class="act quote-btn"
                   classList={{quoted: isQuoted(bridge.clients.did, props.post.uri)}}
-                  onClick={() => !held() && openComposer({quote: props.post}, columnBox)}
+                  aria-disabled={!!quoteBlockedReason(props.post)}
+                  aria-describedby={quoteBlockedReason(props.post) ? `qb-${nameId()}` : undefined}
+                  title={quoteBlockedReason(props.post)}
+                  onClick={() => !held() && !quoteBlockedReason(props.post) && openComposer({quote: props.post}, columnBox)}
                 >
                   <QuoteIcon />
                   <span class="sr">Quote post</span>
@@ -346,6 +349,13 @@ export function PostCard(props: {
                     <span class="sr"> (you quoted this)</span>
                   </Show>
                 </button>
+                <Show when={quoteBlockedReason(props.post)}>
+                  {(why) => (
+                    <span id={`qb-${nameId()}`} class="sr">
+                      {why()}
+                    </span>
+                  )}
+                </Show>
                 <A class="act-count" href={`${href()}/quotes`}>
                   {count(freshPost(props.post).quoteCount ?? 0)}
                   <span class="sr"> quotes: see the quotes</span>

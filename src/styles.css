@@ -487,8 +487,10 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 @keyframes pop { 50% { transform: scale(1.25); } }
 @media (prefers-reduced-motion: reduce) { .act .icon { animation: none !important; } }
 
-.act.reply[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
-.act.reply[aria-disabled="true"]:hover { background: transparent; }
+/* Reply or quote that isn't open to you: its icon faded, and the pointer says so. The number stays readable, and still opens who replied or quoted. */
+.act[aria-disabled="true"] { cursor: not-allowed; }
+.act[aria-disabled="true"] .icon { opacity: 0.35; }
+.act[aria-disabled="true"]:hover { background: transparent; filter: none; }
 
 
 .composer-dialog {
