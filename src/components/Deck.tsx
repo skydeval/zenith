@@ -685,7 +685,15 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     return !!h && 'from' in h.what && h.what.from === props.index()
   }
 
-  const close = () => (isPage ? navigate('/') : closeInDeck(props.index()))
+  const close = () => {
+    if (isPage) return navigate('/')
+    /* A compose column with something written in it: that editor asks first (save as a draft, keep editing, or discard). */
+    if (props.slot.kind === 'compose') {
+      const busy = document.querySelector<HTMLElement>(`[data-box-id="${props.slot.id}"] form.cmp[data-has-content] .cmp-close`)
+      if (busy) return busy.click()
+    }
+    closeInDeck(props.index())
+  }
   /* Pinned: stays where it is, not moved, swapped or closed until unpinned. */
   const [pinned, setPinned] = createSignal(!!props.slot.pinned)
   const togglePin = () => {

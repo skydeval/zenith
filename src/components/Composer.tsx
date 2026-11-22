@@ -150,6 +150,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const [savingDraft, setSavingDraft] = createSignal(false)
   const [draftNote, setDraftNote] = createSignal<string>()
   const DRAFT_MAX = 1000
+  /* What the open draft held when it was opened or last saved, to tell whether it's changed. */
+  const [snapshot, setSnapshot] = createSignal<string>()
   /* A video in the first post, through the shared pipeline: compress, upload, process. */
   const [video, setVideo] = createSignal<VideoState>()
   const videoDone = () => video()?.status === 'done'
@@ -247,6 +249,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
         id: draftId(),
       })
       setDraftId(id)
+      setSnapshot(JSON.stringify(draftPosts()))
       showDraftNote('Draft saved')
       return true
     } catch {
@@ -265,6 +268,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     setImages([])
     setGif(undefined)
     setDraftId(d.id)
+    setSnapshot(JSON.stringify(draftPosts()))
     restoreDraftVisibility(d.id)
     setVis(currentVisibility())
     requestAnimationFrame(() => field?.focus())
@@ -357,10 +361,6 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     if (editing && !sending) clearComposerEdit()
   })
 
-  const keepDraft = () => {
-    if (text().trim()) composer.drafts.set(draftKey(target()), text())
-  }
-
   /* Change who can see this post: from this editor's own choice, never another editor's. */
   const choose = (change: Parameters<typeof chooseVisibility>[0]) => {
     if (composer.sending()) return
@@ -433,11 +433,35 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   }
 
   /* Leaving: the text is kept as a draft for that post, and this editor closes. */
-  const cancel = () => {
-    keepDraft()
+  const close = () => {
     endCompose()
     closeCompose(uid)
   }
+  /*
+   * Closing with something written asks first, as the shared composer does:
+   * save it as a draft, keep editing, or discard it. A saved draft that
+   * hasn't changed since closes without asking.
+   */
+  const [confirmClose, setConfirmClose] = createSignal(false)
+  const hasContent = () => !!text().trim() || images().length > 0 || !!gif() || !!video() || more().some((p) => p.text.trim() || p.images.length)
+  const dirty = () => !draftId() || snapshot() !== JSON.stringify(draftPosts())
+  const cancel = () => {
+    if (hasContent() && dirty()) return setConfirmClose(true)
+    composer.drafts.delete(draftKey(target()))
+    close()
+  }
+  const discard = () => {
+    setConfirmClose(false)
+    composer.drafts.delete(draftKey(target()))
+    close()
+  }
+  const saveAndClose = () =>
+    void doSaveDraft().then((ok) => {
+      if (!ok) return
+      setConfirmClose(false)
+      composer.drafts.delete(draftKey(target()))
+      close()
+    })
 
   /* Bold, italic, underline or strikethrough on the selected text, as text the post itself carries (lib/text-style.ts). */
   const applyStyle = (ta: HTMLTextAreaElement, style: TextStyle) =>
@@ -513,6 +537,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
           <form
             onSubmit={send}
             class="composer-form cmp"
+            data-has-content={hasContent() && dirty() ? '' : undefined}
             aria-labelledby={`${uid}-compose-title`}
             onKeyDown={(e) => {
               /* Cmd or Ctrl + Enter posts. */
@@ -990,6 +1015,50 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   setPickingGif(false)
                 }}
               />
+            </Show>
+            <Show when={confirmClose()}>
+              <Show
+                when={!t().replyTo}
+                fallback={
+                  <Dialog open onClose={() => setConfirmClose(false)} title="Discard draft?">
+                    <div class="dialog-actions">
+                      <button type="button" class="btn" onClick={() => setConfirmClose(false)}>
+                        Keep editing
+                      </button>
+                      <button type="button" class="btn danger" onClick={discard}>
+                        Discard
+                      </button>
+                    </div>
+                  </Dialog>
+                }
+              >
+                <Dialog
+                  open
+                  onClose={() => setConfirmClose(false)}
+                  title={canSaveDraft() ? (draftId() ? 'Save changes?' : 'Save draft?') : 'Discard post?'}
+                  description={
+                    canSaveDraft()
+                      ? draftId()
+                        ? 'You have unsaved changes to this draft, would you like to save them?'
+                        : 'Would you like to save this as a draft to edit later?'
+                      : 'You can only save drafts up to 1000 characters.'
+                  }
+                >
+                  <div class="dialog-actions">
+                    <Show when={canSaveDraft()}>
+                      <button type="button" class="btn primary" disabled={savingDraft()} onClick={saveAndClose}>
+                        {draftId() ? 'Save changes' : 'Save draft'}
+                      </button>
+                    </Show>
+                    <button type="button" class="btn" onClick={() => setConfirmClose(false)}>
+                      Keep editing
+                    </button>
+                    <button type="button" class="btn danger" onClick={discard}>
+                      Discard
+                    </button>
+                  </div>
+                </Dialog>
+              </Show>
             </Show>
             <Dialog open={gateOpen()} onClose={() => setGateOpen(false)} title="Post interaction settings">
               <InteractionForm
