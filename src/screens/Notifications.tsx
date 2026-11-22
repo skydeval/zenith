@@ -172,7 +172,8 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
  * `inColumn`: shown as a column of the deck, which has its own title.
  * `live`: the column's switch (in its title bar) for loading new ones as they come.
  */
-export function Notifications(props: {inColumn?: boolean; live?: () => boolean}) {
+/** `pauseLive`: called when new ones arrive while you're scrolled down; the column's Live switch turns off until you turn it back on. */
+export function Notifications(props: {inColumn?: boolean; live?: () => boolean; pauseLive?: () => void}) {
   const {bridge} = useApp()
   const scroll = useScrollRoot()
   const live = () => props.live?.() ?? false
@@ -250,7 +251,11 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean})
       const page = await fetchNotificationsPage(bridge, mode(), undefined, filter())
       if (gen !== generation || !countNew(page.notifications, items())) return
       if (live() && scroll.top() < AT_TOP_PX) apply(page)
-      else setFresh(page)
+      else {
+        setFresh(page)
+        /* Scrolled down while live: stop following, so nothing moves under you. Live back on goes to the top with them. */
+        if (live()) props.pauseLive?.()
+      }
     } catch {
       /* Try again at the next check. */
     } finally {
@@ -269,7 +274,10 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean})
         if (!next) return
         const f = fresh()
         if (f) apply(f)
-        else void check()
+        else {
+          if (scroll.top() > 0) scroll.scrollTo(0)
+          void check()
+        }
       },
       {defer: true},
     ),

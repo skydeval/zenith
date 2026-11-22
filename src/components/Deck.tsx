@@ -902,7 +902,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
               </Match>
               <Match when={props.slot.kind === 'notifications'}>
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>
-                  <Notifications inColumn live={live} />
+                  <Notifications inColumn live={live} pauseLive={() => setLive(false)} />
                 </Suspense>
               </Match>
               <Match when={props.slot.kind === 'engagement' && (props.slot as Extract<BoxContent, {kind: 'engagement'}>)}>
