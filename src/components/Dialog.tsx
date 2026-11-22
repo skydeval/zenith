@@ -4,7 +4,8 @@ import {createEffect, createUniqueId, type JSX, onCleanup} from 'solid-js'
  * A modal dialog on the native <dialog>: focus moves in and is trapped,
  * Escape closes it, and focus returns to what opened it.
  */
-export function Dialog(props: {open: boolean; onClose: () => void; title: string; children: JSX.Element; description?: string}) {
+/** `wide`: room for a form (the feedback form). */
+export function Dialog(props: {open: boolean; onClose: () => void; title: string; children: JSX.Element; description?: string; wide?: boolean}) {
   let el: HTMLDialogElement | undefined
   const titleId = createUniqueId()
   const descId = createUniqueId()
@@ -18,6 +19,7 @@ export function Dialog(props: {open: boolean; onClose: () => void; title: string
     <dialog
       ref={el}
       class="dialog"
+      classList={{wide: !!props.wide}}
       aria-labelledby={titleId}
       aria-describedby={props.description ? descId : undefined}
       onClose={() => props.onClose()}

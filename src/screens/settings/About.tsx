@@ -78,9 +78,6 @@ function Policy(props: {title: string; sections: Section[]}) {
             </section>
           )}
         </For>
-        <p>
-          Questions? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-        </p>
       </article>
     </SettingsPage>
   )
