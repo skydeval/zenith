@@ -51,7 +51,8 @@ function Missing(props: {item: ThreadItem}) {
 /** A thread's Thread Lens state, when it came through the lens: its markers and its queue. */
 type Lens = {state?: LensState; queueId?: string; below: number}
 
-function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens}) {
+/** `linked`: in linear view, the next reply answers this one, so a line runs from this avatar down to it. */
+function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens; linked?: boolean}) {
   const depth = () => Math.max(0, props.item.depth - 1)
   /* Thread Lens: the lens's own row for more replies under this post. */
   const lensMore = () => props.lens?.state?.markers.get(props.item.uri)?.kind === 'replies'
@@ -63,7 +64,7 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
             <Show when={props.note}>
               <p class="reply-note muted">{props.note}</p>
             </Show>
-            <Show when={gapInfoOf(it().value.post)} fallback={<PostCard post={it().value.post} variant="reply" />}>
+            <Show when={gapInfoOf(it().value.post)} fallback={<PostCard post={it().value.post} variant="reply" linked={props.linked} />}>
               {(gap) => <LensGap gap={gap()} queueId={props.lens?.queueId} />}
             </Show>
             <Show
@@ -166,6 +167,15 @@ export function Thread(props: {uri?: string}) {
     const mine = localReplyUris()
     return items().filter((i) => i.depth > 0 && !mine.has(i.uri))
   }
+  /* Linear view: the replies whose next reply answers them, joined to it by the thread line. */
+  const chained = createMemo(() => {
+    const list = replies()
+    const out = new Set<string>()
+    list.forEach((r, i) => {
+      if (list[i + 1] && list[i + 1]!.depth === r.depth + 1) out.add(r.uri)
+    })
+    return out
+  })
   const found = (u: string) => {
     const i = items().find((x) => x.uri === u)
     return i && isPost(i) ? i.value.post : undefined
@@ -266,7 +276,7 @@ export function Thread(props: {uri?: string}) {
                   </div>
                   <ol class="replies" classList={{'tree-view': tree()}}>
                     <KeyedFor each={replies()} by={(r) => r.uri}>
-                      {(r) => <Reply item={r()} tree={tree()} lens={lens()} />}
+                      {(r) => <Reply item={r()} tree={tree()} lens={lens()} linked={!tree() && chained().has(r().uri)} />}
                     </KeyedFor>
                   </ol>
                   <Show when={thread()?.hasOtherReplies && !others()}>

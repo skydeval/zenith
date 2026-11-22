@@ -317,7 +317,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .media-pill { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 6px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: calc(14px * var(--fs)); font-weight: 600; white-space: nowrap; }
 .media-cover { background: transparent; }
 .thread-reply { list-style: none; }
-.thread-reply.chained { margin-left: 20px; border-left: 2px solid var(--line); }
+/* Linear view: a reply's own replies sit under it, joined by the thread line between avatars, not indented. */
+.thread-reply.chained { margin-left: 0; border-left: 0; }
 .tree-view .thread-reply.tree { margin-left: calc(var(--depth, 0) * 16px); border-left: 2px solid var(--line); }
 .tree-view .thread-reply.tree[style*="--depth: 0"] { border-left: 0; }
 .more-replies { display: block; padding: 6px 16px 10px; font-size: calc(14px * var(--fs)); }
@@ -589,8 +590,9 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .ancestors, .replies { list-style: none; margin: 0; padding: 0; }
 .post-parent { border-bottom: 0; padding-bottom: 4px; }
 /* The line from a parent's avatar down to the next post's avatar, however tall the parent is. */
-.post-parent.linked { position: relative; }
-.post-parent.linked::after { content: ""; position: absolute; left: 35px; top: 56px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
+.post-parent.linked, .post-reply.linked { position: relative; }
+.post-reply.linked { border-bottom: 0; padding-bottom: 4px; }
+.post-parent.linked::after, .post-reply.linked::after { content: ""; position: absolute; left: 35px; top: 56px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
 .focus-anchor { scroll-margin-top: 56px; }
 .v2-thread { list-style: none; margin: 0; padding: 0; }
 .v2-reply { margin-left: calc(var(--indent, 0) * 20px); }
