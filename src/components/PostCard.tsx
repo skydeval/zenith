@@ -60,6 +60,8 @@ export function PostCard(props: {
   const [revealed, setRevealed] = createSignal(false)
   const coverId = () => `cover-${variant()}-${props.post.cid}`
   const href = () => postPath(props.post.uri)
+  /* The opened post: its counts are links to who liked, reposted or quoted it (the buttons beside them still act). */
+  const focused = () => variant() === 'focus'
   const nameId = () => `n-${variant()}-${props.post.cid}`
 
   /* A quote of your post you just detached shows the placeholder at once. */
@@ -235,15 +237,6 @@ export function PostCard(props: {
                   <AudienceLabel uri={props.post.uri} ownerHandle={props.post.author.handle} />
                 </Show>
               </p>
-              <p class="post-who">
-                <A href={`${href()}/liked-by`}>See who liked this</A>
-                <A href={`${href()}/reposted-by`}>See who reposted this</A>
-                <Show when={(props.post.quoteCount ?? 0) > 0}>
-                  <A href={`${href()}/quotes`}>
-                    See {count(props.post.quoteCount)} {props.post.quoteCount === 1 ? 'quote' : 'quotes'}
-                  </A>
-                </Show>
-              </p>
               <Show when={replyRules()}>{(text) => <p class="who-can-reply muted">{text()}</p>}</Show>
             </Show>
             <Show
@@ -279,16 +272,34 @@ export function PostCard(props: {
                   onClick={() => toggle(bridge.clients.pdsClient, props.post, 'repost')}
                 >
                   <RepostIcon />
-                  <span class="sr">Repost, </span>
-                  <span>{count(shownCount(props.post, 'repost'))}</span>
-                  <span class="sr"> reposts</span>
+                  <span class="sr">Repost</span>
+                  <Show when={!focused()}>
+                    <span class="sr">, </span>
+                    <span>{count(shownCount(props.post, 'repost'))}</span>
+                    <span class="sr"> reposts</span>
+                  </Show>
                 </button>
+                <Show when={focused()}>
+                  <A class="act-count" href={`${href()}/reposted-by`}>
+                    {count(shownCount(props.post, 'repost'))}
+                    <span class="sr"> reposts: see who reposted this</span>
+                  </A>
+                </Show>
                 <button type="button" class="act quote-btn" onClick={() => openComposer({quote: props.post}, columnBox)}>
                   <QuoteIcon />
-                  <span class="sr">Quote post, </span>
-                  <span>{count(props.post.quoteCount ?? 0)}</span>
-                  <span class="sr"> quotes</span>
+                  <span class="sr">Quote post</span>
+                  <Show when={!focused()}>
+                    <span class="sr">, </span>
+                    <span>{count(props.post.quoteCount ?? 0)}</span>
+                    <span class="sr"> quotes</span>
+                  </Show>
                 </button>
+                <Show when={focused()}>
+                  <A class="act-count" href={`${href()}/quotes`}>
+                    {count(props.post.quoteCount ?? 0)}
+                    <span class="sr"> quotes: see the quotes</span>
+                  </A>
+                </Show>
                 <button
                   type="button"
                   class="act like"
@@ -296,10 +307,19 @@ export function PostCard(props: {
                   onClick={() => toggle(bridge.clients.pdsClient, props.post, 'like')}
                 >
                   <HeartIcon />
-                  <span class="sr">Like, </span>
-                  <span>{count(shownCount(props.post, 'like'))}</span>
-                  <span class="sr"> likes</span>
+                  <span class="sr">Like</span>
+                  <Show when={!focused()}>
+                    <span class="sr">, </span>
+                    <span>{count(shownCount(props.post, 'like'))}</span>
+                    <span class="sr"> likes</span>
+                  </Show>
                 </button>
+                <Show when={focused()}>
+                  <A class="act-count" href={`${href()}/liked-by`}>
+                    {count(shownCount(props.post, 'like'))}
+                    <span class="sr"> likes: see who liked this</span>
+                  </A>
+                </Show>
                 <button
                   type="button"
                   class="act save"

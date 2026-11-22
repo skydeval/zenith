@@ -898,3 +898,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* Deep in tree view the actions tighten and wrap rather than run past the column. */
 .tree-view .thread-reply.tree .post-actions { flex-wrap: wrap; gap: 0 2px; }
 .tree-view .thread-reply.tree .act { min-width: 44px; }
+
+/* On the opened post, the counts beside like, repost and quote open who did it. */
+.act-count { margin-left: -6px; padding: 6px 8px 6px 2px; border-radius: 999px; color: inherit; font-variant-numeric: tabular-nums; }
+.act-count:hover { color: var(--fg); text-decoration: underline; }
+.post-focus .act { min-width: 0; }
