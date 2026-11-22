@@ -875,3 +875,6 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .col-head .col-pin { color: var(--accent); }
 .col-head .col-pin .icon { fill: currentColor; }
 .column.pinned .col-head { cursor: default; }
+
+/* A hover card's handle line, with Follows you beside it as on profiles. */
+.hover-card-handle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

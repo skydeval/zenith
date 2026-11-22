@@ -86,7 +86,12 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
                     <b>{displayName(pr())}</b>
                     <NameBadges profile={pr()} />
                   </A>
-                  <span class="handle">@{pr().handle}</span>
+                  <span class="hover-card-handle">
+                    <span class="handle">@{pr().handle}</span>
+                    <Show when={pr().viewer?.followedBy}>
+                      <span class="pill">Follows you</span>
+                    </Show>
+                  </span>
                   <ProfileIdentity did={pr().did} blueskyPronouns={pr().pronouns} />
                   <Show when={pr().description}>
                     <p class="hover-card-bio">{pr().description}</p>
