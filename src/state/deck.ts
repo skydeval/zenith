@@ -109,7 +109,17 @@ export function setBoxLive(box: Slot, live: boolean) {
 }
 
 export const nameOf = (c: BoxContent | Slot, pageTitle = 'Page') =>
-  c.kind === 'following' ? 'Following' : c.kind === 'notifications' ? 'Notifications' : c.kind === 'post' ? 'Post' : c.kind === 'page' ? pageTitle : c.kind === 'empty' ? 'Empty column' : c.name
+  c.kind === 'feed' || c.kind === 'list' ? c.name : c.kind === 'page' ? pageTitle : FIXED_NAMES[c.kind]
+
+const FIXED_NAMES = {
+  following: 'Following',
+  notifications: 'Notifications',
+  messages: 'Chats',
+  search: 'Search',
+  saved: 'Saved posts',
+  post: 'Post',
+  empty: 'Empty column',
+} as const
 
 const say = (text: string) => {
   /* Same words twice still announce: clear first. */
@@ -121,12 +131,12 @@ export function isOpen(c: BoxContent) {
   return indexOf(store.slots(), c) >= 0
 }
 
-/** Open in the first empty column (or show it where it's already open). */
-export function openInDeck(c: BoxContent) {
+/** Open in the first empty column (or show it where it's already open). `sel`: what in it gets focus, rather than its title. */
+export function openInDeck(c: BoxContent, sel?: string) {
   const r = openBox(store.slots(), c)
   const already = r.slots === store.slots()
   if (!already) commit(r.slots)
-  store.setFocusId({id: r.slots[r.index]!.id})
+  store.setFocusId({id: r.slots[r.index]!.id, sel})
   say(already ? `${nameOf(c)} is open in column ${r.index + 2}` : `Opened ${nameOf(c)} in column ${r.index + 2}`)
 }
 

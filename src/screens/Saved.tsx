@@ -6,22 +6,25 @@ import {useApp} from '../state/api-context'
 import {createFeed} from '../state/feed'
 
 /* Saved posts: public ones from the AppView, kryphocron ones from prism. */
-export function Saved() {
+/** `inColumn`: shown as a column of the deck, which has its own title. */
+export function Saved(props: {inColumn?: boolean}) {
   const {bridge} = useApp()
   const [mode, setMode] = createSignal<'public' | 'kryphocron'>('public')
   const modes = () => (bridge.source() ? (['public', 'kryphocron'] as const) : (['public'] as const))
   onMount(() => {
-    document.title = 'Saved posts · Horizon'
+    if (!props.inColumn) document.title = 'Saved posts · Horizon'
   })
   const feed = createMemo(() => {
     const m = mode()
     return createFeed((cursor) => (m === 'kryphocron' ? savedKryphocron(bridge, cursor) : savedPublic(bridge, cursor)))
   })
   return (
-    <section aria-labelledby="saved-title">
-      <div class="screen-head">
-        <h1 id="saved-title">Saved posts</h1>
-      </div>
+    <section aria-labelledby={props.inColumn ? undefined : 'saved-title'} aria-label={props.inColumn ? 'Saved posts' : undefined}>
+      <Show when={!props.inColumn}>
+        <div class="screen-head">
+          <h1 id="saved-title">Saved posts</h1>
+        </div>
+      </Show>
       <Show when={modes().length > 1}>
         <nav class="feed-tabs" aria-label="Saved post kinds">
           <For each={modes()}>

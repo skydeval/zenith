@@ -1,4 +1,4 @@
-import {A, useNavigate} from '@solidjs/router'
+import {A, useLocation, useNavigate} from '@solidjs/router'
 import {createEffect, createMemo, createResource, createSignal, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
@@ -44,6 +44,11 @@ import {FeedList} from './FeedList'
 import {BackIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
+const Search = lazy(() => import('../screens/Search').then((m) => ({default: m.Search})))
+const Saved = lazy(() => import('../screens/Saved').then((m) => ({default: m.Saved})))
+const chatPages = () => import('../screens/Messages')
+const Messages = lazy(() => chatPages().then((m) => ({default: m.Messages})))
+const Conversation = lazy(() => chatPages().then((m) => ({default: m.Conversation})))
 const Notifications = lazy(() => import('../screens/Notifications').then((m) => ({default: m.Notifications})))
 
 /*
@@ -294,11 +299,12 @@ function EmptyColumn(props: {index: number}) {
  * a post's thread or a profile. Each stays mounted underneath the next, so
  * Back returns to exactly where you were, scroll and all, without reloading.
  */
-type ViewTarget = {kind: 'post'; uri: string} | {kind: 'profile'; actor: string}
+type ViewTarget = {kind: 'post'; uri: string} | {kind: 'profile'; actor: string} | {kind: 'convo'; id: string}
 type View = ViewTarget & {id: number}
 let viewIds = 0
 
 const PROFILE_HREF = /^\/profile\/([^/?#]+)$/
+const CONVO_HREF = /^\/messages\/([^/?#]+)$/
 const postCollection = (kryphocron: boolean) => postUri('x', 'x', kryphocron).split('/')[3]!
 
 /** The view an in-app link opens in a column, if it's one a column can show. */
@@ -309,13 +315,15 @@ function viewFromHref(href: string): ViewTarget | undefined {
     const u = new URL(href, location.origin)
     const m = u.origin === location.origin ? PROFILE_HREF.exec(u.pathname) : null
     if (m) return {kind: 'profile', actor: decodeURIComponent(m[1]!)}
+    const c = u.origin === location.origin && !u.search ? CONVO_HREF.exec(u.pathname) : null
+    if (c && c[1] !== 'settings') return {kind: 'convo', id: decodeURIComponent(c[1]!)}
   } catch {
     /* Not a link we read. */
   }
   return undefined
 }
 
-const viewName = (v: View) => (v.kind === 'post' ? 'Post' : v.actor.startsWith('did:') ? 'Profile' : `@${v.actor}`)
+const viewName = (v: View) => (v.kind === 'post' ? 'Post' : v.kind === 'convo' ? 'Chat' : v.actor.startsWith('did:') ? 'Profile' : `@${v.actor}`)
 
 /*
  * One scrolling layer of a column. Layers under the top one keep their
@@ -409,6 +417,31 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
 
   const close = () => (isPage ? navigate('/') : closeInDeck(props.index()))
 
+  /*
+   * The page column's Back is there only once you've gone somewhere from
+   * where it opened; on a page just opened it would only close it, which ×
+   * already does. Steps are counted here: a link forward, Back (the
+   * browser's too) one back.
+   */
+  const location = useLocation()
+  const [pageSteps, setPageSteps] = createSignal(0)
+  let popped = false
+  if (isPage) {
+    const onPop = () => (popped = true)
+    window.addEventListener('popstate', onPop)
+    onCleanup(() => window.removeEventListener('popstate', onPop))
+    createEffect(
+      on(
+        () => location.pathname + location.search,
+        () => {
+          setPageSteps((n) => (popped ? Math.max(0, n - 1) : n + 1))
+          popped = false
+        },
+        {defer: true},
+      ),
+    )
+  }
+
   return (
     <section
       class="column"
@@ -419,8 +452,8 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
       style={{'--w': `${width()}px`}}
     >
       <header class="col-head" onPointerDown={(e) => startDrag(e, {from: props.index()}, baseName())}>
-        <Show when={isPage}>
-          <button type="button" class="btn icon-btn" onClick={() => (history.length > 1 ? history.back() : navigate('/'))}>
+        <Show when={isPage && pageSteps() > 0}>
+          <button type="button" class="btn icon-btn" onClick={() => history.back()}>
             <BackIcon />
             <span class="sr">Back</span>
           </button>
@@ -489,6 +522,21 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
                   <Notifications inColumn live={live} />
                 </Suspense>
               </Match>
+              <Match when={props.slot.kind === 'messages'}>
+                <Suspense fallback={<p class="muted pad">Loading…</p>}>
+                  <Messages inColumn open={(id) => push({kind: 'convo', id})} />
+                </Suspense>
+              </Match>
+              <Match when={props.slot.kind === 'search'}>
+                <Suspense fallback={<p class="muted pad">Loading…</p>}>
+                  <Search inColumn />
+                </Suspense>
+              </Match>
+              <Match when={props.slot.kind === 'saved'}>
+                <Suspense fallback={<p class="muted pad">Loading…</p>}>
+                  <Saved inColumn />
+                </Suspense>
+              </Match>
               <Match when={props.slot.kind === 'post' && (props.slot as {uri: string}).uri}>{(uri) => <PostView uri={uri()} />}</Match>
               <Match when={props.slot.kind === 'feed' || props.slot.kind === 'list'}>
                 <FeedBody c={props.slot as Extract<BoxContent, {kind: 'feed' | 'list'}>} info={info()} />
@@ -498,9 +546,19 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
           <For each={stack()}>
             {(v, i) => (
               <Layer index={props.index} under={i() < stack().length - 1}>
-                <Show when={v.kind === 'post'} fallback={<Profile actor={(v as {actor: string}).actor} />}>
-                  <PostView uri={(v as {uri: string}).uri} />
-                </Show>
+                <Switch>
+                  <Match when={v.kind === 'post'}>
+                    <PostView uri={(v as {uri: string}).uri} />
+                  </Match>
+                  <Match when={v.kind === 'profile'}>
+                    <Profile actor={(v as {actor: string}).actor} />
+                  </Match>
+                  <Match when={v.kind === 'convo'}>
+                    <Suspense fallback={<p class="muted pad">Loading…</p>}>
+                      <Conversation convoId={(v as {id: string}).id} onLeave={back} />
+                    </Suspense>
+                  </Match>
+                </Switch>
               </Layer>
             )}
           </For>

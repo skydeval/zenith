@@ -7,6 +7,9 @@
 export type BoxContent =
   | {kind: 'following'}
   | {kind: 'notifications'}
+  | {kind: 'messages'}
+  | {kind: 'search'}
+  | {kind: 'saved'}
   /** One post's thread, opened from another column (`from`: that column's box id). */
   | {kind: 'post'; uri: string; from?: string}
   | {kind: 'feed' | 'list'; uri: string; name: string}
@@ -150,6 +153,9 @@ export function fromSaved(saved: unknown): Slot[] {
       c &&
       (c.kind === 'following' ||
         c.kind === 'notifications' ||
+        c.kind === 'messages' ||
+        c.kind === 'search' ||
+        c.kind === 'saved' ||
         (c.kind === 'post' && typeof c.uri === 'string' && c.uri.startsWith('at://')) ||
         ((c.kind === 'feed' || c.kind === 'list') && typeof c.uri === 'string' && c.uri.startsWith('at://') && typeof c.name === 'string'))
     if (!ok || seen.has(contentKey(c))) return empty()

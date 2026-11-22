@@ -110,8 +110,8 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/hashtag/:tag" component={Hashtag} />
         <Route path="/topic/:topic" component={Topic} />
         <Route path="/notifications" component={() => <Notifications />} />
-        <Route path="/search" component={Search} />
-        <Route path="/saved" component={Saved} />
+        <Route path="/search" component={() => <Search />} />
+        <Route path="/saved" component={() => <Saved />} />
         <Route path="/settings" component={Settings} />
         <Route path="/settings/appearance" component={AppearanceSettings} />
         <Route path="/settings/account" component={AccountSettings} />
@@ -123,8 +123,8 @@ function SignedIn(props: {session: OAuthSession; bridge: Awaited<ReturnType<type
         <Route path="/settings/notifications/activity" component={ActivityFromSettings} />
         <Route path="/settings/notifications" component={NotificationSettings} />
         <Route path="/messages/settings" component={ChatSettings} />
-        <Route path="/messages" component={Messages} />
-        <Route path="/messages/:convoId" component={Conversation} />
+        <Route path="/messages" component={() => <Messages />} />
+        <Route path="/messages/:convoId" component={() => <Conversation />} />
         <Route path="/settings/privacy-and-security" component={PrivacySettings} />
         <Route path="/settings/app-passwords" component={AppPasswordsSettings} />
         <Route path="/settings/accessibility" component={AccessibilitySettings} />

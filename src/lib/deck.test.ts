@@ -154,4 +154,13 @@ describe('column deck', () => {
     /* Saved and read back. */
     expect(fromSaved(toSaved(r.slots)).map((x) => x.kind)).toEqual(['following', 'post', 'notifications', 'post', 'empty'])
   })
+
+  it('keeps chats, search and saved posts as columns of their own, one of each', () => {
+    let s = openBox(fromSaved(undefined), {kind: 'messages'}).slots
+    s = openBox(s, {kind: 'search'}).slots
+    s = openBox(s, {kind: 'saved'}).slots
+    expect(kinds(s)).toEqual(['following', 'messages', 'search', 'saved', 'empty'])
+    expect(openBox(s, {kind: 'search'}).index).toBe(2)
+    expect(kinds(fromSaved(toSaved(s)))).toEqual(['following', 'messages', 'search', 'saved', 'empty'])
+  })
 })

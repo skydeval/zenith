@@ -1,6 +1,7 @@
 import {addSavedFeeds} from '@bsky/sdk'
 import {A, useSearchParams} from '@solidjs/router'
-import {createMemo, createResource, createSignal, For, onMount, Show} from 'solid-js'
+import {createStore} from 'solid-js/store'
+import {createMemo, createResource, createSignal, For, onMount, Show, createUniqueId} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {FeedList} from '../components/FeedList'
@@ -73,13 +74,21 @@ export function FeedResults(props: {load: () => Promise<FeedView[]>; label: stri
   )
 }
 
+/* The query and tab kept by the column itself, shaped like the address's. */
+function ownParams() {
+  const [own, setOwn] = createStore<{q?: string; tab?: Tab}>({})
+  return [own, (next: {q?: string; tab?: Tab}) => setOwn(next)] as const
+}
+
 /*
  * Search: posts (Top, Latest), people, and for a member kryphocron posts
  * through the shared kryphocron search. The query lives in the URL (?q=).
  */
-export function Search() {
+/** `inColumn`: shown as a column of the deck: the query stays in the column, not the address. */
+export function Search(props: {inColumn?: boolean}) {
   const {bridge} = useApp()
-  const [params, setParams] = useSearchParams<{q?: string; tab?: Tab}>()
+  const [params, setParams] = props.inColumn ? ownParams() : useSearchParams<{q?: string; tab?: Tab}>()
+  const inputId = createUniqueId()
   const [draft, setDraft] = createSignal(params.q ?? '')
   const q = () => (params.q ?? '').trim()
   const tabs = (): Tab[] => (bridge.source() ? ['top', 'latest', 'people', 'feeds', 'kryphocron'] : ['top', 'latest', 'people', 'feeds'])
@@ -87,7 +96,7 @@ export function Search() {
   const tab = (): Tab => (params.tab && tabs().includes(params.tab) ? params.tab : 'top')
 
   onMount(() => {
-    document.title = 'Search · Horizon'
+    if (!props.inColumn) document.title = 'Search · Horizon'
   })
 
   const feed = createMemo(() => {
@@ -100,10 +109,12 @@ export function Search() {
   })
 
   return (
-    <section aria-labelledby="search-title">
-      <div class="screen-head">
-        <h1 id="search-title">Search</h1>
-      </div>
+    <section aria-labelledby={props.inColumn ? undefined : 'search-title'} aria-label={props.inColumn ? 'Search' : undefined}>
+      <Show when={!props.inColumn}>
+        <div class="screen-head">
+          <h1 id="search-title">Search</h1>
+        </div>
+      </Show>
       <form
         role="search"
         class="search-form"
@@ -112,11 +123,11 @@ export function Search() {
           setParams({q: draft().trim() || undefined})
         }}
       >
-        <label for="search-q" class="sr">
+        <label for={inputId} class="sr">
           Search posts and people
         </label>
         <input
-          id="search-q"
+          id={inputId}
           type="search"
           placeholder="Search posts and people"
           value={draft()}

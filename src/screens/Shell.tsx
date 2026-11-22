@@ -56,8 +56,7 @@ export function Shell(props: {children?: JSX.Element}) {
       openComposer({})
     } else if (e.key === '/') {
       e.preventDefault()
-      navigate('/search')
-      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('input[type="search"]')?.focus())
+      openInDeck({kind: 'search'}, 'input[type="search"]')
     }
   }
   document.addEventListener('keydown', onKey)
@@ -85,7 +84,8 @@ export function Shell(props: {children?: JSX.Element}) {
               <span class="sr">, {unreadCount()} unread</span>
             </Show>
           </button>
-          <A href="/messages" class="navlink" activeClass="active">
+          {/* Chats, Search and Saved posts open (or come into view) as columns of their own. */}
+          <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'messages'})}>
             <span aria-hidden="true" class="nav-glyph">💬</span>
             <span class="sr">Chats</span>
             <Show when={chatUnread() > 0}>
@@ -94,15 +94,15 @@ export function Shell(props: {children?: JSX.Element}) {
               </span>
               <span class="sr">, {chatUnread()} unread</span>
             </Show>
-          </A>
-          <A href="/search" class="navlink" activeClass="active">
+          </button>
+          <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'search'}, 'input[type="search"]')}>
             <SearchIcon />
             <span class="sr">Search</span>
-          </A>
-          <A href="/saved" class="navlink" activeClass="active">
+          </button>
+          <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'saved'})}>
             <BookmarkIcon />
             <span class="sr">Saved posts</span>
-          </A>
+          </button>
           <button type="button" class="btn primary" onClick={() => openComposer({})}>
             New post
           </button>
@@ -124,7 +124,7 @@ export function Shell(props: {children?: JSX.Element}) {
               {label: 'Home', onSelect: () => navigate('/')},
               {label: 'Feeds', onSelect: () => navigate('/feeds')},
               {label: 'Lists', onSelect: () => navigate('/lists')},
-              {label: 'Saved posts', onSelect: () => navigate('/saved')},
+              {label: 'Saved posts', onSelect: () => openInDeck({kind: 'saved'})},
               'divider',
               {label: 'Moderation', onSelect: () => navigate('/moderation')},
               {label: 'Settings', onSelect: () => navigate('/settings')},

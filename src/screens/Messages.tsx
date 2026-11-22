@@ -53,9 +53,14 @@ function lastText(c: Convo) {
   return m.text || (m.embed ? 'Shared a post' : '')
 }
 
-export function Messages() {
+/*
+ * `inColumn`: shown as a column of the deck, which has its own title.
+ * `open`: how a chat opens there (in the column itself) rather than at an address.
+ */
+export function Messages(props: {inColumn?: boolean; open?: (convoId: string) => void}) {
   const {bridge} = useApp()
   const navigate = useNavigate()
+  const go = (id: string) => (props.open ? props.open(id) : navigate(`/messages/${encodeURIComponent(id)}`))
   const me = bridge.clients.did
   const [tab, setTab] = createSignal<'accepted' | 'request'>('accepted')
   const [convos, {refetch}] = createResource(tab, (t) => listConvos(bridge, t))
@@ -71,7 +76,7 @@ export function Messages() {
     try {
       const c = await createGroup(bridge, groupName().trim(), picked().map((p) => p.did))
       setNewChat(false)
-      navigate(`/messages/${encodeURIComponent(c.id)}`)
+      go(c.id)
     } catch (e) {
       showMessage(`Couldn’t make the group: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -87,7 +92,7 @@ export function Messages() {
       ),
   )
   onMount(() => {
-    document.title = 'Chats · Horizon'
+    if (!props.inColumn) document.title = 'Chats · Horizon'
   })
   const timer = setInterval(() => document.visibilityState === 'visible' && void refetch(), 30_000)
   onCleanup(() => clearInterval(timer))
@@ -95,7 +100,7 @@ export function Messages() {
     try {
       const c = await convoWith(bridge, p.did)
       setNewChat(false)
-      navigate(`/messages/${encodeURIComponent(c.id)}`)
+      go(c.id)
     } catch (e) {
       showMessage(e instanceof Error && /not allowed|disabled/i.test(e.message) ? `${displayName(p)} isn’t taking messages from you.` : `Couldn’t start a chat: ${e instanceof Error ? e.message : String(e)}`)
     }
@@ -104,7 +109,9 @@ export function Messages() {
   return (
     <section aria-labelledby="chats-title">
       <div class="screen-head">
-        <h1 id="chats-title">Chats</h1>
+        <h1 id="chats-title" classList={{sr: !!props.inColumn}}>
+          Chats
+        </h1>
         <span class="profile-actions">
           <A href="/messages/settings" class="btn">
             Settings
@@ -306,12 +313,14 @@ function GroupDialog(props: {convoId: string; name: string; onClose: () => void;
   )
 }
 
-export function Conversation() {
+/** `convoId`: the chat to show, when it's in a column; `onLeave`: where leaving takes you there. */
+export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
   const params = useParams<{convoId: string}>()
   const {bridge} = useApp()
   const navigate = useNavigate()
+  const leave = () => (props.onLeave ? props.onLeave() : navigate('/messages'))
   const me = bridge.clients.did
-  const convoId = () => decodeURIComponent(params.convoId)
+  const convoId = () => props.convoId ?? decodeURIComponent(params.convoId)
   const [convo, {refetch: refetchConvo, mutate: setConvo}] = createResource(convoId, (id) => getConvo(bridge, id))
   const [messages, setMessages] = createSignal<Message[]>([])
   const [older, setOlder] = createSignal<string>()
@@ -320,7 +329,8 @@ export function Conversation() {
   const [sending, setSending] = createSignal(false)
   let list: HTMLOListElement | undefined
   /* A post shared from its Share menu (Send via chat), attached until sent or removed. */
-  const [search, setSearch] = useSearchParams<{embed?: string}>()
+  /* In a column the address belongs to the page, so a shared post only comes with an address-opened chat. */
+  const [search, setSearch] = props.convoId ? [{embed: undefined as string | undefined}, (_: {embed?: string}) => {}] as const : useSearchParams<{embed?: string}>()
   const [shared] = createResource(
     () => search.embed,
     async (uri) => {
@@ -446,7 +456,7 @@ export function Conversation() {
                   onSelect: () => {
                     if (!confirm('Leave this conversation? Your messages will be deleted for you, but not for the other participant.')) return
                     void leaveConvo(bridge, c().id).then(
-                      () => navigate('/messages'),
+                      () => leave(),
                       () => showMessage('Couldn’t leave the conversation.'),
                     )
                   },
@@ -565,7 +575,7 @@ export function Conversation() {
               >
                 Accept
               </button>
-              <button type="button" class="btn" onClick={() => void leaveConvo(bridge, convoId()).then(() => navigate('/messages'))}>
+              <button type="button" class="btn" onClick={() => void leaveConvo(bridge, convoId()).then(leave)}>
                 Reject
               </button>
             </div>
