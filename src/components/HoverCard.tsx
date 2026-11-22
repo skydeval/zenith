@@ -24,7 +24,8 @@ const HIDE_DELAY = 150
 export function HoverCard(props: {actor: string; class?: string; children: JSX.Element}) {
   const {api, bridge} = useApp()
   const [open, setOpen] = createSignal(false)
-  const [pos, setPos] = createSignal({x: 0, y: 0})
+  /* Below the trigger, or above it when the trigger is low on the screen. */
+  const [pos, setPos] = createSignal<{x: number; y?: number; bottom?: number}>({x: 0, y: 0})
   let timer: number | undefined
   let trigger: HTMLSpanElement | undefined
   const [profile] = createResource(
@@ -36,7 +37,10 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
     clear()
     timer = window.setTimeout(() => {
       const r = trigger?.getBoundingClientRect()
-      if (r) setPos({x: Math.max(8, Math.min(r.left, window.innerWidth - 328)), y: r.bottom + 6})
+      if (r) {
+        const x = Math.max(8, Math.min(r.left, window.innerWidth - 388))
+        setPos(r.bottom > window.innerHeight * 0.55 ? {x, bottom: window.innerHeight - r.top + 6} : {x, y: r.bottom + 6})
+      }
       setOpen(true)
     }, SHOW_DELAY)
   }
@@ -62,7 +66,7 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
         <Portal>
           {/* Its own loading boundary: the profile read must not send the column it's in back to Loading. */}
           <Suspense>
-          <div class="hover-card" style={{left: `${pos().x}px`, top: `${pos().y}px`}} onPointerEnter={clear} onPointerLeave={hide} aria-hidden="true">
+          <div class="hover-card" style={{left: `${pos().x}px`, ...(pos().bottom !== undefined ? {bottom: `${pos().bottom}px`} : {top: `${pos().y}px`})}} onPointerEnter={clear} onPointerLeave={hide} aria-hidden="true">
             <Show when={p()} fallback={<p class="muted">{profile.error ? 'Couldn’t load this profile.' : 'Loading…'}</p>}>
               {(pr) => (
                 <>
