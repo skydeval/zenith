@@ -29,6 +29,9 @@ import {displayName} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {accountPrefs} from '../state/account-prefs'
+import {styleForKey, styleSelection, STYLE_KEYS, STYLE_LABEL, type TextStyle} from '../lib/text-style'
+import {provideContextMenu} from '../state/context-menu'
+import {openContextMenu} from './ContextMenuHost'
 import {closeCompose, composer, type ComposeEntry, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {settings} from '../state/settings'
 import {Dialog} from './Dialog'
@@ -80,6 +83,9 @@ function parseAudience(v: string): ComposeAudience {
  * and while any send is going no other editor sends or changes it. A reply
  * to a kryphocron post is locked to kryphocron under the parent's audience.
  */
+const STYLES: TextStyle[] = ['bold', 'italic', 'underline', 'strike']
+const STYLE_GLYPH: Record<TextStyle, string> = {bold: 'B', italic: 'I', underline: 'U', strike: 'S'}
+
 export function ComposeEditor(props: {entry: ComposeEntry}) {
   const {bridge} = useApp()
   const uid = props.entry.id
@@ -375,6 +381,30 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     closeCompose(uid)
   }
 
+  /* Bold, italic, underline or strikethrough on the selected text, as text the post itself carries (lib/text-style.ts). */
+  const applyStyle = (ta: HTMLTextAreaElement, style: TextStyle) => {
+    const r = styleSelection(ta.value, ta.selectionStart, ta.selectionEnd, style)
+    if (r.value === ta.value) return
+    ta.value = r.value
+    ta.dispatchEvent(new Event('input', {bubbles: true}))
+    ta.focus()
+    ta.setSelectionRange(r.start, r.end)
+  }
+  /* A right-click on selected post text offers the four styles. */
+  const styleMenu = (el: HTMLTextAreaElement) =>
+    onCleanup(
+      provideContextMenu(el, (x, y) =>
+        el.selectionStart !== el.selectionEnd &&
+        openContextMenu({
+          x,
+          y,
+          from: el,
+          label: 'Text style',
+          items: STYLES.map((st) => ({label: `${STYLE_LABEL[st]}  (${STYLE_KEYS[st]})`, onSelect: () => applyStyle(el, st)})),
+        }),
+      ),
+    )
+
   const t = target
   return (
           <form
@@ -386,6 +416,14 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault()
                 e.currentTarget.requestSubmit()
+                return
+              }
+              /* Ctrl+B, I, U, Shift+X style the selected post text. */
+              const style = styleForKey(e)
+              const ta = e.target as HTMLElement
+              if (style && ta instanceof HTMLTextAreaElement && ta.dataset.styleMenu !== undefined) {
+                e.preventDefault()
+                applyStyle(ta, style)
               }
             }}
           >
@@ -403,8 +441,29 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             <label for={`${uid}-compose-text`} class="sr">
               {t().replyTo ? 'Your reply' : 'Your post'}
             </label>
+            <div class="style-bar" role="toolbar" aria-label="Text style" aria-controls={`${uid}-compose-text`}>
+              <For each={STYLES}>
+                {(st) => (
+                  <button
+                    type="button"
+                    class={`style-btn style-${st}`}
+                    aria-label={`${STYLE_LABEL[st]} (${STYLE_KEYS[st]})`}
+                    title={`${STYLE_LABEL[st]} (${STYLE_KEYS[st]})`}
+                    /* Pressing keeps the text box's selection; the style goes on what's selected there. */
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyStyle(activeField ?? field!, st)}
+                  >
+                    <span aria-hidden="true">{STYLE_GLYPH[st]}</span>
+                  </button>
+                )}
+              </For>
+            </div>
             <textarea
-              ref={field}
+              ref={(el) => {
+                field = el
+                styleMenu(el)
+              }}
+              data-style-menu
               id={`${uid}-compose-text`}
               rows={5}
               placeholder={t().replyTo ? 'Write your reply' : 'What’s up?'}
@@ -521,6 +580,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     Post {i() + 2}
                   </label>
                   <textarea
+                    ref={styleMenu}
+                    data-style-menu
                     id={`compose-more-${p.id}`}
                     rows={3}
                     value={p.text}

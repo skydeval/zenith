@@ -29,8 +29,11 @@ export function leaveToBrowser(e: MouseEvent): boolean {
   if (e.shiftKey) return true
   const t = e.target as Element | null
   if (!t || !(t instanceof Element)) return true
+  /* Selected post text in the composer gets Horizon's style menu; any other text box keeps the browser's (spelling and all). */
+  const ta = t.closest('textarea')
+  if (ta && ta.dataset.styleMenu !== undefined && ta.selectionStart !== ta.selectionEnd) return false
   if (t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], video, audio')) return true
   const sel = window.getSelection()
-  if (sel && !sel.isCollapsed && sel.toString().trim()) return true
+  if (!ta && sel && !sel.isCollapsed && sel.toString().trim()) return true
   return false
 }
