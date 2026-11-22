@@ -189,7 +189,7 @@ export function Thread(props: {uri?: string}) {
     on(anchorUri, (u) => {
       const a = anchor()
       if (!u || !a || !isPost(a)) return
-      if (!props.uri) document.title = `${displayName(a.value.post.author)}: “${a.value.post.record.text.slice(0, 40)}” · Horizon`
+      if (!props.uri) document.title = `${displayName(a.value.post.author)}: “${a.value.post.record?.text?.slice(0, 40) ?? ''}” · Horizon`
       if (parents().length) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
     }),
   )

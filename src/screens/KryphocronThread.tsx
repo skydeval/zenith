@@ -97,7 +97,7 @@ export function KryphocronThread(props: {uri?: string}) {
   createEffect(on(mainUri, () => {
     const m = main()
     if (!m || !isPost(m)) return
-    if (!props.uri) document.title = `${displayName(m.value.post.author)}: “${m.value.post.record.text.slice(0, 40)}” · Horizon`
+    if (!props.uri) document.title = `${displayName(m.value.post.author)}: “${m.value.post.record?.text?.slice(0, 40) ?? ''}” · Horizon`
     if (items().some((i) => i.depth < 0)) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
   }))
 

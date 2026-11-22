@@ -77,7 +77,14 @@ export function loadThread(bridge: Bridge, uri: string): Promise<ThreadAnswer> {
   /* Through Thread Lens when it's on (or the post is only readable through it); else the ordinary read. */
   const promise =
     qc && lensWanted(did, uri)
-      ? readLensThread(qc, did, uri, {sort: p.sort, view: p.view}, stock).then((a) => a ?? stock())
+      ? readLensThread(qc, did, uri, {sort: p.sort, view: p.view}, stock).then(
+          (a) => a ?? stock(),
+          /* Anything going wrong in the lens: the ordinary thread, quietly. */
+          (e) => {
+            console.warn('thread lens: fell back', e)
+            return stock()
+          },
+        )
       : stock()
   promise.catch(() => cache.delete(key))
   cache.set(key, {at: Date.now(), promise})

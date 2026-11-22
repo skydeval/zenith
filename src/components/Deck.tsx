@@ -1,5 +1,5 @@
 import {A, createMemoryHistory, MemoryRouter, useLocation, useNavigate} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, ErrorBoundary, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
@@ -788,6 +788,8 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         </button>
       </header>
       <div class="col-body" ref={body}>
+        {/* A failure inside a column stays in that column: it says so, with a way to try again, and the rest of the page goes on. */}
+        <ErrorBoundary fallback={(err, reset) => <ColumnError error={err} reset={reset} />}>
         <ColumnBox.Provider value={props.slot.id}>
         <PostOpener.Provider value={isPage ? undefined : openPost}>
           <Layer index={props.index} under={stack().length > 0}>
@@ -861,6 +863,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
           </For>
         </PostOpener.Provider>
         </ColumnBox.Provider>
+        </ErrorBoundary>
       </div>
       <Resizer
         label={`Resize ${baseName()}`}
@@ -897,6 +900,19 @@ function ComposeHost(props: {index: () => number}) {
         onCleanup(() => composer.host() === el && composer.setHost(undefined))
       }}
     />
+  )
+}
+
+function ColumnError(props: {error: unknown; reset: () => void}) {
+  console.error('column failed', props.error)
+  const text = () => (props.error instanceof Error ? props.error.message : String(props.error))
+  return (
+    <div class="notice column-error" role="alert">
+      <span>This column ran into a problem: {text()}</span>
+      <button type="button" class="btn" onClick={props.reset}>
+        Try again
+      </button>
+    </div>
   )
 }
 

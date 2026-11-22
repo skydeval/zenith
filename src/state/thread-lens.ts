@@ -34,10 +34,18 @@ const store = createRoot(() => {
 })
 export const lensTick = store.tick
 
+/*
+ * Off in Zenith for now (2026-11-22): the client failed about 20 s
+ * after a thread opened with it wired in. Back on once it can be tried on a
+ * deployed preview. Off, no thread reads through the lens and the thread menu
+ * offers neither switch.
+ */
+const LENS_ENABLED = false
+
 /** What a thread's header menu offers for the lens, for this account and post. */
 export function lensSwitches(did: string | undefined, anchor: string | undefined) {
   lensTick()
-  const served = !!did && !!anchor && !isPrivatePostUri(anchor) && isLensServed(did)
+  const served = LENS_ENABLED && !!did && !!anchor && !isPrivatePostUri(anchor) && isLensServed(did)
   const labels: AsterLabels | undefined = did ? getAsterLabels(did) : undefined
   return {
     served,
@@ -51,6 +59,7 @@ export function lensSwitches(did: string | undefined, anchor: string | undefined
 
 /** Whether the post at `uri` should be read through the lens now (on, or a known lens-only anchor). */
 export function lensWanted(did: string | undefined, uri: string): boolean {
+  if (!LENS_ENABLED) return false
   lensTick()
   if (!did || isPrivatePostUri(uri)) return false
   return (isLensServed(did) && getThreadLensPreference(did)) || hasLensGap(did, uri)
