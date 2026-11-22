@@ -807,7 +807,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 
 /* The Feeds bar's Locked box and gear sit beside its title, outside the drawer's toggle. */
 .menu-drawer-wrap { position: relative; }
-.menu-drawer-actions { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 2px; min-height: 31px; }
+/* Sticks with its section's title (it takes no room of its own, so the title row lays out as before). */
+.menu-drawer-actions { position: sticky; top: 0; z-index: 3; height: 0; display: flex; justify-content: flex-end; pointer-events: none; }
+.menu-drawer-actions-row { display: flex; align-items: center; gap: 2px; min-height: 31px; pointer-events: auto; }
 .menu-drawer-actions .col-live { margin: 0; }
 /* Unlocked: the feeds can be dragged into a new order; the others make room. */
 .menu-feeds.unlocked .menu-feed { cursor: grab; }
@@ -844,3 +846,11 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .col-head .col-menu .menu-btn { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; border-color: transparent; background: transparent; color: var(--muted); }
 .col-head .col-menu .menu-btn:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
 .col-head .col-menu .menu-list { top: calc(100% + 6px); }
+
+/* A section's title stays at the top of the menu while its section scrolls under it (then the next one takes over). */
+.menu-drawer > .menu-summary {
+  position: sticky; top: 0; z-index: 2;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+@media (prefers-reduced-transparency: reduce) { .menu-drawer > .menu-summary { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }

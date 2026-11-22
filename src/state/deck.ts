@@ -1,3 +1,4 @@
+import {routeName} from '../lib/route-name'
 import {createRoot, createSignal} from 'solid-js'
 
 import {
@@ -112,7 +113,15 @@ export function setBoxLive(box: Slot, live: boolean) {
 }
 
 export const nameOf = (c: BoxContent | Slot, pageTitle = 'Page') =>
-  c.kind === 'feed' || c.kind === 'list' ? c.name : c.kind === 'page' ? pageTitle : c.kind === 'engagement' ? ENGAGEMENT_NAMES[c.of] : FIXED_NAMES[c.kind]
+  c.kind === 'feed' || c.kind === 'list'
+    ? c.name
+    : c.kind === 'page'
+      ? pageTitle
+      : c.kind === 'engagement'
+        ? ENGAGEMENT_NAMES[c.of]
+        : c.kind === 'route'
+          ? routeName(c.path)
+          : FIXED_NAMES[c.kind]
 
 const ENGAGEMENT_NAMES = {'liked-by': 'Liked by', 'reposted-by': 'Reposted by', quotes: 'Quotes'} as const
 
@@ -157,6 +166,16 @@ export function openPostNext(fromId: string, uri: string) {
   if (r.slots !== store.slots()) commit(r.slots)
   store.setFocusId({id: r.slots[r.index]!.id})
   say(`Opened the post in column ${r.index + 2}`)
+}
+
+/** A page of the app in a column of its own: beside the column it came from, or (from the menu or the top bar) at the left. */
+export function openRoute(path: string, fromId?: string) {
+  const from = fromId ? store.slots().findIndex((s) => s.id === fromId) : -1
+  const c = {kind: 'route' as const, path, ...(from >= 0 ? {from: fromId} : {})}
+  const r = from >= 0 ? openNext(store.slots(), from, c) : openBox(store.slots(), c)
+  if (r.slots !== store.slots()) commit(r.slots)
+  store.setFocusId({id: r.slots[r.index]!.id})
+  say(`Opened ${nameOf(c)} in column ${r.index + 2}`)
 }
 
 /** Make room for a reply beside the column with this box id. False if there's no such column. */

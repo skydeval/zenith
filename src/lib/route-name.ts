@@ -1,0 +1,75 @@
+/*
+ * A page column's title from its address, since several pages can be open
+ * at once and the tab title can only name one.
+ */
+const FIXED: Record<string, string> = {
+  '/feeds': 'Feeds',
+  '/lists': 'Lists',
+  '/saved': 'Saved posts',
+  '/search': 'Search',
+  '/messages': 'Chats',
+  '/messages/settings': 'Chat settings',
+  '/notifications': 'Notifications',
+  '/settings': 'Settings',
+  '/settings/saved-feeds': 'Pinned feeds',
+  '/settings/threads': 'Thread preferences',
+  '/settings/following-feed': 'Following feed',
+  '/settings/external-embeds': 'External media',
+  '/settings/content-and-media': 'Content and media',
+  '/settings/privacy-and-security': 'Privacy and security',
+  '/settings/app-passwords': 'App passwords',
+  '/settings/notifications/activity': 'Activity',
+  '/settings/appviews': 'AppViews',
+  '/moderation': 'Moderation',
+  '/moderation/modlists': 'Moderation lists',
+  '/moderation/muted-words': 'Muted words',
+  '/moderation/muted-accounts': 'Muted accounts',
+  '/moderation/blocked-accounts': 'Blocked accounts',
+  '/moderation/interaction-settings': 'Interaction settings',
+  '/moderation/verification-settings': 'Verification',
+  '/about/support': 'Help',
+  '/about/support/privacy-policy': 'Privacy',
+  '/about/support/tos': 'Terms',
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ')
+const dec = (s: string) => {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
+export function routeName(path: string): string {
+  const url = new URL(path, 'https://x.invalid')
+  const p = url.pathname.replace(/\/+$/, '') || '/'
+  if (FIXED[p]) return FIXED[p]!
+  const parts = p.split('/').filter(Boolean).map(dec)
+  if (parts[0] === 'hashtag' && parts[1]) return `#${parts[1]}`
+  if (parts[0] === 'topic' && parts[1]) return parts[1]
+  if (parts[0] === 'profile' && parts[1]) {
+    const who = parts[1].startsWith('did:') ? 'Profile' : `@${parts[1]}`
+    if (parts[2] === 'followers') return `${who}: followers`
+    if (parts[2] === 'follows') return `${who}: following`
+    if (parts[2] === 'post' || parts[2] === 'ppost') return parts[4] ? cap(parts[4]) : 'Post'
+    return who
+  }
+  if (parts[0] === 'feed') return parts[3] === 'liked-by' ? 'Liked by' : 'Feed'
+  if (parts[0] === 'list') return 'List'
+  if (parts[0] === 'starter-pack' || parts[0] === 'start') return 'Starter pack'
+  if (parts[0] === 'messages') return 'Chat'
+  return cap(parts[parts.length - 1] ?? 'Page')
+}
+
+/*
+ * Whether a link from a page column stays in it (with Back): the same part
+ * of the app, as moving through Settings, Moderation, Chats or Help is one
+ * place. Anything else opens a column of its own.
+ */
+const SECTIONS = ['/settings', '/moderation', '/about/support', '/messages']
+export function sameSection(from: string, to: string): boolean {
+  const top = (p: string) => SECTIONS.find((s) => p === s || p.startsWith(`${s}/`))
+  const a = top(new URL(from, 'https://x.invalid').pathname)
+  return !!a && a === top(new URL(to, 'https://x.invalid').pathname)
+}

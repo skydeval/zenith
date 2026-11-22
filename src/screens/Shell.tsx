@@ -13,7 +13,7 @@ import {composer, draftKey, openComposer} from '../state/reply'
 import {BellIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
-import {loadDeck, openInDeck, showPage} from '../state/deck'
+import {loadDeck, openInDeck, openRoute} from '../state/deck'
 import {clearInteractionError, interactionError} from '../state/interactions'
 import {startUnreadPolling, unreadCount} from '../state/unread'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
@@ -27,9 +27,18 @@ export function Shell(props: {children?: JSX.Element}) {
   const [me] = createResource(() => api.profile(api.did))
   const location = useLocation()
   const navigate = useNavigate()
-  /* Home is the columns alone; any other address also gets a column for its page. */
+  /*
+   * Home is the columns alone. Any other address (a link from the menu or
+   * the top bar, a typed or shared address) opens its page in a column of
+   * its own, at the left with the other system columns, and the address goes
+   * back to Home. Opening the same page again shows the column it's in.
+   */
   const atHome = () => location.pathname === '/' || location.pathname === '/intent/compose'
-  createEffect(() => showPage(!atHome()))
+  createEffect(() => {
+    if (atHome()) return
+    openRoute(location.pathname + location.search)
+    navigate('/', {replace: true, scroll: false})
+  })
 
   /*
    * the shared compose intent: /intent/compose?text=… opens the composer

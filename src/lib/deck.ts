@@ -22,6 +22,8 @@ export type BoxContent =
   | {kind: 'page'}
   /** The reply being written, beside the column it came from. Not kept. */
   | {kind: 'compose'}
+  /** Any other page of the app, by its address (settings, a profile, a hashtag…), in a column of its own. */
+  | {kind: 'route'; path: string; from?: string}
 
 /** `width`: the column's own width in pixels, once resized. `live`: a notifications column shows new ones as they come. */
 export type Box = BoxContent & {id: string; width?: number; live?: boolean}
@@ -46,6 +48,7 @@ export const makeBox = (c: BoxContent): Box => ({...c, id: newId('box')})
 export function contentKey(c: BoxContent | Slot): string {
   if (c.kind === 'feed' || c.kind === 'list' || c.kind === 'post') return `${c.kind}|${c.uri}`
   if (c.kind === 'engagement') return `${c.kind}|${c.of}|${c.uri}`
+  if (c.kind === 'route') return `${c.kind}|${c.path}`
   return c.kind
 }
 
@@ -73,7 +76,7 @@ export function indexOf(slots: Slot[], c: BoxContent): number {
  * system boxes already there, so they line up left to right ahead of your
  * own columns, which move along to make room.
  */
-export const isSystem = (c: BoxContent | Slot) => c.kind === 'page' || c.kind === 'saved'
+export const isSystem = (c: BoxContent | Slot) => c.kind === 'page' || c.kind === 'saved' || (c.kind === 'route' && !c.from)
 
 /** Open in the first empty slot (a system box: at the left end). Already open: nothing moves. Returns the new slots and where it is. */
 export function openBox(slots: Slot[], c: BoxContent): {slots: Slot[]; index: number} {
@@ -124,7 +127,7 @@ export function placeBox(slots: Slot[], c: BoxContent, to: number): {slots: Slot
  * else a new column is put in there and the rest move along. A post that's
  * already open is shown where it is.
  */
-export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {kind: 'post' | 'engagement'}>): {slots: Slot[]; index: number} {
+export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {kind: 'post' | 'engagement' | 'route'}>): {slots: Slot[]; index: number} {
   const at = indexOf(slots, c)
   if (at >= 0) return {slots, index: at}
   const source = slots[from]
@@ -132,7 +135,7 @@ export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {ki
   const to = from + 1
   const next = [...slots]
   const there = next[to]
-  if (!there || there.kind === 'empty' || ((there.kind === 'post' || there.kind === 'engagement') && there.from === source?.id)) {
+  if (!there || there.kind === 'empty' || ((there.kind === 'post' || there.kind === 'engagement') && c.kind !== 'route' && there.from === source?.id)) {
     while (next.length < to) next.push(empty())
     next[to] = box
   } else {
@@ -185,6 +188,7 @@ export function fromSaved(saved: unknown): Slot[] {
         c.kind === 'saved' ||
         (c.kind === 'post' && typeof c.uri === 'string' && c.uri.startsWith('at://')) ||
         (c.kind === 'engagement' && ENGAGEMENTS.includes(c.of) && typeof c.uri === 'string' && c.uri.startsWith('at://')) ||
+        (c.kind === 'route' && typeof c.path === 'string' && c.path.startsWith('/') && !c.path.startsWith('//')) ||
         ((c.kind === 'feed' || c.kind === 'list') && typeof c.uri === 'string' && c.uri.startsWith('at://') && typeof c.name === 'string'))
     if (!ok || seen.has(contentKey(c))) return empty()
     seen.add(contentKey(c))

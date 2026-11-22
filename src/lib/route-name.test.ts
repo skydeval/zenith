@@ -1,0 +1,23 @@
+import {describe, expect, it} from 'vitest'
+
+import {routeName, sameSection} from './route-name'
+
+describe('page columns', () => {
+  it('names a page from its address', () => {
+    expect(routeName('/settings')).toBe('Settings')
+    expect(routeName('/settings/appearance')).toBe('Appearance')
+    expect(routeName('/hashtag/art%20jam')).toBe('#art jam')
+    expect(routeName('/profile/sam.test')).toBe('@sam.test')
+    expect(routeName('/profile/sam.test/followers')).toBe('@sam.test: followers')
+    expect(routeName('/profile/did%3Aplc%3Aabc')).toBe('Profile')
+    expect(routeName('/topic/Cats?x=1')).toBe('Cats')
+  })
+
+  it('keeps moves within Settings, Moderation, Help and Chats in one column', () => {
+    expect(sameSection('/settings', '/settings/appearance')).toBe(true)
+    expect(sameSection('/moderation', '/moderation/muted-words')).toBe(true)
+    expect(sameSection('/settings', '/moderation')).toBe(false)
+    expect(sameSection('/hashtag/a', '/hashtag/b')).toBe(false)
+    expect(sameSection('/profile/a', '/profile/a/followers')).toBe(false)
+  })
+})

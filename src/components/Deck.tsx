@@ -1,9 +1,11 @@
-import {A, useLocation, useNavigate} from '@solidjs/router'
+import {A, createMemoryHistory, MemoryRouter, useLocation, useNavigate} from '@solidjs/router'
 import {createEffect, createMemo, createResource, createSignal, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
 import {isKryphocron, postUri} from '../lib/paths'
+import {routeName, sameSection} from '../lib/route-name'
+import {AppRoutes} from '../routes'
 import {Welcome} from '../screens/Home'
 import {Profile} from '../screens/Profile'
 import {Thread} from '../screens/Thread'
@@ -25,6 +27,7 @@ import {
   openInDeck,
   openPostNext,
   openEngagementNext,
+  openRoute,
   announceDeck,
   reorderOver,
   sameContent,
@@ -313,16 +316,18 @@ function GoTo() {
 function Drawer(props: {name: string; title: string; actions?: JSX.Element; children: JSX.Element}) {
   return (
     <div class="menu-drawer-wrap">
+      {/* Beside the title, outside it, so pressing them doesn't open or shut the drawer; it stays in view with the title. */}
+      <Show when={props.actions}>
+        <div class="menu-drawer-actions">
+          <span class="menu-drawer-actions-row">{props.actions}</span>
+        </div>
+      </Show>
       <details class="menu-drawer" open={drawerOpen(props.name)} onToggle={(e) => setDrawerOpen(props.name, e.currentTarget.open)}>
         <summary class="menu-summary">
           <h2 class="menu-head">{props.title}</h2>
         </summary>
         <div class="menu-drawer-body">{props.children}</div>
       </details>
-      {/* Beside the title, outside it, so pressing them doesn't open or shut the drawer. */}
-      <Show when={props.actions}>
-        <div class="menu-drawer-actions">{props.actions}</div>
-      </Show>
     </div>
   )
 }
@@ -443,7 +448,7 @@ function EmptyColumn(props: {index: number}) {
  * a post's thread or a profile. Each stays mounted underneath the next, so
  * Back returns to exactly where you were, scroll and all, without reloading.
  */
-type ViewTarget = {kind: 'post'; uri: string} | {kind: 'profile'; actor: string} | {kind: 'convo'; id: string}
+type ViewTarget = {kind: 'post'; uri: string} | {kind: 'profile'; actor: string} | {kind: 'convo'; id: string} | {kind: 'route'; path: string}
 type View = ViewTarget & {id: number}
 let viewIds = 0
 
@@ -484,7 +489,24 @@ function engagementFromHref(href: string): {of: Engagement; uri: string} | undef
 const THREAD_PATH = /^\/profile\/[^/]+\/p?post\/[^/]+\/?$/
 const THREAD_PARTS = /^\/profile\/([^/]+)\/(post|ppost)\/([^/]+)\/?$/
 
-const viewName = (v: View) => (v.kind === 'post' ? 'Post' : v.kind === 'convo' ? 'Chat' : v.actor.startsWith('did:') ? 'Profile' : `@${v.actor}`)
+const viewName = (v: View) =>
+  v.kind === 'post' ? 'Post' : v.kind === 'convo' ? 'Chat' : v.kind === 'route' ? routeName(v.path) : v.actor.startsWith('did:') ? 'Profile' : `@${v.actor}`
+
+/*
+ * A page of the app inside a column: its own small router over the app's
+ * routes, starting at `path`, so several pages can be open side by side.
+ */
+function RouteView(props: {path: string}) {
+  const history = createMemoryHistory()
+  history.set({value: props.path, replace: true, scroll: false})
+  return (
+    <Suspense fallback={<p class="muted pad">Loading…</p>}>
+      <MemoryRouter history={history}>
+        <AppRoutes />
+      </MemoryRouter>
+    </Suspense>
+  )
+}
 
 /*
  * One scrolling layer of a column. Layers under the top one keep their
@@ -544,24 +566,45 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   }
   const openPost = (uri: string) => (beside ? openPostNext(props.slot.id, uri) : push({kind: 'post', uri}))
 
-  /* Links inside the column, caught on the way down, before the router's own link handling. */
+  /* The address of the page this column shows on top, when it's a page column. */
+  const topPath = (): string | undefined => {
+    const s = stack()
+    const top = s[s.length - 1]
+    if (top) return top.kind === 'route' ? top.path : undefined
+    return props.slot.kind === 'route' ? props.slot.path : undefined
+  }
+
+  /*
+   * Links inside the column, caught on the way down, before any router's own
+   * link handling. Only thread navigation stays in the column (a post opens
+   * on top of it, with Back), and moving within one part of the app (Settings,
+   * Moderation, Help, a chat in Chats). Everything else in the app opens in a
+   * column of its own, right after this one. Links to other sites go as usual.
+   */
   const onBodyClick = (e: MouseEvent) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]')
     if (!a || a.target === '_blank') return
-    const eng = engagementFromHref(a.getAttribute('href')!)
-    if (eng) {
-      e.preventDefault()
-      e.stopPropagation()
-      return openEngagementNext(props.slot.id, eng.of, eng.uri)
+    const href = a.getAttribute('href')!
+    let u: URL
+    try {
+      u = new URL(href, window.location.origin)
+    } catch {
+      return
     }
-    /* The page column follows the address for everything else. */
-    const v = isPage ? undefined : viewFromHref(a.getAttribute('href')!)
-    if (!v) return
+    if (u.origin !== window.location.origin) return
+    const path = u.pathname + u.search
+    if (path === '/') return
     e.preventDefault()
     e.stopPropagation()
-    if (v.kind === 'post') openPost(v.uri)
-    else push(v)
+    const eng = engagementFromHref(href)
+    if (eng) return openEngagementNext(props.slot.id, eng.of, eng.uri)
+    const v = viewFromHref(href)
+    if (v?.kind === 'post') return openPost(v.uri)
+    const here = topPath()
+    if (v?.kind === 'convo' && (props.slot.kind === 'messages' || (here && sameSection(here, path)))) return push(v)
+    if (here && sameSection(here, path)) return push({kind: 'route', path})
+    openRoute(path, props.slot.id)
   }
   onMount(() => {
     if (!body) return
@@ -590,17 +633,19 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   const showsThread = () => {
     const s = stack()
     const top = s[s.length - 1]
-    if (top) return top.kind === 'post'
+    if (top) return top.kind === 'post' || (top.kind === 'route' && THREAD_PATH.test(top.path))
     if (props.slot.kind === 'post') return true
+    if (props.slot.kind === 'route') return THREAD_PATH.test(props.slot.path)
     return isPage && THREAD_PATH.test(location.pathname)
   }
   /* The post whose thread is shown, for the lens switches (which don't apply to kryphocron posts). */
   const threadAnchor = (): string | undefined => {
     const s = stack()
     const top = s[s.length - 1]
-    if (top) return top.kind === 'post' ? top.uri : undefined
+    if (top && top.kind !== 'route') return top.kind === 'post' ? top.uri : undefined
     if (props.slot.kind === 'post') return props.slot.uri
-    const m = isPage ? THREAD_PARTS.exec(location.pathname) : null
+    const p = topPath() ?? (isPage ? location.pathname : undefined)
+    const m = p ? THREAD_PARTS.exec(p) : null
     return m ? postUri(decodeURIComponent(m[1]!), decodeURIComponent(m[3]!), m[2] === 'ppost') : undefined
   }
   const threadMenu = (): MenuItem[] => {
@@ -765,6 +810,9 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
                   </Suspense>
                 )}
               </Match>
+              <Match when={props.slot.kind === 'route' && (props.slot as {path: string}).path}>
+                {(path) => <RouteView path={path()} />}
+              </Match>
               <Match when={props.slot.kind === 'compose'}>
                 <ComposeHost index={props.index} />
               </Match>
@@ -795,6 +843,9 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
                 <Switch>
                   <Match when={v.kind === 'post'}>
                     <PostView uri={(v as {uri: string}).uri} />
+                  </Match>
+                  <Match when={v.kind === 'route'}>
+                    <RouteView path={(v as {path: string}).path} />
                   </Match>
                   <Match when={v.kind === 'profile'}>
                     <Profile actor={(v as {actor: string}).actor} />
