@@ -31,6 +31,8 @@ import {AuthorPronouns, useFronterNames} from './PostIdentity'
 import {RichText} from './RichText'
 import {hasSpoilers, SpoilerText} from './SpoilerText'
 import {ColumnBox, usePostOpener} from '../state/open-post'
+import {openEngagementNext} from '../state/deck'
+import type {Engagement} from '../lib/deck'
 
 type Variant = 'feed' | 'focus' | 'reply' | 'parent'
 
@@ -39,6 +41,9 @@ type Variant = 'feed' | 'focus' | 'reply' | 'parent'
  * Reply opens the shared composer; when replying isn't possible the button
  * stays focusable, says why, and does nothing.
  */
+/* How long a press is held to count as a hold. */
+const HOLD_MS = 500
+
 export function PostCard(props: {
   post: PostView
   variant?: Variant
@@ -62,6 +67,54 @@ export function PostCard(props: {
   const href = () => postPath(props.post.uri)
   /* The opened post: its counts are links to who liked, reposted or quoted it (the buttons beside them still act). */
   const focused = () => variant() === 'focus'
+
+  /*
+   * On a touch screen, holding like, repost or quote opens who liked,
+   * reposted or quoted the post (beside its column), as the counts on an
+   * opened post do; a tap still likes, reposts or quotes. A held press
+   * doesn't also tap, nor bring up a menu.
+   */
+  let holdTimer = 0
+  let heldAt = 0
+  let touching = false
+  const held = () => {
+    const was = heldAt > 0 && Date.now() - heldAt < 800
+    heldAt = 0
+    return was
+  }
+  const showWho = (of: Engagement) => {
+    if (columnBox) openEngagementNext(columnBox, of, props.post.uri)
+    else navigate(`${href()}/${of}`)
+  }
+  const holdFor = (of: Engagement) => ({
+    onPointerDown: (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return
+      touching = true
+      const x = e.clientX
+      const y = e.clientY
+      clearTimeout(holdTimer)
+      holdTimer = window.setTimeout(() => {
+        heldAt = Date.now()
+        navigator.vibrate?.(10)
+        showWho(of)
+      }, HOLD_MS)
+      const stop = (ev: PointerEvent) => {
+        if (ev.type === 'pointermove' && Math.hypot(ev.clientX - x, ev.clientY - y) < 10) return
+        clearTimeout(holdTimer)
+        touching = false
+        window.removeEventListener('pointermove', stop)
+        window.removeEventListener('pointerup', stop)
+        window.removeEventListener('pointercancel', stop)
+      }
+      window.addEventListener('pointermove', stop)
+      window.addEventListener('pointerup', stop)
+      window.addEventListener('pointercancel', stop)
+    },
+    /* A touch hold also fires the menu event: not here (the hold is the action). */
+    onContextMenu: (e: MouseEvent) => {
+      if (touching || heldAt) e.preventDefault()
+    },
+  })
   const nameId = () => `n-${variant()}-${props.post.cid}`
 
   /* A quote of your post you just detached shows the placeholder at once. */
@@ -267,9 +320,10 @@ export function PostCard(props: {
                 </Show>
                 <button
                   type="button"
+                  {...holdFor('reposted-by')}
                   class="act repost"
                   aria-pressed={isOn(props.post, 'repost')}
-                  onClick={() => toggle(bridge.clients.pdsClient, props.post, 'repost')}
+                  onClick={() => !held() && toggle(bridge.clients.pdsClient, props.post, 'repost')}
                 >
                   <RepostIcon />
                   <span class="sr">Repost</span>
@@ -285,7 +339,7 @@ export function PostCard(props: {
                     <span class="sr"> reposts: see who reposted this</span>
                   </A>
                 </Show>
-                <button type="button" class="act quote-btn" onClick={() => openComposer({quote: props.post}, columnBox)}>
+                <button type="button" {...holdFor('quotes')} class="act quote-btn" onClick={() => !held() && openComposer({quote: props.post}, columnBox)}>
                   <QuoteIcon />
                   <span class="sr">Quote post</span>
                   <Show when={!focused()}>
@@ -302,9 +356,10 @@ export function PostCard(props: {
                 </Show>
                 <button
                   type="button"
+                  {...holdFor('liked-by')}
                   class="act like"
                   aria-pressed={isOn(props.post, 'like')}
-                  onClick={() => toggle(bridge.clients.pdsClient, props.post, 'like')}
+                  onClick={() => !held() && toggle(bridge.clients.pdsClient, props.post, 'like')}
                 >
                   <HeartIcon />
                   <span class="sr">Like</span>
