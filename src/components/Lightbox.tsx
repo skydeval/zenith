@@ -10,8 +10,8 @@ import {openContextMenu} from './ContextMenuHost'
  *
  * A post's images sit side by side in a strip, the current one in the
  * middle with its neighbours showing at the edges. Drag, the scroll wheel,
- * the arrow keys or the Previous and Next buttons move along it; a click
- * (not a drag) closes it; a right-click on an image opens Horizon's menu
+ * the arrow keys, the Previous and Next buttons, or a click on a neighbour
+ * move along it; a click on the middle one (not a drag) closes it; a right-click on an image opens Horizon's menu
  * to save, copy or share it.
  */
 export type LightboxImage = {src: string; alt: string; kind?: 'image' | 'avatar' | 'banner'}
@@ -158,8 +158,15 @@ export function Lightbox() {
         onWheel={onWheel}
         onScroll={onScroll}
         onClick={(e) => {
-          /* A click anywhere but the controls closes; the end of a drag doesn't. */
+          /* A click on a neighbouring image brings it to the middle; on the middle one, or around them, closes. The end of a drag is neither. */
           if (justDragged || (e.target as Element).closest('button')) return
+          const slide = (e.target as Element).closest('.lightbox-slide')
+          const i = slide ? [...strip!.children].indexOf(slide) : -1
+          if (i >= 0 && i !== state.index()) {
+            state.setIndex(i)
+            scrollToIndex(i)
+            return
+          }
           close()
         }}
       >
