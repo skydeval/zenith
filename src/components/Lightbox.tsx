@@ -1,4 +1,4 @@
-import {createEffect, createRoot, createSignal, For, on, onCleanup, Show} from 'solid-js'
+import {createEffect, createRoot, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {provideContextMenu} from '../state/context-menu'
 import {showMessage} from '../state/interactions'
@@ -192,8 +192,8 @@ export function Lightbox() {
         </For>
       </div>
       <div class="lightbox-foot">
-        <Show when={current()?.alt}>
-          <p class="lightbox-alt">{current()!.alt}</p>
+        <Show when={current()?.alt} keyed>
+          {(alt) => <AltText text={alt} />}
         </Show>
         <Show when={many()}>
           <p class="lightbox-count" aria-live="polite">
@@ -222,6 +222,31 @@ export function Lightbox() {
         </button>
       </div>
     </dialog>
+  )
+}
+
+/*
+ * The image's alt text, its own line breaks kept: two lines at first, and
+ * if there's more, a button opens it into a taller box that scrolls on its
+ * own. A new image starts closed again.
+ */
+function AltText(props: {text: string}) {
+  const [open, setOpen] = createSignal(false)
+  const [more, setMore] = createSignal(false)
+  const id = createUniqueId()
+  let box: HTMLDivElement | undefined
+  onMount(() => requestAnimationFrame(() => box && setMore(box.scrollHeight > box.clientHeight + 1)))
+  return (
+    <div class="lightbox-alt" classList={{open: open()}}>
+      <div ref={box} id={id} class="lightbox-alt-text" tabIndex={open() ? 0 : undefined} aria-label={open() ? 'Alt text' : undefined}>
+        {props.text}
+      </div>
+      <Show when={more() || open()}>
+        <button type="button" class="linklike lightbox-alt-more" aria-expanded={open()} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+          {open() ? 'Show less' : 'Show all'}
+        </button>
+      </Show>
+    </div>
   )
 }
 
