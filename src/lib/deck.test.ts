@@ -85,9 +85,9 @@ describe('column deck', () => {
   it('saves boxes without the page, and reads back only good entries', () => {
     let s = openBox(fromSaved(undefined), feed('a')).slots
     s = withPage(s, true)
-    expect(kinds(s)).toEqual(['following', 'a', 'page', 'empty'])
+    expect(kinds(s)).toEqual(['page', 'following', 'a', 'empty'])
     const saved = toSaved(s)
-    expect(saved.slots).toEqual([{kind: 'following'}, feed('a'), null, null])
+    expect(saved.slots).toEqual([{kind: 'following'}, feed('a'), null])
     expect(kinds(fromSaved(saved))).toEqual(['following', 'a', 'empty', 'empty'])
     expect(kinds(fromSaved({v: 1, slots: [{kind: 'feed', uri: 'javascript:x', name: 'x'}, feed('a'), feed('a'), {kind: 'page'}]}))).toEqual([
       'empty',
@@ -97,12 +97,22 @@ describe('column deck', () => {
     ])
   })
 
-  it('puts the page in the first empty column and takes it away again', () => {
+  it('puts the page at the left end, ahead of your columns, and takes it away again', () => {
     let s = withPage(fromSaved(undefined), true)
-    expect(kinds(s)).toEqual(['following', 'page', 'empty', 'empty'])
+    expect(kinds(s)).toEqual(['page', 'following', 'empty', 'empty'])
     expect(withPage(s, true)).toBe(s)
     s = withPage(s, false)
     expect(kinds(s)).toEqual(['following', 'empty', 'empty', 'empty'])
+  })
+
+  it('lines system boxes up left to right in the order they open', () => {
+    let s = openBox(fromSaved(undefined), feed('a')).slots
+    s = withPage(s, true)
+    s = openBox(s, {kind: 'saved'}).slots
+    expect(kinds(s)).toEqual(['page', 'saved', 'following', 'a', 'empty'])
+    expect(openBox(s, {kind: 'saved'}).index).toBe(1)
+    s = withPage(s, false)
+    expect(kinds(s)).toEqual(['saved', 'following', 'a', 'empty'])
   })
 
   it('keeps column and menu widths, held within their limits', () => {
@@ -159,8 +169,8 @@ describe('column deck', () => {
     let s = openBox(fromSaved(undefined), {kind: 'messages'}).slots
     s = openBox(s, {kind: 'search'}).slots
     s = openBox(s, {kind: 'saved'}).slots
-    expect(kinds(s)).toEqual(['following', 'messages', 'search', 'saved', 'empty'])
-    expect(openBox(s, {kind: 'search'}).index).toBe(2)
-    expect(kinds(fromSaved(toSaved(s)))).toEqual(['following', 'messages', 'search', 'saved', 'empty'])
+    expect(kinds(s)).toEqual(['saved', 'following', 'messages', 'search', 'empty'])
+    expect(openBox(s, {kind: 'search'}).index).toBe(3)
+    expect(kinds(fromSaved(toSaved(s)))).toEqual(['saved', 'following', 'messages', 'search', 'empty'])
   })
 })

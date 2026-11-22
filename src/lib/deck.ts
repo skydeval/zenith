@@ -59,10 +59,25 @@ export function indexOf(slots: Slot[], c: BoxContent): number {
   return slots.findIndex((s) => s.kind !== 'empty' && contentKey(s) === k)
 }
 
-/** Open in the first empty slot. Already open: nothing moves. Returns the new slots and where it is. */
+/*
+ * System boxes (the page the address shows: feeds, lists, moderation,
+ * settings, a profile; and Saved posts) open at the left end, after any
+ * system boxes already there, so they line up left to right ahead of your
+ * own columns, which move along to make room.
+ */
+export const isSystem = (c: BoxContent | Slot) => c.kind === 'page' || c.kind === 'saved'
+
+/** Open in the first empty slot (a system box: at the left end). Already open: nothing moves. Returns the new slots and where it is. */
 export function openBox(slots: Slot[], c: BoxContent): {slots: Slot[]; index: number} {
   const at = indexOf(slots, c)
   if (at >= 0) return {slots, index: at}
+  if (isSystem(c)) {
+    let index = 0
+    while (slots[index] && isSystem(slots[index]!)) index++
+    const next = [...slots]
+    next.splice(index, 0, makeBox(c))
+    return {slots: normalize(next), index}
+  }
   const free = slots.findIndex((s) => s.kind === 'empty')
   const next = [...slots]
   const index = free >= 0 ? free : next.length
@@ -134,11 +149,14 @@ export function toSaved(slots: Slot[], menu?: number, closed?: string[]): SavedD
     v: 1,
     ...(menu === undefined ? {} : {menu}),
     ...(closed?.length ? {closed} : {}),
-    slots: slots.map((s) => {
-      if (s.kind === 'empty' || s.kind === 'page') return null
-      const {id: _id, ...content} = s
-      return content
-    }),
+    /* The page follows the address, so it's left out, and nothing moves up into a gap for it. */
+    slots: slots
+      .filter((s) => s.kind !== 'page')
+      .map((s) => {
+        if (s.kind === 'empty') return null
+        const {id: _id, ...content} = s
+        return content
+      }),
   }
 }
 
