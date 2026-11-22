@@ -1,8 +1,9 @@
+import {overwriteSavedFeeds} from '@bsky/sdk'
 import {createEffect, createMemo, createRoot, createSignal, untrack} from 'solid-js'
 
 import type {Api} from '../api'
 import type {SavedFeed} from '../types'
-import {accountPrefs, accountPrefsError} from './account-prefs'
+import {accountPrefs, accountPrefsError, changeAccountPrefs} from './account-prefs'
 
 export type ResolvedFeed = {
   id: string
@@ -131,4 +132,15 @@ export function savedFeeds(api: Api): Saved {
     })
   }
   return cached
+}
+
+/** The account's saved feeds as stored, in order. */
+export const rawSavedFeeds = () => (accountPrefs()?.savedFeeds ?? []) as SavedFeed[]
+
+/** Save a new order or set of saved feeds: shown at once, written to the account behind. */
+export function writeSavedFeeds(next: SavedFeed[]): Promise<unknown> {
+  return changeAccountPrefs(
+    (p) => ({...p, savedFeeds: next as never}),
+    (pds) => pds.call(overwriteSavedFeeds, next as never),
+  )
 }

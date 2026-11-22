@@ -140,3 +140,30 @@ export function knownFollowersLine(p: {viewer?: unknown}): string | undefined {
   if (others <= 0) return `Followed by ${names.join(' and ')}`
   return `Followed by ${names.join(', ')}, and ${others} ${others === 1 ? 'other' : 'others'}`
 }
+
+/*
+ * A saved feed dragged onto another in the menu: it goes just before (or
+ * after) it. Only within its own group, pinned or not; across groups
+ * nothing changes, so a drag never pins or unpins by accident.
+ */
+export function moveSavedTo(list: SavedFeed[], id: string, targetId: string, after: boolean): SavedFeed[] {
+  const from = list.findIndex((s) => s.id === id)
+  const target = list.find((s) => s.id === targetId)
+  if (from < 0 || !target || id === targetId || list[from]!.pinned !== target.pinned) return list
+  const next = [...list]
+  const [item] = next.splice(from, 1)
+  const at = next.findIndex((s) => s.id === targetId) + (after ? 1 : 0)
+  next.splice(at, 0, item!)
+  return next.every((s, i) => s === list[i]) ? list : next
+}
+
+/** One step up or down within its own group, for the keyboard. */
+export function stepSaved(list: SavedFeed[], id: string, by: -1 | 1): SavedFeed[] {
+  const i = list.findIndex((s) => s.id === id)
+  const item = list[i]
+  if (!item) return list
+  let j = i + by
+  while (list[j] && list[j]!.pinned !== item.pinned) j += by
+  const target = list[j]
+  return target ? moveSavedTo(list, id, target.id, by > 0) : list
+}

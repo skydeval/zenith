@@ -121,6 +121,9 @@ const FIXED_NAMES = {
   empty: 'Empty column',
 } as const
 
+/** Read out through the deck's live region. */
+export const announceDeck = (text: string) => say(text)
+
 const say = (text: string) => {
   /* Same words twice still announce: clear first. */
   store.setAnnounce('')
@@ -194,11 +197,19 @@ export const sameContent = (a: BoxContent, b: Slot) => b.kind !== 'empty' && con
  * held is a column (by its index) or a feed from the menu; `over` is the
  * column under the pointer.
  */
-export type Held = {from: number} | {content: BoxContent}
+/*
+ * What's being dragged: a column (`from`), or something from the menu to
+ * open in one (`content`). A menu feed can also carry `reorder`: then
+ * dropping it on another of the menu's feeds (`[data-reorder-id]`) puts it
+ * before or after that one instead.
+ */
+export type Reorder = {id: string; drop: (targetId: string, after: boolean) => void}
+export type Held = {from: number} | {content: BoxContent; reorder?: Reorder}
 const drag = createRoot(() => {
   const [held, setHeld] = createSignal<{what: Held; label: string; x: number; y: number}>()
   const [over, setOver] = createSignal<number>()
-  return {held, setHeld, over, setOver}
+  const [listOver, setListOver] = createSignal<{id: string; after: boolean}>()
+  return {held, setHeld, over, setOver, listOver, setListOver}
 })
 export const dragHeld = drag.held
 export const dragOver = drag.over
@@ -217,6 +228,18 @@ function slotAt(x: number, y: number): number | undefined {
   const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-slot]')
   return el ? Number(el.dataset.slot) : undefined
 }
+
+/** Where in the menu's feed list a reordering drag is: on which feed, and its top or bottom half. */
+function listSpotAt(x: number, y: number, self: string): {id: string; after: boolean} | undefined {
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-reorder-id]')
+  const id = el?.dataset.reorderId
+  if (!el || !id || id === self) return undefined
+  const r = el.getBoundingClientRect()
+  return {id, after: y > r.top + r.height / 2}
+}
+
+/** The menu feed a reordering drag would drop next to, for its marker. */
+export const reorderOver = () => drag.listOver()
 
 /** Wire on a handle's pointerdown. Only primary-button presses, and only after a little movement. */
 export function startDrag(e: PointerEvent, what: Held, label: string) {
@@ -255,7 +278,9 @@ export function startDrag(e: PointerEvent, what: Held, label: string) {
     }
     ev.preventDefault()
     drag.setHeld({what, label, x: ev.clientX, y: ev.clientY})
-    drag.setOver(slotAt(ev.clientX, ev.clientY))
+    const spot = 'reorder' in what && what.reorder ? listSpotAt(ev.clientX, ev.clientY, what.reorder.id) : undefined
+    drag.setListOver(spot)
+    drag.setOver(spot ? undefined : slotAt(ev.clientX, ev.clientY))
   }
   const end = (drop: boolean) => (ev?: PointerEvent) => {
     window.removeEventListener('pointermove', move)
@@ -265,11 +290,14 @@ export function startDrag(e: PointerEvent, what: Held, label: string) {
     cancelAnimationFrame(raf)
     document.documentElement.classList.remove('dragging')
     const to = ev ? slotAt(ev.clientX, ev.clientY) : undefined
+    const spot = drag.listOver()
     drag.setHeld(undefined)
     drag.setOver(undefined)
+    drag.setListOver(undefined)
     if (!active) return
     suppressClick = true
     setTimeout(() => (suppressClick = false), 0)
+    if (drop && spot && 'reorder' in what && what.reorder) return what.reorder.drop(spot.id, spot.after)
     if (!drop || to === undefined) return
     if ('from' in what) moveInDeck(what.from, to)
     else placeInDeck(what.content, to)

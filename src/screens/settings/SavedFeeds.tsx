@@ -1,5 +1,5 @@
 import {overwriteSavedFeeds} from '@bsky/sdk'
-import {createMemo, For, Show} from 'solid-js'
+import {createMemo, createSignal, createUniqueId, For, Show} from 'solid-js'
 
 import {Group, PrefsStatus, SettingsPage} from '../../components/settings'
 import {useApp} from '../../state/api-context'
@@ -7,6 +7,8 @@ import {accountPrefs, accountPrefsError, changeAccountPrefs} from '../../state/a
 import {type ResolvedFeed, savedFeeds} from '../../state/saved-feeds'
 import {editSaved} from '../../lib/settings-edits'
 import type {SavedFeed} from '../../types'
+import {app} from '../../lexicons'
+import {FeedResults} from '../Search'
 
 /*
  * Saved feeds: pinned feeds (the tabs, in order) can be moved
@@ -14,8 +16,14 @@ import type {SavedFeed} from '../../types'
  * saves to the account at once and the tabs follow.
  */
 
+type Found = Parameters<typeof FeedResults>[0]['load'] extends () => Promise<infer T> ? T : never
+
 export function SavedFeedsSettings() {
-  const {api} = useApp()
+  const {api, bridge} = useApp()
+  const av = bridge.clients.appviewClient
+  const searchId = createUniqueId()
+  const [draft, setDraft] = createSignal('')
+  const [query, setQuery] = createSignal('')
   const resolved = savedFeeds(api)
   const raw = () => (accountPrefs()?.savedFeeds ?? []) as SavedFeed[]
   const byId = createMemo(() => new Map(resolved().map((f) => [f.id, f])))
@@ -98,6 +106,43 @@ export function SavedFeedsSettings() {
             <ul class="saved-feeds">
               <For each={unpinned()}>{(s, i) => <Row s={s} index={i()} count={unpinned().length} />}</For>
             </ul>
+          </Show>
+        </Group>
+        <Group title="Find more feeds" description="Saving a feed pins it to your feeds.">
+          <form
+            role="search"
+            class="search-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setQuery(draft().trim())
+            }}
+          >
+            <label for={searchId} class="sr">
+              Search feeds
+            </label>
+            <input id={searchId} type="search" placeholder="Search feeds" value={draft()} onInput={(e) => setDraft(e.currentTarget.value)} autocomplete="off" />
+            <button type="submit" class="btn primary">
+              Search
+            </button>
+          </form>
+          <Show
+            when={query()}
+            keyed
+            fallback={
+              <FeedResults
+                label="Suggested feeds"
+                empty="No suggestions right now."
+                load={async () => ((await av.call(app.bsky.feed.getSuggestedFeeds, {limit: 10} as never)) as unknown as {feeds: Found}).feeds}
+              />
+            }
+          >
+            {(q) => (
+              <FeedResults
+                label={`Feeds matching ${q}`}
+                empty="No feeds found."
+                load={async () => ((await av.call(app.bsky.unspecced.getPopularFeedGenerators, {query: q, limit: 30} as never)) as unknown as {feeds: Found}).feeds}
+              />
+            )}
           </Show>
         </Group>
       </Show>

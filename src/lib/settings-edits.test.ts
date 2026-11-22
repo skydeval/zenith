@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {SavedFeed} from '../types'
-import {allowFrom, editSaved, formatCode, knownFollowersLine, withSelfLabel, expiryFor, normalizeSort, replyChoice, toggleReplyGroup} from './settings-edits'
+import {allowFrom, editSaved, moveSavedTo, stepSaved, formatCode, knownFollowersLine, withSelfLabel, expiryFor, normalizeSort, replyChoice, toggleReplyGroup} from './settings-edits'
 
 const f = (id: string, pinned: boolean): SavedFeed => ({id, type: 'feed', value: `at://x/app.bsky.feed.generator/${id}`, pinned}) as SavedFeed
 const ids = (l: SavedFeed[]) => l.map((s) => `${s.id}${s.pinned ? '*' : ''}`).join(' ')
@@ -91,5 +91,31 @@ describe('followed by', () => {
     expect(knownFollowersLine(v(2, [f('Ann'), f('Bo')]))).toBe('Followed by Ann and Bo')
     expect(knownFollowersLine(v(3, [f('Ann'), f('Bo')]))).toBe('Followed by Ann, Bo, and 1 other')
     expect(knownFollowersLine(v(9, [f('Ann'), f('Bo')]))).toBe('Followed by Ann, Bo, and 7 others')
+  })
+})
+
+describe('reordering saved feeds by dragging', () => {
+  const sf = (id: string, pinned: boolean) => ({id, type: 'feed', value: `at://x/${id}`, pinned}) as SavedFeed
+  const list = [sf('a', true), sf('b', true), sf('c', true), sf('x', false), sf('y', false)]
+  const ids = (l: SavedFeed[]) => l.map((s) => s.id).join('')
+
+  it('puts a feed before or after the one it lands on', () => {
+    expect(ids(moveSavedTo(list, 'c', 'a', false))).toBe('cabxy')
+    expect(ids(moveSavedTo(list, 'a', 'c', true))).toBe('bcaxy')
+    expect(ids(moveSavedTo(list, 'y', 'x', false))).toBe('abcyx')
+  })
+
+  it('never crosses between pinned and the rest, and leaves a no-op alone', () => {
+    expect(moveSavedTo(list, 'x', 'a', false)).toBe(list)
+    expect(moveSavedTo(list, 'a', 'b', false)).toBe(list)
+    expect(moveSavedTo(list, 'a', 'a', true)).toBe(list)
+  })
+
+  it('steps one place within its group from the keyboard', () => {
+    expect(ids(stepSaved(list, 'b', -1))).toBe('bacxy')
+    expect(ids(stepSaved(list, 'c', 1))).toBe('abcxy')
+    expect(stepSaved(list, 'c', 1)).toBe(list)
+    expect(ids(stepSaved(list, 'x', 1))).toBe('abcyx')
+    expect(stepSaved(list, 'x', -1)).toBe(list)
   })
 })

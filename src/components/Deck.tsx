@@ -24,6 +24,8 @@ import {
   nameOf,
   openInDeck,
   openPostNext,
+  announceDeck,
+  reorderOver,
   sameContent,
   setBoxLive,
   setBoxWidth,
@@ -34,7 +36,10 @@ import {
 import {provideContextMenu} from '../state/context-menu'
 import {FeedFeedbackContext, takesFeedback} from '../state/feed-feedback'
 import {generatorFeed, homeFeed, listFeed} from '../state/home'
-import {type ResolvedFeed, savedFeeds} from '../state/saved-feeds'
+import {rawSavedFeeds, type ResolvedFeed, savedFeeds, writeSavedFeeds} from '../state/saved-feeds'
+import {moveSavedTo, stepSaved} from '../lib/settings-edits'
+import {showMessage} from '../state/interactions'
+import type {SavedFeed} from '../types'
 import {PostOpener, postUriFromHref} from '../state/open-post'
 import {ScrollRoot} from '../state/scroll-root'
 import {settings} from '../state/settings'
@@ -84,16 +89,41 @@ export function MenuColumn() {
       }),
   )
   const where = (c: BoxContent) => deckSlots().findIndex((s) => sameContent(c, s))
+  /* Unlocked, the feeds can be dragged (or moved with Alt+arrows) into a new order. Locks again on reload. */
+  const [locked, setLocked] = createSignal(true)
+  const reorder = (next: SavedFeed[], id: string, name: string) => {
+    if (next === rawSavedFeeds()) return
+    void writeSavedFeeds(next).catch(() => showMessage('Couldn’t save the new order'))
+    const pos = next.filter((s) => s.pinned === next.find((x) => x.id === id)?.pinned).findIndex((s) => s.id === id)
+    announceDeck(`Moved ${name} to place ${pos + 1}`)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.menu-feed[data-reorder-id="${CSS.escape(id)}"]`)?.focus())
+  }
 
   return (
     <div class="menu-wrap" style={{'--w': `${menuWidth()}px`}}>
       <nav class="menu-col" aria-label="Menu">
         <GoTo />
-        <Drawer name="feeds" title="Feeds">
+        <Drawer
+          name="feeds"
+          title="Feeds"
+          actions={
+            <>
+              <label class="col-live" title="Uncheck to drag the feeds into a new order">
+                <input type="checkbox" checked={locked()} onChange={(e) => setLocked(e.currentTarget.checked)} />
+                <span>Locked</span>
+              </label>
+              <A href="/settings/saved-feeds" class="btn icon-btn col-btn" aria-label="Feed settings" title="Feed settings">
+                <GearIcon />
+              </A>
+            </>
+          }
+        >
           <p id="menu-feeds-tip" class="sr">
-            Opens in the first empty column. You can also drag a feed onto a column.
+            {locked()
+              ? 'Opens in the first empty column. You can also drag a feed onto a column.'
+              : 'Drag onto another feed to reorder, or press Alt with the up or down arrow. Dragging onto a column still opens it there.'}
           </p>
-          <ul class="menu-feeds">
+          <ul class="menu-feeds" classList={{unlocked: !locked()}}>
             <For each={ordered()}>
               {(f) => {
                 const c = () => contentOf(f)
@@ -119,10 +149,31 @@ export function MenuColumn() {
                           ),
                         )
                       }
-                      classList={{open: at() >= 0}}
+                      classList={{
+                        open: at() >= 0,
+                        'drop-before': reorderOver()?.id === f.id && !reorderOver()!.after,
+                        'drop-after': reorderOver()?.id === f.id && reorderOver()!.after,
+                      }}
                       data-drag
+                      data-reorder-id={locked() ? undefined : f.id}
                       aria-describedby="menu-feeds-tip"
-                      onPointerDown={(e) => startDrag(e, {content: c()}, f.name)}
+                      onPointerDown={(e) =>
+                        startDrag(
+                          e,
+                          {
+                            content: c(),
+                            reorder: locked()
+                              ? undefined
+                              : {id: f.id, drop: (target, after) => reorder(moveSavedTo(rawSavedFeeds(), f.id, target, after), f.id, f.name)},
+                          },
+                          f.name,
+                        )
+                      }
+                      onKeyDown={(e) => {
+                        if (locked() || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+                        e.preventDefault()
+                        reorder(stepSaved(rawSavedFeeds(), f.id, e.key === 'ArrowUp' ? -1 : 1), f.id, f.name)
+                      }}
                       onClick={() => {
                         if (consumeDragClick()) return
                         openInDeck(c())
@@ -238,14 +289,20 @@ function GoTo() {
  * One of the menu's sections, as a drawer that opens and shuts (a native
  * disclosure, so keyboards and screen readers know it). Remembered.
  */
-function Drawer(props: {name: string; title: string; children: JSX.Element}) {
+function Drawer(props: {name: string; title: string; actions?: JSX.Element; children: JSX.Element}) {
   return (
-    <details class="menu-drawer" open={drawerOpen(props.name)} onToggle={(e) => setDrawerOpen(props.name, e.currentTarget.open)}>
-      <summary class="menu-summary">
-        <h2 class="menu-head">{props.title}</h2>
-      </summary>
-      <div class="menu-drawer-body">{props.children}</div>
-    </details>
+    <div class="menu-drawer-wrap">
+      <details class="menu-drawer" open={drawerOpen(props.name)} onToggle={(e) => setDrawerOpen(props.name, e.currentTarget.open)}>
+        <summary class="menu-summary">
+          <h2 class="menu-head">{props.title}</h2>
+        </summary>
+        <div class="menu-drawer-body">{props.children}</div>
+      </details>
+      {/* Beside the title, outside it, so pressing them doesn't open or shut the drawer. */}
+      <Show when={props.actions}>
+        <div class="menu-drawer-actions">{props.actions}</div>
+      </Show>
+    </div>
   )
 }
 
