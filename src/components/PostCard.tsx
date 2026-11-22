@@ -11,6 +11,7 @@ import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {isOn, shownCount, toggle} from '../state/interactions'
 import {freshPost, notePost} from '../state/post-fresh'
+import {isQuoted} from '../state/quoted'
 import {canPostKryphocron} from '../horizon/posting'
 import {openComposer, openReply, replyBlockedReason} from '../state/reply'
 import {isDeleted} from '../state/post-actions'
@@ -332,9 +333,18 @@ export function PostCard(props: {
                   {count(shownCount(props.post, 'repost'))}
                   <span class="sr"> reposts: see who reposted this</span>
                 </A>
-                <button type="button" {...holdFor('quotes')} class="act quote-btn" onClick={() => !held() && openComposer({quote: props.post}, columnBox)}>
+                <button
+                  type="button"
+                  {...holdFor('quotes')}
+                  class="act quote-btn"
+                  classList={{quoted: isQuoted(bridge.clients.did, props.post.uri)}}
+                  onClick={() => !held() && openComposer({quote: props.post}, columnBox)}
+                >
                   <QuoteIcon />
                   <span class="sr">Quote post</span>
+                  <Show when={isQuoted(bridge.clients.did, props.post.uri)}>
+                    <span class="sr"> (you quoted this)</span>
+                  </Show>
                 </button>
                 <A class="act-count" href={`${href()}/quotes`}>
                   {count(freshPost(props.post).quoteCount ?? 0)}

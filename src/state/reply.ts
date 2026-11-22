@@ -9,6 +9,7 @@ import type {PostView, StrongRef} from '../types'
 import {composeColumnFor} from './deck'
 import {forgetThread} from './threads'
 import {needAccount} from './guest'
+import {markQuoted} from './quoted'
 
 /*
  * Composing: new posts, replies and quotes. Sending goes through the shared code's
@@ -228,6 +229,7 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
   closeCompose(id)
   try {
     const uris = await sendCompose(deps, target, text)
+    if (target.quote) markQuoted(deps.clients.did, target.quote.uri)
     if (parent) {
       composer.setLocal((r) => r.key === key, {status: 'sent', uri: uris[0]})
       forgetThread(parent.uri)

@@ -9,6 +9,7 @@
   --accent-ink: #ffffff;
   --like: #c4285a;
   --repost: #23813a;
+  --quote: #7a4fd0;
   --danger: #b42318;
   --display: 'Space Grotesk', system-ui, sans-serif;
   --text: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -30,6 +31,7 @@
     --accent-ink: #06222a;
     --like: #ff6f98;
     --repost: #62d27c;
+    --quote: #b79bff;
     --danger: #ff8a7a;
     color-scheme: dark;
   }
@@ -44,6 +46,7 @@
   --accent-ink: #06222a;
   --like: #ff6f98;
   --repost: #62d27c;
+  --quote: #b79bff;
   --danger: #ff8a7a;
   color-scheme: dark;
 }
@@ -57,6 +60,7 @@
   --accent-ink: #06222a;
   --like: #ff7aa0;
   --repost: #6ad884;
+  --quote: #bca3ff;
   --danger: #ff917f;
   color-scheme: dark;
 }
@@ -956,9 +960,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .post-actions > .act, .post-actions > .menu { flex: none; }
 .post-actions .act.save ~ .menu { margin-left: -4px; }
 .act-count:hover { color: var(--fg); text-decoration: none; }
-/* The count takes its button's colour once you've liked or reposted. */
-.act.like[aria-pressed="true"] + .act-count { color: var(--like); }
-.act.repost[aria-pressed="true"] + .act-count { color: var(--repost); }
+/* Only the icon takes the colour once you've liked, reposted or quoted; the number stays plain, as the link to who did. */
+.act.quote-btn.quoted { color: var(--quote); }
 .post-actions .menu-btn:hover { border-color: transparent; background: none; color: var(--fg); }
 .post-focus .act { min-width: 0; }
 
