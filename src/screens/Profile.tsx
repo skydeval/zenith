@@ -10,7 +10,6 @@ import {ProfileIdentity} from '../components/ProfileIdentity'
 import {NameBadges} from '../components/NameBadges'
 import {ProfileActions} from '../components/ProfileActions'
 import {ProfileMenu} from '../components/ProfileMenu'
-import {knownFollowersLine} from '../lib/settings-edits'
 import {RichText} from '../components/RichText'
 import type {ProfileTab} from '../horizon/feeds'
 import {displayName, profilePath} from '../lib/paths'
@@ -143,6 +142,8 @@ export function Profile(props: {actor?: string}) {
                     <span class="pill">Follows you</span>
                   </Show>
                 </p>
+                {/* Pronouns (and a plural system's badge) under the handle, lined up with it. */}
+                <ProfileIdentity did={p().did} blueskyPronouns={p().pronouns} />
               </div>
               <div class="profile-actions">
                 <ProfileMenu profile={p()} onChanged={() => void refetch()} />
@@ -175,14 +176,6 @@ export function Profile(props: {actor?: string}) {
               <p class="profile-block-note">{p().viewer?.blocking ? 'You blocked this account.' : 'This account blocked you.'}</p>
             </Show>
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
-            <ProfileIdentity did={p().did} blueskyPronouns={p().pronouns} />
-            <Show when={knownFollowersLine(p())}>
-              {(line) => (
-                <A href={`${profilePath(p().handle)}/known-followers`} class="known-followers">
-                  {line()}
-                </A>
-              )}
-            </Show>
             <ul class="profile-stats">
               <li>
                 <A href={`${profilePath(p().handle)}/followers`}>
