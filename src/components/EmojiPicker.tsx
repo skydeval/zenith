@@ -3,6 +3,11 @@ import {Portal} from 'solid-js/web'
 
 import emojiData from 'emoji-picker-element-data/en/emojibase/data.json?url'
 
+import en from 'emoji-picker-element/i18n/en'
+
+import {emojiPicture, favoriteEmoji, PRIDE, toggleFavoriteEmoji} from '../lib/emoji-extras'
+import {provideContextMenu} from '../state/context-menu'
+import {openContextMenu} from './ContextMenuHost'
 import {SmileIcon} from './Icons'
 
 /*
@@ -13,7 +18,38 @@ import {SmileIcon} from './Icons'
  * loads the first time it's opened. Emoji the device can't draw are left
  * out.
  */
-type PickerEl = HTMLElement & {dataSource: string; shadowRoot: ShadowRoot | null}
+type PickerEl = HTMLElement & {
+  dataSource: string
+  shadowRoot: ShadowRoot | null
+  i18n: object
+  customEmoji: Array<{name: string; shortcodes: string[]; url: string; category: string}>
+  customCategorySorting: (a?: string, b?: string) => number
+}
+
+/*
+ * Horizon's sections: Favorites first, then Pride. Each entry's name is what
+ * screen readers say for it (and what search finds); the text it puts in
+ * the post is looked up by that name.
+ */
+const FAVORITES = '★ Favorites'
+const PRIDE_SECTION = 'Pride'
+const order = (c?: string) => (c === FAVORITES ? 0 : c === PRIDE_SECTION ? 1 : 2)
+const textByName = new Map<string, string>()
+const textOf = (idOrName: string) => textByName.get(idOrName) ?? idOrName
+function extras() {
+  textByName.clear()
+  const prideName = new Map(PRIDE.map((p) => [p.text, p.name]))
+  const favs = favoriteEmoji().map((text) => {
+    const name = `Favorite: ${prideName.get(text) ?? text}`
+    textByName.set(name, text)
+    return {name, shortcodes: ['favorite'], url: emojiPicture(text), category: FAVORITES}
+  })
+  const pride = PRIDE.map((p) => {
+    textByName.set(p.name, p.text)
+    return {name: p.name, shortcodes: [p.name.toLowerCase().replace(/\s+/g, '_'), 'pride'], url: emojiPicture(p.text), category: PRIDE_SECTION}
+  })
+  return [...favs, ...pride]
+}
 
 export function EmojiButton(props: {onPick: (emoji: string) => void; class?: string}) {
   const id = createUniqueId()
@@ -39,14 +75,44 @@ export function EmojiButton(props: {onPick: (emoji: string) => void; class?: str
     const picker = document.createElement('emoji-picker') as PickerEl
     picker.dataSource = emojiData
     picker.className = isDark() ? 'dark' : 'light'
+    /* Its own most-used row, under a clearer name. */
+    picker.i18n = {...en, favoritesLabel: 'Frequently used'}
+    picker.customCategorySorting = (a?: string, b?: string) => order(a) - order(b)
+    picker.customEmoji = extras()
     picker.addEventListener('emoji-click', (e) => {
-      const unicode = (e as CustomEvent<{unicode?: string}>).detail.unicode
-      if (unicode) {
+      const d = (e as CustomEvent<{unicode?: string; name?: string}>).detail
+      const text = d.unicode ?? (d.name ? textOf(d.name) : undefined)
+      if (text) {
         close(false)
-        props.onPick(unicode)
+        props.onPick(text)
       }
     })
     host.appendChild(picker)
+    /* Right-click an emoji to pin it to Favorites, or unpin it. */
+    onCleanup(
+      provideContextMenu(host, (x, y) => {
+        const hit = picker.shadowRoot?.elementFromPoint(x, y)?.closest<HTMLElement>('[id^="emo-"]')
+        if (!hit) return false
+        const text = textOf(hit.id.slice(4))
+        if (!text) return false
+        const pinned = favoriteEmoji().includes(text)
+        return openContextMenu({
+          x,
+          y,
+          from: hit,
+          label: 'Emoji options',
+          items: [
+            {
+              label: pinned ? 'Remove from Favorites' : 'Add to Favorites',
+              onSelect: () => {
+                toggleFavoriteEmoji(text)
+                picker.customEmoji = extras()
+              },
+            },
+          ],
+        })
+      }),
+    )
     /* Straight to its search box. */
     const focusSearch = () => picker.shadowRoot?.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
     requestAnimationFrame(focusSearch)
@@ -56,6 +122,8 @@ export function EmojiButton(props: {onPick: (emoji: string) => void; class?: str
     if (!open()) return
     const t = e.target as Node
     if (pop?.contains(t) || button?.contains(t)) return
+    /* Its own right-click menu (pinning to Favorites) doesn't close it. */
+    if (t instanceof Element && t.closest('.menu-list')) return
     close(false)
   }
   document.addEventListener('pointerdown', onDoc, true)

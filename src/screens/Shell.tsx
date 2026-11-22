@@ -82,7 +82,8 @@ export function Shell(props: {children?: JSX.Element}) {
   /* Hotkeys, as the shared web app: n for a new post, / for search. Not while typing. */
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
-    const t = e.target as HTMLElement | null
+    /* Where the key really went: inside a component's own shadow DOM (the emoji picker's search box) the target is only the component. */
+    const t = (e.composedPath()[0] ?? e.target) as HTMLElement | null
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
     if (document.querySelector('dialog[open]')) return
     if (e.key === 'n') {

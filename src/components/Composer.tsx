@@ -78,12 +78,6 @@ function audienceValue(a: ComposeAudience): string {
   return 'unpicked'
 }
 
-function parseAudience(v: string): ComposeAudience {
-  if (v.startsWith('mode:')) return {kind: 'mode', mode: v.slice(5) as never}
-  if (v.startsWith('list:')) return {kind: 'list', uri: v.slice(5)}
-  return {kind: 'unpicked'}
-}
-
 /*
  * One editor in the compose column: a new post, a reply or a quote. Several
  * can be open, one under another. A member also chooses who can see the
@@ -370,6 +364,24 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     setVis(currentVisibility())
   }
 
+  /* The who-can-see menu: Public, then each Kryphocron audience. */
+  const audienceName = (a: ComposeAudience) =>
+    a.kind === 'mode' ? (STANDING.find((x) => x.mode === a.mode)?.label ?? 'Kryphocron') : a.kind === 'list' ? `List: ${lists().find((l) => l.uri === a.uri)?.name ?? 'a list'}` : 'choose who'
+  const visLabel = () => (isKryph() ? `Kryphocron, ${audienceName(vis().audience)}` : 'Public')
+  const visItems = (): MenuItem[] => {
+    const cur = audienceValue(vis().audience)
+    const pick = (audience: ComposeAudience) => () => {
+      if (!isKryph()) choose({visibility: 'private'})
+      choose({audience})
+    }
+    return [
+      {label: 'Public: anyone', radio: true, checked: !isKryph(), onSelect: () => choose({visibility: 'public'})},
+      'divider',
+      ...STANDING.map((st): MenuItem => ({label: `Kryphocron: ${st.label}`, radio: true, checked: isKryph() && cur === `mode:${st.mode}`, onSelect: pick({kind: 'mode', mode: st.mode})})),
+      ...lists().map((l): MenuItem => ({label: `Kryphocron: List: ${l.name}`, radio: true, checked: isKryph() && cur === `list:${l.uri}`, onSelect: pick({kind: 'list', uri: l.uri})})),
+    ]
+  }
+
   const send = (e: SubmitEvent) => {
     e.preventDefault()
     const t = target()
@@ -565,6 +577,39 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 <span class="cmp-note" role="status">
                   {draftNote()}
                 </span>
+              </Show>
+              {/* Who can see it: Public, or Kryphocron with its audience (members only). */}
+              <Show when={member()}>
+                <Show
+                  when={!vis().locked}
+                  fallback={
+                    <span class="hdr-dd hdr-static" title="Kryphocron, as the post you’re replying to">
+                      <LockIcon />
+                      <span class="sr">Who can see: Kryphocron, as the post you’re replying to</span>
+                    </span>
+                  }
+                >
+                  <Menu
+                    label={`Who can see: ${visLabel()}`}
+                    class="hdr-menu"
+                    button={
+                      <span class="hdr-dd" title={`Who can see: ${visLabel()}`} classList={{warn: isKryph() && vis().audience.kind === 'unpicked'}}>
+                        <Show when={isKryph()} fallback={<GlobeIcon />}>
+                          <LockIcon />
+                        </Show>
+                        <ChevronDownIcon />
+                      </span>
+                    }
+                    items={visItems()}
+                  />
+                </Show>
+              </Show>
+              {/* Who can reply and quote: new posts only. */}
+              <Show when={!t().replyTo}>
+                <button type="button" class="hdr-dd hdr-btn" aria-haspopup="dialog" aria-label={`Who can interact: ${gateLabel()}`} title={gateLabel()} onClick={() => setGateOpen(true)}>
+                  <PeopleIcon />
+                  <ChevronDownIcon />
+                </button>
               </Show>
               <button type="button" class="cmp-link" onClick={openDrafts}>
                 Drafts
@@ -763,51 +808,6 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               )}
             </For>
             <div class="cmp-pills">
-              <Show when={!t().replyTo}>
-                <button type="button" class="pill" aria-haspopup="dialog" onClick={() => setGateOpen(true)}>
-                  <PeopleIcon />
-                  <span>{gateLabel()}</span>
-                  <ChevronDownIcon />
-                </button>
-              </Show>
-              <Show when={member()}>
-                <fieldset class="cmp-vis" disabled={vis().locked || composer.sending()}>
-                  <legend class="sr">Who can see</legend>
-                  <Show when={!vis().locked} fallback={<span class="pill pill-static"><LockIcon /> Kryphocron, as the post you’re replying to</span>}>
-                    <div class="pill-seg">
-                      <label class="pill-opt">
-                        <input type="radio" name={`${uid}-vis`} value="public" checked={!isKryph()} onChange={() => choose({visibility: 'public'})} />
-                        <GlobeIcon />
-                        <span>Public</span>
-                      </label>
-                      <label class="pill-opt">
-                        <input type="radio" name={`${uid}-vis`} value="private" checked={isKryph()} onChange={() => choose({visibility: 'private'})} />
-                        <LockIcon />
-                        <span>Kryphocron</span>
-                      </label>
-                    </div>
-                    <Show when={isKryph()}>
-                      <label for={`${uid}-compose-audience`} class="sr">
-                        Audience
-                      </label>
-                      <select
-                        id={`${uid}-compose-audience`}
-                        class="pill pill-select"
-                        value={audienceValue(vis().audience)}
-                        onChange={(e) => choose({audience: parseAudience(e.currentTarget.value)})}
-                      >
-                        <Show when={vis().audience.kind === 'unpicked'}>
-                          <option value="unpicked" disabled>
-                            Choose who can see this
-                          </option>
-                        </Show>
-                        <For each={STANDING}>{(s) => <option value={`mode:${s.mode}`}>{s.label}</option>}</For>
-                        <For each={lists()}>{(l) => <option value={`list:${l.uri}`}>List: {l.name}</option>}</For>
-                      </select>
-                    </Show>
-                  </Show>
-                </fieldset>
-              </Show>
               <Show when={images().length || more().some((p) => p.images.length)}>
                 <label class="sr" for={`${uid}-compose-labels`}>
                   Content labels
