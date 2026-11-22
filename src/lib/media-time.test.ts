@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {formatTime} from './MediaControls'
+import {formatTime} from './media-time'
 
 describe('video times', () => {
   it('reads as players show them', () => {

@@ -3,6 +3,7 @@ import {createSignal, onCleanup, onMount, Show} from 'solid-js'
 import {provideContextMenu} from '../state/context-menu'
 import {showMessage} from '../state/interactions'
 import {openContextMenu} from './ContextMenuHost'
+import {formatTime} from '../lib/media-time'
 import type {MenuItem} from './Menu'
 
 /*
@@ -48,14 +49,6 @@ export async function saveFile(src: string, name: string) {
   }
 }
 
-export function formatTime(s: number): string {
-  if (!Number.isFinite(s) || s < 0) s = 0
-  const t = Math.floor(s)
-  const h = Math.floor(t / 3600)
-  const m = Math.floor((t % 3600) / 60)
-  const sec = String(t % 60).padStart(2, '0')
-  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
-}
 
 export function MediaControls(props: {
   api: MediaApi
