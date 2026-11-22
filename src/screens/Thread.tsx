@@ -1,7 +1,12 @@
 import {A, useParams} from '@solidjs/router'
 import {createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
+import type {QueryClient} from '@tanstack/query-core'
+import {gapInfoOf, type LensState} from '#/horizon/thread-lens/adapt'
+
 import {KeyedFor} from '../components/KeyedFor'
+import {LensGap, LensMore} from '../components/LensRows'
+import {reselectLens, watchLens} from '../state/thread-lens'
 import {LocalReplies} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
 import {displayName, postPath, postUri} from '../lib/paths'
@@ -9,7 +14,7 @@ import {useApp} from '../state/api-context'
 import {noteHiddenReplies} from '../state/gates'
 import {share} from '../lib/keep-same'
 import {composer, localRepliesTo, localReplyUris} from '../state/reply'
-import {forgetThread, loadOtherReplies, loadThread, threadParams, type ThreadItem} from '../state/threads'
+import {forgetThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
 
@@ -22,6 +27,9 @@ import {useScrollRoot} from '../state/scroll-root'
  */
 /* How often a shown thread checks for new replies. */
 const REFRESH_MS = 20_000
+
+/* Thread Lens's rendered depth bound: 10 in linear view, 6 in tree view on a wide window. */
+const renderedBelow = (view: 'tree' | 'linear') => (view === 'linear' ? 10 : 6)
 
 type PostItem = ThreadItem & {value: Extract<ThreadItem['value'], {post: PostView}>}
 const isPost = (i: ThreadItem): i is PostItem => i.value.$type === 'app.bsky.unspecced.defs#threadItemPost'
@@ -40,8 +48,13 @@ function Missing(props: {item: ThreadItem}) {
   return <div class="post post-hidden">{text()}</div>
 }
 
-function Reply(props: {item: ThreadItem; tree: boolean; note?: string}) {
+/** A thread's Thread Lens state, when it came through the lens: its markers and its queue. */
+type Lens = {state?: LensState; queueId?: string; below: number}
+
+function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens}) {
   const depth = () => Math.max(0, props.item.depth - 1)
+  /* Thread Lens: the lens's own row for more replies under this post. */
+  const lensMore = () => props.lens?.state?.markers.get(props.item.uri)?.kind === 'replies'
   return (
     <li class="thread-reply" style={props.tree ? {'--depth': String(Math.min(depth(), 6))} : undefined} classList={{tree: props.tree, chained: !props.tree && depth() > 0}}>
       <Show when={isPost(props.item) && (props.item as PostItem)} fallback={<Missing item={props.item} />}>
@@ -50,11 +63,20 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string}) {
             <Show when={props.note}>
               <p class="reply-note muted">{props.note}</p>
             </Show>
-            <PostCard post={it().value.post} variant="reply" />
-            <Show when={it().value.moreReplies > 0}>
-              <A class="more-replies" href={postPath(it().value.post.uri)}>
-                {it().value.moreReplies} more {it().value.moreReplies === 1 ? 'reply' : 'replies'}
-              </A>
+            <Show when={gapInfoOf(it().value.post)} fallback={<PostCard post={it().value.post} variant="reply" />}>
+              {(gap) => <LensGap gap={gap()} queueId={props.lens?.queueId} />}
+            </Show>
+            <Show
+              when={lensMore()}
+              fallback={
+                <Show when={it().value.moreReplies > 0}>
+                  <A class="more-replies" href={postPath(it().value.post.uri)}>
+                    {it().value.moreReplies} more {it().value.moreReplies === 1 ? 'reply' : 'replies'}
+                  </A>
+                </Show>
+              }
+            >
+              <LensMore kind="replies" uri={props.item.uri} depth={props.item.depth} below={props.lens!.below} queueId={props.lens?.queueId} />
             </Show>
           </>
         )}
@@ -68,7 +90,7 @@ export function Thread(props: {uri?: string}) {
   const params = useParams<{actor: string; rkey: string}>()
   const {bridge} = useApp()
   const uri = () => props.uri ?? postUri(decodeURIComponent(params.actor), decodeURIComponent(params.rkey))
-  const key = () => `${uri()}|${threadParams().sort}|${threadParams().view}`
+  const key = () => threadReadKey(bridge, uri())
   /*
    * While it's shown, the thread is read again every so often, so new
    * replies come in. What came back unchanged keeps its rows; only new
@@ -84,7 +106,7 @@ export function Thread(props: {uri?: string}) {
     try {
       forgetThread(uri())
       const next = await loadThread(bridge, uri())
-      if (k === key() && !thread.loading) mutate(share(thread(), next))
+      if (k === key() && !thread.loading) mutate(next.lensKey ? next : share(thread(), next))
     } catch {
       /* Try again next time. */
     } finally {
@@ -115,6 +137,24 @@ export function Thread(props: {uri?: string}) {
   let focus: HTMLDivElement | undefined
 
   const items = () => (thread.error ? [] : (thread()?.thread ?? []))
+  /*
+   * Thread Lens: a "load more", "load earlier" or "retry" updates the held
+   * answer in the query client; draw it again when it does.
+   */
+  const qc = (bridge.clients as {queryClient?: QueryClient}).queryClient
+  createEffect(
+    on(
+      () => thread()?.lensKey,
+      (k) => {
+        if (!k || !qc) return
+        onCleanup(watchLens(qc, k, () => {
+          const next = reselectLens<ThreadAnswer>(qc, k)
+          if (next) mutate(next)
+        }))
+      },
+    ),
+  )
+  const lens = (): Lens | undefined => (thread()?.lensState ? {state: thread()!.lensState, queueId: thread()!.queueId, below: renderedBelow(threadParams().view)} : undefined)
   /* Replies the thread's author hid for everyone, for the post menu's Show reply for everyone. */
   const noteHidden = (list: ThreadItem[]) =>
     noteHiddenReplies(list.filter((i) => isPost(i) && (i as PostItem).value.hiddenByThreadgate).map((i) => (i as PostItem).value.post.uri))
@@ -190,30 +230,43 @@ export function Thread(props: {uri?: string}) {
             <Show when={isPost(a()) && (a() as PostItem)} fallback={<Missing item={a()} />}>
               {(main) => (
                 <>
-                  <Show when={(parents()[0] && isPost(parents()[0]!) && (parents()[0] as PostItem).value.moreParents) || false}>
-                    <A class="more-replies" href={postPath((parents()[0] as PostItem).value.post.uri)}>
-                      Show earlier posts
-                    </A>
+                  <Show
+                    when={lens()?.state?.markers.get(parents()[0]?.uri ?? '')?.kind === 'parents'}
+                    fallback={
+                      <Show when={(parents()[0] && isPost(parents()[0]!) && (parents()[0] as PostItem).value.moreParents) || false}>
+                        <A class="more-replies" href={postPath((parents()[0] as PostItem).value.post.uri)}>
+                          Show earlier posts
+                        </A>
+                      </Show>
+                    }
+                  >
+                    <LensMore kind="parents" uri={parents()[0]!.uri} depth={parents()[0]!.depth} below={lens()!.below} queueId={lens()?.queueId} />
                   </Show>
                   <ol class="ancestors">
                     <KeyedFor each={parents()} by={(p) => p.uri}>
                       {(p) => (
                         <li>
                           <Show when={isPost(p()) && (p() as PostItem)} fallback={<Missing item={p()} />}>
-                            {(pp) => <PostCard post={pp().value.post} variant="parent" linked />}
+                            {(pp) => (
+                              <Show when={gapInfoOf(pp().value.post)} fallback={<PostCard post={pp().value.post} variant="parent" linked />}>
+                                {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} />}
+                              </Show>
+                            )}
                           </Show>
                         </li>
                       )}
                     </KeyedFor>
                   </ol>
                   <div ref={focus} class="focus-anchor" classList={{chain: localRepliesTo(main().value.post.uri).length > 0}}>
-                    <PostCard post={main().value.post} variant="focus" />
+                    <Show when={gapInfoOf(main().value.post)} fallback={<PostCard post={main().value.post} variant="focus" />}>
+                      {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} anchor />}
+                    </Show>
                     <h2 class="sr">Replies</h2>
                     <LocalReplies parentUri={main().value.post.uri} found={found} />
                   </div>
                   <ol class="replies" classList={{'tree-view': tree()}}>
                     <KeyedFor each={replies()} by={(r) => r.uri}>
-                      {(r) => <Reply item={r()} tree={tree()} />}
+                      {(r) => <Reply item={r()} tree={tree()} lens={lens()} />}
                     </KeyedFor>
                   </ol>
                   <Show when={thread()?.hasOtherReplies && !others()}>

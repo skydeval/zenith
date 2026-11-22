@@ -7,7 +7,11 @@ import type {Bridge} from '../horizon/bridge'
 import {app} from '../lexicons'
 import {normalizeSort} from '../lib/settings-edits'
 import type {PostView} from '../types'
+import type {QueryClient, QueryKey} from '@tanstack/query-core'
+import type {LensState} from '#/horizon/thread-lens/adapt'
+
 import {accountPrefs, changeAccountPrefs} from './account-prefs'
+import {lensWanted, readLensThread} from './thread-lens'
 
 /*
  * Threads as the shared code reads them (state/queries/usePostThread): the
@@ -35,7 +39,8 @@ export type ThreadItem = {
       }
     | {$type: string}
 }
-export type ThreadAnswer = {thread: ThreadItem[]; hasOtherReplies?: boolean}
+/** `lensState`, `lensKey`, `queueId`: present when the thread came through Thread Lens (state/thread-lens.ts). */
+export type ThreadAnswer = {thread: ThreadItem[]; hasOtherReplies?: boolean; lensState?: LensState; lensKey?: QueryKey; queueId?: string}
 
 /** the shared LINEAR_VIEW_BELOW / BF and TREE_VIEW_BELOW_DESKTOP / BF. */
 export function threadParams() {
@@ -48,20 +53,32 @@ const FRESH_MS = 60_000
 type Entry = {at: number; promise: Promise<ThreadAnswer>}
 const cache = new Map<string, Entry>()
 
+/** What a thread's read depends on, for its cache and the screens' reload: the view, the sort, and whether Thread Lens reads it. */
+export function threadReadKey(bridge: Bridge, uri: string) {
+  const p = threadParams()
+  return `${uri}|${p.sort}|${p.view}|${lensWanted(bridge.clients.did, uri) ? 'lens' : ''}`
+}
+
 export function loadThread(bridge: Bridge, uri: string): Promise<ThreadAnswer> {
   const p = threadParams()
-  const key = `${uri}|${p.sort}|${p.view}`
+  const key = threadReadKey(bridge, uri)
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < FRESH_MS) return hit.promise
   const opts = {below: p.below, branchingFactor: p.branchingFactor, sort: p.sort}
   const av = bridge.clients.appviewClient
-  const promise = (
-    isPrivateRead(uri)
+  const stock = () =>
+    (isPrivateRead(uri)
       ? fetchPrivateThreadV2(uri, opts)
       : withPrivateBranches(uri, opts, () =>
           av.call(app.bsky.unspecced.getPostThreadV2, {anchor: uri as never, below: p.below, branchingFactor: p.branchingFactor, sort: p.sort} as never) as never,
-        )
-  ) as Promise<ThreadAnswer>
+        )) as Promise<ThreadAnswer>
+  const did = bridge.clients.did
+  const qc = (bridge.clients as {queryClient?: QueryClient}).queryClient
+  /* Through Thread Lens when it's on (or the post is only readable through it); else the ordinary read. */
+  const promise =
+    qc && lensWanted(did, uri)
+      ? readLensThread(qc, did, uri, {sort: p.sort, view: p.view}, stock).then((a) => a ?? stock())
+      : stock()
   promise.catch(() => cache.delete(key))
   cache.set(key, {at: Date.now(), promise})
   return promise

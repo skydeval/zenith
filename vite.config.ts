@@ -41,6 +41,7 @@ const SWAPS: Record<string, string> = {
   'state/queries/post-feed': 'shims/query-keys.ts',
   'state/queries/profile': 'shims/profile-query.ts',
   'state/cache/post-shadow': 'shims/post-shadow.ts',
+  'state/queries/usePostThread/queryCache': 'shims/thread-query-cache.ts',
 }
 
 const EXTS = ['.web.ts', '.web.tsx', '.ts', '.tsx', '.mjs', '.js', '.json']
@@ -82,6 +83,7 @@ export default defineConfig(({mode}) => {
         {find: /^#\/(.*)$/, replacement: `${SHARED_SRC}$1`},
         exact('react', here('shims/react.ts')),
         exact('react-native', here('shims/react-native.ts')),
+        exact('@react-navigation/native', here('shims/react-navigation.ts')),
         exact('@lingui/core', here('shims/lingui-core.ts')),
         exact('@lingui/core/macro', here('shims/lingui-core.ts')),
         exact('@tanstack/react-query', here('shims/react-query.ts')),

@@ -44,6 +44,7 @@ import type {SavedFeed} from '../types'
 import {ColumnBox, PostOpener, postUriFromHref} from '../state/open-post'
 import {composer} from '../state/reply'
 import {ScrollRoot} from '../state/scroll-root'
+import {lensSwitches} from '../state/thread-lens'
 import {setThreadPrefs, threadParams} from '../state/threads'
 import {settings} from '../state/settings'
 import {Avatar} from './Avatar'
@@ -481,6 +482,7 @@ function engagementFromHref(href: string): {of: Engagement; uri: string} | undef
 
 /* The page column's address is a post's thread. */
 const THREAD_PATH = /^\/profile\/[^/]+\/p?post\/[^/]+\/?$/
+const THREAD_PARTS = /^\/profile\/([^/]+)\/(post|ppost)\/([^/]+)\/?$/
 
 const viewName = (v: View) => (v.kind === 'post' ? 'Post' : v.kind === 'convo' ? 'Chat' : v.actor.startsWith('did:') ? 'Profile' : `@${v.actor}`)
 
@@ -521,6 +523,7 @@ function PostView(props: {uri: string}) {
 
 function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => number; page: () => JSX.Element; pageTitle: () => string}) {
   const navigate = useNavigate()
+  const {bridge} = useApp()
   let body: HTMLDivElement | undefined
   let titleEl: HTMLHeadingElement | undefined
   const [info, setInfo] = createSignal(false)
@@ -591,8 +594,26 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     if (props.slot.kind === 'post') return true
     return isPage && THREAD_PATH.test(location.pathname)
   }
+  /* The post whose thread is shown, for the lens switches (which don't apply to kryphocron posts). */
+  const threadAnchor = (): string | undefined => {
+    const s = stack()
+    const top = s[s.length - 1]
+    if (top) return top.kind === 'post' ? top.uri : undefined
+    if (props.slot.kind === 'post') return props.slot.uri
+    const m = isPage ? THREAD_PARTS.exec(location.pathname) : null
+    return m ? postUri(decodeURIComponent(m[1]!), decodeURIComponent(m[3]!), m[2] === 'ppost') : undefined
+  }
   const threadMenu = (): MenuItem[] => {
     const p = threadParams()
+    const lens = lensSwitches(bridge.clients.did, threadAnchor())
+    /* Thread Lens and its companion switch, where the account is served them (names from the server). */
+    const lensItems: MenuItem[] = lens.served
+      ? [
+          'divider',
+          {label: 'Thread Lens', checked: lens.lens, onSelect: () => lens.setLens(!lens.lens)},
+          ...(lens.asterLabels ? [{label: lens.asterLabels.setting, checked: lens.aster, onSelect: () => lens.setAster(!lens.aster)}] : []),
+        ]
+      : []
     return [
       {label: 'Linear', radio: true, checked: p.view === 'linear', onSelect: () => void setThreadPrefs({lab_treeViewEnabled: false}).catch(() => {})},
       {label: 'Threaded', radio: true, checked: p.view === 'tree', onSelect: () => void setThreadPrefs({lab_treeViewEnabled: true}).catch(() => {})},
@@ -600,6 +621,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
       {label: 'Top replies first', radio: true, checked: p.sort === 'top', onSelect: () => void setThreadPrefs({sort: 'top'}).catch(() => {})},
       {label: 'Oldest replies first', radio: true, checked: p.sort === 'oldest', onSelect: () => void setThreadPrefs({sort: 'oldest'}).catch(() => {})},
       {label: 'Newest replies first', radio: true, checked: p.sort === 'newest', onSelect: () => void setThreadPrefs({sort: 'newest'}).catch(() => {})},
+      ...lensItems,
     ]
   }
 

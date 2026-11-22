@@ -1,0 +1,131 @@
+import {i18n} from '@lingui/core'
+import {createSignal, onCleanup, Show} from 'solid-js'
+
+import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {type GapInfo} from '#/horizon/thread-lens/adapt'
+import {getAsterPost} from '#/horizon/thread-lens/api'
+import {asterOutcome, offersAster} from '#/horizon/thread-lens/aster'
+import {loadEarlierLensPosts, loadMoreLensReplies, retryLensGaps} from '#/horizon/thread-lens/fetch'
+import {BLOCKED_BY_A_LIST, GAP_GENERIC, GAP_TEXT, LOAD_EARLIER, LOAD_MORE_REPLIES, RETRY, ROW_FAILED} from '#/horizon/thread-lens/strings'
+
+import {useApp} from '../state/api-context'
+import {lensSwitches} from '../state/thread-lens'
+import type {PostView} from '../types'
+import {PostCard} from './PostCard'
+
+/*
+ * Thread Lens rows, as the shared code draws them: a placeholder in a hidden
+ * post's place, worded by why it's hidden, with Retry where a retry can
+ * help; and the lens's own "Load more replies" and "Load earlier posts",
+ * which load into the thread in place. The placeholder never links to the
+ * hidden author and does nothing when pressed.
+ *
+ * Where the account holds the grant and has its switch on, a placeholder
+ * of the right kind also offers the server-named action that reads that
+ * one post; what comes back shows in the placeholder's place under the
+ * server's marker line, with its undo. Nothing of it is kept.
+ */
+type Qc = Parameters<typeof retryLensGaps>[0]
+
+function useQc(): Qc | undefined {
+  const {bridge} = useApp()
+  return (bridge.clients as {queryClient?: Qc}).queryClient
+}
+
+const textOf = (gap: GapInfo) => {
+  if ((gap as {listUri?: string}).listUri) return i18n._(BLOCKED_BY_A_LIST)
+  const d = (GAP_TEXT as Record<string, Parameters<typeof i18n._>[0] | undefined>)[gap.gap] ?? GAP_GENERIC
+  return i18n._(d)
+}
+
+export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean}) {
+  const {bridge} = useApp()
+  const qc = useQc()
+  const switches = () => lensSwitches(bridge.clients.did, props.gap.uri)
+  /* The action applies to this kind of placeholder, the grant is held, and the switch is on. */
+  const labels = () => (offersAster(props.gap.uri, props.gap.gap) && switches().aster ? switches().asterLabels : undefined)
+  const [state, setState] = createSignal<{status: 'idle' | 'loading' | 'error'} | {status: 'done'; view?: PostView}>({status: 'idle'})
+  let abort: AbortController | undefined
+  onCleanup(() => abort?.abort())
+  const run = () => {
+    const did = bridge.clients.did
+    const clients = getCurrentClients()
+    if (!labels() || !clients || clients.did !== did) return
+    abort?.abort()
+    const c = (abort = new AbortController())
+    setState({status: 'loading'})
+    getAsterPost(clients.prismClient, did, props.gap.uri, c.signal).then(
+      (node) => {
+        if (c.signal.aborted) return
+        const out = asterOutcome(node, props.gap.uri)
+        setState({status: 'done', view: out.kind === 'post' ? (out.view as unknown as PostView) : undefined})
+      },
+      () => !c.signal.aborted && setState({status: 'error'}),
+    )
+  }
+  const shown = () => {
+    const s = state()
+    return labels() && s.status === 'done' ? s.view : undefined
+  }
+  return (
+    <Show
+      when={shown()}
+      fallback={
+        <div class="post post-hidden lens-gap" classList={{anchor: !!props.anchor}} role="group" aria-label={textOf(props.gap)}>
+          <span>{textOf(props.gap)}</span>
+          <span class="lens-gap-actions">
+            <Show when={state().status === 'error' || (state().status === 'done' && !shown())}>
+              <span class="muted" role="status">
+                {state().status === 'error' ? i18n._(ROW_FAILED) : 'Still unavailable'}
+              </span>
+            </Show>
+            <Show when={props.gap.retryable && qc}>
+              <button type="button" class="btn" onClick={() => retryLensGaps(qc!, props.queueId, {uri: props.gap.uri})}>
+                {i18n._(RETRY)}
+              </button>
+            </Show>
+            <Show when={labels()}>
+              {(l) => (
+                <button type="button" class="btn" disabled={state().status === 'loading'} aria-busy={state().status === 'loading'} onClick={run}>
+                  {l().action}
+                </button>
+              )}
+            </Show>
+          </span>
+        </div>
+      }
+    >
+      {(view) => (
+        <div class="lens-shown">
+          <div class="post-rehide lens-marker">
+            <span class="muted">{labels()!.marker}</span>
+            <button type="button" class="linklike" onClick={() => setState({status: 'idle'})}>
+              {labels()!.undo}
+            </button>
+          </div>
+          <PostCard post={view()} variant={props.anchor ? 'focus' : 'reply'} />
+        </div>
+      )}
+    </Show>
+  )
+}
+
+/** The lens's own "Load more replies" (under a post) or "Load earlier posts" (above the top one). */
+export function LensMore(props: {kind: 'replies' | 'parents'; uri: string; depth: number; below: number; queueId?: string}) {
+  const qc = useQc()
+  const [busy, setBusy] = createSignal(false)
+  const load = () => {
+    if (!qc || busy()) return
+    setBusy(true)
+    const ok =
+      props.kind === 'replies'
+        ? loadMoreLensReplies(qc, props.queueId, {uri: props.uri, depth: props.depth, below: props.below})
+        : loadEarlierLensPosts(qc, props.queueId, {uri: props.uri})
+    if (!ok) setBusy(false)
+  }
+  return (
+    <button type="button" class="more-replies linklike" disabled={busy()} aria-busy={busy()} onClick={load}>
+      {i18n._(props.kind === 'replies' ? LOAD_MORE_REPLIES : LOAD_EARLIER)}
+    </button>
+  )
+}

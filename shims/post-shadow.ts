@@ -7,3 +7,6 @@ export function updatePostShadow(): void {}
 export function findShadowPosts(): never[] {
   return []
 }
+export function dangerousGetPostShadow(): undefined {
+  return undefined
+}

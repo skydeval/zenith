@@ -60,6 +60,7 @@ declare module '#/horizon/routing/current-clients' {
   }
   export function publishCurrentClients(next: CurrentClients): void
   export function clearCurrentClients(published?: CurrentClients): void
+  export function getCurrentClients(): CurrentClients | undefined
   export function getCurrentPdsClient(): Client | undefined
 }
 
@@ -861,4 +862,108 @@ declare module '#/horizon/private/activity-subscriptions/api' {
   export function putBlueskySubscription(appview: Client, subject: string, flags: Flags): Promise<void>
   export function putPrismSubscription(prism: Client, subject: string, flags: Flags): Promise<Flags>
   export function listPrismSubscriptions(prism: Client, page: {limit: number; cursor?: string}, opts?: {shared?: boolean}): Promise<{rows: Array<{subject: string; flags: Flags}>; cursor?: string}>
+}
+
+/* ---------- Thread Lens (horizon/thread-lens) ---------- */
+
+declare module '@lingui/core' {
+  export type MessageDescriptor = {id?: string; message?: string; comment?: string}
+  export const i18n: {_(descriptor: MessageDescriptor | string): string}
+}
+
+declare module '#/horizon/routing/aster' {
+  export type AsterLabels = {action: string; undo: string; marker: string; setting: string}
+  export function getAsterLabels(did: string | undefined): AsterLabels | undefined
+  export function subscribeAster(listener: () => void): () => void
+}
+
+declare module '#/horizon/session/local-store' {
+  export function subscribeLocalPrefix(prefix: string, listener: (key: string) => void): () => void
+}
+
+declare module '#/horizon/thread-lens/adapt' {
+  export type GapInfo = {uri: string; gap: string; listUri?: string; list?: unknown; retryable: boolean; form: unknown}
+  export type LensMarkerRow = {kind: 'parents' | 'replies'}
+  export type LensState = {
+    kind: 'stock' | 'snapshot' | 'fallback' | 'gap-only' | 'unverified' | 'placeholder'
+    note?: unknown
+    bridging?: 'full' | 'limited' | 'off'
+    gapUris: ReadonlySet<string>
+    markers: ReadonlyMap<string, LensMarkerRow>
+    fallbackStale: boolean
+    queueId?: string
+  }
+  /** The gap a placeholder post stands for (by identity: keep the very object). */
+  export function gapInfoOf(post: object): GapInfo | undefined
+}
+
+declare module '#/horizon/thread-lens/aster-preference' {
+  export function getAsterPreference(did: string | undefined): boolean
+  export function setAsterPreference(did: string | undefined, on: boolean): void
+}
+
+declare module '#/horizon/thread-lens/preference' {
+  export function getThreadLensPreference(did: string | undefined): boolean
+  export function setThreadLensPreference(did: string | undefined, on: boolean): void
+}
+
+declare module '#/horizon/thread-lens/availability' {
+  export function isLensServed(did: string | undefined): boolean
+}
+
+declare module '#/horizon/thread-lens/registry' {
+  export function hasLensGap(did: string | undefined, uri: string | undefined): boolean
+}
+
+declare module '#/horizon/thread-lens/query' {
+  import type {QueryClient, QueryKey} from '@tanstack/query-core'
+  export type ThreadLensInputs = {
+    did: string | undefined
+    anchor: string | undefined
+    sort: string | undefined
+    view: 'tree' | 'linear'
+    below: number
+    active: boolean
+    lensOnly: boolean
+    marked: boolean
+    inactiveReason?: 'off' | 'not-served'
+  }
+  export type ThreadLens = {
+    key: QueryKey | undefined
+    lensOnly: boolean
+    run(ctx: {queryKey: QueryKey; signal: AbortSignal}, placeholder: unknown): Promise<{data?: unknown; tag: <T>(result: T) => T}>
+    select: <T>(data: T) => T
+  }
+  export function createThreadLens(qc: QueryClient, inputs: ThreadLensInputs, runId: string | undefined): ThreadLens
+  export function renderedBelow(view: 'tree' | 'linear', gtPhone: boolean): number
+}
+
+declare module '#/horizon/thread-lens/fetch' {
+  import type {QueryClient} from '@tanstack/query-core'
+  export function loadMoreLensReplies(qc: QueryClient, queueId: string | undefined, at: {uri: string; depth: number; below: number}): boolean
+  export function loadEarlierLensPosts(qc: QueryClient, queueId: string | undefined, at: {uri: string}): boolean
+  export function retryLensGaps(qc: QueryClient, queueId: string | undefined, at: {uri: string}): boolean
+}
+
+declare module '#/horizon/thread-lens/api' {
+  import type {Client} from '@atproto/lex'
+  export function getAsterPost(prism: Client, did: string, uri: string, signal?: AbortSignal): Promise<unknown>
+}
+
+declare module '#/horizon/thread-lens/aster' {
+  export type AsterOutcome = {kind: 'post'; view: unknown} | {kind: 'gap'; gap: string} | {kind: 'none'}
+  export function offersAster(uri: string, gap: string): boolean
+  export function asterOutcome(node: unknown, uri: string): AsterOutcome
+}
+
+declare module '#/horizon/thread-lens/strings' {
+  import type {MessageDescriptor} from '@lingui/core'
+  export const GAP_TEXT: Record<string, MessageDescriptor>
+  export const GAP_GENERIC: MessageDescriptor
+  export const BLOCKED_BY_A_LIST: MessageDescriptor
+  export const RETRY: MessageDescriptor
+  export const ROW_FAILED: MessageDescriptor
+  export const STILL_UNAVAILABLE: MessageDescriptor
+  export const LOAD_EARLIER: MessageDescriptor
+  export const LOAD_MORE_REPLIES: MessageDescriptor
 }
