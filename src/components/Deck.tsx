@@ -3,7 +3,7 @@ import {createEffect, createMemo, createResource, createSignal, createUniqueId, 
 
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
-import {isKryphocron, postUri} from '../lib/paths'
+import {displayName, isKryphocron, postUri} from '../lib/paths'
 import {routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
 import {Welcome} from '../screens/Home'
@@ -45,7 +45,7 @@ import {moveSavedTo, stepSaved} from '../lib/settings-edits'
 import {showMessage} from '../state/interactions'
 import type {SavedFeed} from '../types'
 import {ColumnBox, PostOpener, postUriFromHref} from '../state/open-post'
-import {composer} from '../state/reply'
+import {composer, discardParked, resumeParked, type Target} from '../state/reply'
 import {ScrollRoot} from '../state/scroll-root'
 import {lensSwitches} from '../state/thread-lens'
 import {setThreadPrefs, threadParams} from '../state/threads'
@@ -614,7 +614,8 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     onCleanup(() => body?.removeEventListener('click', onBodyClick, true))
   })
 
-  const baseName = () => nameOf(props.slot, props.pageTitle())
+  const baseName = () =>
+    props.slot.kind === 'compose' ? (composer.target() ? titleOf(composer.target()!) : 'Set aside') : nameOf(props.slot, props.pageTitle())
   const name = () => {
     const s = stack()
     return s.length ? viewName(s[s.length - 1]!) : baseName()
@@ -884,24 +885,58 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
  * The Reply column: the one composer is drawn in here while a reply from a
  * column is being written. Sent or cancelled, the column closes itself.
  */
+/** What a compose is, for its column's title and the boxes set aside. */
+const titleOf = (t: Target) => (t.replyTo ? `Reply to ${displayName(t.replyTo.author)}` : t.quote ? `Quote ${displayName(t.quote.author)}` : 'New post')
+
 function ComposeHost(props: {index: () => number}) {
+  /* Sent or cancelled, the column closes, unless composes set aside are waiting in it. */
   createEffect(
     on(
       () => !!composer.target()?.inColumn,
       (open, was) => {
-        if (was && !open) closeInDeck(props.index())
+        if (was && !open && !composer.parked().length) closeInDeck(props.index())
       },
       {defer: true},
     ),
   )
   return (
-    <div
-      class="compose-host"
-      ref={(el) => {
-        composer.setHost(el)
-        onCleanup(() => composer.host() === el && composer.setHost(undefined))
-      }}
-    />
+    <>
+      <div
+        class="compose-host"
+        ref={(el) => {
+          composer.setHost(el)
+          onCleanup(() => composer.host() === el && composer.setHost(undefined))
+        }}
+      />
+      <Show when={composer.parked().length}>
+        <h3 class="sr">Set aside</h3>
+        <ul class="parked-list">
+          <For each={composer.parked()}>
+            {(p) => (
+              <li class="parked">
+                <p class="parked-title">{titleOf(p.target)}</p>
+                <p class="parked-text">{p.text}</p>
+                <div class="parked-actions">
+                  <button type="button" class="btn" onClick={() => resumeParked(p.key)}>
+                    Continue
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    onClick={() => {
+                      discardParked(p.key)
+                      if (!composer.target() && !composer.parked().length) closeInDeck(props.index())
+                    }}
+                  >
+                    Discard
+                  </button>
+                </div>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </>
   )
 }
 

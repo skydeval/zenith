@@ -209,5 +209,9 @@ describe('column deck', () => {
     expect(r.index).toBe(3)
     expect(toSaved(r.slots).slots.map((x) => x?.kind ?? null)).toEqual(['following', 'feed', 'feed', null])
     expect(placeCompose(s, 'nope')).toBeUndefined()
+    /* A new post: the very first column, the rest moved along. */
+    r = placeCompose(r.slots, undefined)!
+    expect(kinds(r.slots)).toEqual(['compose', 'following', 'a', 'b', 'empty'])
+    expect(r.index).toBe(0)
   })
 })

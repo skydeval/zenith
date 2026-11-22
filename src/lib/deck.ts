@@ -228,11 +228,15 @@ export function reorderShift(i: number, from: number, to: number): number {
   return 0
 }
 
-/* The reply composer goes in a new column right after the one it came from; if it's open elsewhere, it moves there. */
-export function placeCompose(slots: Slot[], fromId: string): {slots: Slot[]; index: number} | undefined {
+/*
+ * The composer's column: right after the column `fromId` (a reply or a
+ * quote), or first of all (a new post, or when `fromId` isn't a column).
+ * There's only one; if it's open elsewhere, it moves.
+ */
+export function placeCompose(slots: Slot[], fromId: string | undefined): {slots: Slot[]; index: number} | undefined {
   const without: Slot[] = slots.filter((s) => s.kind !== 'compose')
-  const from = without.findIndex((s) => s.id === fromId)
-  if (from < 0) return undefined
+  const from = fromId ? without.findIndex((s) => s.id === fromId) : -1
+  if (fromId && from < 0) return undefined
   const next = [...without]
   next.splice(from + 1, 0, makeBox({kind: 'compose'}))
   return {slots: normalize(next), index: from + 1}

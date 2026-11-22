@@ -29,7 +29,7 @@ import {useApp} from '../state/api-context'
 import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {accountPrefs} from '../state/account-prefs'
 import {Portal} from 'solid-js/web'
-import {closeComposer, composer, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
+import {closeComposer, composer, draftKey, parkCompose, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {settings} from '../state/settings'
 import {Dialog} from './Dialog'
 import {DraftsDialog} from './DraftsDialog'
@@ -258,8 +258,10 @@ export function Composer() {
   let opens = 0
   /* Follows the composer's target only: nothing it reads while resetting (settings, the video) may re-run it. */
   createEffect(
-    on(composer.target, (t) => {
+    on(composer.target, (t, prev) => {
       if (!dialog) return
+      /* Another compose opened over this one: what's written here is set aside beneath it, not lost. */
+      if (t && prev && t !== prev && !sending && text().trim()) parkCompose(prev, text())
       if (t) {
         opens++
         const editId = takeStagedOutboxEdit()

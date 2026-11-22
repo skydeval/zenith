@@ -178,13 +178,16 @@ export function openRoute(path: string, fromId?: string) {
   say(`Opened ${nameOf(c)} in column ${r.index + 2}`)
 }
 
-/** Make room for a reply beside the column with this box id. False if there's no such column. */
-export function openComposeNext(fromId: string): boolean {
-  const r = placeCompose(store.slots(), fromId)
-  if (!r) return false
+/*
+ * Make the compose column: right after the column with box id `fromId`, or
+ * (a new post, or nothing to go beside) as the very first column, moving
+ * the rest along. There's one; opening it again moves it.
+ */
+export function openComposeColumn(fromId?: string) {
+  const r = (fromId && placeCompose(store.slots(), fromId)) || placeCompose(store.slots(), undefined)
+  if (!r) return
   commit(r.slots)
   store.setFocusId({id: r.slots[r.index]!.id, sel: 'textarea'})
-  return true
 }
 
 /** Who liked or reposted a post, or its quotes, opened from the column with this box id, in the column after it. */

@@ -6,7 +6,7 @@ import {combineVerdicts, readAppviewRelationships} from '#/horizon/private/api/r
 
 import {isKryphocron} from '../lib/paths'
 import type {PostView, StrongRef} from '../types'
-import {openComposeNext} from './deck'
+import {openComposeColumn} from './deck'
 import {forgetThread} from './threads'
 
 /*
@@ -70,8 +70,12 @@ export async function assertPublicReplyAllowed(clients: ReplyClients, parent: Po
   if (verdict !== 'clear') throw new ReplyRefusedError(CHECK_FAILED_TEXT)
 }
 
-/** `inColumn`: a reply written in a column beside the one it came from, not in the modal. */
-export type Target = {replyTo?: PostView; quote?: PostView; inColumn?: boolean}
+/**
+ * What's being written. Every compose is written in a column of its own
+ * (`inColumn`): a new post as the first column, a reply or quote right
+ * after the column it came from (`from`, that column's box id).
+ */
+export type Target = {replyTo?: PostView; quote?: PostView; inColumn?: boolean; from?: string}
 
 export type SendDeps = {
   clients: ReplyClients
@@ -124,21 +128,50 @@ export const composer = createRoot(() => {
   const [sent, setSent] = createSignal(0)
   /* Where a reply in a column is written: the Reply column's body, while it's open. */
   const [host, setHost] = createSignal<HTMLElement>()
-  return {target, setTarget, error, setError, state, setState, drafts, local, setLocal, sent, setSent, host, setHost}
+  /* Composes set aside when another was opened over them, newest first, each with its text: nothing written is lost. */
+  const [parked, setParked] = createSignal<Parked[]>([])
+  return {target, setTarget, error, setError, state, setState, drafts, local, setLocal, sent, setSent, host, setHost, parked, setParked}
 })
+
+export type Parked = {key: string; target: Target; text: string}
+let parkSeq = 0
+
+/** Set aside the compose being written (it's being replaced by another), keeping its text. */
+export function parkCompose(target: Target, text: string) {
+  composer.setParked((list) => [{key: `parked-${++parkSeq}`, target, text}, ...list])
+}
+
+/** Take a set-aside compose back into the editor (the one there now is set aside in turn, if it has text). */
+export function resumeParked(key: string) {
+  const p = composer.parked().find((x) => x.key === key)
+  if (!p) return
+  composer.setParked((list) => list.filter((x) => x.key !== key))
+  composer.drafts.set(draftKey(p.target), p.text)
+  openComposer(p.target)
+}
+
+export function discardParked(key: string) {
+  composer.setParked((list) => list.filter((x) => x.key !== key))
+}
 
 export const draftKey = (t: Target) => t.replyTo?.uri ?? (t.quote ? `quote:${t.quote.uri}` : 'new')
 
-export function openComposer(target: Target) {
+/*
+ * Open the composer in its column: a new post goes first, moving the other
+ * columns along; a reply or quote goes right after the column it came from
+ * (`fromColumn`), or first when it came from outside the columns.
+ */
+export function openComposer(target: Target, fromColumn?: string) {
   composer.setError(undefined)
   composer.setState(undefined)
-  composer.setTarget(target)
+  const from = fromColumn ?? target.from
+  openComposeColumn(target.replyTo || target.quote ? from : undefined)
+  composer.setTarget({...target, inColumn: true, from})
 }
 
-/** Reply to a post: from a column (`fromColumn`, its box id), in a Reply column right after it; otherwise in the modal. */
+/** Reply to a post, in a column right after the one it came from. */
 export function openReply(parent: PostView, fromColumn?: string) {
-  if (fromColumn && openComposeNext(fromColumn)) openComposer({replyTo: parent, inColumn: true})
-  else openComposer({replyTo: parent})
+  openComposer({replyTo: parent}, fromColumn)
 }
 
 export function closeComposer() {
@@ -188,8 +221,9 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
   } catch (e) {
     composer.setLocal((all) => all.filter((r) => r.key !== key))
     composer.drafts.set(draftKey(target), text)
+    /* Sending failed: back in its column, with what was written, saying why. */
+    openComposer(target)
     composer.setError(e instanceof Error ? e.message : String(e))
-    composer.setTarget(target)
     return false
   }
 }
