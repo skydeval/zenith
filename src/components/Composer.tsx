@@ -894,7 +894,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </label>
                 <select
                   id={`${uid}-compose-labels`}
-                  class="pill pill-select"
+                  class="cmp-pill pill-select"
                   value={labels()[0] ?? ''}
                   onChange={(e) => setLabels(e.currentTarget.value ? [e.currentTarget.value] : [])}
                 >
@@ -997,7 +997,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 <label class="sr" for={`${uid}-compose-lang`}>
                   Post language
                 </label>
-                <select id={`${uid}-compose-lang`} class="pill pill-select pill-lang" value={lang().split(',')[0]} onChange={(e) => setLang(e.currentTarget.value)}>
+                <select id={`${uid}-compose-lang`} class="cmp-pill pill-select pill-lang" value={lang().split(',')[0]} onChange={(e) => setLang(e.currentTarget.value)}>
                   <Show when={!LANGUAGES_MAP_CODE2[lang().split(',')[0] ?? '']}>
                     <option value={lang()}>{lang() || 'Language'}</option>
                   </Show>
