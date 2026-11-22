@@ -105,23 +105,19 @@ function GroupRow(props: {n: NotificationView}) {
   )
 }
 
-/** `arrived`: came in while the list was shown, so it slides in at the top. */
-function Row(props: {n: NotificationView; arrived?: boolean}) {
+/*
+ * A post in a notification. If it's itself a reply, whatever the
+ * notification is (a reply, a mention, a quote, a post alert), it says what
+ * it answers: the notification may bring that post (`parent`); otherwise the
+ * post's own record names it and it's looked up, quietly, outside the
+ * column's loading state.
+ */
+function NotifPost(props: {post: PostView; parent?: NotificationView['parent']}) {
   const {bridge} = useApp()
-  /*
-   * What a reply answers. The notification usually brings it; when it
-   * doesn't, the reply's own record names it, and it's looked up (quietly,
-   * outside the column's loading state).
-   */
   const [looked, setLooked] = createSignal<PostView | null>()
-  /*
-   * Any of these notifications whose post is itself a reply (a reply, but
-   * also a mention or quote written as a reply) says what it answers; the
-   * post's own record names it.
-   */
-  const recordParent = () => (props.n.post?.record as {reply?: {parent?: {uri?: string}}} | undefined)?.reply?.parent?.uri
-  const brought = () => (props.n.parent?.type === 'post' && props.n.parent.post.uri === recordParent() ? props.n.parent.post : undefined)
-  const parentUri = () => (recordParent() && !brought() && props.n.parent?.type !== 'blocked' ? recordParent() : undefined)
+  const recordParent = () => (props.post.record as {reply?: {parent?: {uri?: string}}} | undefined)?.reply?.parent?.uri
+  const brought = () => (props.parent?.type === 'post' && props.parent.post.uri === recordParent() ? props.parent.post : undefined)
+  const parentUri = () => (recordParent() && !brought() && props.parent?.type !== 'blocked' ? recordParent() : undefined)
   createEffect(
     on(parentUri, (u) => {
       setLooked(undefined)
@@ -129,8 +125,19 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
     }),
   )
   /* Unavailable: blocked, or not found even when looked up. */
-  const parentMissing = () => !!recordParent() && (props.n.parent?.type === 'blocked' || (!brought() && looked() === null))
-  const replyParent = () => brought() ?? looked() ?? undefined
+  const parentMissing = () => !!recordParent() && (props.parent?.type === 'blocked' || (!brought() && looked() === null))
+  return (
+    <>
+      <Show when={parentMissing()}>
+        <p class="post-replyto pad-x reply-parent-missing">Replying to a post that isn’t available</p>
+      </Show>
+      <PostCard post={props.post} replyParent={brought() ?? looked() ?? undefined} />
+    </>
+  )
+}
+
+/** `arrived`: came in while the list was shown, so it slides in at the top. */
+function Row(props: {n: NotificationView; arrived?: boolean}) {
   return (
     <li classList={{arrived: !!props.arrived}}>
       <div class="row-in">
@@ -138,15 +145,12 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
         <Match when={['reply', 'quote', 'mention'].includes(props.n.type) && props.n.post}>
           {(p) => (
             <div classList={{unread: !props.n.isRead}}>
-              <Show when={parentMissing()}>
-                <p class="post-replyto pad-x reply-parent-missing">Replying to a post that isn’t available</p>
-              </Show>
-              <PostCard post={p()} replyParent={replyParent()} />
+              <NotifPost post={p()} parent={props.n.parent} />
             </div>
           )}
         </Match>
         <Match when={props.n.type === 'subscribedPost' && props.n.items}>
-          {(items) => <For each={items()}>{(it) => <PostCard post={it.post} />}</For>}
+          {(items) => <For each={items()}>{(it) => <NotifPost post={it.post} parent={it.parent} />}</For>}
         </Match>
       </Switch>
       </div>
