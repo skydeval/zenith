@@ -11,7 +11,7 @@ import {Lightbox} from '../components/Lightbox'
 const Composer = lazy(() => import('../components/Composer').then((m) => ({default: m.Composer})))
 import {Menu} from '../components/Menu'
 import {composer, draftKey, openComposer} from '../state/reply'
-import {BellIcon, BookmarkIcon, GearIcon, SearchIcon} from '../components/Icons'
+import {BellIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {loadDeck, openInDeck, showPage} from '../state/deck'
@@ -69,22 +69,31 @@ export function Shell(props: {children?: JSX.Element}) {
         Skip to content
       </a>
       <header class="topbar">
-        <A href="/" class="brand" end>
-          Horizon
-        </A>
         <nav class="topnav" aria-label="Main">
-          {/* Opens (or brings into view) the Notifications column. */}
-          <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'notifications'})}>
-            <BellIcon />
-            <span class="sr">Notifications</span>
-            <Show when={unreadCount() > 0}>
-              <span class="badge" aria-hidden="true">
-                {unreadCount() > 99 ? '99+' : unreadCount()}
-              </span>
-              <span class="sr">, {unreadCount()} unread</span>
-            </Show>
-          </button>
-          {/* Chats, Search and Saved posts open (or come into view) as columns of their own. */}
+          <Menu
+            label="More"
+            class="menu-start"
+            items={[
+              {label: 'Home', onSelect: () => navigate('/')},
+              {label: 'Feeds', onSelect: () => navigate('/feeds')},
+              {label: 'Lists', onSelect: () => navigate('/lists')},
+              {label: 'Saved posts', onSelect: () => openInDeck({kind: 'saved'})},
+              'divider',
+              {label: 'Moderation', onSelect: () => navigate('/moderation')},
+              {label: 'Settings', onSelect: () => navigate('/settings')},
+              {label: 'Feedback', onSelect: () => setFeedback(true)},
+              {label: 'Help', onSelect: () => navigate('/about/support')},
+            ]}
+          />
+          <Show when={!me.error && me()}>
+            {(p) => (
+              <A href={profilePath(p().handle)} class="me">
+                <Avatar profile={p()} size={28} />
+                <span class="sr">Your profile</span>
+              </A>
+            )}
+          </Show>
+          {/* Chats and Search open (or come into view) as columns of their own. */}
           <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'messages'})}>
             <span aria-hidden="true" class="nav-glyph">💬</span>
             <span class="sr">Chats</span>
@@ -99,43 +108,32 @@ export function Shell(props: {children?: JSX.Element}) {
             <SearchIcon />
             <span class="sr">Search</span>
           </button>
-          <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'saved'})}>
-            <BookmarkIcon />
-            <span class="sr">Saved posts</span>
-          </button>
-          <button type="button" class="btn primary" onClick={() => openComposer({})}>
-            New post
-          </button>
-          <Show when={!me.error && me()}>
-            {(p) => (
-              <A href={profilePath(p().handle)} class="me">
-                <Avatar profile={p()} size={28} />
-                <span class="sr">Your profile</span>
-              </A>
-            )}
-          </Show>
           <A href="/settings" class="navlink" activeClass="active">
             <GearIcon />
             <span class="sr">Settings</span>
           </A>
-          <Menu
-            label="More"
-            items={[
-              {label: 'Home', onSelect: () => navigate('/')},
-              {label: 'Feeds', onSelect: () => navigate('/feeds')},
-              {label: 'Lists', onSelect: () => navigate('/lists')},
-              {label: 'Saved posts', onSelect: () => openInDeck({kind: 'saved'})},
-              'divider',
-              {label: 'Moderation', onSelect: () => navigate('/moderation')},
-              {label: 'Settings', onSelect: () => navigate('/settings')},
-              {label: 'Feedback', onSelect: () => setFeedback(true)},
-              {label: 'Help', onSelect: () => navigate('/about/support')},
-            ]}
-          />
+          {/* Opens (or brings into view) the Notifications column. */}
+          <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'notifications'})}>
+            <BellIcon />
+            <span class="sr">Notifications</span>
+            <Show when={unreadCount() > 0}>
+              <span class="badge" aria-hidden="true">
+                {unreadCount() > 99 ? '99+' : unreadCount()}
+              </span>
+              <span class="sr">, {unreadCount()} unread</span>
+            </Show>
+          </button>
+          <button type="button" class="btn primary" onClick={() => openComposer({})}>
+            New post
+          </button>
           <Show when={feedback()}>
             <FeedbackDialog onClose={() => setFeedback(false)} />
           </Show>
         </nav>
+        <A href="/" class="brand" end>
+          <HorizonLogo />
+          <span>Horizon</span>
+        </A>
       </header>
       <LinkWarningDialog />
       <div class="deck-row">
