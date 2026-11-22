@@ -1,7 +1,7 @@
 import {addSavedFeeds} from '@bsky/sdk'
 import {A, useSearchParams} from '@solidjs/router'
 import {createStore} from 'solid-js/store'
-import {createMemo, createResource, createSignal, For, onMount, Show, createUniqueId} from 'solid-js'
+import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {FeedList} from '../components/FeedList'
@@ -14,7 +14,9 @@ import {accountPrefs, changeAccountPrefs, loadAccountPrefs} from '../state/accou
 import {useApp} from '../state/api-context'
 import {showMessage} from '../state/interactions'
 import {feedPath, writeSavedFeeds} from '../state/saved-feeds'
-import type {ProfileDetailed} from '../types'
+import type {ProfileBasic, ProfileDetailed} from '../types'
+import {exactActor, withExactFirst} from '../lib/handle-query'
+import {displayName, profilePath} from '../lib/paths'
 import {createFeed} from '../state/feed'
 
 type Tab = 'top' | 'latest' | 'people' | 'feeds' | 'kryphocron'
@@ -102,7 +104,64 @@ export function Search(props: {inColumn?: boolean}) {
   const {bridge} = useApp()
   const [params, setParams] = props.inColumn ? ownParams() : useSearchParams<{q?: string; tab?: Tab}>()
   const inputId = createUniqueId()
+  const listId = createUniqueId()
   const [draft, setDraft] = createSignal(params.q ?? '')
+  /*
+   * The live dropdown, as you type: matching accounts, with an exact
+   * handle (or DID) looked up directly and put first. Arrow keys move
+   * through it, Enter opens the one picked (or searches, with none picked),
+   * Escape closes it.
+   */
+  const [typed, setTyped] = createSignal('')
+  let debounce = 0
+  const onType = (v: string) => {
+    setDraft(v)
+    setActive(-1)
+    setOpen(true)
+    clearTimeout(debounce)
+    debounce = window.setTimeout(() => setTyped(v.trim()), 150)
+  }
+  onCleanup(() => clearTimeout(debounce))
+  const [suggestions] = createResource(typed, async (term) => {
+    if (!term) return [] as ProfileBasic[]
+    const exact = exactActor(term)
+    const [found, list] = await Promise.all([
+      exact ? (av.call(app.bsky.actor.getProfile, {actor: exact} as never) as Promise<unknown>).catch(() => undefined) : Promise.resolve(undefined),
+      (av.call(app.bsky.actor.searchActorsTypeahead, {q: term.replace(/^@/, ''), limit: 8} as never) as Promise<unknown>).catch(() => ({actors: []})),
+    ])
+    return withExactFirst(found as ProfileBasic | undefined, (list as {actors: ProfileBasic[]}).actors).slice(0, 8)
+  })
+  const shown = () => (suggestions.error ? [] : (suggestions.latest ?? []))
+  const [open, setOpen] = createSignal(false)
+  const [active, setActive] = createSignal(-1)
+  const listShown = () => open() && !!draft().trim() && shown().length > 0
+  const optionId = (i: number) => `${listId}-${i}`
+  let listEl: HTMLUListElement | undefined
+  const pick = (i: number) => {
+    /* Click it while it's still in the page (so the column or the router opens it), then close. */
+    listEl?.querySelectorAll<HTMLAnchorElement>('a.typeahead-option')[i]?.click()
+    setOpen(false)
+  }
+  const onKey = (e: KeyboardEvent) => {
+    const n = shown().length
+    if (e.key === 'ArrowDown' && n) {
+      e.preventDefault()
+      setOpen(true)
+      setActive((i) => (i + 1) % n)
+    } else if (e.key === 'ArrowUp' && n) {
+      e.preventDefault()
+      setOpen(true)
+      setActive((i) => (i <= 0 ? n - 1 : i - 1))
+    } else if (e.key === 'Escape' && listShown()) {
+      e.preventDefault()
+      e.stopPropagation()
+      setOpen(false)
+      setActive(-1)
+    } else if (e.key === 'Enter' && listShown() && active() >= 0) {
+      e.preventDefault()
+      pick(active())
+    }
+  }
   const q = () => (params.q ?? '').trim()
   const tabs = (): Tab[] => (bridge.source() ? ['top', 'latest', 'people', 'feeds', 'kryphocron'] : ['top', 'latest', 'people', 'feeds'])
   const av = bridge.clients.appviewClient
@@ -133,20 +192,60 @@ export function Search(props: {inColumn?: boolean}) {
         class="search-form"
         onSubmit={(e) => {
           e.preventDefault()
+          setOpen(false)
           setParams({q: draft().trim() || undefined})
         }}
       >
         <label for={inputId} class="sr">
           Search posts and people
         </label>
-        <input
-          id={inputId}
-          type="search"
-          placeholder="Search posts and people"
-          value={draft()}
-          onInput={(e) => setDraft(e.currentTarget.value)}
-          autocomplete="off"
-        />
+        <div class="typeahead">
+          <input
+            id={inputId}
+            type="search"
+            placeholder="Search posts and people"
+            value={draft()}
+            onInput={(e) => onType(e.currentTarget.value)}
+            onKeyDown={onKey}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setTimeout(() => setOpen(false), 150)}
+            autocomplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={listShown()}
+            aria-controls={listId}
+            aria-activedescendant={listShown() && active() >= 0 ? optionId(active()) : undefined}
+          />
+          <Show when={listShown()}>
+            <ul ref={listEl} id={listId} role="listbox" aria-label="Accounts" class="typeahead-list">
+              <For each={shown()}>
+                {(p, i) => (
+                  <li role="presentation">
+                    <A
+                      href={profilePath(p.handle)}
+                      id={optionId(i())}
+                      role="option"
+                      aria-selected={active() === i()}
+                      class="typeahead-option"
+                      classList={{active: active() === i()}}
+                      tabIndex={-1}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseEnter={() => setActive(i())}
+                      /* Closed just after the click, which the column may catch first. */
+                      onPointerUp={() => setTimeout(() => setOpen(false), 0)}
+                    >
+                      <Avatar profile={p} size={32} noCard />
+                      <span class="typeahead-names">
+                        <b>{displayName(p)}</b>
+                        <span class="handle">@{p.handle}</span>
+                      </span>
+                    </A>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+        </div>
         <button type="submit" class="btn primary">
           Search
         </button>
