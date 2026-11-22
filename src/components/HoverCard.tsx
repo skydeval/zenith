@@ -1,5 +1,5 @@
 import {A} from '@solidjs/router'
-import {createResource, createSignal, type JSX, onCleanup, Show} from 'solid-js'
+import {createResource, createSignal, type JSX, onCleanup, Show, Suspense} from 'solid-js'
 import {Portal} from 'solid-js/web'
 
 import {displayName, profilePath} from '../lib/paths'
@@ -60,6 +60,8 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
       {props.children}
       <Show when={open()}>
         <Portal>
+          {/* Its own loading boundary: the profile read must not send the column it's in back to Loading. */}
+          <Suspense>
           <div class="hover-card" style={{left: `${pos().x}px`, top: `${pos().y}px`}} onPointerEnter={clear} onPointerLeave={hide} aria-hidden="true">
             <Show when={p()} fallback={<p class="muted">{profile.error ? 'Couldn’t load this profile.' : 'Loading…'}</p>}>
               {(pr) => (
@@ -96,6 +98,7 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
               )}
             </Show>
           </div>
+          </Suspense>
         </Portal>
       </Show>
     </span>
