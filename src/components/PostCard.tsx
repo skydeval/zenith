@@ -1,5 +1,5 @@
 import {A, useNavigate} from '@solidjs/router'
-import {createMemo, createSignal, For, Show, useContext} from 'solid-js'
+import {createEffect, createMemo, createSignal, For, Show, useContext} from 'solid-js'
 
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 
@@ -10,6 +10,7 @@ import {displayName, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {isOn, shownCount, toggle} from '../state/interactions'
+import {freshPost, notePost} from '../state/post-fresh'
 import {canPostKryphocron} from '../horizon/posting'
 import {openComposer, openReply, replyBlockedReason} from '../state/reply'
 import {isDeleted} from '../state/post-actions'
@@ -60,6 +61,8 @@ export function PostCard(props: {
   const {api, bridge} = useApp()
   const navigate = useNavigate()
   const openPost = usePostOpener()
+  /* This copy joins the shared newest copy of the post, so every column shows the same counts. */
+  createEffect(() => notePost(props.post))
   const variant = () => props.variant ?? 'feed'
   const mod = createMemo(() => moderatePostView(props.post, variant() === 'focus' ? 'view' : 'list'))
   const [revealed, setRevealed] = createSignal(false)
@@ -308,7 +311,7 @@ export function PostCard(props: {
                 >
                   <ReplyIcon />
                   <span class="sr">Reply, </span>
-                  <span>{count(props.post.replyCount)}</span>
+                  <span>{count(freshPost(props.post).replyCount)}</span>
                   <span class="sr"> replies</span>
                 </button>
                 <Show when={replyBlockedReason(props.post, canPostKryphocron(bridge))}>
@@ -344,13 +347,13 @@ export function PostCard(props: {
                   <span class="sr">Quote post</span>
                   <Show when={!focused()}>
                     <span class="sr">, </span>
-                    <span>{count(props.post.quoteCount ?? 0)}</span>
+                    <span>{count(freshPost(props.post).quoteCount ?? 0)}</span>
                     <span class="sr"> quotes</span>
                   </Show>
                 </button>
                 <Show when={focused()}>
                   <A class="act-count" href={`${href()}/quotes`}>
-                    {count(props.post.quoteCount ?? 0)}
+                    {count(freshPost(props.post).quoteCount ?? 0)}
                     <span class="sr"> quotes: see the quotes</span>
                   </A>
                 </Show>

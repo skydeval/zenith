@@ -109,3 +109,29 @@ describe('optimistic like', () => {
     expect(f.calls).toEqual([{action: deleteLike, input: existing}])
   })
 })
+
+describe('the same post in several columns', () => {
+  it('shows the newest copy’s counts everywhere', async () => {
+    const {notePost} = await import('./post-fresh')
+    const old = post({likeCount: 1})
+    const newer = {...old, likeCount: 2}
+    notePost(old)
+    notePost(newer)
+    expect(shownCount(old, 'like')).toBe(2)
+    /* An old copy shown again (from a cache) doesn't win back. */
+    notePost(old)
+    expect(shownCount(old, 'like')).toBe(2)
+  })
+
+  it('doesn’t count your like twice when a newer copy already has it', async () => {
+    const {notePost} = await import('./post-fresh')
+    const p = post({likeCount: 5})
+    notePost(p)
+    const {client} = fakeClient()
+    toggle(client, p, 'like')
+    expect(shownCount(p, 'like')).toBe(6)
+    notePost({...p, likeCount: 6, viewer: {like: 'at://did:plc:me/app.bsky.feed.like/x'}})
+    expect(shownCount(p, 'like')).toBe(6)
+    expect(isOn(p, 'like')).toBe(true)
+  })
+})

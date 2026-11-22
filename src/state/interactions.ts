@@ -6,6 +6,7 @@ import {createStore, produce} from 'solid-js/store'
 
 import type {PostView} from '../types'
 import {needAccount} from './guest'
+import {freshPost} from './post-fresh'
 
 /*
  * Likes and reposts, shown the moment they're tapped. Each post has a small
@@ -65,13 +66,20 @@ function base(post: PostView, kind: Kind) {
 /** Whether the viewer has liked or reposted, as shown. Reactive. */
 export function isOn(post: PostView, kind: Kind): boolean {
   const o = state.overrides[post.uri]?.[kind]
-  return o ? o.want : !!base(post, kind)
+  return o ? o.want : !!base(freshPost(post), kind)
 }
 
-/** The count to show, including the viewer's pending change. Reactive. */
+/**
+ * The count to show: the newest copy's, with the viewer's change on top. The
+ * change is measured against that copy (whether it already counts the
+ * viewer's like), so a copy fetched after liking isn't counted twice.
+ */
 export function shownCount(post: PostView, kind: Kind): number {
-  const n = (kind === 'like' ? post.likeCount : post.repostCount) ?? 0
-  return Math.max(0, n + (state.overrides[post.uri]?.[kind]?.delta ?? 0))
+  const fresh = freshPost(post)
+  const n = (kind === 'like' ? fresh.likeCount : fresh.repostCount) ?? 0
+  const o = state.overrides[post.uri]?.[kind]
+  const change = o ? Number(o.want) - Number(!!base(fresh, kind)) : 0
+  return Math.max(0, n + change)
 }
 
 function set(uri: string, kind: Kind, fn: (o: Override) => void) {
@@ -137,7 +145,7 @@ export function toggle(client: Client, post: PostView, kind: Kind) {
     state.setOverrides(
       produce((all) => {
         all[uri] ??= {}
-        all[uri]![kind] = {record: base(post, kind), want: !!base(post, kind), delta: 0, busy: false}
+        all[uri]![kind] = {record: base(freshPost(post), kind), want: !!base(freshPost(post), kind), delta: 0, busy: false}
       }),
     )
   }
