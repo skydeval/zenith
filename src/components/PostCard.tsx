@@ -285,16 +285,9 @@ export function PostCard(props: {
                 </button>
                 <button type="button" class="act quote-btn" onClick={() => openComposer({quote: props.post})}>
                   <QuoteIcon />
-                  <span class="sr">Quote post</span>
-                </button>
-                <button
-                  type="button"
-                  class="act save"
-                  aria-pressed={isSaved(props.post)}
-                  onClick={() => toggleSaved(bridge, props.post)}
-                >
-                  <BookmarkIcon />
-                  <span class="sr">Save post</span>
+                  <span class="sr">Quote post, </span>
+                  <span>{count(props.post.quoteCount ?? 0)}</span>
+                  <span class="sr"> quotes</span>
                 </button>
                 <button
                   type="button"
@@ -306,6 +299,15 @@ export function PostCard(props: {
                   <span class="sr">Like, </span>
                   <span>{count(shownCount(props.post, 'like'))}</span>
                   <span class="sr"> likes</span>
+                </button>
+                <button
+                  type="button"
+                  class="act save"
+                  aria-pressed={isSaved(props.post)}
+                  onClick={() => toggleSaved(bridge, props.post)}
+                >
+                  <BookmarkIcon />
+                  <span class="sr">Save post</span>
                 </button>
                 <ShareMenu post={props.post} />
                 <PostMenu post={props.post} feedContext={props.feedContext} reqId={props.reqId} />
