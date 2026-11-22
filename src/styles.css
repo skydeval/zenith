@@ -952,11 +952,20 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 
 /* On the opened post, the counts beside like, repost and quote open who did it. */
 /* A count sits against its button, the pair as wide as a button with its count inside, so rows line up from post to post. */
+/*
+ * Sized to hit: icons 20px and numbers 15px, every target at least 40px
+ * tall. A number sits 2px from its icon with nothing between them to
+ * click, so a near miss on the icon doesn't open who liked it, nor the
+ * other way round.
+ */
+.post-actions { gap: 4px; flex-wrap: wrap; row-gap: 0; font-size: calc(15px * var(--fs)); }
+.post-actions .icon { width: 20px; height: 20px; }
+.post-actions .act { min-height: 40px; padding: 8px 6px; }
+.post-actions .menu-btn { min-width: 0; min-height: 40px; padding: 8px 6px; font-size: calc(18px * var(--fs)); }
 .act:has(+ .act-count) { min-width: 0; padding-right: 0; }
-.act-count { margin-left: -4px; padding: 6px 4px; border-radius: 999px; color: inherit; font-variant-numeric: tabular-nums; }
-/* Reply, repost, quote and like close together, each number just after its icon; save, share and ⋯ together at the end. */
-.post-actions { gap: 4px; }
-.post-actions .act.reply { min-width: 0; gap: 4px; padding-right: 4px; }
+.act-count { display: inline-flex; align-items: center; min-height: 40px; margin-left: -2px; padding: 8px 5px 8px 3px; border-radius: 999px; color: inherit; font-variant-numeric: tabular-nums; }
+/* Reply, repost, quote and like close together; save, share and ⋯ together at the end. */
+.post-actions .act.reply { min-width: 0; gap: 5px; padding-right: 5px; }
 .post-actions > .act, .post-actions > .menu { flex: none; }
 .post-actions .act.save ~ .menu { margin-left: -4px; }
 .act-count:hover { color: var(--fg); text-decoration: none; }
