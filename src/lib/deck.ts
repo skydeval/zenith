@@ -20,6 +20,8 @@ export type BoxContent =
   | {kind: 'feed' | 'list'; uri: string; name: string}
   /** Whatever page the address shows (a thread, a profile, settings…). */
   | {kind: 'page'}
+  /** The reply being written, beside the column it came from. Not kept. */
+  | {kind: 'compose'}
 
 /** `width`: the column's own width in pixels, once resized. `live`: a notifications column shows new ones as they come. */
 export type Box = BoxContent & {id: string; width?: number; live?: boolean}
@@ -158,7 +160,7 @@ export function toSaved(slots: Slot[], menu?: number, closed?: string[]): SavedD
     ...(closed?.length ? {closed} : {}),
     /* The page follows the address, so it's left out, and nothing moves up into a gap for it. */
     slots: slots
-      .filter((s) => s.kind !== 'page')
+      .filter((s) => s.kind !== 'page' && s.kind !== 'compose')
       .map((s) => {
         if (s.kind === 'empty') return null
         const {id: _id, ...content} = s
@@ -227,4 +229,14 @@ export function reorderShift(i: number, from: number, to: number): number {
   if (from < to && i > from && i <= to) return -1
   if (to < from && i >= to && i < from) return 1
   return 0
+}
+
+/* The reply composer goes in a new column right after the one it came from; if it's open elsewhere, it moves there. */
+export function placeCompose(slots: Slot[], fromId: string): {slots: Slot[]; index: number} | undefined {
+  const without: Slot[] = slots.filter((s) => s.kind !== 'compose')
+  const from = without.findIndex((s) => s.id === fromId)
+  if (from < 0) return undefined
+  const next = [...without]
+  next.splice(from + 1, 0, makeBox({kind: 'compose'}))
+  return {slots: normalize(next), index: from + 1}
 }

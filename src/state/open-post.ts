@@ -27,3 +27,6 @@ export function postUriFromHref(href: string, collection: (kryphocron: boolean) 
   if (!actor.startsWith('did:')) return undefined
   return `at://${actor}/${collection(m[2] === 'ppost')}/${decodeURIComponent(m[3]!)}`
 }
+
+/** The box id of the column something is shown in, for actions that open beside it (a reply). */
+export const ColumnBox = createContext<string>()

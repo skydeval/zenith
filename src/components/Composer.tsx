@@ -28,6 +28,7 @@ import {displayName} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {accountPrefs} from '../state/account-prefs'
+import {Portal} from 'solid-js/web'
 import {closeComposer, composer, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {settings} from '../state/settings'
 import {Dialog} from './Dialog'
@@ -301,7 +302,9 @@ export function Composer() {
             setVis(currentVisibility())
           })
         setVis(currentVisibility())
-        if (!dialog.open) dialog.showModal()
+        if (t.inColumn) {
+          if (dialog.open) dialog.close()
+        } else if (!dialog.open) dialog.showModal()
         requestAnimationFrame(() => field?.focus())
       } else {
         if (editing && !sending) {
@@ -381,19 +384,19 @@ export function Composer() {
     return 'New post'
   }
 
-  return (
-    <dialog
-      ref={dialog}
-      class="composer-dialog"
-      aria-labelledby="compose-title"
-      onClose={() => {
-        keepDraft()
-        endCompose()
-        closeComposer()
-      }}
-    >
-      <Show when={composer.target()}>
-        {(t) => (
+  /* Leaving: the text is kept as a draft for that post, and the composer closes. */
+  const dismiss = () => {
+    keepDraft()
+    endCompose()
+    closeComposer()
+  }
+  const inColumn = () => !!composer.target()?.inColumn
+  const cancel = () => (inColumn() ? dismiss() : dialog?.close())
+  /* The Reply column was closed with the reply still open: leave it as from the modal. */
+  createEffect(on(composer.host, (h, prev) => !h && prev && composer.target()?.inColumn && dismiss(), {defer: true}))
+
+  /* The form, in the modal or, for a reply from a column, in the Reply column beside it. */
+  const form = (t: () => Target) => (
           <form
             onSubmit={send}
             class="composer-form"
@@ -804,7 +807,7 @@ export function Composer() {
                 {left()}
                 <span class="sr"> characters left</span>
               </span>
-              <button type="button" class="btn" onClick={() => dialog?.close()}>
+              <button type="button" class="btn" onClick={cancel}>
                 Cancel
               </button>
               <button type="submit" class="btn primary" disabled={!canSend()}>
@@ -812,8 +815,28 @@ export function Composer() {
               </button>
             </div>
           </form>
-        )}
-      </Show>
+  )
+
+  return (
+    <>
+    <dialog
+      ref={dialog}
+      class="composer-dialog"
+      aria-labelledby="compose-title"
+      onClose={() => {
+        if (!inColumn()) dismiss()
+      }}
+    >
+      <Show when={!inColumn() && composer.target()}>{(t) => form(t)}</Show>
     </dialog>
+    <Show when={inColumn() && composer.host()} keyed>
+      {(host) => (
+        <Portal mount={host}>
+          <Show when={composer.target()}>{(t) => form(t)}</Show>
+        </Portal>
+      )}
+    </Show>
+    </>
   )
 }
+

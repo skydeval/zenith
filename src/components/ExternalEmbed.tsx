@@ -107,8 +107,17 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
             loop
             muted
             playsinline
-            aria-label={props.external.title || props.external.description || 'GIF'}
+            aria-label={`${props.external.title || props.external.description || 'GIF'}. Press to play or pause.`}
+            tabIndex={0}
             onClick={(e) => {
+              e.stopPropagation()
+              const v = e.currentTarget
+              if (v.paused) void v.play()
+              else v.pause()
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return
+              e.preventDefault()
               e.stopPropagation()
               const v = e.currentTarget
               if (v.paused) void v.play()
@@ -117,7 +126,8 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
           />
         </Show>
       </Show>
-      {card}
+      {/* A GIF plays in place and is the whole embed: no link card under it. */}
+      <Show when={!(params()?.isGif && !blocked() && !props.blurMedia)}>{card}</Show>
       <Dialog
         open={asking()}
         onClose={() => setAsking(false)}

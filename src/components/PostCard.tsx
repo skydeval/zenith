@@ -1,5 +1,5 @@
 import {A, useNavigate} from '@solidjs/router'
-import {createMemo, createSignal, For, Show} from 'solid-js'
+import {createMemo, createSignal, For, Show, useContext} from 'solid-js'
 
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 
@@ -30,7 +30,7 @@ import {PendingStatus, usePendingStatus} from './Unsent'
 import {AuthorPronouns, useFronterNames} from './PostIdentity'
 import {RichText} from './RichText'
 import {hasSpoilers, SpoilerText} from './SpoilerText'
-import {usePostOpener} from '../state/open-post'
+import {ColumnBox, usePostOpener} from '../state/open-post'
 
 type Variant = 'feed' | 'focus' | 'reply' | 'parent'
 
@@ -64,6 +64,8 @@ export function PostCard(props: {
   const shownEmbed = () => (detachedOverride(props.post.uri) ? withDetachedQuote(props.post.embed) : props.post.embed)
 
   /* Your kryphocron post while it is still sending, or after it failed: its status in place of the action row. */
+  /* In a column, a reply opens in a column beside it. */
+  const columnBox = useContext(ColumnBox)
   const pending = usePendingStatus(() => props.post.uri, bridge.clients.did)
 
   const fronters = useFronterNames(
@@ -239,7 +241,7 @@ export function PostCard(props: {
                   aria-describedby={replyBlockedReason(props.post, canPostKryphocron(bridge)) ? `rb-${nameId()}` : undefined}
                   title={replyBlockedReason(props.post, canPostKryphocron(bridge))}
                   onClick={() => {
-                    if (!replyBlockedReason(props.post, canPostKryphocron(bridge))) openReply(props.post)
+                    if (!replyBlockedReason(props.post, canPostKryphocron(bridge))) openReply(props.post, columnBox)
                   }}
                 >
                   <ReplyIcon />
@@ -294,7 +296,7 @@ export function PostCard(props: {
               </div>
               }
             >
-              {(st) => <PendingStatus status={st()} did={bridge.clients.did} onReply={() => openReply(props.post)} />}
+              {(st) => <PendingStatus status={st()} did={bridge.clients.did} onReply={() => openReply(props.post, columnBox)} />}
             </Show>
           </div>
         </div>

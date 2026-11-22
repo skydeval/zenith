@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
+import {placeCompose, reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
 
 const feed = (name: string) => ({kind: 'feed' as const, uri: `at://did:plc:x/app.bsky.feed.generator/${name}`, name})
 const kinds = (s: Slot[]) => s.map((x) => (x.kind === 'feed' ? x.name : x.kind))
@@ -198,5 +198,16 @@ describe('column deck', () => {
     expect(s.map((x) => (x.kind === 'engagement' ? x.of : x.kind))).toEqual(['following', 'reposted-by', 'feed', 'empty'])
     expect(fromSaved(toSaved(s)).map((x) => (x.kind === 'engagement' ? x.of : x.kind))).toEqual(['following', 'reposted-by', 'feed', 'empty'])
     expect(fromSaved({v: 1, slots: [{kind: 'engagement', of: 'nope', uri: post}]})[0]!.kind).toBe('empty')
+  })
+
+  it('puts the reply composer right after its column, and moves it there if open elsewhere', () => {
+    let s = openBox(openBox(fromSaved(undefined), feed('a')).slots, feed('b')).slots
+    let r = placeCompose(s, s[0]!.id)!
+    expect(kinds(r.slots)).toEqual(['following', 'compose', 'a', 'b', 'empty'])
+    r = placeCompose(r.slots, r.slots[3]!.id)!
+    expect(kinds(r.slots)).toEqual(['following', 'a', 'b', 'compose', 'empty'])
+    expect(r.index).toBe(3)
+    expect(toSaved(r.slots).slots.map((x) => x?.kind ?? null)).toEqual(['following', 'feed', 'feed', null])
+    expect(placeCompose(s, 'nope')).toBeUndefined()
   })
 })

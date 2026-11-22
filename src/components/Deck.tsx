@@ -41,7 +41,8 @@ import {rawSavedFeeds, type ResolvedFeed, savedFeeds, writeSavedFeeds} from '../
 import {moveSavedTo, stepSaved} from '../lib/settings-edits'
 import {showMessage} from '../state/interactions'
 import type {SavedFeed} from '../types'
-import {PostOpener, postUriFromHref} from '../state/open-post'
+import {ColumnBox, PostOpener, postUriFromHref} from '../state/open-post'
+import {composer} from '../state/reply'
 import {ScrollRoot} from '../state/scroll-root'
 import {settings} from '../state/settings'
 import {Avatar} from './Avatar'
@@ -692,6 +693,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         </button>
       </header>
       <div class="col-body" ref={body}>
+        <ColumnBox.Provider value={props.slot.id}>
         <PostOpener.Provider value={isPage ? undefined : openPost}>
           <Layer index={props.index} under={stack().length > 0}>
             <Switch>
@@ -712,6 +714,9 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
                     </Show>
                   </Suspense>
                 )}
+              </Match>
+              <Match when={props.slot.kind === 'compose'}>
+                <ComposeHost index={props.index} />
               </Match>
               <Match when={props.slot.kind === 'messages'}>
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>
@@ -754,6 +759,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
             )}
           </For>
         </PostOpener.Provider>
+        </ColumnBox.Provider>
       </div>
       <Resizer
         label={`Resize ${baseName()}`}
@@ -765,6 +771,31 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         }}
       />
     </section>
+  )
+}
+
+/*
+ * The Reply column: the one composer is drawn in here while a reply from a
+ * column is being written. Sent or cancelled, the column closes itself.
+ */
+function ComposeHost(props: {index: () => number}) {
+  createEffect(
+    on(
+      () => !!composer.target()?.inColumn,
+      (open, was) => {
+        if (was && !open) closeInDeck(props.index())
+      },
+      {defer: true},
+    ),
+  )
+  return (
+    <div
+      class="compose-host"
+      ref={(el) => {
+        composer.setHost(el)
+        onCleanup(() => composer.host() === el && composer.setHost(undefined))
+      }}
+    />
   )
 }
 

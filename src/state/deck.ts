@@ -8,6 +8,7 @@ import {
   savedClosed,
   savedMenuWidth,
   closeBox,
+  placeCompose,
   reorderTarget,
   contentKey,
   fromSaved,
@@ -121,6 +122,7 @@ const FIXED_NAMES = {
   messages: 'Chats',
   search: 'Search',
   saved: 'Saved posts',
+  compose: 'Reply',
   post: 'Post',
   empty: 'Empty column',
 } as const
@@ -155,6 +157,15 @@ export function openPostNext(fromId: string, uri: string) {
   if (r.slots !== store.slots()) commit(r.slots)
   store.setFocusId({id: r.slots[r.index]!.id})
   say(`Opened the post in column ${r.index + 2}`)
+}
+
+/** Make room for a reply beside the column with this box id. False if there's no such column. */
+export function openComposeNext(fromId: string): boolean {
+  const r = placeCompose(store.slots(), fromId)
+  if (!r) return false
+  commit(r.slots)
+  store.setFocusId({id: r.slots[r.index]!.id, sel: 'textarea'})
+  return true
 }
 
 /** Who liked or reposted a post, or its quotes, opened from the column with this box id, in the column after it. */

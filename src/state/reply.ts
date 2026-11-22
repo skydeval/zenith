@@ -6,6 +6,7 @@ import {combineVerdicts, readAppviewRelationships} from '#/horizon/private/api/r
 
 import {isKryphocron} from '../lib/paths'
 import type {PostView, StrongRef} from '../types'
+import {openComposeNext} from './deck'
 import {forgetThread} from './threads'
 
 /*
@@ -69,7 +70,8 @@ export async function assertPublicReplyAllowed(clients: ReplyClients, parent: Po
   if (verdict !== 'clear') throw new ReplyRefusedError(CHECK_FAILED_TEXT)
 }
 
-export type Target = {replyTo?: PostView; quote?: PostView}
+/** `inColumn`: a reply written in a column beside the one it came from, not in the modal. */
+export type Target = {replyTo?: PostView; quote?: PostView; inColumn?: boolean}
 
 export type SendDeps = {
   clients: ReplyClients
@@ -120,7 +122,9 @@ export const composer = createRoot(() => {
   const [local, setLocal] = createStore<LocalReply[]>([])
   /* Goes up each time a reply is sent, so open threads read themselves again. */
   const [sent, setSent] = createSignal(0)
-  return {target, setTarget, error, setError, state, setState, drafts, local, setLocal, sent, setSent}
+  /* Where a reply in a column is written: the Reply column's body, while it's open. */
+  const [host, setHost] = createSignal<HTMLElement>()
+  return {target, setTarget, error, setError, state, setState, drafts, local, setLocal, sent, setSent, host, setHost}
 })
 
 export const draftKey = (t: Target) => t.replyTo?.uri ?? (t.quote ? `quote:${t.quote.uri}` : 'new')
@@ -131,8 +135,10 @@ export function openComposer(target: Target) {
   composer.setTarget(target)
 }
 
-export function openReply(parent: PostView) {
-  openComposer({replyTo: parent})
+/** Reply to a post: from a column (`fromColumn`, its box id), in a Reply column right after it; otherwise in the modal. */
+export function openReply(parent: PostView, fromColumn?: string) {
+  if (fromColumn && openComposeNext(fromColumn)) openComposer({replyTo: parent, inColumn: true})
+  else openComposer({replyTo: parent})
 }
 
 export function closeComposer() {
