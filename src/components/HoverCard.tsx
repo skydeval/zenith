@@ -48,10 +48,11 @@ export function HoverCard(props: {actor: string; children: JSX.Element}) {
     clear()
     setOpen(false)
   }
-  window.addEventListener('scroll', onScroll, {passive: true})
+  /* Columns scroll inside themselves, so any scroll on the page closes it. */
+  document.addEventListener('scroll', onScroll, {passive: true, capture: true})
   onCleanup(() => {
     clear()
-    window.removeEventListener('scroll', onScroll)
+    document.removeEventListener('scroll', onScroll, {capture: true})
   })
   const p = () => (profile.error ? undefined : profile())
   return (

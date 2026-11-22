@@ -147,10 +147,7 @@ export function MenuColumn() {
             </ol>
           </Drawer>
         </Show>
-        <section class="menu-section" aria-labelledby="menu-about">
-          <h2 id="menu-about" class="menu-head">
-            About
-          </h2>
+        <section class="menu-section" aria-label="About">
           <div class="menu-footer">
             <button type="button" class="linklike" onClick={() => setFeedback(true)}>
               Feedback

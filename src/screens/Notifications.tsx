@@ -2,6 +2,7 @@ import {A} from '@solidjs/router'
 import {createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
+import {HoverCard} from '../components/HoverCard'
 import {BellIcon} from '../components/Icons'
 import {KeyedFor} from '../components/KeyedFor'
 import {PostCard} from '../components/PostCard'
@@ -70,7 +71,9 @@ function GroupRow(props: {n: NotificationView}) {
         <For each={(props.n.actors ?? (props.n.actor ? [props.n.actor] : [])).slice(0, 6)}>
           {(a) => (
             <A href={profilePath(a.handle)} tabIndex={-1}>
-              <Avatar profile={a} size={28} />
+              <HoverCard actor={a.did}>
+                <Avatar profile={a} size={28} />
+              </HoverCard>
             </A>
           )}
         </For>

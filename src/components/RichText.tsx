@@ -6,6 +6,7 @@ import {linkRequiresWarning} from '#/lib/strings/url-helpers'
 
 import {safeHref, segments} from '../lib/richtext'
 import {profilePath} from '../lib/paths'
+import {HoverCard} from './HoverCard'
 import type {Facet} from '../types'
 import {warnBeforeOpening} from './LinkWarning'
 
@@ -37,7 +38,11 @@ export function RichText(props: {text: string; facets?: Facet[]; class?: string;
               )}
             </Match>
             <Match when={s.kind === 'mention' && s}>
-              {(m) => <A href={profilePath((m() as {did: string}).did)}>{s.text}</A>}
+              {(m) => (
+                <HoverCard actor={(m() as {did: string}).did}>
+                  <A href={profilePath((m() as {did: string}).did)}>{s.text}</A>
+                </HoverCard>
+              )}
             </Match>
             <Match when={s.kind === 'tag' && s}>
               {(t) => (
