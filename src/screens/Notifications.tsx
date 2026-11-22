@@ -28,6 +28,7 @@ import {useScrollRoot} from '../state/scroll-root'
 import {refreshUnread, unreadCount} from '../state/unread'
 import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
+import {setScreenTitle} from '../state/titles'
 
 /* How often a shown list checks for new notifications. */
 const CHECK_EVERY_MS = 30_000
@@ -289,7 +290,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean})
   )
 
   onMount(() => {
-    if (!props.inColumn) document.title = 'Notifications · Horizon'
+    setScreenTitle('Notifications')
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void load(false), {
       root: scroll.root() ?? null,
       rootMargin: '0px 0px 1200px 0px',

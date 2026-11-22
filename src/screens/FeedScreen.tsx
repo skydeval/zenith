@@ -8,6 +8,7 @@ import {openInDeck} from '../state/deck'
 import {FeedFeedbackContext, takesFeedback} from '../state/feed-feedback'
 import {generatorFeed, listFeed} from '../state/home'
 import {generatorUri, listUri, savedFeeds} from '../state/saved-feeds'
+import {setScreenTitle} from '../state/titles'
 
 /** A custom feed (with its header) or a list feed, by its URL. Works for unsaved ones too. */
 export function FeedScreen(props: {kind: 'feed' | 'list'}) {
@@ -42,7 +43,7 @@ export function FeedScreen(props: {kind: 'feed' | 'list'}) {
   const name = () => saved().find((f) => f.uri === uri())?.name ?? loadedName() ?? (props.kind === 'list' ? 'List' : 'Feed')
 
   createEffect(() => {
-    document.title = `${name()} · Horizon`
+    setScreenTitle(name())
   })
 
   return (

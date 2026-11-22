@@ -18,6 +18,7 @@ import {composer, localRepliesTo, localReplyUris} from '../state/reply'
 import {forgetThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
+import {setScreenTitle} from '../state/titles'
 
 /*
  * A thread: parents above, the post, then replies in your
@@ -228,7 +229,7 @@ export function Thread(props: {uri?: string}) {
     on(anchorUri, (u) => {
       const a = anchor()
       if (!u || !a || !isPost(a)) return
-      if (!props.uri) document.title = `${displayName(a.value.post.author)}: “${a.value.post.record?.text?.slice(0, 40) ?? ''}” · Horizon`
+      setScreenTitle(`Post by @${a.value.post.author.handle}`)
       if (parents().length) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
     }),
   )

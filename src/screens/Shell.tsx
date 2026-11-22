@@ -20,6 +20,7 @@ import {useApp} from '../state/api-context'
 import {loadDeck, openInDeck, openRoute} from '../state/deck'
 import {clearInteractionError, interactionError} from '../state/interactions'
 import {startUnreadPolling, unreadCount} from '../state/unread'
+import {tabPage, tabTitle} from '../state/titles'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
 
 export function Shell(props: {children?: JSX.Element}) {
@@ -47,6 +48,10 @@ export function Shell(props: {children?: JSX.Element}) {
       {label: 'Add another account', onSelect: () => setSignInOpen(true)},
     ]
   }
+  /* The tab: the column in use, and unread notifications. */
+  createEffect(() => {
+    document.title = tabTitle(tabPage(), unreadCount())
+  })
   const location = useLocation()
   const navigate = useNavigate()
   /*

@@ -54,6 +54,7 @@ import {setThreadPrefs, threadParams} from '../state/threads'
 import {settings} from '../state/settings'
 import {Avatar} from './Avatar'
 import {isGuest} from '../state/guest'
+import {LayerTitle, setTabPage} from '../state/titles'
 import {openContextMenu} from './ContextMenuHost'
 import {Menu, type MenuItem} from './Menu'
 import {FeedbackDialog} from './FeedbackDialog'
@@ -401,6 +402,8 @@ function Resizer(props: {label: string; range: {min: number; max: number}; width
   )
 }
 
+const [activeColumn, setActiveColumn] = createSignal<string>()
+
 /** The page's own title, as the screens set it ("Thread · Horizon" → "Thread"). */
 function usePageTitle() {
   const read = () => document.title.replace(/\s*·\s*Horizon$/, '') || 'Page'
@@ -414,10 +417,30 @@ function usePageTitle() {
 export function Columns(props: {page: () => JSX.Element}) {
   const pageTitle = usePageTitle()
 
+  /*
+   * The column in use: the last one clicked, focused or opened; until then,
+   * the first. The tab is named after it.
+   */
+  createEffect(() => {
+    const ids = deckSlots().filter((x) => x.kind !== 'empty').map((x) => x.id)
+    if (!ids.includes(activeColumn() ?? '')) setActiveColumn(ids[0])
+  })
+  const onUse = (e: Event) => {
+    const id = (e.target as Element | null)?.closest?.<HTMLElement>('[data-box-id]')?.dataset.boxId
+    if (id && id !== activeColumn()) setActiveColumn(id)
+  }
+  document.addEventListener('pointerdown', onUse, true)
+  document.addEventListener('focusin', onUse, true)
+  onCleanup(() => {
+    document.removeEventListener('pointerdown', onUse, true)
+    document.removeEventListener('focusin', onUse, true)
+  })
+
   /* After an open, move or drop: bring the column into view and put focus in it. */
   createEffect(() => {
     const f = deckFocusId()
     if (!f) return
+    setActiveColumn(f.id)
     requestAnimationFrame(() => {
       clearDeckFocus()
       const col = document.querySelector<HTMLElement>(`[data-box-id="${f.id}"]`)
@@ -528,7 +551,7 @@ function RouteView(props: {path: string}) {
  * place (hidden, not removed), and a column that's moved gets its scroll
  * back.
  */
-function Layer(props: {index: () => number; under: boolean; children: JSX.Element}) {
+function Layer(props: {index: () => number; under: boolean; onTitle: (t: string | undefined) => void; children: JSX.Element}) {
   let el: HTMLDivElement | undefined
   let top = 0
   createEffect(
@@ -543,7 +566,9 @@ function Layer(props: {index: () => number; under: boolean; children: JSX.Elemen
   )
   return (
     <div class="col-layer" classList={{under: props.under}} ref={el} inert={props.under} onScroll={() => (top = el!.scrollTop)}>
-      <ScrollRoot.Provider value={() => el}>{props.children}</ScrollRoot.Provider>
+      <ScrollRoot.Provider value={() => el}>
+        <LayerTitle.Provider value={props.onTitle}>{props.children}</LayerTitle.Provider>
+      </ScrollRoot.Provider>
     </div>
   )
 }
@@ -631,19 +656,29 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     onCleanup(() => body?.removeEventListener('click', onBodyClick, true))
   })
 
+  /* What each layer's screen calls itself ('base' for the column's own; stacked views by id). */
+  const [titles, setTitles] = createSignal<Record<string, string | undefined>>({})
+  const titleSetter = (key: string) => (t: string | undefined) => setTitles((all) => (all[key] === t ? all : {...all, [key]: t}))
   const baseName = () => {
-    if (props.slot.kind !== 'compose') return nameOf(props.slot, props.pageTitle())
+    if (props.slot.kind !== 'compose') return titles().base ?? nameOf(props.slot, props.pageTitle())
     const open = composer.composes().filter((e) => e.col === props.slot.id)
     return open.length === 1 ? titleOf(open[0]!.target) : open.length ? `Writing ${open.length} posts` : 'New post'
   }
   const name = () => {
     const s = stack()
-    return s.length ? viewName(s[s.length - 1]!) : baseName()
+    const top = s[s.length - 1]
+    return top ? (titles()[top.id] ?? viewName(top)) : baseName()
   }
   const below = () => {
     const s = stack()
-    return s.length > 1 ? viewName(s[s.length - 2]!) : baseName()
+    const under = s[s.length - 2]
+    return under ? (titles()[under.id] ?? viewName(under)) : baseName()
   }
+  /* While this is the column in use, the tab is named after it. */
+  createEffect(() => {
+    if (activeColumn() === props.slot.id) setTabPage(name())
+  })
+  onCleanup(() => activeColumn() === props.slot.id && setTabPage(undefined))
   const titleId = `col-${props.slot.id}`
   const held = () => {
     const h = dragHeld()
@@ -851,7 +886,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         <ColumnBox.Provider value={props.slot.id}>
         <PostOpener.Provider value={isPage ? undefined : openPost}>
           <ColumnRefresh.Provider value={setRefresher}>
-          <Layer index={props.index} under={stack().length > 0}>
+          <Layer index={props.index} under={stack().length > 0} onTitle={titleSetter('base')}>
             <Switch>
               <Match when={isPage}>{props.page()}</Match>
               <Match when={props.slot.kind === 'following'}>
@@ -901,7 +936,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
           </ColumnRefresh.Provider>
           <For each={stack()}>
             {(v, i) => (
-              <Layer index={props.index} under={i() < stack().length - 1}>
+              <Layer index={props.index} under={i() < stack().length - 1} onTitle={titleSetter(String(v.id))}>
                 <Switch>
                   <Match when={v.kind === 'post'}>
                     <PostView uri={(v as {uri: string}).uri} />

@@ -6,6 +6,7 @@ import {searchPosts} from '../horizon/extras'
 import {useApp} from '../state/api-context'
 import {createFeed} from '../state/feed'
 import {shortTopic} from '../lib/topic'
+import {setScreenTitle} from '../state/titles'
 
 /*
  * A topic, as the shared Topic screen: the posts a search for it finds, Top
@@ -20,7 +21,7 @@ export function Topic() {
   const topic = () => decodeURIComponent(params.topic)
   const sort = (): Sort => (search.sort === 'latest' ? 'latest' : 'top')
   createEffect(() => {
-    document.title = `${shortTopic(topic())} · Horizon`
+    setScreenTitle(shortTopic(topic()))
   })
   const feed = createMemo(() => {
     const q = topic()

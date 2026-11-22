@@ -3,6 +3,7 @@ import {For, onMount, Show} from 'solid-js'
 
 import {useApp} from '../state/api-context'
 import {savedFeeds, type ResolvedFeed} from '../state/saved-feeds'
+import {setScreenTitle} from '../state/titles'
 
 function Row(props: {feed: ResolvedFeed}) {
   return (
@@ -35,7 +36,7 @@ export function Feeds() {
   const pinned = () => feeds().filter((f) => f.pinned)
   const other = () => feeds().filter((f) => !f.pinned)
   onMount(() => {
-    document.title = 'Feeds · Horizon'
+    setScreenTitle('Feeds')
   })
 
   return (

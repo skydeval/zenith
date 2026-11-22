@@ -1,5 +1,6 @@
 import {A} from '@solidjs/router'
 import {createUniqueId, For, onMount, Show, type JSX} from 'solid-js'
+import {setScreenTitle} from '../state/titles'
 
 /*
  * The building blocks every settings page uses. Native radios and
@@ -12,7 +13,7 @@ import {createUniqueId, For, onMount, Show, type JSX} from 'solid-js'
 export function SettingsPage(props: {title: string; back?: {href: string; label: string}; plain?: boolean; children: JSX.Element}) {
   const id = createUniqueId()
   onMount(() => {
-    document.title = `${props.title} · Horizon`
+    setScreenTitle(props.title)
   })
   return (
     <section aria-labelledby={id} class="settings">

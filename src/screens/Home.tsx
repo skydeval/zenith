@@ -6,6 +6,7 @@ import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {setSettings, settings} from '../state/settings'
 import {homeFeed} from '../state/home'
+import {setScreenTitle} from '../state/titles'
 
 /*
  * A new account's first steps, as the shared onboarding covers them: a
@@ -51,7 +52,7 @@ export function Home() {
   /* Swaps to the merged feed when kryphocron membership is confirmed. */
   const feed = createMemo(() => homeFeed(bridge))
   onMount(() => {
-    document.title = 'Following · Horizon'
+    setScreenTitle('Following')
   })
   return (
     <section aria-label="Following">

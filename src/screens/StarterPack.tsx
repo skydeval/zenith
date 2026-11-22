@@ -1,5 +1,5 @@
 import {A, useParams} from '@solidjs/router'
-import {createMemo, createResource, createSignal, For, Show} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, For, Show} from 'solid-js'
 
 import {toShareUrl} from '#/lib/strings/url-helpers'
 import {bulkWriteFollows} from '#/screens/Onboarding/util'
@@ -17,6 +17,7 @@ import {listFeed} from '../state/home'
 import {showMessage} from '../state/interactions'
 import type {ProfileDetailed} from '../types'
 import {FeedResults} from './Search'
+import {setScreenTitle} from '../state/titles'
 
 /*
  * A starter pack: its name, creator and
@@ -66,7 +67,6 @@ export function StarterPack() {
       const r = (await av(app.bsky.graph.getStarterPack, {starterPack: `at://${did}/app.bsky.graph.starterpack/${decodeURIComponent(params.rkey)}`})) as {
         starterPack: StarterPackView
       }
-      document.title = `${r.starterPack.record.name ?? 'Starter Pack'} · Horizon`
       return r.starterPack
     },
   )
@@ -74,6 +74,10 @@ export function StarterPack() {
   const [following, setFollowing] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
   const p = () => (pack.error ? undefined : pack())
+  createEffect(() => {
+    const sp = p()
+    if (sp) setScreenTitle((sp.record as {name?: string}).name ?? 'Starter Pack')
+  })
   const tabs = () => {
     const sp = p()
     if (!sp) return []

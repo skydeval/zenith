@@ -17,6 +17,7 @@ import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {followerCount, isFollowing, toggleFollow} from '../state/follows'
 import {profileFeed} from '../state/home'
+import {setScreenTitle} from '../state/titles'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
 type CollectionTab = 'feeds' | 'starterpacks' | 'lists'
@@ -72,7 +73,7 @@ export function Profile(props: {actor?: string}) {
 
   createEffect(() => {
     const p = loaded()
-    if (p && !props.actor) document.title = `${displayName(p)} · Horizon`
+    if (p) setScreenTitle(`@${p.handle}`)
   })
 
   const feed = createMemo(() => {

@@ -19,6 +19,7 @@ import {listFeed} from '../state/home'
 import {showMessage} from '../state/interactions'
 import {feedPath, listUri} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
+import {setScreenTitle} from '../state/titles'
 
 /*
  * Lists, ModerationModlists and ProfileList screens:
@@ -159,7 +160,7 @@ export function MyLists(props: {kind: 'all' | 'mod'}) {
   const shown = () => (lists.error ? [] : (lists() ?? []).filter((l) => (props.kind === 'mod' ? l.purpose === MOD : l.purpose === CURATE)))
   const title = () => (props.kind === 'mod' ? 'Moderation lists' : 'Lists')
   onMount(() => {
-    document.title = `${title()} · Horizon`
+    setScreenTitle(title())
   })
   return (
     <section aria-labelledby="lists-title">

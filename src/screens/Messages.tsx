@@ -36,6 +36,7 @@ import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {showMessage} from '../state/interactions'
 import type {EmbedView, PostView, ProfileBasic} from '../types'
+import {setScreenTitle} from '../state/titles'
 
 /*
  * Chat, as the shared Messages screens: your conversations and requests, a
@@ -92,7 +93,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
       ),
   )
   onMount(() => {
-    if (!props.inColumn) document.title = 'Chats · Horizon'
+    setScreenTitle('Chats')
   })
   const timer = setInterval(() => document.visibilityState === 'visible' && void refetch(), 30_000)
   onCleanup(() => clearInterval(timer))

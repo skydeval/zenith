@@ -18,6 +18,7 @@ import type {ProfileBasic, ProfileDetailed} from '../types'
 import {exactActor, withExactFirst} from '../lib/handle-query'
 import {displayName, profilePath} from '../lib/paths'
 import {createFeed} from '../state/feed'
+import {setScreenTitle} from '../state/titles'
 
 type Tab = 'top' | 'latest' | 'people' | 'feeds' | 'kryphocron'
 const LABEL: Record<Tab, string> = {top: 'Top', latest: 'Latest', people: 'People', feeds: 'Feeds', kryphocron: 'Kryphocron'}
@@ -168,7 +169,7 @@ export function Search(props: {inColumn?: boolean}) {
   const tab = (): Tab => (params.tab && tabs().includes(params.tab) ? params.tab : 'top')
 
   onMount(() => {
-    if (!props.inColumn) document.title = 'Search · Horizon'
+    setScreenTitle('Search')
   })
 
   const feed = createMemo(() => {

@@ -4,6 +4,7 @@ import {FeedList} from '../components/FeedList'
 import {savedKryphocron, savedPublic} from '../horizon/extras'
 import {useApp} from '../state/api-context'
 import {createFeed} from '../state/feed'
+import {setScreenTitle} from '../state/titles'
 
 /* Saved posts: public ones from the AppView, kryphocron ones from prism. */
 /** `inColumn`: shown as a column of the deck, which has its own title. */
@@ -12,7 +13,7 @@ export function Saved(props: {inColumn?: boolean}) {
   const [mode, setMode] = createSignal<'public' | 'kryphocron'>('public')
   const modes = () => (bridge.source() ? (['public', 'kryphocron'] as const) : (['public'] as const))
   onMount(() => {
-    if (!props.inColumn) document.title = 'Saved posts · Horizon'
+    setScreenTitle('Saved posts')
   })
   const feed = createMemo(() => {
     const m = mode()

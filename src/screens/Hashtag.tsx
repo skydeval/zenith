@@ -5,6 +5,7 @@ import {FeedList} from '../components/FeedList'
 import {searchPosts} from '../horizon/extras'
 import {useApp} from '../state/api-context'
 import {createFeed} from '../state/feed'
+import {setScreenTitle} from '../state/titles'
 
 /*
  * A hashtag, as the shared Hashtag screen: its Top and Latest posts, or one
@@ -20,7 +21,7 @@ export function Hashtag() {
   const sort = (): Sort => (search.sort === 'latest' ? 'latest' : 'top')
   const query = () => `#${tag()}${search.author ? ` from:${search.author}` : ''}`
   createEffect(() => {
-    document.title = `#${tag()} · Horizon`
+    setScreenTitle(`#${tag()}`)
   })
   const feed = createMemo(() => {
     const q = query()

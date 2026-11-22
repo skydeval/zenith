@@ -7,6 +7,7 @@ import {Avatar} from '../components/Avatar'
 import {profilePath} from '../lib/paths'
 import {isGuest, setSignInOpen} from '../state/guest'
 import {useApp} from '../state/api-context'
+import {setScreenTitle} from '../state/titles'
 
 /*
  * The settings hub, laid out as the shared main Settings page. Rows appear as
@@ -35,7 +36,7 @@ const ROWS: Row[] = [
 export function Settings() {
   const {api, bridge, signOut} = useApp()
   onMount(() => {
-    document.title = 'Settings · Horizon'
+    setScreenTitle('Settings')
   })
   /* Keep this account's handle and picture for the switcher. */
   const guest = isGuest()

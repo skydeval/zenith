@@ -12,6 +12,7 @@ import {displayName} from '../lib/paths'
 import {composer, localRepliesTo, localReplyUris} from '../state/reply'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
+import {setScreenTitle} from '../state/titles'
 
 /*
  * A kryphocron thread, read through the shared thread fetch. It answers in
@@ -97,7 +98,7 @@ export function KryphocronThread(props: {uri?: string}) {
   createEffect(on(mainUri, () => {
     const m = main()
     if (!m || !isPost(m)) return
-    if (!props.uri) document.title = `${displayName(m.value.post.author)}: “${m.value.post.record?.text?.slice(0, 40) ?? ''}” · Horizon`
+    setScreenTitle(`Post by @${m.value.post.author.handle}`)
     if (items().some((i) => i.depth < 0)) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
   }))
 

@@ -6,6 +6,7 @@ import {followers, follows, knownFollowers, likedBy, repostedBy} from '../horizo
 import {postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {generatorUri} from '../state/saved-feeds'
+import {setScreenTitle} from '../state/titles'
 
 type Kind = 'followers' | 'follows' | 'known-followers' | 'liked-by' | 'reposted-by' | 'feed-liked-by'
 const TITLE: Record<Kind, string> = {
@@ -24,7 +25,7 @@ export function People(props: {kind: Kind; kryphocron?: boolean; uri?: string; i
   const {bridge} = useApp()
   const actor = () => decodeURIComponent(params.actor ?? params.did ?? '')
   onMount(() => {
-    if (!props.inColumn) document.title = `${TITLE[props.kind]} · Horizon`
+    setScreenTitle(TITLE[props.kind])
   })
   const load = (cursor?: string) => {
     switch (props.kind) {
