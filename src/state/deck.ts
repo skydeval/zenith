@@ -9,7 +9,8 @@ import {
   savedClosed,
   savedMenuWidth,
   closeBox,
-  placeCompose,
+  composeSlot,
+  insertCompose,
   reorderTarget,
   contentKey,
   fromSaved,
@@ -178,17 +179,20 @@ export function openRoute(path: string, fromId?: string) {
   say(`Opened ${nameOf(c)} in column ${r.index + 2}`)
 }
 
-/*
- * Make the compose column: right after the column with box id `fromId`, or
- * (a new post, or nothing to go beside) as the very first column, moving
- * the rest along. There's one; opening it again moves it.
- */
-export function openComposeColumn(fromId?: string) {
-  const r = (fromId && placeCompose(store.slots(), fromId)) || placeCompose(store.slots(), undefined)
-  if (!r) return
+/** The compose column a new compose goes in (see composeSlot): its box id. */
+export function composeColumnFor(fromId?: string): string {
+  const r = composeSlot(store.slots(), fromId)
   if (r.slots !== store.slots()) commit(r.slots)
   /* The new editor puts focus in its own text box once it's drawn. */
-  store.setFocusId({id: r.slots[r.index]!.id})
+  store.setFocusId({id: r.id})
+  return r.id
+}
+
+/** A new compose column at slot `at`; its box id. */
+export function insertComposeColumn(at: number): string {
+  const r = insertCompose(store.slots(), at)
+  commit(r.slots)
+  return r.id
 }
 
 /** Who liked or reposted a post, or its quotes, opened from the column with this box id, in the column after it. */
@@ -253,7 +257,7 @@ export const sameContent = (a: BoxContent, b: Slot) => b.kind !== 'empty' && con
  * before or after that one instead.
  */
 export type Reorder = {id: string; drop: (targetId: string, after: boolean) => void}
-export type Held = {from: number} | {content: BoxContent; reorder?: Reorder}
+export type Held = {from: number} | {content: BoxContent; reorder?: Reorder} | {drop: (to: number, x: number, y: number) => void}
 const drag = createRoot(() => {
   const [held, setHeld] = createSignal<{what: Held; label: string; x: number; y: number}>()
   const [over, setOver] = createSignal<number>()
@@ -371,6 +375,7 @@ export function startDrag(e: PointerEvent, what: Held, label: string) {
     suppressClick = true
     setTimeout(() => (suppressClick = false), 0)
     if (drop && spot && 'reorder' in what && what.reorder) return spot.to === spot.from ? undefined : what.reorder.drop(spot.targetId, spot.after)
+    if ('drop' in what) return drop && to !== undefined && ev ? what.drop(to, ev.clientX, ev.clientY) : undefined
     if (!drop || to === undefined) return
     if ('from' in what) moveInDeck(what.from, to)
     else placeInDeck(what.content, to)

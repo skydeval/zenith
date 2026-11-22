@@ -6,7 +6,7 @@ import {combineVerdicts, readAppviewRelationships} from '#/horizon/private/api/r
 
 import {isKryphocron} from '../lib/paths'
 import type {PostView, StrongRef} from '../types'
-import {openComposeColumn} from './deck'
+import {composeColumnFor} from './deck'
 import {forgetThread} from './threads'
 
 /*
@@ -125,7 +125,8 @@ export type LocalReply = {
  * through, no other sends or changes who can see it (they share the shared code's
  * compose store, which a send reads as it goes).
  */
-export type ComposeEntry = {id: string; target: Target; error?: string}
+/** `col`: the box id of the compose column it's in. */
+export type ComposeEntry = {id: string; target: Target; col: string; error?: string}
 
 export const composer = createRoot(() => {
   const [composes, setComposes] = createSignal<ComposeEntry[]>([])
@@ -150,10 +151,36 @@ export const draftKey = (t: Target) => t.replyTo?.uri ?? (t.quote ? `quote:${t.q
 let composeSeq = 0
 export function openComposer(target: Target, fromColumn?: string, opts: {error?: string} = {}): string {
   const from = fromColumn ?? target.from
-  openComposeColumn(target.replyTo || target.quote ? from : undefined)
+  const col = composeColumnFor(target.replyTo || target.quote ? from : undefined)
   const id = `compose-${++composeSeq}`
-  composer.setComposes((list) => [...list, {id, target: {...target, inColumn: true, from}, error: opts.error}])
+  composer.setComposes((list) => [...list, {id, target: {...target, inColumn: true, from}, col, error: opts.error}])
   return id
+}
+
+/*
+ * Move a compose to place `index` among those in compose column `col` (its
+ * own column, to reorder; another, to move it there). Its editor goes with
+ * it as it is, nothing reset.
+ */
+export function moveCompose(id: string, col: string, index: number) {
+  const list = composer.composes()
+  const e = list.find((x) => x.id === id)
+  if (!e) return
+  const rest = list.filter((x) => x.id !== id)
+  const ofCol = rest.filter((x) => x.col === col)
+  const before = ofCol[index]
+  const at = before ? rest.indexOf(before) : ofCol.length ? rest.indexOf(ofCol[ofCol.length - 1]!) + 1 : rest.length
+  rest.splice(at, 0, {...e, col})
+  composer.setComposes(rest)
+}
+
+/** A compose's place in its column, and how many share it. */
+export function composePlace(id: string): {col: string; index: number; count: number} | undefined {
+  const list = composer.composes()
+  const e = list.find((x) => x.id === id)
+  if (!e) return undefined
+  const ofCol = list.filter((x) => x.col === e.col)
+  return {col: e.col, index: ofCol.indexOf(e), count: ofCol.length}
 }
 
 /** Reply to a post, in a column right after the one it came from. */

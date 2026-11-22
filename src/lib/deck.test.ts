@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {placeCompose, reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
+import {composeSlot, reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
 
 const feed = (name: string) => ({kind: 'feed' as const, uri: `at://did:plc:x/app.bsky.feed.generator/${name}`, name})
 const kinds = (s: Slot[]) => s.map((x) => (x.kind === 'feed' ? x.name : x.kind))
@@ -200,21 +200,24 @@ describe('column deck', () => {
     expect(fromSaved({v: 1, slots: [{kind: 'engagement', of: 'nope', uri: post}]})[0]!.kind).toBe('empty')
   })
 
-  it('puts the reply composer right after its column, and moves it there if open elsewhere', () => {
-    let s = openBox(openBox(fromSaved(undefined), feed('a')).slots, feed('b')).slots
-    let r = placeCompose(s, s[0]!.id)!
-    expect(kinds(r.slots)).toEqual(['following', 'compose', 'a', 'b', 'empty'])
-    const box = r.slots[1]
-    r = placeCompose(r.slots, r.slots[3]!.id)!
-    expect(kinds(r.slots)).toEqual(['following', 'a', 'b', 'compose', 'empty'])
-    /* Moved, not made again, so the editors in it stay. */
-    expect(r.slots[3]).toBe(box)
-    expect(r.index).toBe(3)
-    expect(toSaved(r.slots).slots.map((x) => x?.kind ?? null)).toEqual(['following', 'feed', 'feed', null])
-    expect(placeCompose(s, 'nope')).toBeUndefined()
-    /* A new post: the very first column, the rest moved along. */
-    r = placeCompose(r.slots, undefined)!
-    expect(kinds(r.slots)).toEqual(['compose', 'following', 'a', 'b', 'empty'])
-    expect(r.index).toBe(0)
+  it('gives a reply its own compose column beside its source, and stacks new posts at the start', () => {
+    const s = openBox(openBox(fromSaved(undefined), feed('a')).slots, feed('b')).slots
+    /* A new post: a column at the very start. */
+    const n = composeSlot(s, undefined)
+    expect(kinds(n.slots)).toEqual(['compose', 'following', 'a', 'b', 'empty'])
+    /* Another new post: the same column. */
+    expect(composeSlot(n.slots, undefined).id).toBe(n.id)
+    /* A reply from Following: its own column right after Following; the new-post column stays put. */
+    const r = composeSlot(n.slots, n.slots[1]!.id)
+    expect(kinds(r.slots)).toEqual(['compose', 'following', 'compose', 'a', 'b', 'empty'])
+    expect(r.slots[0]!.id).toBe(n.id)
+    /* A second reply from Following: another column of its own. */
+    const r2 = composeSlot(r.slots, r.slots[1]!.id)
+    expect(r2.id).not.toBe(r.id)
+    expect(kinds(r2.slots)).toEqual(['compose', 'following', 'compose', 'compose', 'a', 'b', 'empty'])
+    /* Compose columns aren't kept. */
+    expect(toSaved(r2.slots).slots.map((x) => x?.kind ?? null)).toEqual(['following', 'feed', 'feed', null])
   })
+
+
 })

@@ -858,6 +858,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* The compose column: each post being written in its own editor, one under another. */
 .compose-stack { list-style: none; margin: 0; padding: 0; }
 .compose-stack > li + li { border-top: 1px solid var(--line); }
+/* An editor's title is its handle: drag it to another place in the column, or onto another column. */
+.compose-head { display: flex; align-items: center; gap: 6px; }
+.compose-head .composer-title { flex: 1; min-width: 0; cursor: grab; touch-action: none; }
 
 /* The composer's text style bar: bold, italic, underline, strikethrough on the selected text. */
 .style-bar { display: flex; gap: 4px; }

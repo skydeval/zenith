@@ -20,8 +20,8 @@ export type BoxContent =
   | {kind: 'feed' | 'list'; uri: string; name: string}
   /** Whatever page the address shows (a thread, a profile, settings…). */
   | {kind: 'page'}
-  /** The reply being written, beside the column it came from. Not kept. */
-  | {kind: 'compose'}
+  /** Posts being written (each its own editor, one under another); there can be several of these columns. Not kept. */
+  | {kind: 'compose'; key: string}
   /** Any other page of the app, by its address (settings, a profile, a hashtag…), in a column of its own. */
   | {kind: 'route'; path: string; from?: string}
 
@@ -49,6 +49,7 @@ export function contentKey(c: BoxContent | Slot): string {
   if (c.kind === 'feed' || c.kind === 'list' || c.kind === 'post') return `${c.kind}|${c.uri}`
   if (c.kind === 'engagement') return `${c.kind}|${c.of}|${c.uri}`
   if (c.kind === 'route') return `${c.kind}|${c.path}`
+  if (c.kind === 'compose') return `${c.kind}|${c.key}`
   return c.kind
 }
 
@@ -229,18 +230,27 @@ export function reorderShift(i: number, from: number, to: number): number {
 }
 
 /*
- * The composer's column: right after the column `fromId` (a reply or a
- * quote), or first of all (a new post, or when `fromId` isn't a column).
- * There's only one; if it's open elsewhere, it moves.
+ * The compose column for a new compose. A reply or quote (`fromId`, the
+ * column it came from) gets a column all to its own right after that
+ * column; nothing else moves for it. A new post goes in the new-posts
+ * column at the very start, stacking under any new posts already there, or
+ * a new one is made there.
  */
-export function placeCompose(slots: Slot[], fromId: string | undefined): {slots: Slot[]; index: number} | undefined {
-  /* The same box, moved: its column (and the editors in it) stays, only its place changes. */
-  const existing = slots.find((s) => s.kind === 'compose')
-  const without: Slot[] = slots.filter((s) => s.kind !== 'compose')
-  const from = fromId ? without.findIndex((s) => s.id === fromId) : -1
-  if (fromId && from < 0) return undefined
-  const next = [...without]
-  next.splice(from + 1, 0, existing ?? makeBox({kind: 'compose'}))
-  if (existing && next.every((s, i) => s === slots[i])) return {slots, index: from + 1}
-  return {slots: normalize(next), index: from + 1}
+export function composeSlot(slots: Slot[], fromId: string | undefined): {slots: Slot[]; index: number; id: string} {
+  const f = fromId ? slots.findIndex((s) => s.id === fromId) : -1
+  if (f >= 0) return insertCompose(slots, f + 1, 'reply')
+  const first = slots[0]
+  if (first?.kind === 'compose' && first.key.startsWith('new')) return {slots, index: 0, id: first.id}
+  return insertCompose(slots, 0, 'new')
+}
+
+let composeKeys = 0
+/** A new compose column at `at` (into an empty slot there, else moving the rest along). */
+export function insertCompose(slots: Slot[], at: number, kind: 'new' | 'reply' | 'moved' = 'moved'): {slots: Slot[]; index: number; id: string} {
+  const box = makeBox({kind: 'compose', key: `${kind}${++composeKeys}`})
+  const next = [...slots]
+  while (next.length < at) next.push(empty())
+  if (next[at]?.kind === 'empty') next[at] = box
+  else next.splice(at, 0, box)
+  return {slots: normalize(next), index: at, id: box.id}
 }

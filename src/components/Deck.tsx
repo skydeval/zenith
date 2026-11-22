@@ -1,5 +1,5 @@
 import {A, createMemoryHistory, MemoryRouter, useLocation, useNavigate} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, createUniqueId, ErrorBoundary, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, ErrorBoundary, untrack, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
@@ -432,6 +432,7 @@ export function Columns(props: {page: () => JSX.Element}) {
       <p class="sr" role="status" aria-live="polite">
         {deckAnnouncement()}
       </p>
+      <ComposeEditors />
       <Show when={dragHeld()}>
         {(h) => (
           <div class="drag-ghost" aria-hidden="true" style={{transform: `translate(${h().x + 12}px, ${h().y + 12}px)`}}>
@@ -622,7 +623,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
 
   const baseName = () => {
     if (props.slot.kind !== 'compose') return nameOf(props.slot, props.pageTitle())
-    const open = composer.composes()
+    const open = composer.composes().filter((e) => e.col === props.slot.id)
     return open.length === 1 ? titleOf(open[0]!.target) : open.length ? `Writing ${open.length} posts` : 'New post'
   }
   const name = () => {
@@ -828,7 +829,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
                 {(path) => <RouteView path={path()} />}
               </Match>
               <Match when={props.slot.kind === 'compose'}>
-                <ComposeHost index={props.index} />
+                <ComposeHost index={props.index} boxId={props.slot.id} />
               </Match>
               <Match when={props.slot.kind === 'messages'}>
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>
@@ -899,32 +900,62 @@ const POSTS_BESIDE = true
 /** What a compose is, for its column's title and the boxes set aside. */
 const titleOf = (t: Target) => (t.replyTo ? `Reply to ${displayName(t.replyTo.author)}` : t.quote ? `Quote ${displayName(t.quote.author)}` : 'New post')
 
-function ComposeHost(props: {index: () => number}) {
-  /* The last compose closed (sent or cancelled): the column goes. */
+/*
+ * Each compose's editor is made once, here, and lives as long as the
+ * compose does; its compose column takes it in. Moving a compose to another
+ * column (or another place in its own) moves the very same editor, so
+ * nothing written, attached or chosen in it is lost.
+ */
+const [editorEls, setEditorEls] = createSignal(new Map<string, HTMLElement>(), {equals: false})
+
+function EditorMount(props: {id: string}) {
+  const entry = untrack(() => composer.composes().find((e) => e.id === props.id))
+  if (!entry) return null
+  const el = (
+    <li class="compose-item" data-compose-id={props.id}>
+      <Suspense fallback={<p class="muted pad">Loading…</p>}>
+        <ComposeEditor entry={entry} />
+      </Suspense>
+    </li>
+  ) as HTMLElement
+  setEditorEls((m) => (m.set(props.id, el), m))
+  onCleanup(() => {
+    el.remove()
+    setEditorEls((m) => (m.delete(props.id), m))
+  })
+  return null
+}
+
+/** Every open compose's editor, kept alive whichever column it's in. */
+export function ComposeEditors() {
+  const ids = createMemo(() => composer.composes().map((e) => e.id), undefined, {equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i])})
+  return <For each={ids()}>{(id) => <EditorMount id={id} />}</For>
+}
+
+function ComposeHost(props: {index: () => number; boxId: string}) {
+  let list: HTMLOListElement | undefined
+  const mine = () => composer.composes().filter((e) => e.col === props.boxId)
+  /* Take in this column's editors, in their order. */
+  createEffect(() => {
+    const els = editorEls()
+    for (const e of mine()) {
+      const el = els.get(e.id)
+      if (el && list) list.appendChild(el)
+    }
+  })
+  /* Its last compose closed or moved away: the column goes. */
   createEffect(
     on(
-      () => composer.composes().length,
+      () => mine().length,
       (n, was) => {
         if (was && !n) closeInDeck(props.index())
       },
       {defer: true},
     ),
   )
-  /* The column closed with composes still open: their text is kept as drafts, as Cancel keeps it. */
-  onCleanup(() => composer.setComposes([]))
-  return (
-    <Suspense fallback={<p class="muted pad">Loading…</p>}>
-      <ol class="compose-stack" aria-label="Posts being written">
-        <For each={composer.composes()}>
-          {(entry) => (
-            <li>
-              <ComposeEditor entry={entry} />
-            </li>
-          )}
-        </For>
-      </ol>
-    </Suspense>
-  )
+  /* The column closed with composes in it: they close too (Cancel's way: their text is kept as drafts). */
+  onCleanup(() => composer.setComposes((all) => all.filter((e) => e.col !== props.boxId)))
+  return <ol class="compose-stack" ref={list} aria-label="Posts being written" />
 }
 
 function ColumnError(props: {error: unknown; reset: () => void}) {

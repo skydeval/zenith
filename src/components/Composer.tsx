@@ -32,7 +32,9 @@ import {accountPrefs} from '../state/account-prefs'
 import {styleForKey, styleSelection, STYLE_KEYS, STYLE_LABEL, type TextStyle} from '../lib/text-style'
 import {provideContextMenu} from '../state/context-menu'
 import {openContextMenu} from './ContextMenuHost'
-import {closeCompose, composer, type ComposeEntry, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
+import {deckSlots, insertComposeColumn, startDrag} from '../state/deck'
+import {Menu, type MenuItem} from './Menu'
+import {closeCompose, composePlace, composer, moveCompose, type ComposeEntry, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {settings} from '../state/settings'
 import {Dialog} from './Dialog'
 import {DraftsDialog} from './DraftsDialog'
@@ -405,6 +407,32 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       ),
     )
 
+  /* Where a drag let go: another place in a compose column, or any other column (this post then gets a column of its own there). */
+  const dropAt = (to: number, _x: number, y: number) => {
+    const slot = deckSlots()[to]
+    if (!slot) return
+    if (slot.kind === 'compose') {
+      const others = [...document.querySelectorAll<HTMLElement>(`[data-box-id="${slot.id}"] .compose-stack > [data-compose-id]`)].filter(
+        (li) => li.dataset.composeId !== uid,
+      )
+      moveCompose(uid, slot.id, others.filter((li) => {
+        const r = li.getBoundingClientRect()
+        return r.top + r.height / 2 < y
+      }).length)
+    } else moveCompose(uid, insertComposeColumn(to), 0)
+  }
+  /* The same moves for the keyboard (and touch). */
+  const moveItems = (): MenuItem[] => {
+    const p = composePlace(uid)
+    if (!p) return []
+    const colAt = deckSlots().findIndex((s) => s.id === p.col)
+    return [
+      {label: 'Move up', hidden: p.index === 0, onSelect: () => moveCompose(uid, p.col, p.index - 1)},
+      {label: 'Move down', hidden: p.index >= p.count - 1, onSelect: () => moveCompose(uid, p.col, p.index + 1)},
+      {label: 'Move to a column of its own', hidden: p.count < 2, onSelect: () => moveCompose(uid, insertComposeColumn(colAt + 1), 0)},
+    ]
+  }
+
   const t = target
   return (
           <form
@@ -427,9 +455,13 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               }
             }}
           >
-            <h2 id={`${uid}-compose-title`} class="composer-title">
-              {title()}
-            </h2>
+            <div class="compose-head">
+              {/* The title is the editor's handle: drag it within the column or onto another. */}
+              <h2 id={`${uid}-compose-title`} class="composer-title" onPointerDown={(e) => startDrag(e, {drop: dropAt}, title())}>
+                {title()}
+              </h2>
+              <Menu label={`Move ${title()}`} items={moveItems()} class="compose-move" />
+            </div>
             <Show when={t().replyTo ?? t().quote}>
               {(p) => (
                 <blockquote class="composer-parent">
