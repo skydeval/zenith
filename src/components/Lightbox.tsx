@@ -1,9 +1,18 @@
-import {createEffect, createRoot, createSignal, Show} from 'solid-js'
+import {createEffect, createRoot, createSignal, For, on, onCleanup, Show} from 'solid-js'
+
+import {provideContextMenu} from '../state/context-menu'
+import {showMessage} from '../state/interactions'
+import {openContextMenu} from './ContextMenuHost'
 
 /*
- * One image viewer for the whole app, in a native modal <dialog> (focus trap,
- * Escape, focus return). Opened for post images, avatars and banners. With
- * several images, arrow keys and buttons move between them.
+ * One image viewer for the whole app, in a native modal <dialog> (focus
+ * trap, Escape, focus return). Opened for post images, avatars and banners.
+ *
+ * A post's images sit side by side in a strip, the current one in the
+ * middle with its neighbours showing at the edges. Drag, the scroll wheel,
+ * the arrow keys or the Previous and Next buttons move along it; a click
+ * (not a drag) closes it; a right-click on an image opens Horizon's menu
+ * to save, copy or share it.
  */
 export type LightboxImage = {src: string; alt: string; kind?: 'image' | 'avatar' | 'banner'}
 
@@ -18,13 +27,43 @@ export function openLightbox(images: LightboxImage[], start = 0) {
   state.setIndex(start)
 }
 
+/* Movement under this many pixels is a click, not a drag. */
+const CLICK_SLOP = 6
+/* One wheel gesture moves one image; a burst of wheel events within this counts as one gesture. */
+const WHEEL_GAP_MS = 260
+
 export function Lightbox() {
   let dialog: HTMLDialogElement | undefined
+  let strip: HTMLDivElement | undefined
   const current = () => state.images()[state.index()]
   const many = () => state.images().length > 1
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  const slideAt = (i: number) => strip?.children[i] as HTMLElement | undefined
+  const scrollToIndex = (i: number, smooth = true) => {
+    const s = slideAt(i)
+    if (!strip || !s) return
+    strip.scrollTo({left: s.offsetLeft - (strip.clientWidth - s.offsetWidth) / 2, behavior: smooth && !reduced() ? 'smooth' : 'auto'})
+  }
   const go = (d: number) => {
     const n = state.images().length
-    if (n > 1) state.setIndex((i) => (i + d + n) % n)
+    if (n < 2) return
+    const i = Math.max(0, Math.min(n - 1, state.index() + d))
+    state.setIndex(i)
+    scrollToIndex(i)
+  }
+  /* Which image is in the middle, as the strip scrolls. */
+  const nearest = () => {
+    if (!strip) return state.index()
+    const mid = strip.scrollLeft + strip.clientWidth / 2
+    let best = 0
+    let dist = Infinity
+    ;[...strip.children].forEach((c, i) => {
+      const el = c as HTMLElement
+      const d = Math.abs(el.offsetLeft + el.offsetWidth / 2 - mid)
+      if (d < dist) (dist = d), (best = i)
+    })
+    return best
   }
 
   createEffect(() => {
@@ -32,6 +71,69 @@ export function Lightbox() {
     if (state.images().length && !dialog.open) dialog.showModal()
     if (!state.images().length && dialog.open) dialog.close()
   })
+  /* Opened: start at the image that was clicked, without sliding there. */
+  createEffect(
+    on(state.images, (imgs) => {
+      if (imgs.length) requestAnimationFrame(() => scrollToIndex(state.index(), false))
+    }),
+  )
+
+  /* Dragging with a mouse or pen (touch scrolls natively). */
+  let drag: {x: number; left: number; moved: boolean; id: number} | undefined
+  let justDragged = false
+  const onDown = (e: PointerEvent) => {
+    if (e.button !== 0 || e.pointerType === 'touch' || !strip) return
+    drag = {x: e.clientX, left: strip.scrollLeft, moved: false, id: e.pointerId}
+  }
+  const onMove = (e: PointerEvent) => {
+    if (!drag || !strip || e.pointerId !== drag.id) return
+    const dx = e.clientX - drag.x
+    if (!drag.moved && Math.abs(dx) < CLICK_SLOP) return
+    if (!drag.moved) {
+      drag.moved = true
+      strip.classList.add('grabbing')
+      try {
+        strip.setPointerCapture(e.pointerId)
+      } catch {
+        /* Pointer already gone. */
+      }
+    }
+    strip.scrollLeft = drag.left - dx
+  }
+  const onUp = () => {
+    if (!drag || !strip) return
+    const moved = drag.moved
+    drag = undefined
+    strip.classList.remove('grabbing')
+    if (!moved) return
+    justDragged = true
+    setTimeout(() => (justDragged = false), 0)
+    const i = nearest()
+    state.setIndex(i)
+    scrollToIndex(i)
+  }
+
+  let wheelAt = 0
+  const onWheel = (e: WheelEvent) => {
+    if (!many()) return
+    e.preventDefault()
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+    if (!d) return
+    const now = performance.now()
+    const fresh = now - wheelAt > WHEEL_GAP_MS
+    wheelAt = now
+    if (fresh) go(d > 0 ? 1 : -1)
+  }
+  /* Touch scrolling ends: settle the count on the image in the middle. */
+  let settle = 0
+  const onScroll = () => {
+    if (drag) return
+    clearTimeout(settle)
+    settle = window.setTimeout(() => state.setIndex(nearest()), 120)
+  }
+  onCleanup(() => clearTimeout(settle))
+
+  const close = () => dialog?.close()
 
   return (
     <dialog
@@ -39,36 +141,65 @@ export function Lightbox() {
       class="lightbox"
       classList={{avatar: current()?.kind === 'avatar'}}
       aria-label={current()?.kind === 'avatar' ? 'Profile picture' : current()?.kind === 'banner' ? 'Banner' : 'Image'}
-      onClick={(e) => {
-        if (e.target === dialog) dialog?.close()
-      }}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') go(1)
-        else if (e.key === 'ArrowLeft') go(-1)
+        if (e.key === 'ArrowRight') (e.preventDefault(), go(1))
+        else if (e.key === 'ArrowLeft') (e.preventDefault(), go(-1))
       }}
       onClose={() => state.setImages([])}
     >
-      <Show when={current()}>
-        {(img) => (
-          <figure>
-            <img src={img().src} alt={img().alt} />
-            <Show when={img().alt}>
-              <figcaption>{img().alt}</figcaption>
-            </Show>
-            <Show when={many()}>
-              <p class="lightbox-count" aria-live="polite">
-                {state.index() + 1} of {state.images().length}
-              </p>
-            </Show>
-          </figure>
-        )}
-      </Show>
+      <div
+        ref={strip}
+        class="lightbox-strip"
+        classList={{single: !many()}}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onWheel={onWheel}
+        onScroll={onScroll}
+        onClick={(e) => {
+          /* A click anywhere but the controls closes; the end of a drag doesn't. */
+          if (justDragged || (e.target as Element).closest('button')) return
+          close()
+        }}
+      >
+        <For each={state.images()}>
+          {(img, i) => (
+            <figure class="lightbox-slide" aria-hidden={i() !== state.index()}>
+              <img
+                src={img.src}
+                alt={img.alt}
+                draggable={false}
+                /* Its size is only known once it loads: keep the current one centred. */
+                onLoad={() => i() === state.index() && scrollToIndex(i(), false)}
+                ref={(el) =>
+                  onCleanup(
+                    provideContextMenu(el, (x, y) =>
+                      openContextMenu({x, y, from: el, label: 'Image options', items: imageMenu(img.src)}),
+                    ),
+                  )
+                }
+              />
+            </figure>
+          )}
+        </For>
+      </div>
+      <div class="lightbox-foot">
+        <Show when={current()?.alt}>
+          <p class="lightbox-alt">{current()!.alt}</p>
+        </Show>
+        <Show when={many()}>
+          <p class="lightbox-count" aria-live="polite">
+            {state.index() + 1} of {state.images().length}
+          </p>
+        </Show>
+      </div>
       <div class="lightbox-controls">
         <Show when={many()}>
-          <button type="button" class="btn" onClick={() => go(-1)}>
+          <button type="button" class="btn" disabled={state.index() === 0} onClick={() => go(-1)}>
             Previous
           </button>
-          <button type="button" class="btn" onClick={() => go(1)}>
+          <button type="button" class="btn" disabled={state.index() === state.images().length - 1} onClick={() => go(1)}>
             Next
           </button>
         </Show>
@@ -79,7 +210,7 @@ export function Lightbox() {
             </button>
           )}
         </Show>
-        <button type="button" class="btn" onClick={() => dialog?.close()}>
+        <button type="button" class="btn" onClick={close}>
           Close
         </button>
       </div>
@@ -87,17 +218,66 @@ export function Lightbox() {
   )
 }
 
+function imageMenu(src: string) {
+  const canShare = typeof navigator.share === 'function'
+  return [
+    {label: 'Save image', onSelect: () => void saveImage(src)},
+    {label: 'Copy image', onSelect: () => void copyImage(src)},
+    {label: 'Copy image link', onSelect: () => void navigator.clipboard?.writeText(src).then(() => showMessage('Copied to clipboard'), () => showMessage('Couldn’t copy'))},
+    {label: 'Share image', hidden: !canShare, onSelect: () => void shareImage(src)},
+    'divider' as const,
+    {label: 'Open image in a new tab', onSelect: () => window.open(src, '_blank', 'noopener')},
+  ]
+}
+
+async function fetchBlob(src: string) {
+  return (await fetch(src)).blob()
+}
+
+/** Copy the picture itself; clipboards take PNG, so others are redrawn as one. */
+async function copyImage(src: string) {
+  try {
+    let blob = await fetchBlob(src)
+    if (blob.type !== 'image/png') {
+      const bmp = await createImageBitmap(blob)
+      const canvas = document.createElement('canvas')
+      canvas.width = bmp.width
+      canvas.height = bmp.height
+      canvas.getContext('2d')!.drawImage(bmp, 0, 0)
+      blob = await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'))
+    }
+    await navigator.clipboard.write([new ClipboardItem({'image/png': blob})])
+    showMessage('Image copied')
+  } catch {
+    showMessage('Couldn’t copy the image')
+  }
+}
+
+async function shareImage(src: string) {
+  try {
+    const blob = await fetchBlob(src)
+    const file = new File([blob], fileName(src, blob), {type: blob.type})
+    if (navigator.canShare?.({files: [file]})) await navigator.share({files: [file]})
+    else await navigator.share({url: src})
+  } catch (e) {
+    if ((e as Error)?.name !== 'AbortError') showMessage('Couldn’t share the image')
+  }
+}
+
+function fileName(src: string, blob: Blob) {
+  const ext = (blob.type.split('/')[1] ?? 'jpeg').replace('jpeg', 'jpg')
+  const name = (src.split('/').pop()?.split('@')[0] ?? 'image').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'image'
+  return `${name}.${ext}`
+}
+
 /** Download the full-size image, named for its blob, as the browser's own save would. */
 async function saveImage(src: string) {
   try {
-    const res = await fetch(src)
-    const blob = await res.blob()
-    const ext = (blob.type.split('/')[1] ?? 'jpeg').replace('jpeg', 'jpg')
-    const name = (src.split('/').pop()?.split('@')[0] ?? 'image').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'image'
+    const blob = await fetchBlob(src)
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${name}.${ext}`
+    a.download = fileName(src, blob)
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
   } catch {

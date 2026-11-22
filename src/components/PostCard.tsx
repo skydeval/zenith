@@ -134,6 +134,22 @@ export function PostCard(props: {
         onFocusIn={warm}
         onPointerDown={warm}
       >
+        {/* Shown after its cover: the reason stays, with a way to cover it again. */}
+        <Show when={mod().blur && revealed()}>
+          <div class="post-rehide">
+            <span class="muted">{mod().reasons.length ? `Labelled: ${mod().reasons.join(', ')}` : 'This post was hidden.'}</span>
+            <button
+              type="button"
+              class="linklike"
+              onClick={(e) => {
+                e.stopPropagation()
+                setRevealed(false)
+              }}
+            >
+              Hide again
+            </button>
+          </div>
+        </Show>
         <Show when={props.repostedBy}>
           {(by) => (
             <div class="post-context">

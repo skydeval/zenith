@@ -112,6 +112,8 @@ export function MenuColumn() {
     <div class="menu-wrap" style={{'--w': `${menuWidth()}px`}}>
       <nav class="menu-col" aria-label="Menu">
         <GoTo />
+        {/* Go to stays put at the top; the rest scrolls under it. */}
+        <div class="menu-scroll">
         <Drawer
           name="feeds"
           title="Feeds"
@@ -236,6 +238,7 @@ export function MenuColumn() {
         <Show when={feedback()}>
           <FeedbackDialog onClose={() => setFeedback(false)} />
         </Show>
+        </div>
       </nav>
       <Resizer label="Resize the menu" range={MENU} width={menuWidth} onWidth={setMenuWidth} />
     </div>
@@ -247,10 +250,17 @@ export function MenuColumn() {
  * name, one under another; shut, just the icons in a row (each still
  * named, for screen readers and as a tooltip). Remembered.
  */
+/** Scroll the columns back to the start (the whole row, on a phone). */
+export function scrollDeckHome() {
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.querySelectorAll<HTMLElement>('.deck, .deck-row').forEach((el) => el.scrollTo({left: 0, behavior: smooth ? 'smooth' : 'auto'}))
+}
+
 function GoTo() {
   const open = () => drawerOpen('nav')
   const items: Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void}> = [
-    {label: 'Home', icon: HomeIcon, href: '/'},
+    /* Home also brings the columns back to the far left. */
+    {label: 'Home', icon: HomeIcon, href: '/', onSelect: scrollDeckHome},
     {label: 'Feeds', icon: HashIcon, href: '/feeds'},
     {label: 'Lists', icon: ListIcon, href: '/lists'},
     {label: 'Saved', icon: BookmarkIcon, onSelect: () => openInDeck({kind: 'saved'})},
@@ -278,7 +288,7 @@ function GoTo() {
                 }
               >
                 {(href) => (
-                  <A href={href()} class="menu-link" activeClass="active" end={href() === '/'} title={open() ? undefined : it.label}>
+                  <A href={href()} class="menu-link" activeClass="active" end={href() === '/'} title={open() ? undefined : it.label} onClick={() => it.onSelect?.()}>
                     {it.icon()}
                     <span class="menu-link-label">{it.label}</span>
                   </A>

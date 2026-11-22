@@ -81,7 +81,8 @@ export function ContextMenuHost() {
   return (
     <Show when={menu()} keyed>
       {(m) => (
-        <Portal>
+        /* Inside an open modal (the image viewer) the menu has to be in it to show and take clicks. */
+        <Portal mount={m.from.closest('dialog[open]') ?? document.body}>
         <MenuList
           label={m.label}
           items={m.items}

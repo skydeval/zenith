@@ -520,13 +520,26 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .alt-badge { position: absolute; left: 6px; bottom: 6px; font-size: calc(11px * var(--fs)); font-weight: 700; background: rgb(0 0 0 / 0.6); color: #fff; border-radius: 4px; padding: 1px 5px; }
 .alt-badge.large { font-size: calc(15px * var(--fs)); padding: 3px 8px; border-radius: 6px; }
 
-.lightbox { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; }
+/* The image viewer: a strip of images, the current one centred and its neighbours showing at the sides. */
+.lightbox { border: 0; padding: 0; background: transparent; width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: hidden; }
 .lightbox::backdrop { background: rgb(0 0 0 / 0.85); }
-.lightbox figure { margin: 0; display: grid; gap: 8px; }
-.lightbox img { max-width: 96vw; max-height: 84vh; object-fit: contain; margin: 0 auto; }
-.lightbox figcaption { color: #e6e9f0; font-size: calc(14px * var(--fs)); max-width: 70ch; margin: 0 auto; padding: 0 12px; }
-.lightbox.avatar img { border-radius: 50%; max-width: min(80vw, 640px); max-height: min(80vh, 640px); aspect-ratio: 1; object-fit: cover; }
-.lightbox-count { color: #e6e9f0; text-align: center; margin: 4px 0 0; font-size: calc(13px * var(--fs)); }
+.lightbox-strip {
+  height: 100%; display: flex; align-items: center; gap: 24px; padding: 0 50vw; box-sizing: border-box;
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; cursor: zoom-out;
+  scrollbar-width: none;
+}
+.lightbox-strip::-webkit-scrollbar { display: none; }
+.lightbox-strip.grabbing { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.lightbox-strip.single { justify-content: center; }
+.lightbox-slide { flex: none; margin: 0; display: grid; place-items: center; scroll-snap-align: center; }
+/* Each slide is as wide as its image, so the next one starts right beside it. */
+.lightbox-slide img { display: block; width: auto; height: auto; max-width: 80vw; max-height: 84vh; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.lightbox-strip.single .lightbox-slide img { max-width: 96vw; }
+.lightbox-slide[aria-hidden="true"] img { opacity: 0.55; }
+.lightbox.avatar .lightbox-slide img { border-radius: 50%; max-width: min(80vw, 640px); max-height: min(80vh, 640px); aspect-ratio: 1; object-fit: cover; }
+.lightbox-foot { position: fixed; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom, 0px)); display: grid; gap: 4px; justify-items: center; pointer-events: none; }
+.lightbox-alt { color: #e6e9f0; font-size: calc(14px * var(--fs)); max-width: 70ch; margin: 0; padding: 4px 12px; border-radius: 8px; background: rgb(0 0 0 / 0.55); white-space: pre-wrap; }
+.lightbox-count { color: #e6e9f0; text-align: center; margin: 0; font-size: calc(13px * var(--fs)); }
 .lightbox-controls { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
 .banner-btn, .avatar-btn { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; }
 .banner-btn { width: 100%; }
@@ -651,10 +664,12 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .pad-x { padding-inline: 16px; }
 .deck-row { flex: 1; min-height: 0; display: flex; }
 .menu-col {
-  flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; display: grid; align-content: start; gap: 18px;
+  flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 18px;
   padding: 14px 12px max(14px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
   background: var(--surface); border-right: 1px solid var(--line);
 }
+.menu-col > .menu-nav { flex: none; }
+.menu-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; align-content: start; gap: 18px; }
 .menu-wrap { position: relative; flex: 0 0 var(--w, 250px); min-height: 0; display: flex; }
 .menu-head { display: inline; font-family: var(--display); font-size: calc(13px * var(--fs)); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0; }
 .menu-summary { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 8px; cursor: pointer; list-style: none; user-select: none; }
@@ -789,3 +804,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* The dragged feed waits, faint, in the gap it would fill. */
 .menu-feed.lifted { opacity: 0.35; transition: none; }
 @media (prefers-reduced-motion: reduce) { .menu-feeds.unlocked .menu-feed { transition: none; } }
+
+/* Covers shown can be put back: under spoiler images, and atop a post shown past its label. */
+.media-rehide { display: inline-block; margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.post-rehide { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 0 0 6px; font-size: calc(13px * var(--fs)); }
+.post-rehide .linklike { color: var(--muted); }

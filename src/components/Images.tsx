@@ -9,7 +9,16 @@ import {openLightbox} from './Lightbox'
  * marked as a spoiler (Horizon's media spoilers) stays blurred under a
  * "Spoiler" or "Content warning" pill until it's revealed.
  */
-export function Images(props: {images: ImageView[]; covered?: boolean[]; contentWarning?: boolean; onReveal?: (i: number) => void; carousel?: boolean}) {
+export function Images(props: {
+  images: ImageView[]
+  covered?: boolean[]
+  contentWarning?: boolean
+  onReveal?: (i: number) => void
+  /** Some spoiler images are showing: a button under them covers them again. */
+  revealed?: boolean
+  onHide?: () => void
+  carousel?: boolean
+}) {
   const single = () => props.images.length === 1
   const ratio = (img: ImageView) =>
     img.aspectRatio && img.aspectRatio.width > 0 && img.aspectRatio.height > 0
@@ -17,6 +26,7 @@ export function Images(props: {images: ImageView[]; covered?: boolean[]; content
       : '4 / 3'
 
   return (
+    <>
     <div
       class="images"
       classList={{single: single(), carousel: !!props.carousel && !single()}}
@@ -68,5 +78,18 @@ export function Images(props: {images: ImageView[]; covered?: boolean[]; content
         )}
       </For>
     </div>
+    <Show when={props.revealed && props.onHide}>
+      <button
+        type="button"
+        class="linklike media-rehide"
+        onClick={(e) => {
+          e.stopPropagation()
+          props.onHide?.()
+        }}
+      >
+        Hide {props.contentWarning ? 'content warning' : 'spoiler'} again
+      </button>
+    </Show>
+    </>
   )
 }

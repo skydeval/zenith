@@ -4,7 +4,7 @@ import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX}
 import {Avatar} from '../components/Avatar'
 import {ContextMenuHost} from '../components/ContextMenuHost'
 import {LinkWarningDialog} from '../components/LinkWarning'
-import {Columns, MenuColumn} from '../components/Deck'
+import {Columns, MenuColumn, scrollDeckHome} from '../components/Deck'
 import {Backdrop} from '../components/Backdrop'
 import {Lightbox} from '../components/Lightbox'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
@@ -110,7 +110,7 @@ export function Shell(props: {children?: JSX.Element}) {
             New post
           </button>
         </nav>
-        <A href="/" class="brand" end>
+        <A href="/" class="brand" end onClick={scrollDeckHome}>
           <HorizonLogo />
           <span>Horizon</span>
         </A>

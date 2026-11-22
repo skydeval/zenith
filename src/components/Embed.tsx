@@ -78,6 +78,8 @@ export function Embed(props: {
                 covered={spoil().flags.map((f, i) => f && !revealed().has(keys()[i]!))}
                 contentWarning={spoil().contentWarning}
                 onReveal={(i) => setRevealed((r) => (r.add(keys()[i]!), r))}
+                revealed={spoil().flags.some((f, i) => f && revealed().has(keys()[i]!))}
+                onHide={() => setRevealed(new Set<string>())}
               />
             </MediaGate>
           )
@@ -101,6 +103,8 @@ export function Embed(props: {
                 covered={spoil().flags.map((f, i) => f && !revealed().has(keys()[i]!))}
                 contentWarning={spoil().contentWarning}
                 onReveal={(i) => setRevealed((r) => (r.add(keys()[i]!), r))}
+                revealed={spoil().flags.some((f, i) => f && revealed().has(keys()[i]!))}
+                onHide={() => setRevealed(new Set<string>())}
               />
             </MediaGate>
           )
