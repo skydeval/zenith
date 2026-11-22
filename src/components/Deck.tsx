@@ -558,8 +558,13 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   const [live, setLive] = createSignal(!!props.slot.live)
   const [stack, setStack] = createSignal<View[]>([])
   const isPage = props.slot.kind === 'page'
-  /* Only Notifications opens posts in the next column; every other column opens them in itself. */
-  const beside = props.slot.kind === 'notifications'
+  /*
+   * Posts open in a new column right after this one, from every column (on
+   * trial since 2026-11-22; before, only Notifications did, and the others
+   * opened a post on top of themselves with Back). POSTS_BESIDE = false
+   * brings the in-column way back.
+   */
+  const beside = POSTS_BESIDE || props.slot.kind === 'notifications'
 
   const push = (v: ViewTarget) => {
     setStack((s) => [...s, {...v, id: ++viewIds} as View])
@@ -885,6 +890,8 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
  * The Reply column: the one composer is drawn in here while a reply from a
  * column is being written. Sent or cancelled, the column closes itself.
  */
+const POSTS_BESIDE = true
+
 /** What a compose is, for its column's title and the boxes set aside. */
 const titleOf = (t: Target) => (t.replyTo ? `Reply to ${displayName(t.replyTo.author)}` : t.quote ? `Quote ${displayName(t.quote.author)}` : 'New post')
 
