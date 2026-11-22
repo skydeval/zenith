@@ -1,5 +1,5 @@
 import {A} from '@solidjs/router'
-import {createMemo, createSignal, Match, Show, Switch, type JSX} from 'solid-js'
+import {createMemo, createSignal, createUniqueId, Match, Show, Switch, type JSX} from 'solid-js'
 
 import {mediaItemKeys, mediaSpoilerState} from '#/horizon/media-spoilers/read'
 
@@ -20,25 +20,35 @@ type GalleryView = {
   items: Array<{$type: string; thumbnail: string; fullsize: string; alt: string; aspectRatio?: {width: number; height: number}}>
 }
 
-/** Media behind a labelled cover until the reader chooses to show it. */
+/*
+ * Media behind a labelled cover until the reader chooses to show it. Once
+ * shown, the label and its button stay above the media, so it can be
+ * hidden again.
+ */
 export function MediaGate(props: {blur: boolean; reasons?: string[]; noOverride?: boolean; children: JSX.Element}) {
   const [shown, setShown] = createSignal(false)
+  const id = createUniqueId()
   return (
-    <Show when={props.blur && !shown()} fallback={props.children}>
-      <div class="media-gate">
-        <span>{props.reasons?.length ? `Media hidden: ${props.reasons.join(', ')}` : 'This media has a content label.'}</span>
+    <Show when={props.blur} fallback={props.children}>
+      <div class="media-gate" classList={{open: shown()}}>
+        <span>{props.reasons?.length ? `Media ${shown() ? 'labelled' : 'hidden'}: ${props.reasons.join(', ')}` : 'This media has a content label.'}</span>
         <Show when={!props.noOverride}>
           <button
             type="button"
             class="btn"
+            aria-expanded={shown()}
+            aria-controls={id}
             onClick={(e) => {
               e.stopPropagation()
-              setShown(true)
+              setShown((v) => !v)
             }}
           >
-            Show media
+            {shown() ? 'Hide media' : 'Show media'}
           </button>
         </Show>
+      </div>
+      <div id={id} hidden={!shown()}>
+        <Show when={shown()}>{props.children}</Show>
       </div>
     </Show>
   )
