@@ -91,7 +91,7 @@ export function SavedFeedsSettings() {
   }
 
   return (
-    <SettingsPage title="Saved feeds" back={{href: '/settings/content-and-media', label: 'Content and media'}}>
+    <SettingsPage title="Pinned feeds" plain>
       <PrefsStatus loading={!accountPrefs()} error={accountPrefsError()} />
       <Show when={accountPrefs()}>
         <Group title="Pinned feeds" description="Pinned feeds are your tabs, in this order.">

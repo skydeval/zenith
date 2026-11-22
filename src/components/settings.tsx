@@ -8,19 +8,29 @@ import {createUniqueId, For, onMount, Show, type JSX} from 'solid-js'
  */
 
 /** A settings page: back link to its parent, the title, and its groups. */
-export function SettingsPage(props: {title: string; back?: {href: string; label: string}; children: JSX.Element}) {
+/** `plain`: no back link or visible heading (its column already has the title); screen readers still get the heading. */
+export function SettingsPage(props: {title: string; back?: {href: string; label: string}; plain?: boolean; children: JSX.Element}) {
   const id = createUniqueId()
   onMount(() => {
     document.title = `${props.title} · Horizon`
   })
   return (
     <section aria-labelledby={id} class="settings">
-      <div class="screen-head">
-        <A href={props.back?.href ?? '/settings'} class="back-link">
-          <span aria-hidden="true">←</span> {props.back?.label ?? 'Settings'}
-        </A>
-        <h1 id={id}>{props.title}</h1>
-      </div>
+      <Show
+        when={!props.plain}
+        fallback={
+          <h1 id={id} class="sr">
+            {props.title}
+          </h1>
+        }
+      >
+        <div class="screen-head">
+          <A href={props.back?.href ?? '/settings'} class="back-link">
+            <span aria-hidden="true">←</span> {props.back?.label ?? 'Settings'}
+          </A>
+          <h1 id={id}>{props.title}</h1>
+        </div>
+      </Show>
       {props.children}
     </section>
   )
