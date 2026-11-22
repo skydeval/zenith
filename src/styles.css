@@ -468,7 +468,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
   font: inherit; display: inline-flex; align-items: center; gap: 6px; min-width: 56px;
   border: 0; background: transparent; color: inherit; padding: 6px 8px; border-radius: 999px; cursor: pointer;
 }
-.act:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+/* A post's actions just light up under the pointer: no box behind them. */
+.act:hover { color: var(--fg); }
 .act.repost[aria-pressed="true"] { color: var(--repost); }
 .act.like[aria-pressed="true"] { color: var(--like); }
 .act.like[aria-pressed="true"] .icon { fill: currentColor; animation: pop 180ms ease-out; }
@@ -901,5 +902,6 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 
 /* On the opened post, the counts beside like, repost and quote open who did it. */
 .act-count { margin-left: -6px; padding: 6px 8px 6px 2px; border-radius: 999px; color: inherit; font-variant-numeric: tabular-nums; }
-.act-count:hover { color: var(--fg); text-decoration: underline; }
+.act-count:hover { color: var(--fg); text-decoration: none; }
+.post-actions .menu-btn:hover { border-color: transparent; background: none; color: var(--fg); }
 .post-focus .act { min-width: 0; }
