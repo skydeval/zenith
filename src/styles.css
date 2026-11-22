@@ -119,6 +119,13 @@ main:focus { outline: none; }
 /* The More menu opens rightward from the left edge. */
 .menu-start .menu-list { right: auto; left: 0; }
 .me { display: inline-flex; border-radius: 50%; }
+.me-wrap { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+/* The handle beside your picture: a plain button that opens the account menu. */
+.me-menu .menu-btn { display: inline-flex; align-items: center; gap: 4px; max-width: 220px; padding: 4px 6px; border: 0; background: none; color: var(--fg); font-weight: 600; font-size: calc(14px * var(--fs)); }
+.me-menu .menu-btn:hover, .me-menu .menu-btn[aria-expanded="true"] { filter: brightness(1.3); color: var(--accent); }
+.me-handle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-caret { flex: none; font-size: 0.75em; color: var(--muted); }
+@media (max-width: 700px) { .me-handle { max-width: 110px; } }
 .navlink { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: var(--muted); }
 .navlink:hover { color: var(--fg); text-decoration: none; }
 .navlink.active { color: var(--accent); }

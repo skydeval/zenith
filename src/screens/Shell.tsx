@@ -1,7 +1,10 @@
 import {A, useLocation, useNavigate} from '@solidjs/router'
-import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
+import {createEffect, createResource, createSignal, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
+import {AddAccountDialog} from '../components/AddAccountDialog'
+import {Menu, type MenuItem} from '../components/Menu'
+import {knownAccounts, rememberAccount, switchAccount} from '../auth'
 import {ContextMenuHost} from '../components/ContextMenuHost'
 import {LinkWarningDialog} from '../components/LinkWarning'
 import {Columns, MenuColumn, scrollDeckHome} from '../components/Deck'
@@ -23,7 +26,22 @@ export function Shell(props: {children?: JSX.Element}) {
   onCleanup(startChatUnreadPolling(bridge))
   /* This account's columns, before the first one renders. */
   loadDeck(api.did)
-  const [me] = createResource(() => api.profile(api.did))
+  /* Kept for the account menu, with its handle and picture. */
+  const [me] = createResource(async () => {
+    const p = await api.profile(api.did)
+    rememberAccount({did: p.did, handle: p.handle, avatar: p.avatar})
+    return p
+  })
+  const [adding, setAdding] = createSignal(false)
+  /* The account menu: the other signed-in accounts to switch to, then adding one. */
+  const accountItems = (): MenuItem[] => {
+    const others = (me(), knownAccounts().filter((a) => a.did !== api.did))
+    return [
+      ...others.map((a) => ({label: `Switch to ${a.handle ? `@${a.handle}` : a.did}`, onSelect: () => switchAccount(a.did)})),
+      ...(others.length ? (['divider'] as const) : []),
+      {label: 'Add another account', onSelect: () => setAdding(true)},
+    ]
+  }
   const location = useLocation()
   const navigate = useNavigate()
   /*
@@ -78,10 +96,24 @@ export function Shell(props: {children?: JSX.Element}) {
         <nav class="topnav" aria-label="Main">
           <Show when={!me.error && me()}>
             {(p) => (
-              <A href={profilePath(p().handle)} class="me">
-                <Avatar profile={p()} size={28} />
-                <span class="sr">Your profile</span>
-              </A>
+              <span class="me-wrap">
+                <A href={profilePath(p().handle)} class="me">
+                  <Avatar profile={p()} size={28} noCard />
+                  <span class="sr">Your profile</span>
+                </A>
+                {/* The handle opens the account menu: switch account, add one. */}
+                <Menu
+                  label={`Accounts, signed in as @${p().handle}`}
+                  class="me-menu menu-start"
+                  items={accountItems()}
+                  button={
+                    <>
+                      <span class="me-handle">@{p().handle}</span>
+                      <span class="me-caret" aria-hidden="true">▾</span>
+                    </>
+                  }
+                />
+              </span>
             )}
           </Show>
           {/* Chats and Search open (or come into view) as columns of their own. */}
@@ -124,6 +156,7 @@ export function Shell(props: {children?: JSX.Element}) {
         </A>
       </header>
       <LinkWarningDialog />
+      <AddAccountDialog open={adding()} onClose={() => setAdding(false)} />
       <div class="deck-row">
         <MenuColumn />
         <main id="main" class="deck" tabIndex={-1} aria-label="Columns">
