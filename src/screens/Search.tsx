@@ -8,10 +8,12 @@ import {FeedList} from '../components/FeedList'
 import {PeopleList} from '../components/PeopleList'
 import {searchKryphocron, searchPeople, searchPosts} from '../horizon/extras'
 import {app} from '../lexicons'
+import {editSaved} from '../lib/settings-edits'
+import type {SavedFeed} from '../types'
 import {accountPrefs, changeAccountPrefs, loadAccountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
 import {showMessage} from '../state/interactions'
-import {feedPath} from '../state/saved-feeds'
+import {feedPath, writeSavedFeeds} from '../state/saved-feeds'
 import type {ProfileDetailed} from '../types'
 import {createFeed} from '../state/feed'
 
@@ -20,14 +22,27 @@ const LABEL: Record<Tab, string> = {top: 'Top', latest: 'Latest', people: 'Peopl
 
 type FeedView = {uri: string; displayName: string; avatar?: string; description?: string; likeCount?: number; creator: {handle: string}}
 
-/** Feeds as the shared code lists them in Search and Explore: open, or save to your feeds. */
-export function FeedResults(props: {load: () => Promise<FeedView[]>; label: string; empty: string}) {
+/*
+ * Feeds as the shared code lists them in Search and Explore: open one, or pin it to
+ * your feeds (one you'd saved without pinning gets pinned in place).
+ * `hidePinned`: leave out the ones already pinned, where they're listed
+ * just above.
+ */
+export function FeedResults(props: {load: () => Promise<FeedView[]>; label: string; empty: string; hidePinned?: boolean}) {
   const {bridge} = useApp()
   const pdsClient = bridge.clients.pdsClient
   const [feeds] = createResource(props.load)
-  const savedUris = () => new Set((accountPrefs()?.savedFeeds ?? []).map((s) => s.value as string))
+  const saved = () => (accountPrefs()?.savedFeeds ?? []) as SavedFeed[]
   const [justSaved, setJustSaved] = createSignal(new Set<string>(), {equals: false})
-  const save = (f: FeedView) =>
+  const isPinned = (uri: string) => justSaved().has(uri) || saved().some((s) => s.value === uri && s.pinned)
+  const shown = () => (props.hidePinned ? (feeds() ?? []).filter((f) => !isPinned(f.uri)) : (feeds() ?? []))
+  const save = (f: FeedView) => {
+    /* Saved already, just not pinned: pin that one. */
+    const had = saved().find((s) => s.value === f.uri)
+    if (had) {
+      setJustSaved((s) => (s.add(f.uri), s))
+      return void writeSavedFeeds(editSaved(saved(), had.id, 'pin')).catch(() => showMessage('Couldn’t pin this feed.'))
+    }
     void changeAccountPrefs(
       (p) => p,
       (pds) => pds.call(addSavedFeeds, [{type: 'feed', value: f.uri as never, pinned: true}]),
@@ -37,13 +52,14 @@ export function FeedResults(props: {load: () => Promise<FeedView[]>; label: stri
         /* Read the preferences back, so the feed tabs pick up the new feed. */
         if (pdsClient) void loadAccountPrefs(pdsClient).catch(() => {})
       },
-      () => showMessage('Couldn’t save this feed.'),
+      () => showMessage('Couldn’t pin this feed.'),
     )
+  }
   return (
     <Show when={!feeds.loading} fallback={<p class="muted pad">Loading…</p>}>
-      <Show when={!feeds.error && feeds()?.length} fallback={<p class="muted pad">{feeds.error ? 'Couldn’t load feeds.' : props.empty}</p>}>
+      <Show when={!feeds.error && shown().length} fallback={<p class="muted pad">{feeds.error ? 'Couldn’t load feeds.' : props.empty}</p>}>
         <ul class="people" aria-label={props.label}>
-          <For each={feeds()}>
+          <For each={shown()}>
             {(f) => (
               <li class="person">
                 <A href={feedPath('feed', f.uri)} class="person-link">
@@ -57,12 +73,9 @@ export function FeedResults(props: {load: () => Promise<FeedView[]>; label: stri
                     <Show when={f.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
                   </span>
                 </A>
-                <Show
-                  when={!savedUris().has(f.uri) && !justSaved().has(f.uri)}
-                  fallback={<span class="muted pill">Saved</span>}
-                >
+                <Show when={!isPinned(f.uri)} fallback={<span class="muted pill">Pinned</span>}>
                   <button type="button" class="btn follow-btn" onClick={() => save(f)}>
-                    Save<span class="sr"> {f.displayName}</span>
+                    Pin<span class="sr"> {f.displayName}</span>
                   </button>
                 </Show>
               </li>

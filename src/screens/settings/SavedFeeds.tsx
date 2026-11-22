@@ -101,14 +101,15 @@ export function SavedFeedsSettings() {
             </ul>
           </Show>
         </Group>
-        <Group title="Saved feeds">
-          <Show when={unpinned().length} fallback={<p class="muted">You don’t have any saved feeds.</p>}>
+        {/* Feeds saved but not pinned, when there are any. */}
+        <Show when={unpinned().length}>
+          <Group title="Saved feeds">
             <ul class="saved-feeds">
               <For each={unpinned()}>{(s, i) => <Row s={s} index={i()} count={unpinned().length} />}</For>
             </ul>
-          </Show>
-        </Group>
-        <Group title="Find more feeds" description="Saving a feed pins it to your feeds.">
+          </Group>
+        </Show>
+        <Group title="Find more feeds">
           <form
             role="search"
             class="search-form"
@@ -132,6 +133,7 @@ export function SavedFeedsSettings() {
               <FeedResults
                 label="Suggested feeds"
                 empty="No suggestions right now."
+                hidePinned
                 load={async () => ((await av.call(app.bsky.feed.getSuggestedFeeds, {limit: 10} as never)) as unknown as {feeds: Found}).feeds}
               />
             }
@@ -140,6 +142,7 @@ export function SavedFeedsSettings() {
               <FeedResults
                 label={`Feeds matching ${q}`}
                 empty="No feeds found."
+                hidePinned
                 load={async () => ((await av.call(app.bsky.unspecced.getPopularFeedGenerators, {query: q, limit: 30} as never)) as unknown as {feeds: Found}).feeds}
               />
             )}
