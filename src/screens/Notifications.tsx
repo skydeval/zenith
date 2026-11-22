@@ -26,6 +26,8 @@ import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
 import {useScrollRoot} from '../state/scroll-root'
 import {refreshUnread, unreadCount} from '../state/unread'
+import {lookupPost} from '../state/post-lookup'
+import type {PostView} from '../types'
 
 /* How often a shown list checks for new notifications. */
 const CHECK_EVERY_MS = 30_000
@@ -105,6 +107,27 @@ function GroupRow(props: {n: NotificationView}) {
 
 /** `arrived`: came in while the list was shown, so it slides in at the top. */
 function Row(props: {n: NotificationView; arrived?: boolean}) {
+  const {bridge} = useApp()
+  /*
+   * What a reply answers. The notification usually brings it; when it
+   * doesn't, the reply's own record names it, and it's looked up (quietly,
+   * outside the column's loading state).
+   */
+  const [looked, setLooked] = createSignal<PostView | null>()
+  const parentUri = () =>
+    props.n.type === 'reply' && (!props.n.parent || props.n.parent.type === 'notFound')
+      ? (props.n.post?.record as {reply?: {parent?: {uri?: string}}} | undefined)?.reply?.parent?.uri
+      : undefined
+  createEffect(
+    on(parentUri, (u) => {
+      setLooked(undefined)
+      if (u) void lookupPost(bridge, u).then((p) => parentUri() === u && setLooked(p ?? null))
+    }),
+  )
+  /* Unavailable: blocked, or not found even when looked up. */
+  const parentMissing = () =>
+    props.n.type === 'reply' && (props.n.parent?.type === 'blocked' || (props.n.parent?.type === 'notFound' && looked() === null))
+  const replyParent = () => (props.n.type !== 'reply' ? undefined : props.n.parent?.type === 'post' ? props.n.parent.post : (looked() ?? undefined))
   return (
     <li classList={{arrived: !!props.arrived}}>
       <div class="row-in">
@@ -112,10 +135,10 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
         <Match when={['reply', 'quote', 'mention'].includes(props.n.type) && props.n.post}>
           {(p) => (
             <div classList={{unread: !props.n.isRead}}>
-              <Show when={props.n.type === 'reply' && props.n.parent?.type && props.n.parent.type !== 'post'}>
+              <Show when={parentMissing()}>
                 <p class="post-replyto pad-x reply-parent-missing">Replying to a post that isn’t available</p>
               </Show>
-              <PostCard post={p()} replyParent={props.n.type === 'reply' && props.n.parent?.type === 'post' ? props.n.parent.post : undefined} />
+              <PostCard post={p()} replyParent={replyParent()} />
             </div>
           )}
         </Match>
