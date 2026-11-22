@@ -23,6 +23,36 @@ import {startUnreadPolling, unreadCount} from '../state/unread'
 import {tabPage, tabTitle} from '../state/titles'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
 
+/*
+ * Grab the deck itself (an empty column, or the space around and between
+ * columns) with the mouse and drag it sideways to scroll the columns, like
+ * dragging a canvas. Touch screens already scroll it with a swipe; the
+ * keyboard and the scrollbar scroll it as before.
+ */
+function panDeck(e: PointerEvent) {
+  const deck = e.currentTarget as HTMLElement
+  const t = e.target as HTMLElement
+  if (e.pointerType !== 'mouse' || e.button !== 0) return
+  if (t !== deck && !t.classList.contains('empty-col')) return
+  if (deck.scrollWidth <= deck.clientWidth) return
+  e.preventDefault()
+  const sx = e.clientX
+  const start = deck.scrollLeft
+  deck.classList.add('panning')
+  const move = (ev: PointerEvent) => {
+    deck.scrollLeft = start - (ev.clientX - sx)
+  }
+  const up = () => {
+    deck.classList.remove('panning')
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up)
+}
+
 export function Shell(props: {children?: JSX.Element}) {
   const {api, bridge} = useApp()
   const guest = isGuest()
@@ -172,7 +202,7 @@ export function Shell(props: {children?: JSX.Element}) {
       <SignInDialog open={signInOpen()} onClose={() => setSignInOpen(false)} current={api.did || undefined} />
       <div class="deck-row">
         <MenuColumn />
-        <main id="main" class="deck" tabIndex={-1} aria-label="Columns">
+        <main id="main" class="deck" tabIndex={-1} aria-label="Columns" onPointerDown={panDeck}>
           <Columns page={() => props.children} />
         </main>
       </div>

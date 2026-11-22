@@ -1166,3 +1166,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cmp-grip .menu-btn:hover { color: var(--fg); }
 .icon-grip { fill: currentColor; stroke: none; width: 20px; height: 20px; }
 .cmp-grip .menu-list { left: 0; right: auto; }
+
+/* The deck can be grabbed where there's no column (an empty one, or between them) and dragged to scroll. */
+.deck, .empty-col { cursor: grab; }
+.deck > .column:not(.empty-col) { cursor: auto; }
+.deck.panning, .deck.panning * { cursor: grabbing !important; user-select: none; }
