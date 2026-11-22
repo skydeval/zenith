@@ -849,10 +849,3 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 
 /* A section's title stays at the top of the menu while its section scrolls under it (then the next one takes over). */
 .menu-drawer > .menu-summary { position: sticky; top: 0; z-index: 2; }
-/* Only while stuck, with the section scrolling under it: a backing, so what passes under doesn't show through. */
-.menu-drawer-wrap.stuck > .menu-drawer > .menu-summary {
-  border-radius: 0;
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-}
-@media (prefers-reduced-transparency: reduce) { .menu-drawer-wrap.stuck > .menu-drawer > .menu-summary { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }

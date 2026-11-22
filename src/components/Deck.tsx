@@ -120,7 +120,7 @@ export function MenuColumn() {
       <nav class="menu-col" aria-label="Menu">
         <GoTo />
         {/* Go to stays put at the top; the rest scrolls under it. */}
-        <div class="menu-scroll" onScroll={(e) => markStuck(e.currentTarget)}>
+        <div class="menu-scroll">
         <Drawer
           name="feeds"
           title="Feeds"
@@ -257,18 +257,6 @@ export function MenuColumn() {
  * name, one under another; shut, just the icons in a row (each still
  * named, for screen readers and as a tooltip). Remembered.
  */
-/*
- * A section's title only gets a backing while it's stuck at the top with
- * its section scrolling under it; at rest it's as plain as the rest.
- */
-function markStuck(scroller: HTMLElement) {
-  const top = scroller.getBoundingClientRect().top
-  for (const wrap of scroller.querySelectorAll<HTMLElement>('.menu-drawer-wrap')) {
-    const r = wrap.getBoundingClientRect()
-    wrap.classList.toggle('stuck', r.top < top - 0.5 && r.bottom > top + 1)
-  }
-}
-
 /** Scroll the columns back to the start (the whole row, on a phone). */
 export function scrollDeckHome() {
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
