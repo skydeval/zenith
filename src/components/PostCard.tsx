@@ -283,7 +283,7 @@ export function PostCard(props: {
                   <span>{count(shownCount(props.post, 'repost'))}</span>
                   <span class="sr"> reposts</span>
                 </button>
-                <button type="button" class="act quote" onClick={() => openComposer({quote: props.post})}>
+                <button type="button" class="act quote-btn" onClick={() => openComposer({quote: props.post})}>
                   <QuoteIcon />
                   <span class="sr">Quote post</span>
                 </button>
