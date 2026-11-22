@@ -644,6 +644,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .menu-drawer[open] > .menu-summary::before { transform: rotate(45deg); }
 .menu-summary:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
 .menu-drawer-body { padding-top: 4px; }
+/* A menu section that stays open: its heading lines up with the drawers' titles. */
+.menu-section > .menu-head { display: block; padding: 6px 6px 4px 21px; }
 @media (prefers-reduced-motion: reduce) { .menu-summary::before { transition: none; } }
 .col-live { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; padding: 3px 6px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .col-live:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }

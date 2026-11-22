@@ -141,7 +141,10 @@ export function MenuColumn() {
             </ol>
           </Drawer>
         </Show>
-        <Drawer name="about" title="About">
+        <section class="menu-section" aria-labelledby="menu-about">
+          <h2 id="menu-about" class="menu-head">
+            About
+          </h2>
           <div class="menu-footer">
             <button type="button" class="linklike" onClick={() => setFeedback(true)}>
               Feedback
@@ -150,7 +153,7 @@ export function MenuColumn() {
             <A href="/about/support/tos">Terms</A>
             <A href="/about/support">Help</A>
           </div>
-        </Drawer>
+        </section>
         <Show when={feedback()}>
           <FeedbackDialog onClose={() => setFeedback(false)} />
         </Show>
