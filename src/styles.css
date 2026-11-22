@@ -120,7 +120,7 @@ main:focus { outline: none; }
 .menu-start .menu-list { right: auto; left: 0; }
 .me { display: inline-flex; border-radius: 50%; }
 .navlink { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: var(--muted); }
-.navlink:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); text-decoration: none; }
+.navlink:hover { color: var(--fg); text-decoration: none; }
 .navlink.active { color: var(--accent); }
 .badge { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--like); color: #fff; font-size: calc(10px * var(--fs)); font-weight: 700; line-height: 16px; text-align: center; }
 /* No room to centre: the buttons first, then Horizon at the end, and on a phone just its mark. */
@@ -708,13 +708,13 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .menu-summary { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 8px; cursor: pointer; list-style: none; user-select: none; }
 .menu-summary::-webkit-details-marker { display: none; }
 .menu-summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; flex: none; }
-.menu-summary:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.menu-summary:hover, .menu-summary:hover .menu-head { color: var(--fg); }
 .menu-drawer-body { padding-top: 4px; }
 .menu-drawer-body[hidden] { display: none; }
 /* A menu section that stays open: its heading lines up with the drawers' titles. */
 @media (prefers-reduced-motion: reduce) { .menu-summary::before { transition: none; } }
 .col-live { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; padding: 3px 6px; border-radius: 8px; font-size: calc(13px * var(--fs)); font-weight: 600; color: var(--muted); cursor: pointer; }
-.col-live:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.col-live:hover { color: var(--fg); }
 .col-live:has(input:checked) { color: var(--accent); }
 .notif-new { position: sticky; top: 0; z-index: 3; height: 0; display: flex; justify-content: center; overflow: visible; }
 .notif-new-btn { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
@@ -724,14 +724,14 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
   width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 8px;
   background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: grab; touch-action: pan-y; user-select: none;
 }
-.menu-feed:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.menu-feed:hover { color: var(--accent); }
 .menu-feed.open { font-weight: 600; }
 .menu-feed-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-feed-glyph { width: 22px; height: 22px; border-radius: 6px; flex: none; background: color-mix(in srgb, var(--accent) 25%, transparent); }
 .menu-feed-at { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: calc(12px * var(--fs)); font-weight: 700; line-height: 20px; text-align: center; }
 .menu-more { display: block; padding: 7px 8px; font-size: calc(14px * var(--fs)); }
 .menu-trends a { display: block; padding: 5px 8px; border-radius: 8px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-trends a:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); text-decoration: none; }
+.menu-trends a:hover { color: var(--accent); text-decoration: none; }
 .menu-footer { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 2px 8px; font-size: calc(13px * var(--fs)); color: var(--muted); }
 .menu-footer a { color: inherit; }
 .deck { flex: 1; min-width: 0; display: flex; gap: 10px; padding: 10px; overflow-x: auto; overflow-y: hidden; }
@@ -749,7 +749,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .col-title:focus { outline: none; }
 .col-title:focus-visible { outline: 2px solid var(--accent); }
 .col-btn { width: 30px; height: 30px; font-size: calc(18px * var(--fs)); line-height: 1; color: var(--muted); }
-.col-btn:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.col-btn:hover:not(:disabled) { color: var(--fg); }
 .col-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 /* A column's views, one on top of another: the ones underneath keep their place. */
 .col-layer { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: var(--surface); }
@@ -814,7 +814,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .menu-links { list-style: none; margin: 0; padding: 4px 0 0; display: grid; gap: 2px; }
 .menu-link { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: var(--fg); font: inherit; font-size: calc(15px * var(--fs)); text-align: left; cursor: pointer; }
 .menu-link .icon { width: 20px; height: 20px; color: var(--muted); }
-.menu-link:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); text-decoration: none; }
+.menu-link:hover, .menu-link:hover .icon { color: var(--accent); text-decoration: none; }
 .menu-link.active, .menu-link.active .icon { color: var(--accent); font-weight: 600; }
 .menu-nav.compact .menu-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px; }
 .menu-nav.compact .menu-link { width: auto; padding: 7px 6px; }
@@ -863,7 +863,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 
 /* A column's thread options button sits with its other header buttons. */
 .col-head .col-menu .menu-btn { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; border-color: transparent; background: transparent; color: var(--muted); }
-.col-head .col-menu .menu-btn:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.col-head .col-menu .menu-btn:hover { color: var(--fg); }
 .col-head .col-menu .menu-list { top: calc(100% + 6px); }
 
 
@@ -877,7 +877,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* The composer's text style bar: bold, italic, underline, strikethrough on the selected text. */
 .style-bar { display: flex; gap: 4px; }
 .style-btn { width: 32px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); font: inherit; font-size: calc(15px * var(--fs)); cursor: pointer; }
-.style-btn:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.style-btn:hover { color: var(--accent); border-color: var(--accent); }
 .style-bold span { font-weight: 800; }
 .style-italic span { font-style: italic; font-family: Georgia, serif; }
 .style-underline span { text-decoration: underline; }
@@ -905,3 +905,11 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .act-count:hover { color: var(--fg); text-decoration: none; }
 .post-actions .menu-btn:hover { border-color: transparent; background: none; color: var(--fg); }
 .post-focus .act { min-width: 0; }
+
+/*
+ * Hover everywhere is a light-up, not a box: buttons and menu rows brighten
+ * (grey to the text colour, or the accent). A liked, reposted or saved
+ * button brightens its own colour too.
+ */
+.icon-btn:hover { color: var(--fg); background: transparent; }
+.act[aria-pressed="true"]:hover, .col-pin:hover { filter: brightness(1.3); }
