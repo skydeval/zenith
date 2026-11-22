@@ -1073,9 +1073,6 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
   .cf-mirror { visibility: hidden; }
   .cmp .cf-input { color: CanvasText; }
 }
-/* Where the composer's focus is: a line along the left of the post being written. */
-.cmp-post:focus-within .cmp-post-body { box-shadow: -2px 0 0 color-mix(in srgb, var(--accent) 60%, transparent); }
-.cmp-post-body { padding-left: 10px; margin-left: -10px; }
 
 .cmp-thumb { position: relative; }
 .cmp-thumb img, .cmp-thumb video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); display: block; background: #000; }
