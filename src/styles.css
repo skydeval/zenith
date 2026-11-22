@@ -680,15 +680,25 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
   background: var(--surface); border-right: 1px solid var(--line);
 }
 .menu-col > .menu-nav { flex: none; }
-.menu-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; align-content: start; gap: 18px; }
+/* The sections share the menu's height; each scrolls its own list under its title, which never moves. */
+.menu-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; overflow: hidden; }
+.menu-drawer { flex: none; display: flex; flex-direction: column; min-height: 0; }
+.menu-drawer.open { flex: 0 1 auto; }
+/* Feeds takes the room; Trending keeps to about a third of it. */
+.menu-drawer-feeds.open { flex: 1 1 auto; }
+.menu-drawer-trending.open { flex: 0 0 auto; max-height: 35%; }
+.menu-drawer-head { flex: none; display: flex; align-items: center; gap: 4px; }
+.menu-drawer-head .menu-head-row { flex: 1; min-width: 0; }
+.menu-drawer-body { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.menu-scroll > .menu-section { flex: none; margin-top: auto; }
 .menu-wrap { position: relative; flex: 0 0 var(--w, 250px); min-height: 0; display: flex; }
 .menu-head { display: inline; font-family: var(--display); font-size: calc(13px * var(--fs)); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0; }
 .menu-summary { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 8px; cursor: pointer; list-style: none; user-select: none; }
 .menu-summary::-webkit-details-marker { display: none; }
 .menu-summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; flex: none; }
-.menu-drawer[open] > .menu-summary::before { transform: rotate(45deg); }
 .menu-summary:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
 .menu-drawer-body { padding-top: 4px; }
+.menu-drawer-body[hidden] { display: none; }
 /* A menu section that stays open: its heading lines up with the drawers' titles. */
 @media (prefers-reduced-motion: reduce) { .menu-summary::before { transition: none; } }
 .col-live { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; padding: 3px 6px; border-radius: 8px; font-size: calc(13px * var(--fs)); font-weight: 600; color: var(--muted); cursor: pointer; }
@@ -806,11 +816,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .menu-list.at-point { position: fixed; right: auto; z-index: 1000; }
 
 /* The Feeds bar's Locked box and gear sit beside its title, outside the drawer's toggle. */
-.menu-drawer-wrap { position: relative; }
-/* Sticks with its section's title (it takes no room of its own, so the title row lays out as before). */
-.menu-drawer-actions { position: sticky; top: 0; z-index: 3; height: 0; display: flex; justify-content: flex-end; pointer-events: none; }
-.menu-drawer-actions-row { display: flex; align-items: center; gap: 2px; min-height: 31px; pointer-events: auto; }
-.menu-drawer-actions .col-live { margin: 0; }
+.menu-drawer-actions-row { flex: none; display: flex; align-items: center; gap: 2px; min-height: 31px; }
+.menu-drawer-actions-row .col-live { margin: 0; }
 /* Unlocked: the feeds can be dragged into a new order; the others make room. */
 .menu-feeds.unlocked .menu-feed { cursor: grab; }
 .menu-feeds.unlocked .menu-feed { transition: transform 0.15s ease; }
@@ -847,5 +854,3 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .col-head .col-menu .menu-btn:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
 .col-head .col-menu .menu-list { top: calc(100% + 6px); }
 
-/* A section's title stays at the top of the menu while its section scrolls under it (then the next one takes over). */
-.menu-drawer > .menu-summary { position: sticky; top: 0; z-index: 2; }

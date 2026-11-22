@@ -1,5 +1,5 @@
 import {A, createMemoryHistory, MemoryRouter, useLocation, useNavigate} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, ErrorBoundary, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, ErrorBoundary, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
@@ -314,21 +314,26 @@ function GoTo() {
  * disclosure, so keyboards and screen readers know it). Remembered.
  */
 function Drawer(props: {name: string; title: string; actions?: JSX.Element; children: JSX.Element}) {
+  const id = createUniqueId()
+  const open = () => drawerOpen(props.name)
   return (
-    <div class="menu-drawer-wrap">
-      {/* Beside the title, outside it, so pressing them doesn't open or shut the drawer; it stays in view with the title. */}
-      <Show when={props.actions}>
-        <div class="menu-drawer-actions">
+    <section class={`menu-drawer menu-drawer-${props.name}`} classList={{open: open()}} aria-labelledby={`${id}-head`}>
+      {/* The title row stays put; only the section's own list below it scrolls. */}
+      <div class="menu-drawer-head">
+        <h2 id={`${id}-head`} class="menu-head-row">
+          <button type="button" class="menu-summary menu-toggle" aria-expanded={open()} aria-controls={id} onClick={() => setDrawerOpen(props.name, !open())}>
+            <span class="menu-head">{props.title}</span>
+          </button>
+        </h2>
+        {/* Beside the title, outside its button, so pressing them doesn't open or shut the section. */}
+        <Show when={props.actions}>
           <span class="menu-drawer-actions-row">{props.actions}</span>
-        </div>
-      </Show>
-      <details class="menu-drawer" open={drawerOpen(props.name)} onToggle={(e) => setDrawerOpen(props.name, e.currentTarget.open)}>
-        <summary class="menu-summary">
-          <h2 class="menu-head">{props.title}</h2>
-        </summary>
-        <div class="menu-drawer-body">{props.children}</div>
-      </details>
-    </div>
+        </Show>
+      </div>
+      <div id={id} class="menu-drawer-body" hidden={!open()}>
+        {props.children}
+      </div>
+    </section>
   )
 }
 
