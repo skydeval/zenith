@@ -19,6 +19,7 @@ import {
   type Slot,
   toSaved,
   withPage,
+  type Engagement,
 } from '../lib/deck'
 
 /*
@@ -110,7 +111,9 @@ export function setBoxLive(box: Slot, live: boolean) {
 }
 
 export const nameOf = (c: BoxContent | Slot, pageTitle = 'Page') =>
-  c.kind === 'feed' || c.kind === 'list' ? c.name : c.kind === 'page' ? pageTitle : FIXED_NAMES[c.kind]
+  c.kind === 'feed' || c.kind === 'list' ? c.name : c.kind === 'page' ? pageTitle : c.kind === 'engagement' ? ENGAGEMENT_NAMES[c.of] : FIXED_NAMES[c.kind]
+
+const ENGAGEMENT_NAMES = {'liked-by': 'Liked by', 'reposted-by': 'Reposted by', quotes: 'Quotes'} as const
 
 const FIXED_NAMES = {
   following: 'Following',
@@ -152,6 +155,17 @@ export function openPostNext(fromId: string, uri: string) {
   if (r.slots !== store.slots()) commit(r.slots)
   store.setFocusId({id: r.slots[r.index]!.id})
   say(`Opened the post in column ${r.index + 2}`)
+}
+
+/** Who liked or reposted a post, or its quotes, opened from the column with this box id, in the column after it. */
+export function openEngagementNext(fromId: string, of: Engagement, uri: string) {
+  const from = store.slots().findIndex((s) => s.id === fromId)
+  if (from < 0) return
+  const c = {kind: 'engagement' as const, of, uri}
+  const r = openNext(store.slots(), from, c)
+  if (r.slots !== store.slots()) commit(r.slots)
+  store.setFocusId({id: r.slots[r.index]!.id})
+  say(`Opened ${nameOf(c)} in column ${r.index + 2}`)
 }
 
 /** `sel`: the control inside the moved column to keep focus on (its Move buttons). */

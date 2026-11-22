@@ -18,12 +18,13 @@ const TITLE: Record<Kind, string> = {
 }
 
 /** Followers and following of a profile, or who liked or reposted a post. */
-export function People(props: {kind: Kind; kryphocron?: boolean}) {
+/** `uri`: the post, when shown in a column rather than at an address; `inColumn`: the column has its own title. */
+export function People(props: {kind: Kind; kryphocron?: boolean; uri?: string; inColumn?: boolean}) {
   const params = useParams<{actor?: string; did?: string; rkey?: string}>()
   const {bridge} = useApp()
   const actor = () => decodeURIComponent(params.actor ?? params.did ?? '')
   onMount(() => {
-    document.title = `${TITLE[props.kind]} · Horizon`
+    if (!props.inColumn) document.title = `${TITLE[props.kind]} · Horizon`
   })
   const load = (cursor?: string) => {
     switch (props.kind) {
@@ -34,19 +35,21 @@ export function People(props: {kind: Kind; kryphocron?: boolean}) {
       case 'known-followers':
         return knownFollowers(bridge, actor(), cursor)
       case 'liked-by':
-        return likedBy(bridge, postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
+        return likedBy(bridge, props.uri ?? postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
       case 'feed-liked-by':
         return likedBy(bridge, generatorUri(actor(), decodeURIComponent(params.rkey!)), cursor)
       case 'reposted-by':
-        return repostedBy(bridge, postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
+        return repostedBy(bridge, props.uri ?? postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
     }
   }
   return (
-    <section aria-labelledby="people-title">
-      <div class="screen-head">
-        <h1 id="people-title">{TITLE[props.kind]}</h1>
-      </div>
-      <Show when={`${props.kind}:${actor()}:${params.rkey ?? ''}`} keyed>
+    <section aria-labelledby={props.inColumn ? undefined : 'people-title'} aria-label={props.inColumn ? TITLE[props.kind] : undefined}>
+      <Show when={!props.inColumn}>
+        <div class="screen-head">
+          <h1 id="people-title">{TITLE[props.kind]}</h1>
+        </div>
+      </Show>
+      <Show when={`${props.kind}:${props.uri ?? actor()}:${params.rkey ?? ''}`} keyed>
         <PeopleList label={TITLE[props.kind]} load={load} />
       </Show>
     </section>

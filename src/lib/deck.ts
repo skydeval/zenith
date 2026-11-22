@@ -4,6 +4,9 @@
  * are always at least MIN_SLOTS, and always one empty slot at the end, so
  * there's somewhere to open or drop the next thing.
  */
+export type Engagement = 'liked-by' | 'reposted-by' | 'quotes'
+export const ENGAGEMENTS: readonly Engagement[] = ['liked-by', 'reposted-by', 'quotes']
+
 export type BoxContent =
   | {kind: 'following'}
   | {kind: 'notifications'}
@@ -12,6 +15,8 @@ export type BoxContent =
   | {kind: 'saved'}
   /** One post's thread, opened from another column (`from`: that column's box id). */
   | {kind: 'post'; uri: string; from?: string}
+  /** Who liked or reposted a post, or its quotes, opened beside the column it was asked from. */
+  | {kind: 'engagement'; of: Engagement; uri: string; from?: string}
   | {kind: 'feed' | 'list'; uri: string; name: string}
   /** Whatever page the address shows (a thread, a profile, settings…). */
   | {kind: 'page'}
@@ -38,6 +43,7 @@ export const makeBox = (c: BoxContent): Box => ({...c, id: newId('box')})
 /** Two boxes showing the same thing: one feed is never open twice. */
 export function contentKey(c: BoxContent | Slot): string {
   if (c.kind === 'feed' || c.kind === 'list' || c.kind === 'post') return `${c.kind}|${c.uri}`
+  if (c.kind === 'engagement') return `${c.kind}|${c.of}|${c.uri}`
   return c.kind
 }
 
@@ -110,12 +116,13 @@ export function placeBox(slots: Slot[], c: BoxContent, to: number): {slots: Slot
 }
 
 /*
- * A post opened from a column goes in the column right after it: there if
- * that one is empty or holds a post opened from the same column before,
+ * A post (or who liked it, and so on) opened from a column goes in the
+ * column right after it: there if that one is empty or holds something
+ * opened from the same column before,
  * else a new column is put in there and the rest move along. A post that's
  * already open is shown where it is.
  */
-export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {kind: 'post'}>): {slots: Slot[]; index: number} {
+export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {kind: 'post' | 'engagement'}>): {slots: Slot[]; index: number} {
   const at = indexOf(slots, c)
   if (at >= 0) return {slots, index: at}
   const source = slots[from]
@@ -123,7 +130,7 @@ export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {ki
   const to = from + 1
   const next = [...slots]
   const there = next[to]
-  if (!there || there.kind === 'empty' || (there.kind === 'post' && there.from === source?.id)) {
+  if (!there || there.kind === 'empty' || ((there.kind === 'post' || there.kind === 'engagement') && there.from === source?.id)) {
     while (next.length < to) next.push(empty())
     next[to] = box
   } else {
@@ -175,6 +182,7 @@ export function fromSaved(saved: unknown): Slot[] {
         c.kind === 'search' ||
         c.kind === 'saved' ||
         (c.kind === 'post' && typeof c.uri === 'string' && c.uri.startsWith('at://')) ||
+        (c.kind === 'engagement' && ENGAGEMENTS.includes(c.of) && typeof c.uri === 'string' && c.uri.startsWith('at://')) ||
         ((c.kind === 'feed' || c.kind === 'list') && typeof c.uri === 'string' && c.uri.startsWith('at://') && typeof c.name === 'string'))
     if (!ok || seen.has(contentKey(c))) return empty()
     seen.add(contentKey(c))

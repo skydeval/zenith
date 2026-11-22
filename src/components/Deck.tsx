@@ -2,7 +2,7 @@ import {A, useLocation, useNavigate} from '@solidjs/router'
 import {createEffect, createMemo, createResource, createSignal, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
-import {type BoxContent, COL, MENU, reorderShift, type Slot} from '../lib/deck'
+import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
 import {isKryphocron, postUri} from '../lib/paths'
 import {Welcome} from '../screens/Home'
 import {Profile} from '../screens/Profile'
@@ -24,6 +24,7 @@ import {
   nameOf,
   openInDeck,
   openPostNext,
+  openEngagementNext,
   announceDeck,
   reorderOver,
   sameContent,
@@ -56,6 +57,8 @@ const Saved = lazy(() => import('../screens/Saved').then((m) => ({default: m.Sav
 const chatPages = () => import('../screens/Messages')
 const Messages = lazy(() => chatPages().then((m) => ({default: m.Messages})))
 const Conversation = lazy(() => chatPages().then((m) => ({default: m.Conversation})))
+const People = lazy(() => import('../screens/People').then((m) => ({default: m.People})))
+const Quotes = lazy(() => import('../screens/Quotes').then((m) => ({default: m.Quotes})))
 const Notifications = lazy(() => import('../screens/Notifications').then((m) => ({default: m.Notifications})))
 
 /*
@@ -450,6 +453,19 @@ function viewFromHref(href: string): ViewTarget | undefined {
   return undefined
 }
 
+/* "See who liked this", "See who reposted this" and a post's quotes: each opens in the column right after. */
+const ENGAGEMENT_HREF = /^\/profile\/([^/?#]+)\/(post|ppost)\/([^/?#]+)\/(liked-by|reposted-by|quotes)$/
+function engagementFromHref(href: string): {of: Engagement; uri: string} | undefined {
+  try {
+    const u = new URL(href, location.origin)
+    const m = u.origin === location.origin ? ENGAGEMENT_HREF.exec(u.pathname) : null
+    if (!m) return undefined
+    return {of: m[4] as Engagement, uri: postUri(decodeURIComponent(m[1]!), decodeURIComponent(m[3]!), m[2] === 'ppost')}
+  } catch {
+    return undefined
+  }
+}
+
 const viewName = (v: View) => (v.kind === 'post' ? 'Post' : v.kind === 'convo' ? 'Chat' : v.actor.startsWith('did:') ? 'Profile' : `@${v.actor}`)
 
 /*
@@ -514,7 +530,14 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]')
     if (!a || a.target === '_blank') return
-    const v = viewFromHref(a.getAttribute('href')!)
+    const eng = engagementFromHref(a.getAttribute('href')!)
+    if (eng) {
+      e.preventDefault()
+      e.stopPropagation()
+      return openEngagementNext(props.slot.id, eng.of, eng.uri)
+    }
+    /* The page column follows the address for everything else. */
+    const v = isPage ? undefined : viewFromHref(a.getAttribute('href')!)
     if (!v) return
     e.preventDefault()
     e.stopPropagation()
@@ -522,7 +545,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     else push(v)
   }
   onMount(() => {
-    if (isPage || !body) return
+    if (!body) return
     body.addEventListener('click', onBodyClick, true)
     onCleanup(() => body?.removeEventListener('click', onBodyClick, true))
   })
@@ -670,6 +693,15 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>
                   <Notifications inColumn live={live} />
                 </Suspense>
+              </Match>
+              <Match when={props.slot.kind === 'engagement' && (props.slot as Extract<BoxContent, {kind: 'engagement'}>)}>
+                {(c) => (
+                  <Suspense fallback={<p class="muted pad">Loading…</p>}>
+                    <Show when={c().of !== 'quotes'} fallback={<Quotes uri={c().uri} inColumn />}>
+                      <People kind={c().of as 'liked-by' | 'reposted-by'} uri={c().uri} inColumn />
+                    </Show>
+                  </Suspense>
+                )}
               </Match>
               <Match when={props.slot.kind === 'messages'}>
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>

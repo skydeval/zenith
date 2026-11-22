@@ -186,4 +186,17 @@ describe('column deck', () => {
     expect([0, 1, 2, 3].map((i) => reorderShift(i, 0, 2))).toEqual([2, -1, -1, 0])
     expect([0, 1, 2, 3].map((i) => reorderShift(i, 3, 1))).toEqual([0, 1, 1, -2])
   })
+
+  it('opens who liked a post right after the column it was asked from', () => {
+    const post = 'at://did:plc:x/app.bsky.feed.post/a'
+    let s = openBox(fromSaved(undefined), feed('f')).slots
+    const r = openNext(s, 0, {kind: 'engagement', of: 'liked-by', uri: post})
+    expect(r.index).toBe(1)
+    expect(r.slots.map((x) => x.kind)).toEqual(['following', 'engagement', 'feed', 'empty'])
+    /* Reposted by from the same column takes its place. */
+    s = openNext(r.slots, 0, {kind: 'engagement', of: 'reposted-by', uri: post}).slots
+    expect(s.map((x) => (x.kind === 'engagement' ? x.of : x.kind))).toEqual(['following', 'reposted-by', 'feed', 'empty'])
+    expect(fromSaved(toSaved(s)).map((x) => (x.kind === 'engagement' ? x.of : x.kind))).toEqual(['following', 'reposted-by', 'feed', 'empty'])
+    expect(fromSaved({v: 1, slots: [{kind: 'engagement', of: 'nope', uri: post}]})[0]!.kind).toBe('empty')
+  })
 })
