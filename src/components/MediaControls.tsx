@@ -1,0 +1,179 @@
+import {createSignal, onCleanup, onMount, Show} from 'solid-js'
+
+import {provideContextMenu} from '../state/context-menu'
+import {showMessage} from '../state/interactions'
+import {openContextMenu} from './ContextMenuHost'
+import type {MenuItem} from './Menu'
+
+/*
+ * Horizon's own video controls, the same for a post's video and a YouTube
+ * player: a bar along the bottom (shown while the pointer is over the video,
+ * while focus is in it, or while it's paused) and a right-click menu.
+ * A click on the picture plays or pauses; a double-click goes full screen.
+ * Keys, with focus in the player: Space or K plays and pauses, M mutes,
+ * the left and right arrows step back and forward five seconds.
+ */
+export type MediaApi = {
+  playing: () => boolean
+  muted: () => boolean
+  /** Seconds. */
+  time: () => number
+  duration: () => number
+  play(): void
+  pause(): void
+  stop(): void
+  setMuted(muted: boolean): void
+  seek(seconds: number): void
+}
+
+export const copyText = (text: string) =>
+  void navigator.clipboard?.writeText(text).then(
+    () => showMessage('Copied to clipboard'),
+    () => showMessage('Couldn’t copy that'),
+  )
+
+/** Save a file, from this site or another: fetched, then handed to the browser to save (a plain download link is ignored across sites). */
+export async function saveFile(src: string, name: string) {
+  try {
+    const res = await fetch(src)
+    if (!res.ok) throw new Error(String(res.status))
+    const href = URL.createObjectURL(await res.blob())
+    const a = document.createElement('a')
+    a.href = href
+    a.download = name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(href), 10_000)
+  } catch {
+    showMessage('Couldn’t save that')
+  }
+}
+
+export function formatTime(s: number): string {
+  if (!Number.isFinite(s) || s < 0) s = 0
+  const t = Math.floor(s)
+  const h = Math.floor(t / 3600)
+  const m = Math.floor((t % 3600) / 60)
+  const sec = String(t % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
+export function MediaControls(props: {
+  api: MediaApi
+  /** What's playing, for the controls' names. */
+  label: string
+  /** The element that goes full screen. */
+  frame: () => HTMLElement | undefined
+  /** More menu items: copy or save the video, open it elsewhere. */
+  extra?: () => MenuItem[]
+  /** Close the player (back to its preview), where there's one to go back to. */
+  onClose?: () => void
+}) {
+  let surface: HTMLDivElement | undefined
+  const [full, setFull] = createSignal(false)
+  const toggle = () => (props.api.playing() ? props.api.pause() : props.api.play())
+  const toggleFull = () => {
+    const f = props.frame()
+    if (!f) return
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    else void f.requestFullscreen?.().catch(() => {})
+  }
+  const onFull = () => setFull(!!document.fullscreenElement && document.fullscreenElement === props.frame())
+  document.addEventListener('fullscreenchange', onFull)
+  onCleanup(() => document.removeEventListener('fullscreenchange', onFull))
+
+  const items = (): MenuItem[] => {
+    const extra = props.extra?.() ?? []
+    return [
+      {label: props.api.playing() ? 'Pause' : 'Play', onSelect: toggle},
+      {label: 'Stop', onSelect: () => props.api.stop()},
+      {label: props.api.muted() ? 'Unmute' : 'Mute', onSelect: () => props.api.setMuted(!props.api.muted())},
+      {label: full() ? 'Exit full screen' : 'Full screen', onSelect: toggleFull},
+      ...(extra.length ? (['divider', ...extra] as MenuItem[]) : []),
+      ...(props.onClose ? (['divider', {label: 'Close player', onSelect: props.onClose}] as MenuItem[]) : []),
+    ]
+  }
+  onMount(() => {
+    if (!surface) return
+    onCleanup(provideContextMenu(surface, (x, y) => openContextMenu({x, y, from: surface!, label: `${props.label} options`, items: items()})))
+  })
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return
+    const k = e.key.toLowerCase()
+    if (k === ' ' || k === 'k') {
+      if (e.target instanceof HTMLButtonElement && k === ' ') return
+      toggle()
+    } else if (k === 'm') props.api.setMuted(!props.api.muted())
+    else if (k === 'arrowleft') props.api.seek(props.api.time() - 5)
+    else if (k === 'arrowright') props.api.seek(props.api.time() + 5)
+    else if (k === 'f') toggleFull()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <div class="mc" classList={{paused: !props.api.playing()}} onKeyDown={onKey} onClick={(e) => e.stopPropagation()}>
+      {/* The picture: click to play or pause, double-click for full screen, right-click for the menu. */}
+      <div
+        ref={surface}
+        class="mc-surface"
+        role="button"
+        tabIndex={0}
+        aria-label={`${props.api.playing() ? 'Pause' : 'Play'} ${props.label}`}
+        onClick={toggle}
+        onDblClick={toggleFull}
+      />
+      <div class="mc-bar">
+        <button type="button" class="mc-btn" aria-label={props.api.playing() ? 'Pause' : 'Play'} onClick={toggle}>
+          <Show when={props.api.playing()} fallback={<PlayGlyph />}>
+            <PauseGlyph />
+          </Show>
+        </button>
+        <button type="button" class="mc-btn" aria-label="Stop" onClick={() => props.api.stop()}>
+          <StopGlyph />
+        </button>
+        <span class="mc-time" aria-hidden="true">
+          {formatTime(props.api.time())} / {formatTime(props.api.duration())}
+        </span>
+        <input
+          class="mc-seek"
+          type="range"
+          min="0"
+          max={Math.max(1, props.api.duration())}
+          step="1"
+          value={props.api.time()}
+          aria-label="Seek"
+          aria-valuetext={`${formatTime(props.api.time())} of ${formatTime(props.api.duration())}`}
+          onInput={(e) => props.api.seek(Number(e.currentTarget.value))}
+          style={{'--done': `${props.api.duration() ? (props.api.time() / props.api.duration()) * 100 : 0}%`}}
+        />
+        <button type="button" class="mc-btn" aria-label={props.api.muted() ? 'Unmute' : 'Mute'} aria-pressed={props.api.muted()} onClick={() => props.api.setMuted(!props.api.muted())}>
+          <Show when={props.api.muted()} fallback={<SoundGlyph />}>
+            <MutedGlyph />
+          </Show>
+        </button>
+        <button type="button" class="mc-btn" aria-label={full() ? 'Exit full screen' : 'Full screen'} onClick={toggleFull}>
+          <FullGlyph />
+        </button>
+        <Show when={props.onClose}>
+          <button type="button" class="mc-btn" aria-label="Close player" onClick={() => props.onClose?.()}>
+            <span aria-hidden="true">×</span>
+          </button>
+        </Show>
+      </div>
+    </div>
+  )
+}
+
+const svg = (d: string) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+    <path d={d} />
+  </svg>
+)
+const PlayGlyph = () => svg('M8 5v14l11-7z')
+const PauseGlyph = () => svg('M6 5h4v14H6zM14 5h4v14h-4z')
+const StopGlyph = () => svg('M6 6h12v12H6z')
+const SoundGlyph = () => svg('M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z')
+const MutedGlyph = () => svg('M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z')
+const FullGlyph = () => svg('M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z')

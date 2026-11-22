@@ -986,3 +986,30 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .fb-details-title { font-weight: 600; }
 .fb-details-desc { font-size: calc(13px * var(--fs)); line-height: 1.4; }
 .fb-guest { display: grid; gap: 10px; }
+
+/* Horizon's video controls, over a post's video or a YouTube player. */
+.yt { position: absolute; inset: 0; }
+.yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.yt:fullscreen, .video:fullscreen { max-height: none; border-radius: 0; background: #000; }
+.mc { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; color: #fff; }
+.mc-surface { flex: 1; cursor: pointer; outline: none; }
+.mc-surface:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.mc-bar {
+  display: flex; align-items: center; gap: 4px; padding: 18px 8px 6px;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.75), transparent);
+  opacity: 0; transform: translateY(4px); transition: opacity 0.15s, transform 0.15s;
+}
+.mc:hover .mc-bar, .mc:focus-within .mc-bar, .mc.paused .mc-bar { opacity: 1; transform: none; }
+@media (hover: none) { .mc-bar { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mc-bar { transition: none; } }
+.mc-btn { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: #fff; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.mc-btn:hover { background: rgb(255 255 255 / 0.15); }
+.mc-btn:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.mc-time { flex: none; padding: 0 4px; font-size: calc(13px * var(--fs)); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }
+.mc-seek {
+  flex: 1; min-width: 40px; height: 6px; margin: 0 6px; appearance: none; -webkit-appearance: none; border-radius: 3px; cursor: pointer;
+  background: linear-gradient(to right, var(--accent) var(--done, 0%), rgb(255 255 255 / 0.35) var(--done, 0%));
+}
+.mc-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+.mc-seek::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+.mc-seek:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

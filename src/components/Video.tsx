@@ -3,6 +3,8 @@ import {createSignal, onCleanup, onMount, Show} from 'solid-js'
 import {directSourceUrl, playsAsDirectSource, videoPreload} from '#/horizon/video/playback'
 
 import {settings} from '../state/settings'
+import {copyText, type MediaApi, MediaControls, saveFile} from './MediaControls'
+import type {MenuItem} from './Menu'
 import {PlayIcon} from './Icons'
 
 /*
@@ -64,12 +66,59 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   })
   onCleanup(() => hls?.destroy())
 
+  /* Horizon's controls, following the element. */
+  const [playing, setPlaying] = createSignal(false)
+  const [muted, setMuted] = createSignal(false)
+  const [time, setTime] = createSignal(0)
+  const [duration, setDuration] = createSignal(0)
+  const sync = () => {
+    if (!el) return
+    setPlaying(!el.paused && !el.ended)
+    setMuted(el.muted)
+    setTime(el.currentTime)
+    setDuration(Number.isFinite(el.duration) ? el.duration : 0)
+  }
+  const api: MediaApi = {
+    playing,
+    muted,
+    time,
+    duration,
+    play: () => void attach().then(() => void el?.play().catch(() => {})),
+    pause: () => el?.pause(),
+    stop: () => {
+      if (!el) return
+      el.pause()
+      el.currentTime = 0
+    },
+    setMuted: (m) => {
+      if (el) el.muted = m
+    },
+    seek: (s) => {
+      if (el) el.currentTime = Math.max(0, Math.min(s, el.duration || s))
+    },
+  }
+  /* A kryphocron video is a plain file that can be saved; a streamed one can't. */
+  const extra = (): MenuItem[] =>
+    playsAsDirectSource(props.playlist)
+      ? [
+          {label: 'Copy video link', onSelect: () => copyText(directSourceUrl(props.playlist))},
+          {label: 'Save video as…', onSelect: () => void saveFile(directSourceUrl(props.playlist), 'video.mp4')},
+        ]
+      : []
+  let frame: HTMLDivElement | undefined
+
   const ratio = () => (props.aspectRatio ? `${props.aspectRatio.width} / ${props.aspectRatio.height}` : '16 / 9')
   return (
-    <div class="video" classList={{covered: covered()}} style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
+    <div class="video" ref={frame} classList={{covered: covered()}} style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
       <video
         ref={el}
-        controls={started()}
+        onPlay={sync}
+        onPause={sync}
+        onEnded={sync}
+        onTimeUpdate={sync}
+        onDurationChange={sync}
+        onVolumeChange={sync}
+        onLoadedMetadata={sync}
         playsinline
         preload={videoPreload({playlist: props.playlist, thumbnail: props.thumbnail})}
         poster={props.thumbnail}
@@ -95,6 +144,9 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
           <span class="sr">Play video{props.alt ? `: ${props.alt}` : ''}</span>
         </button>
       </Show>
+      <Show when={started() && !error()}>
+        <MediaControls api={api} label={props.alt ? `video: ${props.alt}` : 'video'} frame={() => frame} extra={extra} />
+      </Show>
       <Show when={error()}>
         <p class="media-error" role="alert">
           {error()}
@@ -103,3 +155,4 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     </div>
   )
 }
+

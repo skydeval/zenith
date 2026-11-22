@@ -2,8 +2,8 @@
  * Horizon's own right-click menus. Things in the app (a post, a link, a
  * column's title bar) register what their menu does; a right-click on one
  * opens it in place of the browser's. The browser's menu stays for
- * everything else: text you've selected, text boxes, empty space, and any
- * right-click with Shift held.
+ * everything else: text you've selected, text boxes, empty space, media
+ * without a menu of its own, and any right-click with Shift held.
  *
  * A provider is handed where the pointer was. It opens its own menu there
  * and returns true, or returns false to pass the click on outward.
@@ -32,7 +32,7 @@ export function leaveToBrowser(e: MouseEvent): boolean {
   /* Selected post text in the composer gets Horizon's style menu; any other text box keeps the browser's (spelling and all). */
   const ta = t.closest('textarea')
   if (ta && ta.dataset.styleMenu !== undefined && ta.selectionStart !== ta.selectionEnd) return false
-  if (t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], video, audio')) return true
+  if (t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return true
   const sel = window.getSelection()
   if (!ta && sel && !sel.isCollapsed && sel.toString().trim()) return true
   return false

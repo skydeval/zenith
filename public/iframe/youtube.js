@@ -1,5 +1,12 @@
+/*
+ * The YouTube player, framed by Horizon from its own origin. YouTube's own
+ * controls are off: Horizon draws its own over the player and drives this
+ * one by message ({hz: 'yt', cmd, arg}); this page reports what the player
+ * is doing back ({hz: 'yt', state, time, duration, muted}). Messages are
+ * taken only from, and sent only to, the page that framed it on this origin.
+ */
 const url = new URL(window.location)
-const viewport = document.querySelector("meta[name=viewport]")
+const ORIGIN = url.origin
 
 const tag = document.createElement("script")
 tag.src = "https://www.youtube.com/iframe_api"
@@ -7,13 +14,27 @@ const firstScriptTag = document.getElementsByTagName('script')[0];
 firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
 
 let player
+let ready = false
+let timer
+
+function report() {
+  if (!ready || window.parent === window) return
+  window.parent.postMessage({
+    hz: 'yt',
+    state: player.getPlayerState(),
+    time: player.getCurrentTime() || 0,
+    duration: player.getDuration() || 0,
+    muted: player.isMuted(),
+  }, ORIGIN)
+}
+
 function onYouTubeIframeAPIReady() {
   let videoId = url.searchParams.get('videoId')
   videoId = decodeURIComponent(videoId)
   videoId = videoId.replace(/[^a-zA-Z0-9_-]/g, "")
   if (videoId.length !== 11) throw new Error("Invalid video ID")
 
-  let start = url.searchParams.get('start')
+  let start = url.searchParams.get('start') || ''
   start = start.replace(/[^0-9]/g, "")
 
   player = new YT.Player('player', {
@@ -26,10 +47,36 @@ function onYouTubeIframeAPIReady() {
       rel: 0,
       loop: 0,
       playsinline: 1,
-      origin: url.origin
+      controls: 0,
+      disablekb: 1,
+      fs: 0,
+      iv_load_policy: 3,
+      origin: ORIGIN
+    },
+    events: {
+      onReady: (event) => {
+        ready = true
+        event.target.playVideo()
+        report()
+        clearInterval(timer)
+        timer = setInterval(report, 250)
+      },
+      onStateChange: report,
     },
   });
 }
-function onPlayerReady(event) {
-  event.target.playVideo();
-}
+
+window.addEventListener('message', (e) => {
+  if (e.origin !== ORIGIN || e.source !== window.parent || !ready) return
+  const m = e.data
+  if (!m || m.hz !== 'yt') return
+  switch (m.cmd) {
+    case 'play': player.playVideo(); break
+    case 'pause': player.pauseVideo(); break
+    case 'stop': player.seekTo(0, true); player.pauseVideo(); break
+    case 'seek': if (typeof m.arg === 'number') player.seekTo(Math.max(0, m.arg), true); break
+    case 'mute': player.mute(); break
+    case 'unmute': player.unMute(); break
+  }
+  report()
+})
