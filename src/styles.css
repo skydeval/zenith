@@ -942,8 +942,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .col-refresh.busy .icon { animation: none; opacity: 0.5; } }
 /* Deep in tree view the actions tighten and wrap rather than run past the column. */
-.tree-view .thread-reply.tree .post-actions { flex-wrap: wrap; gap: 0 2px; }
-.tree-view .thread-reply.tree .act { min-width: 44px; }
+.tree-view .thread-reply.tree .post-actions { flex-wrap: wrap; gap: 0 4px; }
+/* Tree replies keep the same action spacing as every other post. */
+.tree-view .thread-reply.tree .act { min-width: 0; }
 
 /* On the opened post, the counts beside like, repost and quote open who did it. */
 /* A count sits against its button, the pair as wide as a button with its count inside, so rows line up from post to post. */
