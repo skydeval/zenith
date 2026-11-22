@@ -4,7 +4,7 @@ import {createEffect, createMemo, createResource, createSignal, ErrorBoundary, F
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
 import {isKryphocron, postUri} from '../lib/paths'
-import {routeName, sameSection} from '../lib/route-name'
+import {routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
 import {Welcome} from '../screens/Home'
 import {Profile} from '../screens/Profile'
@@ -577,9 +577,9 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   /*
    * Links inside the column, caught on the way down, before any router's own
    * link handling. Only thread navigation stays in the column (a post opens
-   * on top of it, with Back), and moving within one part of the app (Settings,
-   * Moderation, Help, a chat in Chats). Everything else in the app opens in a
-   * column of its own, right after this one. Links to other sites go as usual.
+   * on top of it, with Back). Everything else in the app opens in a new
+   * column of its own, right after this one; no column is ever reused for it.
+   * Links to other sites go as usual.
    */
   const onBodyClick = (e: MouseEvent) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
@@ -601,9 +601,6 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     if (eng) return openEngagementNext(props.slot.id, eng.of, eng.uri)
     const v = viewFromHref(href)
     if (v?.kind === 'post') return openPost(v.uri)
-    const here = topPath()
-    if (v?.kind === 'convo' && (props.slot.kind === 'messages' || (here && sameSection(here, path)))) return push(v)
-    if (here && sameSection(here, path)) return push({kind: 'route', path})
     openRoute(path, props.slot.id)
   }
   onMount(() => {
@@ -820,7 +817,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
               </Match>
               <Match when={props.slot.kind === 'messages'}>
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>
-                  <Messages inColumn open={(id) => push({kind: 'convo', id})} />
+                  <Messages inColumn open={(id) => openRoute(`/messages/${encodeURIComponent(id)}`, props.slot.id)} />
                 </Suspense>
               </Match>
               <Match when={props.slot.kind === 'search'}>

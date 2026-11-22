@@ -106,26 +106,25 @@ export function moveBox(slots: Slot[], from: number, to: number): Slot[] {
 }
 
 /*
- * A feed dragged from the menu onto a slot: it goes there, in place of
- * what was there. If it's already open elsewhere, that box moves there
- * instead (swapping), so nothing is lost and nothing doubles.
+ * A feed dragged from the menu onto a slot: it goes in there, and whatever
+ * was there moves along to the right (nothing is replaced). If it's already
+ * open elsewhere, that box moves there instead (swapping), so nothing doubles.
  */
 export function placeBox(slots: Slot[], c: BoxContent, to: number): {slots: Slot[]; replaced?: Box} {
   const at = indexOf(slots, c)
   if (at >= 0) return {slots: moveBox(slots, at, to)}
   const next = [...slots]
-  while (next.length <= to) next.push(empty())
-  const old = next[to]!
-  next[to] = makeBox(c)
-  return {slots: normalize(next), replaced: old.kind === 'empty' ? undefined : old}
+  while (next.length < to) next.push(empty())
+  if (next[to]?.kind === 'empty' || to >= next.length) next[to] = makeBox(c)
+  else next.splice(to, 0, makeBox(c))
+  return {slots: normalize(next)}
 }
 
 /*
- * A post (or who liked it, and so on) opened from a column goes in the
- * column right after it: there if that one is empty or holds something
- * opened from the same column before,
- * else a new column is put in there and the rest move along. A post that's
- * already open is shown where it is.
+ * Something opened from a column (a post from Notifications, who liked a
+ * post, a page) gets a new column of its own right after that column; the
+ * columns after it move along. Nothing already open is ever replaced. If
+ * it's already open somewhere, that column is shown instead.
  */
 export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {kind: 'post' | 'engagement' | 'route'}>): {slots: Slot[]; index: number} {
   const at = indexOf(slots, c)
@@ -134,17 +133,11 @@ export function openNext(slots: Slot[], from: number, c: Extract<BoxContent, {ki
   const box = makeBox({...c, from: source?.id})
   const to = from + 1
   const next = [...slots]
-  const there = next[to]
-  if (!there || there.kind === 'empty' || ((there.kind === 'post' || there.kind === 'engagement') && c.kind !== 'route' && there.from === source?.id)) {
-    while (next.length < to) next.push(empty())
-    next[to] = box
-  } else {
-    next.splice(to, 0, box)
-  }
+  if (next[to]?.kind === 'empty') next[to] = box
+  else next.splice(to, 0, box)
   return {slots: normalize(next), index: to}
 }
 
-/** A closed box's column goes, and the ones to its right move over to fill the space. */
 export function closeBox(slots: Slot[], i: number): Slot[] {
   if (!slots[i] || slots[i]!.kind === 'empty') return slots
   const next = [...slots]

@@ -50,11 +50,11 @@ describe('column deck', () => {
     expect(moved[0]).toBe(s[1])
   })
 
-  it('drops a feed from the menu onto a column, replacing what was there', () => {
+  it('drops a feed from the menu onto a column, moving what was there along', () => {
     const s = openBox(fromSaved(undefined), feed('a')).slots
     const r = placeBox(s, feed('b'), 1)
-    expect(kinds(r.slots)).toEqual(['following', 'b', 'empty', 'empty'])
-    expect(r.replaced && r.replaced.kind === 'feed' && r.replaced.name).toBe('a')
+    expect(kinds(r.slots)).toEqual(['following', 'b', 'a', 'empty'])
+    expect(r.replaced).toBeUndefined()
   })
 
   it('moves an open feed rather than doubling it when dropped from the menu', () => {
@@ -153,16 +153,16 @@ describe('column deck', () => {
     expect(r.index).toBe(2)
     expect(r.slots[2]!.kind === 'post' && r.slots[2]!.from).toBe(notif)
     s = r.slots
-    /* Another from the same column takes its place. */
+    /* Another from the same column gets a new column too: nothing is replaced. */
     r = openNext(s, 1, post('b'))
-    expect(r.slots.map((x) => (x.kind === 'post' ? x.uri.slice(-1) : x.kind))).toEqual(['following', 'notifications', 'b', 'empty'])
+    expect(r.slots.map((x) => (x.kind === 'post' ? x.uri.slice(-1) : x.kind))).toEqual(['following', 'notifications', 'b', 'a', 'empty'])
     /* Already open: shown where it is. */
     expect(openNext(r.slots, 0, post('b')).index).toBe(2)
-    /* From Following, whose next column is taken by something else: a new column goes in. */
+    /* From Following: a new column right after it. */
     r = openNext(r.slots, 0, post('c'))
-    expect(r.slots.map((x) => (x.kind === 'post' ? x.uri.slice(-1) : x.kind))).toEqual(['following', 'c', 'notifications', 'b', 'empty'])
+    expect(r.slots.map((x) => (x.kind === 'post' ? x.uri.slice(-1) : x.kind))).toEqual(['following', 'c', 'notifications', 'b', 'a', 'empty'])
     /* Saved and read back. */
-    expect(fromSaved(toSaved(r.slots)).map((x) => x.kind)).toEqual(['following', 'post', 'notifications', 'post', 'empty'])
+    expect(fromSaved(toSaved(r.slots)).map((x) => x.kind)).toEqual(['following', 'post', 'notifications', 'post', 'post', 'empty'])
   })
 
   it('keeps chats, search and saved posts as columns of their own, one of each', () => {
@@ -193,10 +193,10 @@ describe('column deck', () => {
     const r = openNext(s, 0, {kind: 'engagement', of: 'liked-by', uri: post})
     expect(r.index).toBe(1)
     expect(r.slots.map((x) => x.kind)).toEqual(['following', 'engagement', 'feed', 'empty'])
-    /* Reposted by from the same column takes its place. */
+    /* Reposted by from the same column gets its own column too. */
     s = openNext(r.slots, 0, {kind: 'engagement', of: 'reposted-by', uri: post}).slots
-    expect(s.map((x) => (x.kind === 'engagement' ? x.of : x.kind))).toEqual(['following', 'reposted-by', 'feed', 'empty'])
-    expect(fromSaved(toSaved(s)).map((x) => (x.kind === 'engagement' ? x.of : x.kind))).toEqual(['following', 'reposted-by', 'feed', 'empty'])
+    expect(s.map((x) => (x.kind === 'engagement' ? x.of : x.kind))).toEqual(['following', 'reposted-by', 'liked-by', 'feed', 'empty'])
+    expect(fromSaved(toSaved(s)).map((x) => (x.kind === 'engagement' ? x.of : x.kind))).toEqual(['following', 'reposted-by', 'liked-by', 'feed', 'empty'])
     expect(fromSaved({v: 1, slots: [{kind: 'engagement', of: 'nope', uri: post}]})[0]!.kind).toBe('empty')
   })
 
