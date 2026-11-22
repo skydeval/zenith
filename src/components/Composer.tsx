@@ -29,7 +29,8 @@ import {displayName} from '../lib/paths'
 import type {Api} from '../api'
 import type {ProfileBasic} from '../types'
 import {useApp} from '../state/api-context'
-import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice} from '../lib/settings-edits'
+import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice, toggleReplyGroup} from '../lib/settings-edits'
+import {app} from '../lexicons'
 import {accountPrefs} from '../state/account-prefs'
 import {styleForKey, styleSelection, STYLE_KEYS, STYLE_LABEL, type TextStyle} from '../lib/text-style'
 import {type Alphabet, ALPHABETS, plainLetters, toAlphabet} from '../lib/fancy-letters'
@@ -57,7 +58,6 @@ import {i18n} from '../../shims/lingui-core'
 const NO_TELEMETRY = new Proxy({}, {get: () => () => {}})
 const VIDEO_TYPES = 'video/mp4,video/mpeg,video/webm,video/quicktime'
 const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif'
-import {InteractionForm} from './InteractionForm'
 
 const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : undefined
 function graphemes(s: string) {
@@ -202,7 +202,6 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const [lang, setLang] = createSignal(settings.languages.postLanguage)
   const [gate, setGate] = createSignal<ReplyChoice>()
   const [quotes, setQuotes] = createSignal<boolean>()
-  const [gateOpen, setGateOpen] = createSignal(false)
   const defaultGate = () => {
     const pi = accountPrefs()?.postInteractionSettings as {threadgateAllowRules?: unknown[]; postgateEmbeddingRules?: Array<{$type: string}>} | undefined
     return {
@@ -364,21 +363,46 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     setVis(currentVisibility())
   }
 
-  /* The who-can-see menu: Public, then each Kryphocron audience. */
+  /* Who can see: Public or Kryphocron, nothing else (the audience has its own menu). */
   const audienceName = (a: ComposeAudience) =>
-    a.kind === 'mode' ? (STANDING.find((x) => x.mode === a.mode)?.label ?? 'Kryphocron') : a.kind === 'list' ? `List: ${lists().find((l) => l.uri === a.uri)?.name ?? 'a list'}` : 'choose who'
-  const visLabel = () => (isKryph() ? `Kryphocron, ${audienceName(vis().audience)}` : 'Public')
-  const visItems = (): MenuItem[] => {
+    a.kind === 'mode' ? (STANDING.find((x) => x.mode === a.mode)?.label ?? 'Kryphocron') : a.kind === 'list' ? `List: ${lists().find((l) => l.uri === a.uri)?.name ?? 'a list'}` : 'Choose who'
+  const visLabel = () => (isKryph() ? 'Kryphocron' : 'Public')
+  const visItems = (): MenuItem[] => [
+    {label: 'Public', icon: () => <GlobeIcon />, radio: true, checked: !isKryph(), onSelect: () => choose({visibility: 'public'})},
+    {label: 'Kryphocron', icon: () => <LockIcon />, radio: true, checked: isKryph(), onSelect: () => choose({visibility: 'private'})},
+  ]
+  const audienceItems = (): MenuItem[] => {
     const cur = audienceValue(vis().audience)
-    const pick = (audience: ComposeAudience) => () => {
-      if (!isKryph()) choose({visibility: 'private'})
-      choose({audience})
-    }
     return [
-      {label: 'Public: anyone', radio: true, checked: !isKryph(), onSelect: () => choose({visibility: 'public'})},
+      ...STANDING.map((st): MenuItem => ({label: st.label, radio: true, checked: cur === `mode:${st.mode}`, onSelect: () => choose({audience: {kind: 'mode', mode: st.mode}})})),
+      ...lists().map((l): MenuItem => ({label: `List: ${l.name}`, radio: true, checked: cur === `list:${l.uri}`, onSelect: () => choose({audience: {kind: 'list', uri: l.uri}})})),
+    ]
+  }
+
+  /* Who can reply and quote, as a menu: Anyone, Nobody, or any mix of groups and lists; then quotes. Boxes stay open to tick several. */
+  const [replyLists] = createResource(
+    () => (target().replyTo ? undefined : true),
+    async () => {
+      const res = await bridge.clients.appviewClient.call(app.bsky.graph.getLists, {actor: bridge.clients.did as never, limit: 100, purposes: ['curatelist']} as never)
+      return (res as unknown as {lists: Array<{uri: string; name: string}>}).lists
+    },
+  )
+  const gateItems = (): MenuItem[] => {
+    const g = gate() ?? defaultGate().reply
+    const q = quotes() ?? defaultGate().quotes
+    const has = (v: string) => g.mode === 'some' && g.some.includes(v)
+    const group = (value: string, label: string): MenuItem => ({label, checked: has(value), keepOpen: true, onSelect: () => setGate(toggleReplyGroup(g, value, !has(value)))})
+    return [
+      {section: 'Who can reply'},
+      {label: 'Anyone', radio: true, checked: g.mode === 'everybody', keepOpen: true, onSelect: () => setGate({mode: 'everybody', some: []})},
+      {label: 'Nobody', radio: true, checked: g.mode === 'nobody', keepOpen: true, onSelect: () => setGate({mode: 'nobody', some: []})},
+      {section: 'Or only these'},
+      group('followers', 'Your followers'),
+      group('following', 'People you follow'),
+      group('mention', 'People you mention'),
+      ...(replyLists.error ? [] : (replyLists() ?? [])).map((l) => group(`list:${l.uri}`, `List: ${l.name}`)),
       'divider',
-      ...STANDING.map((st): MenuItem => ({label: `Kryphocron: ${st.label}`, radio: true, checked: isKryph() && cur === `mode:${st.mode}`, onSelect: pick({kind: 'mode', mode: st.mode})})),
-      ...lists().map((l): MenuItem => ({label: `Kryphocron: List: ${l.name}`, radio: true, checked: isKryph() && cur === `list:${l.uri}`, onSelect: pick({kind: 'list', uri: l.uri})})),
+      {label: 'Allow quote posts', checked: q, keepOpen: true, onSelect: () => setQuotes(!q)},
     ]
   }
 
@@ -593,7 +617,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     label={`Who can see: ${visLabel()}`}
                     class="hdr-menu"
                     button={
-                      <span class="hdr-dd" title={`Who can see: ${visLabel()}`} classList={{warn: isKryph() && vis().audience.kind === 'unpicked'}}>
+                      <span class="hdr-dd" title={`Who can see: ${visLabel()}`}>
                         <Show when={isKryph()} fallback={<GlobeIcon />}>
                           <LockIcon />
                         </Show>
@@ -602,14 +626,35 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     }
                     items={visItems()}
                   />
+                  {/* A kryphocron post's audience: its own menu. */}
+                  <Show when={isKryph()}>
+                    <Menu
+                      label={`Audience: ${audienceName(vis().audience)}`}
+                      class="hdr-menu"
+                      button={
+                        <span class="hdr-dd hdr-text" classList={{warn: vis().audience.kind === 'unpicked'}} title={`Audience: ${audienceName(vis().audience)}`}>
+                          <span>{audienceName(vis().audience)}</span>
+                          <ChevronDownIcon />
+                        </span>
+                      }
+                      items={audienceItems()}
+                    />
+                  </Show>
                 </Show>
               </Show>
               {/* Who can reply and quote: new posts only. */}
               <Show when={!t().replyTo}>
-                <button type="button" class="hdr-dd hdr-btn" aria-haspopup="dialog" aria-label={`Who can interact: ${gateLabel()}`} title={gateLabel()} onClick={() => setGateOpen(true)}>
-                  <PeopleIcon />
-                  <ChevronDownIcon />
-                </button>
+                <Menu
+                  label={`Who can interact: ${gateLabel()}`}
+                  class="hdr-menu"
+                  button={
+                    <span class="hdr-dd" title={gateLabel()}>
+                      <PeopleIcon />
+                      <ChevronDownIcon />
+                    </span>
+                  }
+                  items={gateItems()}
+                />
               </Show>
               <button type="button" class="cmp-link" onClick={openDrafts}>
                 Drafts
@@ -1051,19 +1096,6 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </Dialog>
               </Show>
             </Show>
-            <Dialog open={gateOpen()} onClose={() => setGateOpen(false)} title="Post interaction settings">
-              <InteractionForm
-                reply={gate() ?? defaultGate().reply}
-                onReply={setGate}
-                quotes={quotes() ?? defaultGate().quotes}
-                onQuotes={setQuotes}
-              />
-              <div class="dialog-actions">
-                <button type="button" class="btn primary" onClick={() => setGateOpen(false)}>
-                  Done
-                </button>
-              </div>
-            </Dialog>
           </form>
   )
 }

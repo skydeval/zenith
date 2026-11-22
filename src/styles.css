@@ -1160,3 +1160,11 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cmp-head .hdr-menu .menu-btn { min-width: 0; padding: 0; border: 0; background: none; }
 .cmp-head .hdr-menu .menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 8px; }
 .cmp-head .hdr-menu .menu-list { min-width: 240px; }
+/* Menus: small section headings, and icons before labels. */
+.menu-heading { padding: 8px 10px 2px; font-size: calc(12px * var(--fs)); font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); }
+.menu-icon { display: inline-grid; place-items: center; width: 18px; margin-right: 8px; vertical-align: -3px; }
+.menu-icon .icon { width: 17px; height: 17px; }
+.menu-item:not(.choice) .menu-icon { margin-left: 0; }
+.menu-item.choice .menu-icon { margin-right: 6px; }
+.hdr-text { gap: 4px; padding: 0 8px; font-size: calc(13px * var(--fs)); font-weight: 600; max-width: 150px; }
+.hdr-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

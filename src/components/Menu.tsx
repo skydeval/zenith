@@ -17,8 +17,15 @@ import {isGuest} from '../state/guest'
  * `checked`: a choice that's on or off; with `radio`, one of a set (only one on). They're announced as such and
  * show a tick when on.
  */
-/** `needsAccount`: hidden when signed out. */
-export type MenuItem = {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean; checked?: boolean; radio?: boolean; needsAccount?: boolean} | 'divider'
+/**
+ * `needsAccount`: hidden when signed out. `icon`: drawn before the label.
+ * `keepOpen`: choosing it leaves the menu open (ticking several boxes).
+ * `{section}`: a small heading over the items after it.
+ */
+export type MenuItem =
+  | {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean; checked?: boolean; radio?: boolean; needsAccount?: boolean; icon?: () => JSX.Element; keepOpen?: boolean}
+  | {section: string; hidden?: boolean}
+  | 'divider'
 
 export function Menu(props: {label: string; items: MenuItem[]; button?: JSX.Element; class?: string; contextOf?: (menu: HTMLElement) => Element | null}) {
   const id = createUniqueId()
@@ -86,7 +93,7 @@ export function MenuList(props: {
   let list: HTMLUListElement | undefined
   /* Shown items, with no divider at either end or two together. */
   const items = () => {
-    const shown = props.items.filter((i) => i === 'divider' || !(i.hidden || (i.needsAccount && isGuest())))
+    const shown = props.items.filter((i) => i === 'divider' || !(i.hidden || ('needsAccount' in i && i.needsAccount && isGuest())))
     return shown.filter((i, n) => i !== 'divider' || (n > 0 && n < shown.length - 1 && shown[n + 1] !== 'divider'))
   }
   const buttons = () => [...(list?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? [])]
@@ -147,6 +154,10 @@ export function MenuList(props: {
         {(item) =>
           item === 'divider' ? (
             <li role="separator" class="menu-divider" />
+          ) : 'section' in item ? (
+            <li role="presentation" class="menu-heading">
+              {item.section}
+            </li>
           ) : (
             <li role="none">
               <button
@@ -157,10 +168,11 @@ export function MenuList(props: {
                 class="menu-item"
                 classList={{danger: !!item.danger, choice: item.checked !== undefined}}
                 onClick={() => {
-                  props.onClose(true)
+                  if (!item.keepOpen) props.onClose(true)
                   item.onSelect()
                 }}
               >
+                <Show when={item.icon}>{(ic) => <span class="menu-icon">{ic()()}</span>}</Show>
                 <Show when={item.checked !== undefined}>
                   <span class="menu-tick" aria-hidden="true">
                     {item.checked ? '✓' : ''}
