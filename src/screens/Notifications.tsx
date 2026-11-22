@@ -114,10 +114,14 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
    * outside the column's loading state).
    */
   const [looked, setLooked] = createSignal<PostView | null>()
-  const parentUri = () =>
-    props.n.type === 'reply' && (!props.n.parent || props.n.parent.type === 'notFound')
-      ? (props.n.post?.record as {reply?: {parent?: {uri?: string}}} | undefined)?.reply?.parent?.uri
-      : undefined
+  /*
+   * Any of these notifications whose post is itself a reply (a reply, but
+   * also a mention or quote written as a reply) says what it answers; the
+   * post's own record names it.
+   */
+  const recordParent = () => (props.n.post?.record as {reply?: {parent?: {uri?: string}}} | undefined)?.reply?.parent?.uri
+  const brought = () => (props.n.parent?.type === 'post' && props.n.parent.post.uri === recordParent() ? props.n.parent.post : undefined)
+  const parentUri = () => (recordParent() && !brought() && props.n.parent?.type !== 'blocked' ? recordParent() : undefined)
   createEffect(
     on(parentUri, (u) => {
       setLooked(undefined)
@@ -125,9 +129,8 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
     }),
   )
   /* Unavailable: blocked, or not found even when looked up. */
-  const parentMissing = () =>
-    props.n.type === 'reply' && (props.n.parent?.type === 'blocked' || (props.n.parent?.type === 'notFound' && looked() === null))
-  const replyParent = () => (props.n.type !== 'reply' ? undefined : props.n.parent?.type === 'post' ? props.n.parent.post : (looked() ?? undefined))
+  const parentMissing = () => !!recordParent() && (props.n.parent?.type === 'blocked' || (!brought() && looked() === null))
+  const replyParent = () => brought() ?? looked() ?? undefined
   return (
     <li classList={{arrived: !!props.arrived}}>
       <div class="row-in">
