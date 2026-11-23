@@ -407,6 +407,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .message-menu.react-menu .menu-list { min-width: 0; }
 .react-menu .menu-list { display: flex; gap: 2px; padding: 4px; border-radius: 999px; }
 .react-menu .menu-item { font-size: calc(20px * var(--fs)); padding: 4px 6px; border-radius: 999px; line-height: 1; }
+.react-menu li:last-child .menu-item { color: var(--muted); font-weight: 600; min-width: 32px; }
 .reactions { display: flex; flex-wrap: wrap; gap: 4px; margin: -6px 8px 0; position: relative; }
 .reaction { font: inherit; font-size: calc(13px * var(--fs)); line-height: 1.2; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
 .reaction[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }

@@ -22,10 +22,11 @@ import {isGuest} from '../state/guest'
  * `needsAccount`: hidden when signed out. `icon`: drawn before the label.
  * `keepOpen`: choosing it leaves the menu open (ticking several boxes).
  * `tickAfter`: an on/off item whose tick comes after its label, so it lines up with plain items.
+ * `ariaLabel`: its name for screen readers, when the label is only a symbol.
  * `{section}`: a small heading over the items after it.
  */
 export type MenuItem =
-  | {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean; checked?: boolean; radio?: boolean; needsAccount?: boolean; icon?: () => JSX.Element; keepOpen?: boolean; tickAfter?: boolean}
+  | {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean; checked?: boolean; radio?: boolean; needsAccount?: boolean; icon?: () => JSX.Element; keepOpen?: boolean; tickAfter?: boolean; ariaLabel?: string}
   | {section: string; hidden?: boolean}
   | 'divider'
 
@@ -218,6 +219,7 @@ export function MenuList(props: {
                 type="button"
                 role={item.checked === undefined ? 'menuitem' : item.radio ? 'menuitemradio' : 'menuitemcheckbox'}
                 aria-checked={item.checked === undefined ? undefined : item.checked}
+                aria-label={item.ariaLabel}
                 tabindex="-1"
                 class="menu-item"
                 classList={{danger: !!item.danger, choice: item.checked !== undefined && !item.tickAfter}}

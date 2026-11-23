@@ -44,25 +44,53 @@ function extras() {
 }
 
 export function EmojiButton(props: {onPick: (emoji: string) => void; class?: string}) {
-  const id = createUniqueId()
-  const [open, setOpen] = createSignal<{x: number; y: number}>()
+  const [open, setOpen] = createSignal(false)
   let button: HTMLButtonElement | undefined
-  let pop: HTMLDivElement | undefined
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        class={props.class ?? 'tool'}
+        aria-label="Add emoji"
+        title="Emoji"
+        aria-haspopup="dialog"
+        aria-expanded={open()}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <SmileIcon />
+      </button>
+      <Show when={open() && button}>
+        {(b) => <EmojiPopover anchor={b()} onPick={props.onPick} onClose={() => setOpen(false)} />}
+      </Show>
+    </>
+  )
+}
 
+/*
+ * The full picker, opened beside `anchor` (below it when there's room, else
+ * above; kept on screen). Picking one, Escape, or a click elsewhere closes
+ * it; focus goes back to `anchor` unless the click was elsewhere.
+ */
+export function EmojiPopover(props: {anchor: HTMLElement; onPick: (emoji: string) => void; onClose: () => void; label?: string}) {
+  const id = createUniqueId()
+  const [at, setAt] = createSignal<{x: number; y: number}>()
+  let pop: HTMLDivElement | undefined
   const close = (refocus = true) => {
-    setOpen(undefined)
-    if (refocus) button?.focus({preventScroll: true})
+    props.onClose()
+    if (refocus && props.anchor.isConnected) props.anchor.focus({preventScroll: true})
   }
-  const show = async () => {
-    await import('emoji-picker-element')
-    const r = button!.getBoundingClientRect()
-    /* Below the button when there's room, else above; kept on screen. */
+  void import('emoji-picker-element').then(() => {
+    const r = props.anchor.getBoundingClientRect()
     const w = Math.min(352, innerWidth - 16)
     const h = Math.min(420, innerHeight - 16)
     const x = Math.max(8, Math.min(r.left, innerWidth - w - 8))
     const y = r.bottom + 6 + h <= innerHeight ? r.bottom + 6 : Math.max(8, r.top - 6 - h)
-    setOpen({x, y})
-  }
+    setAt({x, y})
+  })
+  props.anchor.setAttribute('aria-controls', id)
+  onCleanup(() => props.anchor.removeAttribute('aria-controls'))
   const mountPicker = (host: HTMLDivElement) => {
     const picker = document.createElement('emoji-picker') as PickerEl
     picker.dataSource = emojiData
@@ -110,9 +138,8 @@ export function EmojiButton(props: {onPick: (emoji: string) => void; class?: str
     setTimeout(focusSearch, 150)
   }
   const onDoc = (e: Event) => {
-    if (!open()) return
     const t = e.target as Node
-    if (pop?.contains(t) || button?.contains(t)) return
+    if (pop?.contains(t) || props.anchor.contains(t)) return
     /* Its own right-click menu (pinning to Favorites) doesn't close it. */
     if (t instanceof Element && t.closest('.menu-list')) return
     close(false)
@@ -121,46 +148,30 @@ export function EmojiButton(props: {onPick: (emoji: string) => void; class?: str
   onCleanup(() => document.removeEventListener('pointerdown', onDoc, true))
 
   return (
-    <>
-      <button
-        ref={button}
-        type="button"
-        class={props.class ?? 'tool'}
-        aria-label="Add emoji"
-        title="Emoji"
-        aria-haspopup="dialog"
-        aria-expanded={!!open()}
-        aria-controls={open() ? id : undefined}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => (open() ? close() : void show())}
-      >
-        <SmileIcon />
-      </button>
-      <Show when={open()}>
-        {(at) => (
-          <Portal mount={button?.closest('dialog[open]') ?? document.body}>
-            <div
-              ref={(el) => {
-                pop = el
-                mountPicker(el)
-              }}
-              id={id}
-              class="emoji-pop"
-              role="dialog"
-              aria-label="Emoji"
-              style={{left: `${at().x}px`, top: `${at().y}px`}}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  close()
-                }
-              }}
-            />
-          </Portal>
-        )}
-      </Show>
-    </>
+    <Show when={at()}>
+      {(p) => (
+        <Portal mount={props.anchor.closest('dialog[open]') ?? document.body}>
+          <div
+            ref={(el) => {
+              pop = el
+              mountPicker(el)
+            }}
+            id={id}
+            class="emoji-pop"
+            role="dialog"
+            aria-label={props.label ?? 'Emoji'}
+            style={{left: `${p().x}px`, top: `${p().y}px`}}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                e.stopPropagation()
+                close()
+              }
+            }}
+          />
+        </Portal>
+      )}
+    </Show>
   )
 }
 

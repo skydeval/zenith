@@ -3,6 +3,7 @@ import {createEffect, createMemo, createResource, createSignal, For, on, onClean
 
 import {Avatar} from '../components/Avatar'
 import {Dialog} from '../components/Dialog'
+import {EmojiPopover} from '../components/EmojiPicker'
 import {Embed} from '../components/Embed'
 import {Menu} from '../components/Menu'
 import {RichText} from '../components/RichText'
@@ -508,6 +509,8 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
   const sender = (did: string) => convo()?.members.find((m) => m.did === did)
   const nameOf = (did: string) => (did === me ? 'You' : sender(did) ? displayName(sender(did)!) : 'Someone')
   const [groupOpen, setGroupOpen] = createSignal(false)
+  /* The full emoji picker, open for reacting to one message. */
+  const [picking, setPicking] = createSignal<{m: Message; anchor: HTMLElement}>()
 
   return (
     <section class="conversation" aria-labelledby="convo-title">
@@ -627,7 +630,18 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
                               label="React"
                               class="message-menu react-menu"
                               button={<span aria-hidden="true">☺</span>}
-                              items={QUICK_REACTIONS.map((v) => ({label: v, onSelect: () => void toggleReaction(m, v)}))}
+                              items={[
+                                ...QUICK_REACTIONS.map((v) => ({label: v, onSelect: () => void toggleReaction(m, v)})),
+                                /* Any emoji at all, from the full picker (the same one as the composer's). */
+                                {
+                                  label: '＋',
+                                  ariaLabel: 'More emoji',
+                                  onSelect: () => {
+                                    const anchor = document.activeElement as HTMLElement | null
+                                    if (anchor) setPicking({m, anchor})
+                                  },
+                                },
+                              ]}
                             />
                             <Menu
                               label="Message options"
@@ -676,6 +690,16 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
           }}
         </For>
       </ol>
+      <Show when={picking()} keyed>
+        {(p) => (
+          <EmojiPopover
+            anchor={p.anchor}
+            label="React with any emoji"
+            onPick={(v) => void toggleReaction(messages().find((x) => x.id === p.m.id) ?? p.m, v)}
+            onClose={() => setPicking(undefined)}
+          />
+        )}
+      </Show>
       <Show when={groupOpen() && convo()}>
         {(c) => (
           <GroupDialog
