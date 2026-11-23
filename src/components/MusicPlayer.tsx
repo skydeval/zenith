@@ -579,7 +579,9 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
                   {error()}
                 </p>
               </Show>
-              <p class="music-hint">Ticked songs will play for others on your profile once sharing is built.</p>
+              <Show when={sharingOn()}>
+                <p class="music-hint">Ticked songs play for others on your profile.</p>
+              </Show>
             </Show>
           </>
         )}
