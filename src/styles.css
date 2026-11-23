@@ -408,6 +408,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .hover-card-bio { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
 .hover-card-stats { margin: 4px 0 0; color: var(--muted); }
 .hover-card-stats b { color: var(--fg); }
+/* A carousel drags: a hand, not the magnifier (a click still opens the picture). */
+.images.carousel .image { cursor: grab; }
 .images.carousel.dragging { scroll-snap-type: none; cursor: grabbing; }
 .images.carousel.dragging .image { cursor: grabbing; }
 .images.carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 6px; border-radius: 12px; }
