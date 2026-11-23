@@ -1,26 +1,7 @@
 /*
- * Horizon's own sections in the emoji picker: Favorites (emoji you pin, kept
- * on this device) and Pride. Unicode has two pride flags (rainbow and
- * trans); the rest of Pride is hearts in each flag's colours, which post as
- * ordinary emoji everyone sees.
+ * Horizon's own section in the emoji picker: Favorites, the emoji you pin,
+ * kept on this device.
  */
-export const PRIDE: Array<{text: string; name: string}> = [
-  {text: '🏳️‍🌈', name: 'Rainbow flag'},
-  {text: '🏳️‍⚧️', name: 'Transgender flag'},
-  {text: '🩵🩷🤍🩷🩵', name: 'Trans hearts'},
-  {text: '❤️🧡💛💚💙💜', name: 'Rainbow hearts'},
-  {text: '🩷💜💙', name: 'Bisexual hearts'},
-  {text: '🧡🤍🩷', name: 'Lesbian hearts'},
-  {text: '💛🤍💜🖤', name: 'Nonbinary hearts'},
-  {text: '🖤🩶🤍💜', name: 'Asexual hearts'},
-  {text: '🖤🩶🤍💚', name: 'Aromantic hearts'},
-  {text: '🩷💛🩵', name: 'Pansexual hearts'},
-  {text: '💚🤍💙', name: 'Gay men hearts'},
-  {text: '🖤🤍💜', name: 'Demisexual hearts'},
-  {text: '💛💜', name: 'Intersex hearts'},
-  {text: '🩷🤍💜🖤💙', name: 'Genderfluid hearts'},
-]
-
 const FAV_KEY = 'horizon-solid:emoji-favorites'
 
 export function favoriteEmoji(): string[] {

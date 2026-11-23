@@ -5,7 +5,7 @@ import emojiData from 'emoji-picker-element-data/en/emojibase/data.json?url'
 
 import en from 'emoji-picker-element/i18n/en'
 
-import {emojiPicture, favoriteEmoji, PRIDE, toggleFavoriteEmoji} from '../lib/emoji-extras'
+import {emojiPicture, favoriteEmoji, toggleFavoriteEmoji} from '../lib/emoji-extras'
 import {provideContextMenu} from '../state/context-menu'
 import {openContextMenu} from './ContextMenuHost'
 import {SmileIcon} from './Icons'
@@ -27,28 +27,20 @@ type PickerEl = HTMLElement & {
 }
 
 /*
- * Horizon's sections: Favorites first, then Pride. Each entry's name is what
- * screen readers say for it (and what search finds); the text it puts in
- * the post is looked up by that name.
+ * Horizon's own section: Favorites, the emoji you pin. Each entry's name is
+ * what screen readers say for it (and what search finds); the text it puts
+ * in the post is looked up by that name.
  */
 const FAVORITES = '★ Favorites'
-const PRIDE_SECTION = 'Pride'
-const order = (c?: string) => (c === FAVORITES ? 0 : c === PRIDE_SECTION ? 1 : 2)
 const textByName = new Map<string, string>()
 const textOf = (idOrName: string) => textByName.get(idOrName) ?? idOrName
 function extras() {
   textByName.clear()
-  const prideName = new Map(PRIDE.map((p) => [p.text, p.name]))
-  const favs = favoriteEmoji().map((text) => {
-    const name = `Favorite: ${prideName.get(text) ?? text}`
+  return favoriteEmoji().map((text) => {
+    const name = `Favorite: ${text}`
     textByName.set(name, text)
     return {name, shortcodes: ['favorite'], url: emojiPicture(text), category: FAVORITES}
   })
-  const pride = PRIDE.map((p) => {
-    textByName.set(p.name, p.text)
-    return {name: p.name, shortcodes: [p.name.toLowerCase().replace(/\s+/g, '_'), 'pride'], url: emojiPicture(p.text), category: PRIDE_SECTION}
-  })
-  return [...favs, ...pride]
 }
 
 export function EmojiButton(props: {onPick: (emoji: string) => void; class?: string}) {
@@ -77,7 +69,6 @@ export function EmojiButton(props: {onPick: (emoji: string) => void; class?: str
     picker.className = isDark() ? 'dark' : 'light'
     /* Its own most-used row, under a clearer name. */
     picker.i18n = {...en, favoritesLabel: 'Frequently used'}
-    picker.customCategorySorting = (a?: string, b?: string) => order(a) - order(b)
     picker.customEmoji = extras()
     picker.addEventListener('emoji-click', (e) => {
       const d = (e as CustomEvent<{unicode?: string; name?: string}>).detail
