@@ -1434,3 +1434,6 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cmp-posting-btn::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='%23888' stroke-width='3'/%3E%3C/svg%3E") center / 10px no-repeat; box-shadow: 0 0 0 1px var(--line); }
 .cmp-posting-count { position: absolute; left: -4px; top: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .cmp-posting .menu-list { left: 0; right: auto; }
+
+.front-switcher { margin-top: 10px; }
+.front-switcher .ep-section { background: var(--bg); }

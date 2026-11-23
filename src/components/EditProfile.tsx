@@ -356,6 +356,31 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
       <Show when={picked().avatar}>{(p) => <FrameControls slot="avatar" frame={p().frame} onFrame={(frame) => setPicked((all) => ({...all, avatar: {...p(), frame}}))} />}</Show>
 
       <div class="ep-fields">
+        <Show when={altRead() && (previews().avatar || previews().banner)}>
+          <fieldset class="ep-section">
+            <legend>Image descriptions</legend>
+            <p class="ep-help">For people who use screen readers or can't see the images.</p>
+            <For each={(['avatar', 'banner'] as Slot[]).filter((s) => previews()[s])}>
+              {(slot) => (
+                <div class="ep-field">
+                  <div class="ep-label-row">
+                    <label for={`${id}-${slot}-alt`}>{slot === 'avatar' ? 'Profile picture' : 'Banner'}</label>
+                    <Show when={altText(slot).length > MAX_ALT * 0.8}>{counter(altText(slot).length, MAX_ALT, `${id}-${slot}-alt-count`)}</Show>
+                  </div>
+                  <textarea
+                    id={`${id}-${slot}-alt`}
+                    class="input"
+                    rows={2}
+                    value={altText(slot)}
+                    placeholder={`Describe the ${slotName(slot)}`}
+                    aria-invalid={altText(slot).length > MAX_ALT}
+                    onInput={(e) => setAltEdit((a) => ({...a, [slot]: e.currentTarget.value}))}
+                  />
+                </div>
+              )}
+            </For>
+          </fieldset>
+        </Show>
         <div class="ep-field">
           <div class="ep-label-row">
             <label for={`${id}-name`}>Display name</label>
@@ -456,31 +481,6 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
           </Show>
         </fieldset>
 
-        <Show when={altRead() && (previews().avatar || previews().banner)}>
-          <fieldset class="ep-section">
-            <legend>Image descriptions</legend>
-            <p class="ep-help">For people who use screen readers or can't see the images.</p>
-            <For each={(['avatar', 'banner'] as Slot[]).filter((s) => previews()[s])}>
-              {(slot) => (
-                <div class="ep-field">
-                  <div class="ep-label-row">
-                    <label for={`${id}-${slot}-alt`}>{slot === 'avatar' ? 'Profile picture' : 'Banner'}</label>
-                    <Show when={altText(slot).length > MAX_ALT * 0.8}>{counter(altText(slot).length, MAX_ALT, `${id}-${slot}-alt-count`)}</Show>
-                  </div>
-                  <textarea
-                    id={`${id}-${slot}-alt`}
-                    class="input"
-                    rows={2}
-                    value={altText(slot)}
-                    placeholder={`Describe the ${slotName(slot)}`}
-                    aria-invalid={altText(slot).length > MAX_ALT}
-                    onInput={(e) => setAltEdit((a) => ({...a, [slot]: e.currentTarget.value}))}
-                  />
-                </div>
-              )}
-            </For>
-          </fieldset>
-        </Show>
       </div>
       </form>
     </div>

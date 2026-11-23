@@ -308,7 +308,74 @@ function SystemFields(props: {system: PluralSystem; busy: boolean; onSave: (inpu
 }
 
 /* the shared front switcher, in place. */
-function FrontEditor(props: {members: MemberList | undefined; front: IdentityAnswer<PluralFront> | undefined; focus: boolean; busy: boolean; onSave: (input: {members: Array<{id: string; status?: string}>; state: string; comment: string}) => Promise<boolean>}) {
+/*
+ * Choosing who's fronting from the profile itself: the same switcher, opened
+ * in place under the front indicator (not the edit page). Closes once saved.
+ */
+export function FrontSwitcher(props: {onDone: (saved: boolean) => void}) {
+  const {bridge} = useApp()
+  const c = bridge.clients
+  const qc = c.queryClient as QC
+  const fresh = <T,>(kind: string) => qc.fetchQuery({...identityQueryOptions(kind, {did: c.did}), staleTime: 0}) as Promise<T>
+  const [reads, {refetch}] = createResource(async () => {
+    const [front, members] = await Promise.all([fresh<IdentityAnswer<PluralFront>>('front').catch(() => undefined), fresh<MemberList>('members').catch(() => undefined)])
+    return {front, members}
+  })
+  const [busy, setBusy] = createSignal(false)
+  const [error, setError] = createSignal<string>()
+  return (
+    <div
+      class="front-switcher"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          props.onDone(false)
+        }
+      }}
+    >
+      <Show when={error()}>
+        <p class="ep-error" role="alert">
+          {error()}
+        </p>
+      </Show>
+      <Show when={reads()} fallback={<p class="muted">Loading…</p>}>
+        {(r) => (
+          <FrontEditor
+            members={r().members}
+            front={r().front}
+            focus
+            busy={busy()}
+            onCancel={() => props.onDone(false)}
+            onSave={async (input) => {
+              setBusy(true)
+              setError(undefined)
+              try {
+                await saveFront({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient as never}, r().front, input)
+                props.onDone(true)
+                return true
+              } catch (e) {
+                setError(conflictText(e))
+                void refetch()
+                return false
+              } finally {
+                setBusy(false)
+              }
+            }}
+          />
+        )}
+      </Show>
+    </div>
+  )
+}
+
+function FrontEditor(props: {
+  members: MemberList | undefined
+  front: IdentityAnswer<PluralFront> | undefined
+  focus: boolean
+  busy: boolean
+  onCancel?: () => void
+  onSave: (input: {members: Array<{id: string; status?: string}>; state: string; comment: string}) => Promise<boolean>
+}) {
   const id = createUniqueId()
   let section: HTMLElement | undefined
   const read = () => (props.front?.kind === 'record' ? (props.front as {value: PluralFront}).value : undefined)
@@ -423,6 +490,11 @@ function FrontEditor(props: {members: MemberList | undefined; front: IdentityAns
         <p class="ep-warn">{problem() === 'tooManyMembers' ? `Up to ${FRONT_MAX_MEMBERS} members.` : 'Something here is too long.'}</p>
       </Show>
       <div class="ep-actions">
+        <Show when={props.onCancel}>
+          <button type="button" class="btn" onClick={() => props.onCancel!()}>
+            Cancel
+          </button>
+        </Show>
         <button
           type="button"
           class="btn"
