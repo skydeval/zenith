@@ -11,6 +11,7 @@ import type {MenuItem} from './Menu'
 import {setSettings, settings} from '../state/settings'
 import {Dialog} from './Dialog'
 import {PlayIcon} from './Icons'
+import {parseAltFromGIFDescription} from '#/lib/gif-alt-text'
 
 /*
  * A link card, with the shared media players: YouTube, Twitch, Spotify and
@@ -83,6 +84,7 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
     </Show>
   )
 
+  const gifAlt = createMemo(() => parseAltFromGIFDescription(props.external.description ?? ''))
   return (
     <div class="external-wrap">
       <Show when={params() && !blocked() && !props.blurMedia}>
@@ -118,32 +120,40 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
             </div>
           }
         >
-          <video
-            ref={(el) => onMount(() => onCleanup(provideContextMenu(el, (x, y) => openContextMenu({x, y, from: el, label: 'GIF options', items: gifMenu(el, params()!.playerUri)}))))}
-            class="gif"
-            src={params()!.playerUri}
-            poster={props.external.thumb}
-            autoplay={!settings.disableAutoplay}
-            loop
-            muted
-            playsinline
-            aria-label={`${props.external.title || props.external.description || 'GIF'}. Press to play or pause.`}
-            tabIndex={0}
-            onClick={(e) => {
-              e.stopPropagation()
-              const v = e.currentTarget
-              if (v.paused) void v.play()
-              else v.pause()
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' && e.key !== ' ') return
-              e.preventDefault()
-              e.stopPropagation()
-              const v = e.currentTarget
-              if (v.paused) void v.play()
-              else v.pause()
-            }}
-          />
+          <div class="gif-box">
+            <video
+              ref={(el) => onMount(() => onCleanup(provideContextMenu(el, (x, y) => openContextMenu({x, y, from: el, label: 'GIF options', items: gifMenu(el, params()!.playerUri)}))))}
+              class="gif"
+              src={params()!.playerUri}
+              poster={props.external.thumb}
+              autoplay={!settings.disableAutoplay}
+              loop
+              muted
+              playsinline
+              aria-label={`${gifAlt().alt || props.external.title || 'GIF'}. Press to play or pause.`}
+              tabIndex={0}
+              onClick={(e) => {
+                e.stopPropagation()
+                const v = e.currentTarget
+                if (v.paused) void v.play()
+                else v.pause()
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                e.preventDefault()
+                e.stopPropagation()
+                const v = e.currentTarget
+                if (v.paused) void v.play()
+                else v.pause()
+              }}
+            />
+            {/* the badge marks alt text the poster gave (or kept), not the GIF site's own. */}
+            <Show when={gifAlt().isPreferred && gifAlt().alt}>
+              <span class="alt-badge" classList={{large: settings.largeAltBadge}} aria-hidden="true">
+                ALT
+              </span>
+            </Show>
+          </div>
         </Show>
       </Show>
       {/* A GIF plays in place and is the whole embed: no link card under it. */}

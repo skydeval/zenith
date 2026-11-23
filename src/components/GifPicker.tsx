@@ -1,4 +1,4 @@
-import {createResource, createSignal, For, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
 import {Portal} from 'solid-js/web'
 
 import {featuredGifs, type Gif, gifPreviewUrl, searchGifs} from '../horizon/gifs'
@@ -21,14 +21,35 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
   let end: HTMLLIElement | undefined
   let search: HTMLInputElement | undefined
   onCleanup(() => window.clearTimeout(timer))
-  const [page] = createResource(query, async (q) => {
-    setExtra([])
-    const r = q ? await searchGifs(q) : await featuredGifs()
-    setNext(r.next || undefined)
-    if (grid) grid.scrollTop = 0
-    return r.results
-  })
-  const gifs = () => [...(page.error ? [] : (page() ?? [])), ...extra()]
+  /*
+   * Plain signals, not a resource: a resource loading again would have the
+   * composer's Suspense blank the panel on every keystroke's search. The
+   * GIFs shown stay until the new ones arrive.
+   */
+  const [results, setResults] = createSignal<Gif[]>([])
+  const [loading, setLoading] = createSignal(true)
+  const [failed, setFailed] = createSignal(false)
+  let asked = 0
+  createEffect(
+    on(query, async (q) => {
+      const mine = ++asked
+      setLoading(true)
+      try {
+        const r = q ? await searchGifs(q) : await featuredGifs()
+        if (mine !== asked) return
+        setResults(r.results)
+        setExtra([])
+        setNext(r.next || undefined)
+        setFailed(false)
+        if (grid) grid.scrollTop = 0
+      } catch {
+        if (mine === asked) setFailed(true)
+      } finally {
+        if (mine === asked) setLoading(false)
+      }
+    }),
+  )
+  const gifs = () => [...(failed() ? [] : results()), ...extra()]
 
   /*
    * Resting on a GIF (or tabbing to it) shows it full size beside the
@@ -71,7 +92,7 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
   }
   const more = async () => {
     const pos = next()
-    if (!pos || loadingMore() || page.loading) return
+    if (!pos || loadingMore() || loading()) return
     setLoadingMore(true)
     try {
       const r = query() ? await searchGifs(query(), pos) : await featuredGifs(pos)
@@ -135,7 +156,7 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
         </button>
       </div>
       <p class="sr" role="status">
-        {page.loading ? 'Loading GIFs' : `${gifs().length} GIFs`}
+        {loading() ? 'Loading GIFs' : `${gifs().length} GIFs`}
       </p>
       <Show when={peek()}>
         {(p) => (
@@ -152,9 +173,9 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
           </Portal>
         )}
       </Show>
-      <Show when={!page.error} fallback={<p class="muted">Failed to load GIFs. Please try again.</p>}>
-        <ul ref={grid} onScroll={endPeek} class="gif-grid" aria-label={query() ? `GIFs for ${query()}` : 'Trending GIFs'} aria-busy={page.loading || loadingMore()}>
-          <For each={gifs()} fallback={<li class="muted gif-note">{page.loading ? 'Loading…' : 'No GIFs found.'}</li>}>
+      <Show when={!failed()} fallback={<p class="muted">Failed to load GIFs. Please try again.</p>}>
+        <ul ref={grid} onScroll={endPeek} class="gif-grid" aria-label={query() ? `GIFs for ${query()}` : 'Trending GIFs'} aria-busy={loading() || loadingMore()}>
+          <For each={gifs()} fallback={<li class="muted gif-note">{loading() ? 'Loading…' : 'No GIFs found.'}</li>}>
             {(g) => (
               <li>
                 <button

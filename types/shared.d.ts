@@ -1070,3 +1070,9 @@ declare module '#/horizon/posting-as/fronters' {
   export function postingFronters(queryClient: never, did: string): string[]
 }
 
+
+declare module '#/lib/gif-alt-text' {
+
+  export function parseAltFromGIFDescription(description: string): {isPreferred: boolean; alt: string}
+
+}
