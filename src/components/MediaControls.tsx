@@ -155,23 +155,28 @@ export function MediaControls(props: {
           onInput={(e) => props.api.seek(Number(e.currentTarget.value))}
           style={{'--done': `${props.api.duration() ? (props.api.time() / props.api.duration()) * 100 : 0}%`}}
         />
-        <button type="button" class="mc-btn" aria-label={props.api.muted() ? 'Unmute' : 'Mute'} aria-pressed={props.api.muted()} onClick={() => props.api.setMuted(!props.api.muted())}>
-          <Show when={props.api.muted()} fallback={<SoundGlyph />}>
-            <MutedGlyph />
-          </Show>
-        </button>
-        <input
-          class="mc-vol"
-          type="range"
-          min="0"
-          max="100"
-          step="5"
-          value={Math.round((props.api.muted() ? 0 : props.api.volume()) * 100)}
-          aria-label="Volume"
-          aria-valuetext={props.api.muted() ? 'Muted' : `${Math.round(props.api.volume() * 100)}%`}
-          onInput={(e) => props.api.setVolume(Number(e.currentTarget.value) / 100)}
-          style={{'--done': `${(props.api.muted() ? 0 : props.api.volume()) * 100}%`}}
-        />
+        {/* Volume: a slider that rises from the speaker button while it's pointed at or focused. */}
+        <div class="mc-volwrap">
+          <button type="button" class="mc-btn" aria-label={props.api.muted() ? 'Unmute' : 'Mute'} aria-pressed={props.api.muted()} onClick={() => props.api.setMuted(!props.api.muted())}>
+            <Show when={props.api.muted()} fallback={<SoundGlyph />}>
+              <MutedGlyph />
+            </Show>
+          </button>
+          <div class="mc-volpop">
+            <input
+              class="mc-vol"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={Math.round((props.api.muted() ? 0 : props.api.volume()) * 100)}
+              aria-label="Volume"
+              aria-valuetext={props.api.muted() ? 'Muted' : `${Math.round(props.api.volume() * 100)}%`}
+              onInput={(e) => props.api.setVolume(Number(e.currentTarget.value) / 100)}
+              style={{'--done': `${(props.api.muted() ? 0 : props.api.volume()) * 100}%`}}
+            />
+          </div>
+        </div>
         <Show when={props.api.popOut}>
           {(po) => (
             <button type="button" class="mc-btn" aria-label={po().active() ? 'Bring back into the post' : 'Pop out'} aria-pressed={po().active()} onClick={() => po().toggle()}>

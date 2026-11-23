@@ -1172,15 +1172,18 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .deck > .column:not(.empty-col) { cursor: auto; }
 .deck.panning, .deck.panning * { cursor: grabbing !important; user-select: none; }
 
-/* Volume, beside mute. */
+/* Volume: a vertical slider rising above the speaker button, so it fits tall, narrow videos too. */
+.mc-volwrap { position: relative; display: inline-flex; }
+.mc-volpop { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); display: none; padding: 10px 8px 8px; border-radius: 10px; background: rgb(0 0 0 / 0.72); }
+.mc-volwrap:hover .mc-volpop, .mc-volwrap:focus-within .mc-volpop { display: block; }
 .mc-vol {
-  flex: none; width: 64px; height: 5px; margin: 0 4px; appearance: none; -webkit-appearance: none; border-radius: 3px; cursor: pointer;
-  background: linear-gradient(to right, #fff var(--done, 0%), rgb(255 255 255 / 0.35) var(--done, 0%));
+  display: block; width: 6px; height: 84px; margin: 0; writing-mode: vertical-lr; direction: rtl;
+  appearance: none; -webkit-appearance: none; border-radius: 3px; cursor: pointer;
+  background: linear-gradient(to top, #fff var(--done, 0%), rgb(255 255 255 / 0.35) var(--done, 0%));
 }
-.mc-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 0; }
-.mc-vol::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 0; }
-.mc-vol:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-@media (max-width: 420px) { .mc-vol { width: 44px; } }
+.mc-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+.mc-vol::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 0; }
+.mc-vol:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 
 /* A YouTube player popped out: a small window over the page. */
 .yt-stage { position: absolute; inset: 0; }
