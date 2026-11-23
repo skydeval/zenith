@@ -165,6 +165,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const [gif, setGif] = createSignal<{gif: Gif; alt: string}>()
   const [pickingGif, setPickingGif] = createSignal(false)
   /* A GIF's own description, as the shared code uses it when no alt text is written. */
+  /* Which picture's alt text is open for writing (alt text is at most 2000 characters, as Bluesky's). */
+  const [altFor, setAltFor] = createSignal<string>()
   const suggestedAlt = (g: Gif) => (g.content_description || g.title || '').trim()
   /* Saved drafts: the one being edited, the list, and the shared "Save draft?" before opening the list. */
   const [draftId, setDraftId] = createSignal<string>()
@@ -742,7 +744,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 <CloseIcon />
               </button>
             </div>
-            <Show when={t().replyTo ?? t().quote}>
+            <Show when={t().replyTo}>
               {(p) => {
                 /* As the shared reply-to line: who wrote it (its fronters, if any) and their pronouns. */
                 const fronters = usePostFronters(
@@ -829,38 +831,128 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   onFiles={takeFiles}
                 />
                 <Show when={images().length}>
-                  <ul class="compose-images" aria-label="Attached images">
+                  {/*
+                   * The pictures in a row, each with its alt text pill, a
+                   * spoiler switch and remove. Alt text is written in one
+                   * panel under the row, opened from a picture's pill.
+                   */}
+                  <ul class="cmp-pics" data-count={images().length} aria-label="Attached images">
                     <For each={images()}>
-                      {(img, i) => (
-                        <li class="compose-image">
-                          <div class="cmp-thumb">
+                      {(img, i) => {
+                        const hasAlt = () => !!img.alt.trim()
+                        const open = () => altFor() === img.source.id
+                        const ratio = () => (img.source.width && img.source.height ? `${img.source.width} / ${img.source.height}` : '4 / 3')
+                        return (
+                          <li class="cmp-pic" classList={{spoilered: spoilered().has(img.source.id), editing: open()}} style={images().length === 1 ? {'aspect-ratio': ratio()} : undefined}>
                             <img src={img.source.path} alt="" />
-                            <button type="button" class="cmp-thumb-x" aria-label={`Remove image ${i() + 1}`} onClick={() => removeImage(img.source.id)}>
-                              <CloseIcon />
+                            <button
+                              type="button"
+                              class="cmp-pic-alt"
+                              classList={{done: hasAlt()}}
+                              id={`${uid}-alt-btn-${img.source.id}`}
+                              aria-expanded={open()}
+                              aria-controls={`${uid}-alt-panel`}
+                              aria-label={hasAlt() ? `Edit alt text for image ${i() + 1}` : `Add alt text to image ${i() + 1}`}
+                              onClick={() => setAltFor(open() ? undefined : img.source.id)}
+                            >
+                              <Show when={hasAlt()} fallback={<><PlusIcon /> ALT</>}>
+                                ALT <span aria-hidden="true">✓</span>
+                              </Show>
                             </button>
-                          </div>
-                          <label for={`alt-${img.source.id}`} class="compose-alt-label">
-                            Alt text for image {i() + 1}
-                          </label>
-                          <textarea
-                            id={`alt-${img.source.id}`}
-                            rows={2}
-                            value={img.alt}
-                            placeholder="Describe the image for people who can’t see it"
-                            onInput={(e) => setAlt(img.source.id, e.currentTarget.value)}
-                          />
-                          <label class="compose-spoiler-check">
-                            <input
-                              type="checkbox"
-                              checked={spoilered().has(img.source.id)}
-                              onChange={(e) => setSpoilered((s) => (e.currentTarget.checked ? s.add(img.source.id) : s.delete(img.source.id), s))}
-                            />
-                            <span>Spoiler</span>
-                          </label>
-                        </li>
-                      )}
+                            <div class="cmp-pic-tools">
+                              <button
+                                type="button"
+                                class="cmp-pic-btn"
+                                aria-pressed={spoilered().has(img.source.id)}
+                                aria-label={`Spoiler: image ${i() + 1}`}
+                                title={spoilered().has(img.source.id) ? 'Spoiler (on)' : 'Mark as spoiler'}
+                                onClick={() => setSpoilered((s) => (s.has(img.source.id) ? s.delete(img.source.id) : s.add(img.source.id), s))}
+                              >
+                                <EyeOffIcon />
+                              </button>
+                              <button
+                                type="button"
+                                class="cmp-pic-btn"
+                                aria-label={`Remove image ${i() + 1}`}
+                                title="Remove"
+                                onClick={() => {
+                                  if (open()) setAltFor(undefined)
+                                  removeImage(img.source.id)
+                                }}
+                              >
+                                <CloseIcon />
+                              </button>
+                            </div>
+                            <Show when={spoilered().has(img.source.id)}>
+                              <span class="cmp-pic-flag" aria-hidden="true">
+                                Spoiler
+                              </span>
+                            </Show>
+                          </li>
+                        )
+                      }}
                     </For>
                   </ul>
+                  <Show when={images().find((im) => im.source.id === altFor())} keyed>
+                    {(img) => {
+                      const n = () => images().findIndex((im) => im.source.id === img.source.id) + 1
+                      const close = () => {
+                        const id = img.source.id
+                        setAltFor(undefined)
+                        document.getElementById(`${uid}-alt-btn-${id}`)?.focus()
+                      }
+                      return (
+                        <div
+                          id={`${uid}-alt-panel`}
+                          class="cmp-alt-panel"
+                          role="group"
+                          aria-label={`Alt text for image ${n()}`}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault()
+                              e.stopPropagation()
+                              close()
+                            }
+                          }}
+                        >
+                          <img class="cmp-alt-thumb" src={img.source.path} alt="" />
+                          <div class="cmp-alt-main">
+                            <div class="cmp-alt-head">
+                              <label for={`${uid}-alt-text`}>Alt text for image {n()}</label>
+                              <span class="ep-count" classList={{over: img.alt.length > MAX_ALT}}>
+                                {img.alt.length}/{MAX_ALT}
+                              </span>
+                            </div>
+                            <textarea
+                              id={`${uid}-alt-text`}
+                              ref={(el) => requestAnimationFrame(() => el.focus())}
+                              class="cmp-alt-input"
+                              rows={3}
+                              value={img.alt}
+                              aria-invalid={img.alt.length > MAX_ALT}
+                              placeholder="Describe the image for people who can’t see it"
+                              onInput={(e) => setAlt(img.source.id, e.currentTarget.value)}
+                            />
+                            <div class="cmp-alt-foot">
+                              <button type="button" class="btn primary" onClick={close}>
+                                Done
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    }}
+                  </Show>
+                  <Show when={!altFor() && images().some((im) => !im.alt.trim())}>
+                    <p class="cmp-alt-note">
+                      <span class="cmp-alt-note-i" aria-hidden="true">
+                        i
+                      </span>
+                      {settings.requireAltText
+                        ? 'Add alt text to every image to post: it describes images for blind and low-vision people.'
+                        : 'Alt text describes images for blind and low-vision people, and gives everyone context.'}
+                    </p>
+                  </Show>
                 </Show>
                 <Show when={gif()}>
                   {(g) => (
@@ -961,6 +1053,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                       onInput={(e) => setCw(e.currentTarget.value)}
                     />
                   </div>
+                </Show>
+                <Show when={t().quote}>
+                  {(q) => <ComposeQuote post={q()} />}
                 </Show>
               </div>
             </div>
@@ -1288,3 +1383,36 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   )
 }
 
+
+const MAX_ALT = 2000
+
+/* The post being quoted, under what you write: whose it is and what it says. */
+function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
+  const fronters = usePostFronters(
+    () => props.post.author.did,
+    () => props.post.record,
+  )
+  const name = () => props.post.author.displayName || props.post.author.handle
+  return (
+    <figure class="cmp-quote" aria-label={`Quoting @${props.post.author.handle}`}>
+      <div class="cmp-quote-head">
+        <Avatar profile={props.post.author} size={20} noCard />
+        <span class="cmp-quote-name">
+          <Show when={fronters()} fallback={name()}>
+            {(f) => (
+              <>
+                <FronterNames fronters={f()} />
+                <span class="sr">{fronterLabel(f(), props.post.author)}</span>
+              </>
+            )}
+          </Show>
+        </span>
+        <span class="cmp-quote-handle">@{props.post.author.handle}</span>
+        <AuthorPronouns did={props.post.author.did} fallback={(props.post.author as {pronouns?: string}).pronouns} fronters={fronters()} />
+      </div>
+      <Show when={(props.post.record as {text?: string}).text}>
+        <p class="cmp-quote-text">{(props.post.record as {text?: string}).text}</p>
+      </Show>
+    </figure>
+  )
+}

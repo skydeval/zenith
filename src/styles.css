@@ -1562,3 +1562,41 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .label-colour-look { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* The note after adding a playlist: kept in the page (a live region), taking no room while empty. */
 .music-note:empty { margin: 0; padding: 0; }
+
+/* Composer pictures: a row of tiles, each with its alt pill, spoiler switch and remove; alt text in one panel under the row. */
+.cmp-pics { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 8px; }
+.cmp-pics[data-count="2"] { --n: 2; }
+.cmp-pics[data-count="3"] { --n: 3; }
+.cmp-pics[data-count="4"] { --n: 4; }
+.cmp-pic { position: relative; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: #000; border: 1px solid var(--line); }
+.cmp-pics[data-count="1"] .cmp-pic { max-height: 360px; max-width: 100%; justify-self: start; }
+.cmp-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cmp-pic.spoilered img { filter: blur(14px) brightness(0.8); transform: scale(1.08); }
+.cmp-pic.editing { outline: 3px solid var(--accent); outline-offset: 1px; }
+.cmp-pic-alt { position: absolute; bottom: 8px; left: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 0; border-radius: 7px; background: rgb(0 0 0 / 0.72); color: #fff; font: inherit; font-size: calc(12px * var(--fs)); font-weight: 800; letter-spacing: 0.03em; cursor: pointer; }
+.cmp-pic-alt .icon { width: 12px; height: 12px; stroke-width: 3; }
+.cmp-pic-alt.done { background: color-mix(in srgb, var(--accent) 85%, #000); color: var(--accent-ink); }
+.cmp-pic-alt:hover { background: rgb(0 0 0 / 0.88); }
+.cmp-pic-alt.done:hover { background: var(--accent); }
+.cmp-pic-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+.cmp-pic-btn { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.72); color: #fff; cursor: pointer; }
+.cmp-pic-btn .icon { width: 16px; height: 16px; }
+.cmp-pic-btn:hover { background: rgb(0 0 0 / 0.88); }
+.cmp-pic-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.cmp-pic-alt:focus-visible, .cmp-pic-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 4px var(--accent); }
+.cmp-pic-flag { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.7); color: #fff; font-size: calc(12px * var(--fs)); font-weight: 700; pointer-events: none; }
+.cmp-alt-panel { display: flex; gap: 12px; margin-top: 10px; padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.cmp-alt-thumb { flex: none; width: 72px; height: 90px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: #000; }
+.cmp-alt-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.cmp-alt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; font-size: calc(13px * var(--fs)); }
+.cmp-alt-input { font: inherit; font-size: calc(14px * var(--fs)); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: vertical; min-height: 4.5em; width: 100%; box-sizing: border-box; }
+.cmp-alt-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cmp-alt-foot { display: flex; justify-content: flex-end; }
+.cmp-alt-note { display: flex; gap: 10px; align-items: center; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: calc(13px * var(--fs)); }
+.cmp-alt-note-i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 11px; font-weight: 800; font-style: italic; font-family: Georgia, serif; }
+/* The quoted post, under what you write. */
+.cmp-quote { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 4px; }
+.cmp-quote-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: calc(14px * var(--fs)); min-width: 0; }
+.cmp-quote-name { font-weight: 700; }
+.cmp-quote-handle { color: var(--muted); }
+.cmp-quote-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
