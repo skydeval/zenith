@@ -1,5 +1,5 @@
 import {nanoid} from 'nanoid'
-import {createResource, createSignal, For, onCleanup, onMount, Show, untrack} from 'solid-js'
+import {createMemo, createResource, createSignal, For, onCleanup, onMount, Show, untrack} from 'solid-js'
 
 import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
 import {chooseComposeVisibility} from '#/horizon/private/composer/state'
@@ -56,6 +56,8 @@ import {setSettings, settings} from '../state/settings'
 import {Dialog} from './Dialog'
 import {DraftsDialog} from './DraftsDialog'
 import {GifPicker} from './GifPicker'
+import {Embed} from './Embed'
+import {moderatePostView} from '../lib/moderation'
 import {dragScroll} from '../lib/drag-scroll'
 import {deleteDraft, type DraftSummary, restoreDraftVisibility, saveDraft} from '../horizon/drafts'
 import type {Gif} from '../horizon/gifs'
@@ -1423,6 +1425,7 @@ function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
     () => props.post.record,
   )
   const name = () => props.post.author.displayName || props.post.author.handle
+  const mod = createMemo(() => moderatePostView(props.post, 'list'))
   return (
     <figure class="cmp-quote" aria-label={`Quoting @${props.post.author.handle}`}>
       <div class="cmp-quote-head">
@@ -1442,6 +1445,10 @@ function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
       </div>
       <Show when={(props.post.record as {text?: string}).text}>
         <p class="cmp-quote-text">{(props.post.record as {text?: string}).text}</p>
+      </Show>
+      {/* Its pictures, GIF, video or link card, as the post shows them (with its labels' blurring). */}
+      <Show when={props.post.embed}>
+        {(e) => <Embed embed={e()} record={props.post.record} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} depth={1} />}
       </Show>
     </figure>
   )
