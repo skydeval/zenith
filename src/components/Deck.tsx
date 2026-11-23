@@ -555,6 +555,11 @@ function RouteView(props: {path: string}) {
  * stays smooth; none at all when the system asks for reduced motion.
  */
 const SLIDE = {duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'}
+/*
+ * After the new view's first frame is drawn: building it takes the browser a
+ * moment, and a slide started during that would skip frames (the jitter).
+ */
+const afterPaint = (f: () => void) => requestAnimationFrame(() => requestAnimationFrame(f))
 const UNDER_SHIFT = 'translateX(-22%)'
 export const slidesOn = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -570,8 +575,14 @@ function Layer(props: {index: () => number; under: boolean; enter?: boolean; onT
   const [hidden, setHidden] = createSignal(props.under)
   onMount(() => {
     if (props.enter && el && slidesOn()) {
-      el.classList.add('sliding')
-      el.animate([{transform: 'translateX(100%)'}, {transform: 'none'}], SLIDE).onfinish = () => el?.classList.remove('sliding')
+      const layer = el
+      /* Waits off to the right, drawn, then slides in. */
+      layer.style.transform = 'translateX(100%)'
+      layer.classList.add('sliding')
+      afterPaint(() => {
+        layer.style.transform = ''
+        layer.animate([{transform: 'translateX(100%)'}, {transform: 'none'}], SLIDE).onfinish = () => layer.classList.remove('sliding')
+      })
     }
   })
   /* Only a real change slides it (the column's stack changing otherwise leaves it be). */
@@ -583,7 +594,12 @@ function Layer(props: {index: () => number; under: boolean; enter?: boolean; onT
         if (!el) return setHidden(under)
         if (under) {
           if (!slidesOn()) return setHidden(true)
-          el.animate([{transform: 'none', opacity: 1}, {transform: UNDER_SHIFT, opacity: 0.7}], SLIDE).onfinish = () => props.under && setHidden(true)
+          /* In step with the new layer sliding over it. */
+          const layer = el
+          afterPaint(() => {
+            if (!props.under) return
+            layer.animate([{transform: 'none', opacity: 1}, {transform: UNDER_SHIFT, opacity: 0.7}], SLIDE).onfinish = () => props.under && setHidden(true)
+          })
           return
         } else {
           setHidden(false)
