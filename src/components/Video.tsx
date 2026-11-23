@@ -4,6 +4,7 @@ import {directSourceUrl, playsAsDirectSource, videoPreload} from '#/horizon/vide
 
 import {settings} from '../state/settings'
 import {copyText, type MediaApi, MediaControls, saveFile} from './MediaControls'
+import {createPopOut, PopOutFrame} from './PopOut'
 import type {MenuItem} from './Menu'
 import {PlayIcon} from './Icons'
 
@@ -84,6 +85,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     setTime(el.currentTime)
     setDuration(Number.isFinite(el.duration) ? el.duration : 0)
   }
+  const po = createPopOut()
   const api: MediaApi = {
     playing,
     muted,
@@ -114,14 +116,19 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
       el.loop = on
       setLoopSig(on)
     },
-    /* The browser's own picture-in-picture: a small window it keeps on top, moved and sized like any. */
-    popOut: document.pictureInPictureEnabled
+    /* Horizon's floating window, inside the tab, as every player has. */
+    popOut: {active: () => po.active(), toggle: () => po.toggle()},
+    /* The browser's own picture-in-picture: a system window that stays on top of other tabs and apps. */
+    pip: document.pictureInPictureEnabled
       ? {
           active: pip,
           toggle: () => {
             if (!el) return
             if (document.pictureInPictureElement === el) void document.exitPictureInPicture().catch(() => {})
-            else void el.requestPictureInPicture().catch(() => {})
+            else {
+              po.close()
+              void el.requestPictureInPicture().catch(() => {})
+            }
           },
         }
       : undefined,
@@ -138,7 +145,8 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
 
   const ratio = () => (props.aspectRatio ? `${props.aspectRatio.width} / ${props.aspectRatio.height}` : '16 / 9')
   return (
-    <div class="video" ref={frame} classList={{covered: covered()}} style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
+    <div class="video" classList={{covered: covered()}} style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
+      <PopOutFrame ctl={po} title={props.alt || 'Video'} class="video-frame" ref={(f) => (frame = f)}>
       <video
         ref={el}
         onPlay={sync}
@@ -178,6 +186,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
       <Show when={started() && !error()}>
         <MediaControls api={api} label={props.alt ? `video: ${props.alt}` : 'video'} frame={() => frame} extra={extra} />
       </Show>
+      </PopOutFrame>
       <Show when={error()}>
         <p class="media-error" role="alert">
           {error()}

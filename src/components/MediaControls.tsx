@@ -13,7 +13,7 @@ import type {MenuItem} from './Menu'
  * A click on the picture plays or pauses; a double-click goes full screen.
  * Keys, with focus in the player: Space or K plays and pauses, M mutes,
  * the left and right arrows step back and forward five seconds, up and down
- * change the volume, L loops, P pops it out.
+ * change the volume, L loops, P pops it out, I goes picture-in-picture.
  */
 export type MediaApi = {
   playing: () => boolean
@@ -33,6 +33,8 @@ export type MediaApi = {
   setLoop(on: boolean): void
   /** A small window of its own that stays on screen while you scroll and move about (where the player can). */
   popOut?: {active: () => boolean; toggle(): void}
+  /** The browser's picture-in-picture: a system window over other tabs and apps (uploaded videos only). */
+  pip?: {active: () => boolean; toggle(): void}
 }
 
 export const copyText = (text: string) =>
@@ -91,6 +93,7 @@ export function MediaControls(props: {
       {label: 'Loop', checked: props.api.loop(), onSelect: () => props.api.setLoop(!props.api.loop())},
       {label: full() ? 'Exit full screen' : 'Full screen', onSelect: toggleFull},
       ...(props.api.popOut ? [{label: props.api.popOut.active() ? 'Bring back into the post' : 'Pop out', onSelect: () => props.api.popOut!.toggle()} as MenuItem] : []),
+      ...(props.api.pip ? [{label: props.api.pip.active() ? 'Leave picture in picture' : 'Picture in picture', onSelect: () => props.api.pip!.toggle()} as MenuItem] : []),
       ...(extra.length ? (['divider', ...extra] as MenuItem[]) : []),
       ...(props.onClose ? (['divider', {label: 'Close player', onSelect: props.onClose}] as MenuItem[]) : []),
     ]
@@ -114,6 +117,7 @@ export function MediaControls(props: {
     else if (k === 'arrowdown' && !(e.target instanceof HTMLInputElement)) props.api.setVolume(Math.max(0, props.api.volume() - 0.1))
     else if (k === 'l') props.api.setLoop(!props.api.loop())
     else if (k === 'p' && props.api.popOut) props.api.popOut.toggle()
+    else if (k === 'i' && props.api.pip) props.api.pip.toggle()
     else return
     e.preventDefault()
     e.stopPropagation()
