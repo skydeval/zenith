@@ -19,6 +19,8 @@ import {ProfileMenu} from '../components/ProfileMenu'
 import {RichText} from '../components/RichText'
 import type {ProfileTab} from '../horizon/feeds'
 import type {ProfileDetailed} from '../types'
+import {altForImage} from '#/horizon/profile-alt/parse'
+import {fetchProfileAlt} from '#/horizon/profile-alt/query'
 import {displayName, profilePath} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
@@ -80,6 +82,32 @@ export function Profile(props: {actor?: string}) {
     return blob ? memberImageUrl(p.did, blob, slot) : undefined
   }
   const own = () => !!loaded() && loaded()!.did === bridge.clients.did
+  /* The descriptions the account gave its picture and banner (Edit profile), for the lightbox. */
+  /*
+   * Read from the account's own repo, in the same queue as every other
+   * identity read on the page, so on a busy page it can time out: tried a
+   * few times, and again when the picture is opened.
+   */
+  const readAlts = async (did: string) => {
+    for (let i = 0; ; i++) {
+      try {
+        return await fetchProfileAlt(did, bridge.clients.queryClient as never)
+      } catch (e) {
+        if (i >= 2) throw e
+        await new Promise((r) => setTimeout(r, 1500 * (i + 1)))
+      }
+    }
+  }
+  const [imageAlts, {refetch: refetchAlts}] = createResource(() => loaded()?.did, readAlts)
+  const altText = (slot: 'avatar' | 'banner', src: string) => (imageAlts.error ? undefined : altForImage(imageAlts()?.record, slot, src))?.trim()
+  const altOf = (p: ProfileDetailed, slot: 'avatar' | 'banner', src: string) => altText(slot, src) || `${displayName(p)}’s ${slot === 'avatar' ? 'profile picture' : 'banner'}`
+  /* Opening a picture: its description if it's known; if the read failed, one more try (briefly) first. */
+  const openImage = async (p: ProfileDetailed, slot: 'avatar' | 'banner', src: string) => {
+    if (imageAlts.error || imageAlts.loading) {
+      await Promise.race([readAlts(p.did).then(() => refetchAlts(), () => undefined), new Promise((r) => setTimeout(r, 1200))])
+    }
+    openLightbox([{src, alt: altOf(p, slot, src), kind: slot}])
+  }
   const [tab, setTab] = createSignal<Tab>('posts')
 
   /* the shared order; Feeds, Starter Packs and Lists only when the account has some. */
@@ -151,6 +179,7 @@ export function Profile(props: {actor?: string}) {
           onSaved={() => {
             void refetch()
             void refetchIdentity()
+            void refetchAlts()
           }}
         />
       )}
@@ -169,7 +198,7 @@ export function Profile(props: {actor?: string}) {
                 <button
                   type="button"
                   class="banner-btn"
-                  onClick={() => openLightbox([{src: b(), alt: `${displayName(p())}’s banner`, kind: 'banner'}])}
+                  onClick={() => void openImage(p(), 'banner', b())}
                 >
                   <img class="banner" src={b()} alt="" />
                   <span class="sr">Open {displayName(p())}’s banner</span>
@@ -182,7 +211,7 @@ export function Profile(props: {actor?: string}) {
                   <button
                     type="button"
                     class="avatar-btn"
-                    onClick={() => openLightbox([{src: src(), alt: `${displayName(p())}’s profile picture`, kind: 'avatar'}])}
+                    onClick={() => void openImage(p(), 'avatar', src())}
                   >
                     <Avatar profile={p()} size={72} noCard image={fronterImage(p(), 'avatar')} />
                     <span class="sr">Open {displayName(p())}’s profile picture</span>

@@ -34,7 +34,10 @@ export async function loadEditStart(c: EditClients): Promise<EditStart> {
       (a) => a as IdentityAnswer<Pronouns>,
       () => 'error' as const,
     ),
-    fetchProfileAlt(c.did, c.queryClient as never).catch(() => 'error' as const),
+    /* Read from the repo in the page's shared identity queue, which can time out on a busy page: tried again. */
+    fetchProfileAlt(c.did, c.queryClient as never)
+      .catch(() => new Promise((r) => setTimeout(r, 1200)).then(() => fetchProfileAlt(c.did, c.queryClient as never)))
+      .catch(() => 'error' as const),
   ])
   return {pronouns, alt}
 }
