@@ -658,6 +658,8 @@ declare module '#/horizon/identity/edit/pronoun-rows' {
   export type PronounSetInput = {forms: string[]; from?: number}
   export type PronounLimits = {sets: number; forms: number; graphemes: number; bytes: number}
   export const ACCOUNT_PRONOUN_LIMITS: PronounLimits
+  export const MEMBER_PRONOUN_LIMITS: PronounLimits
+  export function setsValid(sets: readonly PronounSetInput[], limits: PronounLimits): boolean
   export const PRONOUN_PRESETS: readonly string[]
   export function rowsFromSets(sets: readonly (readonly string[])[]): PronounRow[]
   export function newRow(text?: string): PronounRow
@@ -673,7 +675,22 @@ declare module '#/horizon/identity/parse' {
   export type DisplayMode = 'all' | 'firstOnly'
   export type Pronouns = {sets: string[][]; displayMode: DisplayMode; raw: Record<string, unknown>}
   export type PluralSystem = {name?: string; description?: string; collectiveNoun?: string; memberCount?: string; raw: Record<string, unknown>}
-  export type PluralMember = {displayName: string; description?: string; emoji?: string; color?: string; pronouns: string[][]; roles: string[]; raw: Record<string, unknown>}
+  export type BlobInfo = {cid: string; mimeType: string; size?: number}
+  export type MemberProxy = {id: string; note?: string}
+  export type PluralMember = {
+    displayName: string
+    description?: string
+    emoji?: string
+    color?: string
+    pronouns: string[][]
+    roles: string[]
+    memberTypes: string[]
+    agePresentation?: string
+    proxy?: MemberProxy
+    avatar?: BlobInfo
+    banner?: BlobInfo
+    raw: Record<string, unknown>
+  }
   export type FrontMember = {id: string; status?: string}
   export type PluralFront = {members: FrontMember[]; state?: string; comment?: string; setAt?: string; raw: Record<string, unknown>}
   export function isEngaging(member: FrontMember): boolean
@@ -686,6 +703,13 @@ declare module '#/horizon/identity/format' {
   export function formatFronterNames(names: readonly string[]): string
   export function formatMemberLabel(member: {displayName: string; emoji?: string}): string
   export function formatFrontState(state: string | undefined): unknown
+  export function formatSet(forms: readonly string[]): string
+  export function fronterSeparator(index: number, count: number): string
+  export const FRONTERS_LAST_SEPARATOR: string
+}
+
+declare module '#/lib/strings/display-names' {
+  export function sanitizeDisplayName(str: string, moderation?: unknown): string
 }
 
 declare module '#/horizon/identity/queries' {
@@ -695,11 +719,59 @@ declare module '#/horizon/identity/queries' {
 
 declare module '#/horizon/identity/writes' {
   import type {Client} from '@atproto/lex'
-  export function savePronouns(
-    w: {did: string; pdsClient: Client; queryClient: never},
-    previous: unknown,
-    input: {sets: Array<{forms: string[]; from?: number}>; displayMode: 'all' | 'firstOnly'},
-  ): Promise<void>
+  import type {FrontMember, PluralFront, PluralMember, PluralSystem} from '#/horizon/identity/parse'
+  import type {IdentityAnswer} from '#/horizon/identity/queries'
+  type W = {did: string; pdsClient: Client; queryClient: never}
+  type SetInput = {forms: string[]; from?: number}
+  export function savePronouns(w: W, previous: unknown, input: {sets: SetInput[]; displayMode: 'all' | 'firstOnly'}): Promise<void>
+  export const FRONT_MAX_MEMBERS: number
+  export const MEMBER_IMAGE_MAX_BYTES: number
+  export type SystemInput = {name: string; description: string; collectiveNoun: string; memberCount: string}
+  export function systemProblem(input: SystemInput): string | null
+  export function setUpSystem(w: W): Promise<void>
+  export function saveSystem(w: W, previous: IdentityAnswer<PluralSystem> | undefined, input: SystemInput): Promise<void>
+  export type MemberInput = {
+    displayName: string
+    description: string
+    emoji: string
+    color: string
+    pronouns: SetInput[]
+    roles: string[]
+    memberTypes: string[]
+    agePresentation: string
+    proxy: {id: string; note: string} | null
+  }
+  export type PickedImage = {path: string; mime: string; size?: number}
+  export type MemberImages = {avatar?: PickedImage | null; banner?: PickedImage | null}
+  export function memberProblem(input: MemberInput): string | null
+  export function createMember(w: W, input: MemberInput, images?: MemberImages): Promise<string>
+  export function updateMember(w: W, rkey: string, previous: {value: PluralMember; cid?: string}, input: MemberInput, images?: MemberImages): Promise<void>
+  export function deleteMember(w: W, rkey: string, front: IdentityAnswer<PluralFront> | undefined): Promise<void>
+  export type FrontInput = {members: FrontMember[]; state: string; comment: string; keepSetAt?: boolean}
+  export function frontProblem(input: FrontInput): string | null
+  export function saveFront(w: W, previous: IdentityAnswer<PluralFront> | undefined, input: FrontInput): Promise<void>
+  export function removePluralSystem(w: W): Promise<void>
+  export class IdentityWriteConflictError extends Error {}
+  export class PluralRemovalIncompleteError extends Error {}
+  export class FrontNotUpdatedError extends Error {}
+  export class MemberImageError extends Error {}
+}
+
+declare module '#/horizon/identity/edit/front-model' {
+  import type {PluralFront, PluralMember} from '#/horizon/identity/parse'
+  export type FrontChoice = {status: string; other: boolean}
+  export function isKnownStatus(status: string): boolean
+  export function choicesFrom(front: PluralFront | undefined): Map<string, FrontChoice>
+  export function frontMembersFrom(
+    choices: ReadonlyMap<string, FrontChoice>,
+    list: {members: Array<{rkey: string; cid?: string; value: PluralMember}>; partial: boolean},
+  ): Array<{id: string; status?: string}>
+}
+
+declare module '#/horizon/identity/edit/suggestions' {
+  export const ROLE_SUGGESTIONS: readonly string[]
+  export const MEMBER_TYPE_SUGGESTIONS: readonly string[]
+  export const COLOR_PRESETS: readonly {value: string; label: {message?: string; id?: string}}[]
 }
 
 declare module '#/horizon/profile-alt/parse' {
@@ -970,3 +1042,30 @@ declare module '#/horizon/thread-lens/strings' {
   export const LOAD_EARLIER: MessageDescriptor
   export const LOAD_MORE_REPLIES: MessageDescriptor
 }
+
+declare module '#/horizon/posting-as/compose-store' {
+  import type {PluralMember} from '#/horizon/identity/parse'
+  export type PostingState = {
+    active: boolean
+    currentDid: string | undefined
+    did: string | undefined
+    handle: string | undefined
+    members: readonly string[]
+    touched: boolean
+    heldMembers: readonly string[] | undefined
+    hold: {kind: string}
+    resetPending: boolean
+    data: {did: string; isSystem: boolean; members: Array<{rkey: string; cid?: string; value: PluralMember}>} | undefined
+    generation: number
+  }
+  export function getPostingState(): PostingState
+  export function subscribePosting(listener: () => void): () => void
+  export function startPostingRecord(did: string, handle: string | undefined): void
+  export function endPostingRecord(): void
+  export function updatePosting(change: Partial<PostingState & {touched: boolean}>): void
+}
+
+declare module '#/horizon/posting-as/fronters' {
+  export function postingFronters(queryClient: never, did: string): string[]
+}
+

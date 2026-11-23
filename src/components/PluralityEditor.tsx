@@ -1,0 +1,783 @@
+import {createMemo, createResource, createSignal, createUniqueId, For, onMount, Show} from 'solid-js'
+
+import {choicesFrom, type FrontChoice, frontMembersFrom, isKnownStatus} from '#/horizon/identity/edit/front-model'
+import {MEMBER_PRONOUN_LIMITS, type PronounRow, rowsFromSets, rowsValid, setsFromRows} from '#/horizon/identity/edit/pronoun-rows'
+import {COLOR_PRESETS, MEMBER_TYPE_SUGGESTIONS, ROLE_SUGGESTIONS} from '#/horizon/identity/edit/suggestions'
+import {formatMemberLabel, formatSets} from '#/horizon/identity/format'
+import {type PluralFront, type PluralMember, type PluralSystem} from '#/horizon/identity/parse'
+import {type IdentityAnswer, identityQueryOptions} from '#/horizon/identity/queries'
+import {
+  createMember,
+  deleteMember,
+  FRONT_MAX_MEMBERS,
+  frontProblem,
+  type MemberImages,
+  type MemberInput,
+  memberProblem,
+  PluralRemovalIncompleteError,
+  removePluralSystem,
+  saveFront,
+  saveSystem,
+  setUpSystem,
+  systemProblem,
+  updateMember,
+} from '#/horizon/identity/writes'
+
+import {compressImage} from '../../shims/gallery'
+import {AVATAR, BANNER, drawFrame, type Frame, loadImage} from '../lib/crop'
+import {useApp} from '../state/api-context'
+import {FrameControls} from './EditProfile'
+import {EmojiButton} from './EmojiPicker'
+import {BackIcon, CameraIcon, CloseIcon, TrashIcon} from './Icons'
+import {MemberSwatch, memberImageUrl} from './PostIdentity'
+import {PronounSets} from './PronounSets'
+
+/*
+ * Edit profile's Plurality tab, on the page:
+ * - not set up: what a plural system is here, and "Set up a plural system";
+ * - the system: name, description, collective noun, member count, saved on
+ *   their own;
+ * - the front: who's fronting (each with a status), the state and a
+ *   comment, or nobody, saved on its own (the shared front switcher, in
+ *   place);
+ * - the members, each opening the member editor in place, and "Add member";
+ * - removing the plural system, after a check.
+ * Every save writes over the record as it was read (a change made elsewhere
+ * in the meantime is refused, not overwritten).
+ */
+type QC = {fetchQuery: (o: unknown) => Promise<unknown>}
+type Listed = {rkey: string; cid?: string; value: PluralMember}
+type MemberList = {members: Listed[]; partial: boolean}
+
+const STATUSES = [
+  {value: 'engaging', label: 'Engaging'},
+  {value: 'co-conscious', label: 'Co-conscious'},
+  {value: 'observing', label: 'Observing'},
+  {value: 'dormant', label: 'Dormant'},
+  {value: 'nonverbal', label: 'Nonverbal'},
+  {value: 'blurry', label: 'Blurry'},
+]
+const STATES = [
+  {value: 'solo', label: 'Solo'},
+  {value: 'co-fronting', label: 'Co-fronting'},
+  {value: 'switching', label: 'Switching'},
+  {value: 'blurry', label: 'Blurry'},
+  {value: 'unknown', label: 'Unknown'},
+]
+
+const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : undefined
+const graphemes = (s: string) => (segmenter ? [...segmenter.segment(s)].length : [...s].length)
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const conflictText = (e: unknown) =>
+  e instanceof Error && /conflict|swap|InvalidSwap/i.test(`${e.name} ${e.message}`) ? 'This changed somewhere else since it loaded. It has been loaded again; check it and save once more.' : message(e)
+
+export function PluralityEditor(props: {startAt?: 'front'}) {
+  const {bridge} = useApp()
+  const c = bridge.clients
+  const writer = () => ({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient as never})
+  const qc = c.queryClient as QC
+  const fresh = <T,>(kind: string, args: Record<string, string>) => qc.fetchQuery({...identityQueryOptions(kind, args), staleTime: 0}) as Promise<T>
+  const [reads, {refetch}] = createResource(async () => {
+    const did = c.did
+    const [system, front, members] = await Promise.all([
+      fresh<IdentityAnswer<PluralSystem>>('system', {did}),
+      fresh<IdentityAnswer<PluralFront>>('front', {did}).catch(() => undefined),
+      fresh<MemberList>('members', {did}).catch(() => undefined),
+    ])
+    return {system, front, members}
+  })
+  const r = () => (reads.error ? undefined : reads())
+  const sys = () => (r()?.system.kind === 'record' ? (r()!.system as {value: PluralSystem}).value : undefined)
+  const [editing, setEditing] = createSignal<string | 'new'>()
+  const [busy, setBusy] = createSignal(false)
+  const [error, setError] = createSignal<string>()
+
+  const run = async (what: () => Promise<unknown>) => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await what()
+      await refetch()
+      return true
+    } catch (e) {
+      setError(e instanceof PluralRemovalIncompleteError ? 'Some members couldn’t be removed. Try again to finish.' : conflictText(e))
+      void refetch()
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div class="plurality">
+      <Show when={error()}>
+        <p class="ep-error" role="alert">
+          {error()}
+        </p>
+      </Show>
+      <Show when={!reads.loading || reads()} fallback={<p class="muted pad">Loading…</p>}>
+        <Show
+          when={r()}
+          fallback={
+            <div class="ep-inline-note">
+              <span>Your plural system couldn’t be loaded.</span>
+              <button type="button" class="btn" onClick={() => void refetch()}>
+                Try again
+              </button>
+            </div>
+          }
+        >
+          <Show
+            when={sys()}
+            fallback={
+              <section class="ep-section ep-setup">
+                <h2>Plural system</h2>
+                <p>
+                  If you're a plural system (several people sharing one body), you can list your members here, say who's fronting, and post as them. People will see your members' names
+                  on your posts and profile.
+                </p>
+                <button type="button" class="btn primary" disabled={busy()} onClick={() => void run(() => setUpSystem(writer()))}>
+                  Set up a plural system
+                </button>
+              </section>
+            }
+          >
+            <Show
+              when={editing()}
+              fallback={
+                <>
+                  <SystemFields system={sys()!} busy={busy()} onSave={(input) => run(() => saveSystem(writer(), r()!.system, input))} />
+                  <FrontEditor members={r()!.members} front={r()!.front} focus={props.startAt === 'front'} busy={busy()} onSave={(input) => run(() => saveFront(writer(), r()!.front, input))} />
+                  <section class="ep-section" aria-labelledby="pl-members">
+                    <h2 id="pl-members">Members</h2>
+                    <Show when={r()!.members} fallback={<p class="muted">Members couldn’t be loaded right now.</p>}>
+                      {(list) => (
+                        <>
+                          <Show when={list().members.length} fallback={<p class="muted">No members yet.</p>}>
+                            <ul class="pl-members">
+                              <For each={list().members}>
+                                {(m) => (
+                                  <li>
+                                    <button type="button" class="pl-member" onClick={() => setEditing(m.rkey)} aria-label={`Edit ${m.value.displayName}`}>
+                                      <MemberPic did={c.did} member={m.value} size={36} />
+                                      <span class="pl-member-names">
+                                        <span>
+                                          <MemberSwatch color={m.value.color} small />
+                                          <b>
+                                            <bdi>{formatMemberLabel(m.value)}</bdi>
+                                          </b>
+                                        </span>
+                                        <Show when={formatSets(m.value.pronouns)}>{(p) => <span class="muted">{p()}</span>}</Show>
+                                      </span>
+                                      <span class="pl-member-edit" aria-hidden="true">
+                                        Edit
+                                      </span>
+                                    </button>
+                                  </li>
+                                )}
+                              </For>
+                            </ul>
+                          </Show>
+                          <Show when={list().partial}>
+                            <p class="muted">And more</p>
+                          </Show>
+                        </>
+                      )}
+                    </Show>
+                    <button type="button" class="btn" onClick={() => setEditing('new')}>
+                      Add member
+                    </button>
+                  </section>
+                  <RemoveSystem busy={busy()} onRemove={() => run(() => removePluralSystem(writer()))} />
+                </>
+              }
+            >
+              {(key) => (
+                <MemberEditor
+                  did={c.did}
+                  listed={key() === 'new' ? undefined : r()!.members?.members.find((m) => m.rkey === key())}
+                  others={(r()!.members?.members ?? []).filter((m) => m.rkey !== key())}
+                  busy={busy()}
+                  onBack={() => setEditing(undefined)}
+                  onSave={async (input, images) => {
+                    const listed = key() === 'new' ? undefined : r()!.members?.members.find((m) => m.rkey === key())
+                    const ok = await run(() => (listed ? updateMember(writer(), listed.rkey, listed, input, images) : createMember(writer(), input, images)))
+                    if (ok) setEditing(undefined)
+                  }}
+                  onDelete={async () => {
+                    const ok = await run(() => deleteMember(writer(), key(), r()!.front))
+                    if (ok) setEditing(undefined)
+                  }}
+                />
+              )}
+            </Show>
+          </Show>
+        </Show>
+      </Show>
+    </div>
+  )
+}
+
+function MemberPic(props: {did: string; member: PluralMember; size: number}) {
+  return (
+    <span class="member-pic" style={{width: `${props.size}px`, height: `${props.size}px`}} aria-hidden="true">
+      <Show when={props.member.avatar} fallback={<span class="member-pic-initial" style={{background: props.member.color ?? undefined}}>{(props.member.displayName.trim() || '?').slice(0, 1).toUpperCase()}</span>}>
+        {(b) => <img src={memberImageUrl(props.did, b(), 'avatar_thumbnail')} alt="" loading="lazy" />}
+      </Show>
+    </span>
+  )
+}
+
+function Field(props: {id: string; label: string; value: string; max: number; onInput: (v: string) => void; multiline?: boolean; placeholder?: string; required?: boolean}) {
+  const n = () => graphemes(props.value.trim())
+  return (
+    <div class="ep-field">
+      <div class="ep-label-row">
+        <label for={props.id}>
+          {props.label}
+          <Show when={props.required}>
+            <span aria-hidden="true"> *</span>
+          </Show>
+        </label>
+        <span id={`${props.id}-count`} class="ep-count" classList={{over: n() > props.max}}>
+          {n()}/{props.max}
+        </span>
+      </div>
+      <Show
+        when={props.multiline}
+        fallback={
+          <input
+            id={props.id}
+            class="input"
+            value={props.value}
+            placeholder={props.placeholder}
+            required={props.required}
+            aria-invalid={n() > props.max}
+            aria-describedby={`${props.id}-count`}
+            onInput={(e) => props.onInput(e.currentTarget.value)}
+          />
+        }
+      >
+        <textarea
+          id={props.id}
+          class="input"
+          rows={3}
+          value={props.value}
+          placeholder={props.placeholder}
+          aria-invalid={n() > props.max}
+          aria-describedby={`${props.id}-count`}
+          onInput={(e) => props.onInput(e.currentTarget.value)}
+        />
+      </Show>
+    </div>
+  )
+}
+
+function SystemFields(props: {system: PluralSystem; busy: boolean; onSave: (input: {name: string; description: string; collectiveNoun: string; memberCount: string}) => Promise<boolean>}) {
+  const id = createUniqueId()
+  const start = () => ({
+    name: props.system.name ?? '',
+    description: props.system.description ?? '',
+    collectiveNoun: props.system.collectiveNoun ?? '',
+    memberCount: props.system.memberCount ?? '',
+  })
+  const [v, setV] = createSignal(start())
+  const dirty = () => JSON.stringify(v()) !== JSON.stringify(start())
+  const problem = () => systemProblem(v())
+  return (
+    <section class="ep-section" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>Your system</h2>
+      <Field id={`${id}-name`} label="Name" value={v().name} max={64} onInput={(x) => setV({...v(), name: x})} placeholder="e.g. The Flock" />
+      <Field id={`${id}-desc`} label="Description" value={v().description} max={256} multiline onInput={(x) => setV({...v(), description: x})} />
+      <div class="ep-two">
+        <Field id={`${id}-noun`} label="Collective noun" value={v().collectiveNoun} max={32} onInput={(x) => setV({...v(), collectiveNoun: x})} placeholder="e.g. flock" />
+        <Field id={`${id}-count`} label="Member count" value={v().memberCount} max={16} onInput={(x) => setV({...v(), memberCount: x})} placeholder="e.g. 20+" />
+      </div>
+      <p class="ep-help">Member count is what you'd like shown; leave it empty to count your listed members.</p>
+      <div class="ep-actions">
+        <button type="button" class="btn" disabled={!dirty() || props.busy} onClick={() => setV(start())}>
+          Undo changes
+        </button>
+        <button type="button" class="btn primary" disabled={!dirty() || !!problem() || props.busy} onClick={() => void props.onSave(v())}>
+          Save system
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/* the shared front switcher, in place. */
+function FrontEditor(props: {members: MemberList | undefined; front: IdentityAnswer<PluralFront> | undefined; focus: boolean; busy: boolean; onSave: (input: {members: Array<{id: string; status?: string}>; state: string; comment: string}) => Promise<boolean>}) {
+  const id = createUniqueId()
+  let section: HTMLElement | undefined
+  const read = () => (props.front?.kind === 'record' ? (props.front as {value: PluralFront}).value : undefined)
+  const [choices, setChoices] = createSignal<Map<string, FrontChoice>>(choicesFrom(read()))
+  const stateRead = () => read()?.state ?? ''
+  const [state, setState] = createSignal(stateRead())
+  const [stateOther, setStateOther] = createSignal(!!stateRead() && !STATES.some((s) => s.value === stateRead()))
+  const [comment, setComment] = createSignal(read()?.comment ?? '')
+  onMount(() => {
+    if (props.focus && section) {
+      section.scrollIntoView({block: 'start'})
+      section.querySelector<HTMLElement>('input, select, button')?.focus({preventScroll: true})
+    }
+  })
+  const list = () => props.members
+  const input = () => ({members: list() ? frontMembersFrom(choices(), list()!) : [], state: state().trim(), comment: comment().trim()})
+  const full = () => choices().size >= FRONT_MAX_MEMBERS
+  const problem = () => frontProblem(input())
+  const toggle = (rkey: string, on: boolean) => {
+    const next = new Map(choices())
+    if (on) next.set(rkey, {status: 'engaging', other: false})
+    else next.delete(rkey)
+    setChoices(next)
+  }
+  const setStatus = (rkey: string, choice: FrontChoice) => setChoices(new Map(choices()).set(rkey, choice))
+  const when = () => {
+    const at = read()?.setAt
+    return at ? new Date(at).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'}) : undefined
+  }
+  return (
+    <section class="ep-section" aria-labelledby={`${id}-h`} ref={section}>
+      <h2 id={`${id}-h`}>Front</h2>
+      <Show when={when()}>
+        <p class="ep-help">Last switched {when()}.</p>
+      </Show>
+      <Show when={list()?.members.length} fallback={<p class="muted">Add members below first, then choose who's fronting.</p>}>
+        <fieldset class="pl-front">
+          <legend class="sr">Who’s fronting</legend>
+          <For each={list()!.members}>
+            {(m) => {
+              const on = () => choices().has(m.rkey)
+              const choice = () => choices().get(m.rkey)
+              return (
+                <div class="pl-front-row" classList={{on: on()}}>
+                  <label class="pl-front-who">
+                    <input type="checkbox" checked={on()} disabled={!on() && full()} onChange={(e) => toggle(m.rkey, e.currentTarget.checked)} />
+                    <MemberSwatch color={m.value.color} small />
+                    <bdi>{formatMemberLabel(m.value)}</bdi>
+                  </label>
+                  <Show when={on()}>
+                    <label class="sr" for={`${id}-st-${m.rkey}`}>
+                      Status for {m.value.displayName}
+                    </label>
+                    <select
+                      id={`${id}-st-${m.rkey}`}
+                      class="input pl-select"
+                      value={choice()!.other ? 'other' : choice()!.status}
+                      onChange={(e) => {
+                        const v = e.currentTarget.value
+                        setStatus(m.rkey, v === 'other' ? {status: '', other: true} : {status: v, other: false})
+                      }}
+                    >
+                      <For each={STATUSES}>{(s) => <option value={s.value}>{s.label}</option>}</For>
+                      <option value="other">Other…</option>
+                    </select>
+                    <Show when={choice()!.other}>
+                      <input
+                        class="input pl-other"
+                        aria-label={`Status for ${m.value.displayName}, in your words`}
+                        value={choice()!.status}
+                        placeholder="Status"
+                        maxLength={64}
+                        onInput={(e) => setStatus(m.rkey, {status: e.currentTarget.value, other: true})}
+                      />
+                    </Show>
+                  </Show>
+                </div>
+              )
+            }}
+          </For>
+          <Show when={full()}>
+            <p class="ep-help">Up to {FRONT_MAX_MEMBERS} members.</p>
+          </Show>
+        </fieldset>
+      </Show>
+      <div class="ep-two">
+        <div class="ep-field">
+          <div class="ep-label-row">
+            <label for={`${id}-state`}>State</label>
+          </div>
+          <select
+            id={`${id}-state`}
+            class="input"
+            value={stateOther() ? 'other' : state()}
+            onChange={(e) => {
+              const v = e.currentTarget.value
+              setStateOther(v === 'other')
+              setState(v === 'other' ? '' : v)
+            }}
+          >
+            <option value="">None</option>
+            <For each={STATES}>{(s) => <option value={s.value}>{s.label}</option>}</For>
+            <option value="other">Other…</option>
+          </select>
+          <Show when={stateOther()}>
+            <input class="input" aria-label="State, in your words" value={state()} placeholder="State" onInput={(e) => setState(e.currentTarget.value)} />
+          </Show>
+        </div>
+      </div>
+      <Field id={`${id}-comment`} label="Comment" value={comment()} max={256} multiline onInput={setComment} placeholder="Anything to add" />
+      <Show when={problem()}>
+        <p class="ep-warn">{problem() === 'tooManyMembers' ? `Up to ${FRONT_MAX_MEMBERS} members.` : 'Something here is too long.'}</p>
+      </Show>
+      <div class="ep-actions">
+        <button
+          type="button"
+          class="btn"
+          disabled={props.busy || !list()}
+          onClick={() => {
+            setChoices(new Map())
+            void props.onSave({members: [], state: state().trim(), comment: comment().trim()})
+          }}
+        >
+          Nobody fronting
+        </button>
+        <button type="button" class="btn primary" disabled={props.busy || !!problem() || !list()} onClick={() => void props.onSave(input())}>
+          Save front
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function RemoveSystem(props: {busy: boolean; onRemove: () => Promise<boolean>}) {
+  const [asking, setAsking] = createSignal(false)
+  return (
+    <section class="ep-section ep-danger">
+      <h2>Remove plural system</h2>
+      <Show
+        when={asking()}
+        fallback={
+          <>
+            <p class="ep-help">Removes your system, its members and its front. Posts you made as members keep their names only while the members exist.</p>
+            <button type="button" class="btn danger" onClick={() => setAsking(true)}>
+              Remove plural system…
+            </button>
+          </>
+        }
+      >
+        <div class="ep-confirm" role="alertdialog" aria-label="Remove your plural system?">
+          <span>Remove your system, every member and the front? This can’t be undone.</span>
+          <button type="button" class="btn" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => setAsking(false)}>
+            Keep it
+          </button>
+          <button
+            type="button"
+            class="btn danger"
+            disabled={props.busy}
+            onClick={() => void props.onRemove()}
+          >
+            Remove
+          </button>
+        </div>
+      </Show>
+    </section>
+  )
+}
+
+type Slot = 'avatar' | 'banner'
+type Picked = {src: string; img: HTMLImageElement; frame: Frame}
+
+/* A list of short values (roles, member types) as removable chips, with suggestions. */
+function TagField(props: {id: string; label: string; values: string[]; max: number; suggestions: readonly string[]; onValues: (v: string[]) => void}) {
+  const [draft, setDraft] = createSignal('')
+  const add = (v: string) => {
+    const t = v.trim()
+    if (!t || props.values.includes(t) || props.values.length >= props.max) return
+    props.onValues([...props.values, t])
+    setDraft('')
+  }
+  const unused = () => props.suggestions.filter((s) => !props.values.includes(s))
+  return (
+    <div class="ep-field">
+      <div class="ep-label-row">
+        <label for={props.id}>{props.label}</label>
+        <span class="ep-count">
+          {props.values.length}/{props.max}
+        </span>
+      </div>
+      <div class="tag-field">
+        <For each={props.values}>
+          {(v) => (
+            <span class="tag">
+              {v}
+              <button type="button" class="tag-x" aria-label={`Remove ${v}`} onClick={() => props.onValues(props.values.filter((x) => x !== v))}>
+                <CloseIcon />
+              </button>
+            </span>
+          )}
+        </For>
+        <Show when={props.values.length < props.max}>
+          <input
+            id={props.id}
+            class="tag-input"
+            value={draft()}
+            placeholder="Type, then Enter"
+            maxLength={64}
+            onInput={(e) => setDraft(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault()
+                add(draft())
+              } else if (e.key === 'Backspace' && !draft() && props.values.length) props.onValues(props.values.slice(0, -1))
+            }}
+            onBlur={() => add(draft())}
+          />
+        </Show>
+      </div>
+      <Show when={unused().length && props.values.length < props.max}>
+        <div class="ep-chips" role="group" aria-label={`Suggested ${props.label.toLowerCase()}`}>
+          <For each={unused()}>
+            {(s) => (
+              <button type="button" class="ep-chip" onClick={() => add(s)}>
+                <span aria-hidden="true">+ </span>
+                {s}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  )
+}
+
+function MemberEditor(props: {
+  did: string
+  listed: Listed | undefined
+  others: Listed[]
+  busy: boolean
+  onBack: () => void
+  onSave: (input: MemberInput, images: MemberImages) => Promise<void>
+  onDelete: () => Promise<void>
+}) {
+  const id = createUniqueId()
+  const m = props.listed?.value
+  const [name, setName] = createSignal(m?.displayName ?? '')
+  const [desc, setDesc] = createSignal(m?.description ?? '')
+  const [emoji, setEmoji] = createSignal(m?.emoji ?? '')
+  const [color, setColor] = createSignal(m?.color ?? '')
+  const [rows, setRows] = createSignal<PronounRow[]>(rowsFromSets(m?.pronouns ?? []))
+  const [roles, setRoles] = createSignal<string[]>(m?.roles ?? [])
+  const [types, setTypes] = createSignal<string[]>(m?.memberTypes ?? [])
+  const [age, setAge] = createSignal(m?.agePresentation ?? '')
+  const [proxyId, setProxyId] = createSignal(m?.proxy?.id ?? '')
+  const [proxyNote, setProxyNote] = createSignal(m?.proxy?.note ?? '')
+  const [picked, setPicked] = createSignal<Partial<Record<Slot, Picked | null>>>({})
+  const [asking, setAsking] = createSignal(false)
+  const [error, setError] = createSignal<string>()
+  const inputs: Partial<Record<Slot, HTMLInputElement>> = {}
+
+  const input = (): MemberInput => ({
+    displayName: name(),
+    description: desc(),
+    emoji: emoji(),
+    color: color(),
+    pronouns: setsFromRows(rows()),
+    roles: roles(),
+    memberTypes: types(),
+    agePresentation: age(),
+    proxy: proxyId() ? {id: proxyId(), note: proxyNote()} : null,
+  })
+  const problem = () => memberProblem(input()) ?? (rowsValid(rows(), MEMBER_PRONOUN_LIMITS) ? null : 'pronouns')
+  const problemText = () =>
+    ({
+      displayNameRequired: 'A member needs a name.',
+      colorInvalid: 'The colour should look like #A1B2C3.',
+      emojiTooLong: 'Up to 4 emoji.',
+      pronouns: 'Check the pronoun sets.',
+    })[problem() ?? ''] ?? (problem() ? 'Something here is too long.' : '')
+
+  const previews = createMemo(() => {
+    const out: Partial<Record<Slot, string>> = {}
+    for (const slot of ['avatar', 'banner'] as Slot[]) {
+      const p = picked()[slot]
+      if (p === null) continue
+      if (p) out[slot] = drawFrame(p.img, {aspect: slot === 'avatar' ? 1 : 3, width: slot === 'avatar' ? 200 : 600}, p.frame).path
+      else if (m?.[slot]) out[slot] = memberImageUrl(props.did, m[slot]!, slot === 'avatar' ? 'avatar' : 'banner')
+    }
+    return out
+  })
+  const pick = async (slot: Slot, file: File | undefined) => {
+    if (!file) return
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      setError('Please choose a PNG, JPEG or WebP image.')
+      return
+    }
+    setError(undefined)
+    const src = URL.createObjectURL(file)
+    const img = await loadImage(src)
+    setPicked((p) => ({...p, [slot]: {src, img, frame: {zoom: 1, x: 0.5, y: 0.5}}}))
+  }
+  const prepare = async (slot: Slot) => {
+    const p = picked()[slot]
+    if (p === undefined) return undefined
+    if (p === null) return null
+    const shape = slot === 'avatar' ? AVATAR : BANNER
+    const framed = drawFrame(p.img, slot === 'avatar' ? {aspect: 1, width: 800} : {aspect: 3, width: 1500}, p.frame)
+    const out = await compressImage({alt: '', source: {id: slot, path: framed.path, width: framed.width, height: framed.height, mime: 'image/png'}}, {maxDimension: Math.min(shape.width, slot === 'avatar' ? 800 : 1500), maxSize: 950_000})
+    return {path: out.path, mime: out.mime, size: out.size}
+  }
+  const save = async () => {
+    if (problem() || props.busy) return
+    try {
+      await props.onSave(input(), {avatar: await prepare('avatar'), banner: await prepare('banner')})
+    } catch (e) {
+      setError(message(e))
+    }
+  }
+
+  const imageButtons = (slot: Slot) => (
+    <span class={`ep-img-btns ep-${slot}-btns`}>
+      <input
+        ref={(el) => (inputs[slot] = el)}
+        class="sr"
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          void pick(slot, e.currentTarget.files?.[0] ?? undefined)
+          e.currentTarget.value = ''
+        }}
+      />
+      <button type="button" class="ep-img-btn" aria-label={`${previews()[slot] ? 'Change' : 'Add'} the member's ${slot === 'avatar' ? 'picture' : 'banner'}`} onClick={() => inputs[slot]?.click()}>
+        <CameraIcon />
+      </button>
+      <Show when={previews()[slot]}>
+        <button type="button" class="ep-img-btn" aria-label={`Remove the member's ${slot === 'avatar' ? 'picture' : 'banner'}`} onClick={() => setPicked((p) => ({...p, [slot]: null}))}>
+          <TrashIcon />
+        </button>
+      </Show>
+    </span>
+  )
+
+  return (
+    <section class="member-editor" aria-labelledby={`${id}-h`}>
+      <div class="me-head">
+        <button type="button" class="ep-bar-btn" aria-label="Back to your system" title="Back" onClick={props.onBack}>
+          <BackIcon />
+        </button>
+        <h2 id={`${id}-h`}>{props.listed ? `Edit ${m!.displayName}` : 'New member'}</h2>
+        <button type="button" class="btn primary" disabled={!!problem() || props.busy} aria-busy={props.busy} onClick={() => void save()}>
+          {props.busy ? 'Saving…' : 'Save member'}
+        </button>
+      </div>
+      <Show when={error()}>
+        <p class="ep-error" role="alert">
+          {error()}
+        </p>
+      </Show>
+      <div class="ep-preview me-preview">
+        <div class="ep-banner">
+          <Show when={previews().banner}>{(src) => <img src={src()} alt="" />}</Show>
+          {imageButtons('banner')}
+        </div>
+        <div class="ep-avatar">
+          <Show when={previews().avatar} fallback={<span class="member-pic-initial big" style={{background: color() || undefined}}>{(name().trim() || '?').slice(0, 1).toUpperCase()}</span>}>
+            {(src) => <img src={src()} alt="" />}
+          </Show>
+          {imageButtons('avatar')}
+        </div>
+      </div>
+      <Show when={picked().banner}>{(p) => <FrameControls slot="banner" frame={p().frame} onFrame={(frame) => setPicked((all) => ({...all, banner: {...p(), frame}}))} />}</Show>
+      <Show when={picked().avatar}>{(p) => <FrameControls slot="avatar" frame={p().frame} onFrame={(frame) => setPicked((all) => ({...all, avatar: {...p(), frame}}))} />}</Show>
+
+      <div class="ep-fields">
+        <Field id={`${id}-name`} label="Name" value={name()} max={64} onInput={setName} required />
+        <div class="ep-two">
+          <div class="ep-field">
+            <div class="ep-label-row">
+              <label for={`${id}-emoji`}>Emoji</label>
+              <span class="ep-count" classList={{over: graphemes(emoji().trim()) > 4}}>
+                {graphemes(emoji().trim())}/4
+              </span>
+            </div>
+            <span class="me-emoji">
+              <input id={`${id}-emoji`} class="input" value={emoji()} onInput={(e) => setEmoji(e.currentTarget.value)} />
+              <EmojiButton class="ep-icon-btn" onPick={(e) => setEmoji((v) => v + e)} />
+            </span>
+          </div>
+          <div class="ep-field">
+            <div class="ep-label-row">
+              <label for={`${id}-color`}>Colour</label>
+            </div>
+            <span class="me-color">
+              <input type="color" class="me-color-pick" aria-label="Pick a colour" value={/^#[0-9a-f]{6}$/i.test(color()) ? color() : '#888888'} onInput={(e) => setColor(e.currentTarget.value.toUpperCase())} />
+              <input id={`${id}-color`} class="input" value={color()} placeholder="#A1B2C3" maxLength={7} onInput={(e) => setColor(e.currentTarget.value)} />
+            </span>
+          </div>
+        </div>
+        <div class="me-swatches" role="radiogroup" aria-label="Colour presets">
+          <For each={COLOR_PRESETS}>
+            {(c) => (
+              <button
+                type="button"
+                role="radio"
+                class="me-swatch"
+                aria-checked={color().toUpperCase() === c.value.toUpperCase()}
+                aria-label={c.label.message ?? c.value}
+                title={c.label.message ?? c.value}
+                style={{background: c.value}}
+                onClick={() => setColor(c.value)}
+              />
+            )}
+          </For>
+          <Show when={color()}>
+            <button type="button" class="ep-chip" onClick={() => setColor('')}>
+              No colour
+            </button>
+          </Show>
+        </div>
+        <fieldset class="ep-section">
+          <legend>Pronouns</legend>
+          <PronounSets rows={rows()} onRows={setRows} limits={MEMBER_PRONOUN_LIMITS} label={`${name() || 'This member'}’s pronoun sets`} />
+        </fieldset>
+        <Field id={`${id}-desc`} label="Description" value={desc()} max={256} multiline onInput={setDesc} />
+        <TagField id={`${id}-roles`} label="Roles" values={roles()} max={10} suggestions={ROLE_SUGGESTIONS} onValues={setRoles} />
+        <TagField id={`${id}-types`} label="Member types" values={types()} max={5} suggestions={MEMBER_TYPE_SUGGESTIONS} onValues={setTypes} />
+        <Field id={`${id}-age`} label="Age presentation" value={age()} max={32} onInput={setAge} />
+        <Show when={props.others.length}>
+          <div class="ep-field">
+            <div class="ep-label-row">
+              <label for={`${id}-proxy`}>Speaks through</label>
+            </div>
+            <select id={`${id}-proxy`} class="input" value={proxyId()} onChange={(e) => setProxyId(e.currentTarget.value)}>
+              <option value="">Nobody (speaks for themself)</option>
+              <For each={props.others}>{(o) => <option value={o.rkey}>{o.value.displayName}</option>}</For>
+            </select>
+            <Show when={proxyId()}>
+              <Field id={`${id}-proxy-note`} label="Note" value={proxyNote()} max={64} onInput={setProxyNote} placeholder="e.g. when nonverbal" />
+            </Show>
+          </div>
+        </Show>
+        <Show when={problemText()}>
+          <p class="ep-warn">{problemText()}</p>
+        </Show>
+        <Show when={props.listed}>
+          <section class="ep-section ep-danger">
+            <Show
+              when={asking()}
+              fallback={
+                <button type="button" class="btn danger" onClick={() => setAsking(true)}>
+                  Delete member…
+                </button>
+              }
+            >
+              <div class="ep-confirm" role="alertdialog" aria-label={`Delete ${m!.displayName}?`}>
+                <span>Delete {m!.displayName}? They’ll be taken out of the front too.</span>
+                <button type="button" class="btn" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => setAsking(false)}>
+                  Keep
+                </button>
+                <button type="button" class="btn danger" disabled={props.busy} onClick={() => void props.onDelete()}>
+                  Delete
+                </button>
+              </div>
+            </Show>
+          </section>
+        </Show>
+      </div>
+    </section>
+  )
+}

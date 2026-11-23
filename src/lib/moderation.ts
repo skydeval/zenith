@@ -104,14 +104,16 @@ export function moderateQuoted(r: Extract<EmbeddedRecord, {$type: 'app.bsky.embe
 }
 
 /** A profile's avatar and page cover. */
-export function moderateProfileView(p: ProfileBasic): {blurAvatar: boolean; blurProfile: boolean; notes: string[]} {
+export function moderateProfileView(p: ProfileBasic): {blurAvatar: boolean; blurProfile: boolean; blurName: boolean; notes: string[]} {
   const opts = moderationOpts()
-  if (!opts) return {blurAvatar: false, blurProfile: false, notes: []}
+  if (!opts) return {blurAvatar: false, blurProfile: false, blurName: false, notes: []}
   const d = moderateProfile(p as never, opts)
   const view = d.ui('profileView')
   return {
     blurAvatar: d.ui('avatar').blur,
     blurProfile: view.blur,
+    /* A hidden name hides a plural system's members' names too. */
+    blurName: d.ui('displayName').blur,
     notes: [...new Set([...view.alerts, ...view.informs].map(causeName))],
   }
 }

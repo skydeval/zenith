@@ -29,6 +29,7 @@ import {displayName} from '../lib/paths'
 import type {Api} from '../api'
 import type {ProfileBasic} from '../types'
 import {useApp} from '../state/api-context'
+import {showMessage} from '../state/interactions'
 import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice, toggleReplyGroup} from '../lib/settings-edits'
 import {app} from '../lexicons'
 import {accountPrefs, changeAccountPrefs} from '../state/account-prefs'
@@ -39,6 +40,9 @@ import {ListEditor as UserListEditor} from '../screens/Lists'
 import {styleForKey, styleSelection, STYLE_KEYS, STYLE_LABEL, type TextStyle} from '../lib/text-style'
 import {type Alphabet, ALPHABETS, plainLetters, toAlphabet} from '../lib/fancy-letters'
 import {Avatar} from './Avatar'
+import {fronterChoice, frontAfterPost, holdPostingSession, postingState, toggleMember} from '../horizon/posting-as'
+import {memberImageUrl} from './PostIdentity'
+import {formatSets} from '#/horizon/identity/format'
 import {ComposeField, insertAtCaret} from './ComposeField'
 import {EmojiButton} from './EmojiPicker'
 import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, GlobeIcon, GripIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon} from './Icons'
@@ -135,6 +139,24 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const [meRes] = createResource(() => myProfile(api))
   /* Without the profile (not loaded, or it failed), a plain circle stands in. */
   const me = () => (meRes.error ? undefined : meRes())
+  /* Posting as members: the system's members, the ones chosen (fronting now, to start), and the picture to show. */
+  const postingMembers = () => {
+    const s = postingState()
+    return s.active && s.data?.did === bridge.clients.did && s.data.isSystem ? s.data.members : []
+  }
+  const chosenMembers = () => postingState().members
+  const postingImage = () => {
+    const ids = chosenMembers()
+    const one = ids.length === 1 ? postingMembers().find((m) => m.rkey === ids[0])?.value.avatar : undefined
+    return one ? memberImageUrl(bridge.clients.did, one, 'avatar_thumbnail') : undefined
+  }
+  const postingLabel = () => {
+    const names = chosenMembers()
+      .map((id) => postingMembers().find((m) => m.rkey === id)?.value.displayName)
+      .filter(Boolean) as string[]
+    const who = names.length ? (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`) : `@${bridge.clients.handle}`
+    return `Posting as ${who}. Choose members`
+  }
   const [error, setError] = createSignal<string | undefined>(props.entry.error)
   let field: HTMLTextAreaElement | undefined
   const [text, setText] = createSignal('')
@@ -354,6 +376,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     setVis(currentVisibility())
     requestAnimationFrame(() => field?.focus())
   })
+  /* Posting as members of your plural system: the session lasts while an editor is open. */
+  onCleanup(holdPostingSession(bridge.clients.did, bridge.clients.handle, bridge.clients.queryClient))
   onCleanup(() => {
     untrack(video)?.abortController.abort()
     if (editing && !sending) clearComposerEdit()
@@ -478,6 +502,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
           if (cw() !== undefined) setContentWarning(firstId(), cw()!)
           for (const id of spoilered()) setImageSpoiler(id, true)
           const imageLabels = labels()
+          /* Who it's posted as, read before it's sent (as the shared post() reads it): the front follows after. */
+          const chosen = fronterChoice(c.queryClient, c.did)
           return coreSend(bridge, target, body, (s) => composer.setState(s), attached, {
             firstId: firstId(),
             firstLabels: attached.length ? imageLabels : [],
@@ -487,6 +513,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             threadgate: t.replyTo || !gate() ? undefined : (allowFrom(gate()!) as unknown[]),
             quotes: t.replyTo ? undefined : quotes(),
             langs: lang() ? lang().split(',').filter(Boolean) : undefined,
+          }).then((uris) => {
+            void frontAfterPost({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient}, uris[0], chosen).catch(() => showMessage('Posted, but who’s fronting couldn’t be updated.'))
+            return uris
           })
         },
       },
@@ -720,11 +749,45 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               )}
             </Show>
             <div class="cmp-post">
-              <span class="cmp-avatar">
-                <Show when={me()} fallback={<span class="avatar" style={{width: '40px', height: '40px'}} aria-hidden="true" />}>
-                  {(p) => <Avatar profile={p()} size={40} noCard />}
-                </Show>
-              </span>
+              <Show
+                when={postingMembers().length > 0 ? me() : undefined}
+                fallback={
+                  <span class="cmp-avatar">
+                    <Show when={me()} fallback={<span class="avatar" style={{width: '40px', height: '40px'}} aria-hidden="true" />}>
+                      {(p) => <Avatar profile={p()} size={40} noCard />}
+                    </Show>
+                  </span>
+                }
+              >
+                {(p) => (
+                  /* A plural system's picture is a menu: which members this is posted as. */
+                  <Menu
+                    label={postingLabel()}
+                    class="cmp-avatar cmp-posting"
+                    button={
+                      <span class="cmp-posting-btn">
+                        <Avatar profile={p()} size={40} noCard image={postingImage()} />
+                        <Show when={chosenMembers().length > 1}>
+                          <span class="cmp-posting-count" aria-hidden="true">
+                            {chosenMembers().length}
+                          </span>
+                        </Show>
+                      </span>
+                    }
+                    items={[
+                      {section: `Members of @${bridge.clients.handle}`},
+                      ...postingMembers().map((m) => ({
+                        label: `${m.value.displayName}${formatSets(m.value.pronouns) ? ` (${formatSets(m.value.pronouns)})` : ''}`,
+                        checked: chosenMembers().includes(m.rkey),
+                        keepOpen: true,
+                        onSelect: () => {
+                          if (!toggleMember(m.rkey) && !chosenMembers().includes(m.rkey)) showMessage('Up to 20 members on a post.')
+                        },
+                      })),
+                    ]}
+                  />
+                )}
+              </Show>
               <div class="cmp-post-body">
                 <label for={`${uid}-compose-text`} class="sr">
                   {t().replyTo ? 'Your reply' : 'Your post'}

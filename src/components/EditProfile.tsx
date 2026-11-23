@@ -1,13 +1,8 @@
-import {createMemo, createResource, createSignal, createUniqueId, For, Index, onCleanup, onMount, Show} from 'solid-js'
+import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
 
 import {
   ACCOUNT_PRONOUN_LIMITS,
-  editRow,
-  moveRow,
-  newRow,
-  PRONOUN_PRESETS,
   type PronounRow,
-  rowProblem,
   rowsFromSets,
   rowsValid,
   sameSets,
@@ -25,7 +20,9 @@ import type {ProfileDetailed} from '../types'
 import {setScreenTitle} from '../state/titles'
 import {useScrollRoot} from '../state/scroll-root'
 import {Avatar} from './Avatar'
-import {ArrowDownIcon, ArrowUpIcon, CameraIcon, CloseIcon, TrashIcon} from './Icons'
+import {CameraIcon, CloseIcon, TrashIcon} from './Icons'
+import {PluralityEditor} from './PluralityEditor'
+import {PronounSets} from './PronounSets'
 
 /*
  * Edit profile, but as a page in the profile's own
@@ -46,7 +43,7 @@ type Slot = 'avatar' | 'banner'
 type Picked = {src: string; img: HTMLImageElement; frame: Frame}
 
 /* Framing a new image: sliders under the preview, which shows the result as they move. */
-function FrameControls(props: {slot: Slot; frame: Frame; onFrame: (f: Frame) => void}) {
+export function FrameControls(props: {slot: Slot; frame: Frame; onFrame: (f: Frame) => void}) {
   const slider = (key: keyof Frame, label: string, min: number, max: number, step: number) => (
     <label class="ep-slider">
       <span>{label}</span>
@@ -64,7 +61,8 @@ function FrameControls(props: {slot: Slot; frame: Frame; onFrame: (f: Frame) => 
   )
 }
 
-export function EditProfile(props: {profile: ProfileDetailed; onClose: () => void; onSaved: () => void}) {
+export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' | 'plurality' | 'front'; onClose: () => void; onSaved: () => void}) {
+  const [tab, setTab] = createSignal<'profile' | 'plurality'>(props.start === 'profile' || !props.start ? 'profile' : 'plurality')
   const {bridge} = useApp()
   const c = bridge.clients
   const id = createUniqueId()
@@ -73,7 +71,7 @@ export function EditProfile(props: {profile: ProfileDetailed; onClose: () => voi
     scroll.scrollTo(0)
     setScreenTitle('Edit profile')
   })
-  const [start] = createResource(() => loadEditStart({did: c.did, pdsClient: c.pdsClient, appviewClient: c.appviewClient, queryClient: c.queryClient}))
+  const [start, {refetch: refetchStart}] = createResource(() => loadEditStart({did: c.did, pdsClient: c.pdsClient, appviewClient: c.appviewClient, queryClient: c.queryClient}))
   const st = () => (start.error ? undefined : start())
   const pronounsRead = () => {
     const p = st()?.pronouns
@@ -97,6 +95,9 @@ export function EditProfile(props: {profile: ProfileDetailed; onClose: () => voi
   const [error, setError] = createSignal<string>()
   const [saving, setSaving] = createSignal(false)
   const [confirmLeave, setConfirmLeave] = createSignal(false)
+  /* With no pronouns record, Bluesky's short field shows; this writes an empty record so nothing does. */
+  const [showNone, setShowNone] = createSignal(false)
+  const shortField = () => (props.profile as {pronouns?: string}).pronouns?.trim()
 
   const baseRows = () => rowsFromSets(record()?.sets ?? [])
   const shownRows = () => rows() ?? baseRows()
@@ -107,6 +108,7 @@ export function EditProfile(props: {profile: ProfileDetailed; onClose: () => voi
     const rec = record()
     return rec ? !sameSets(sets, rec.sets) || shownMode() !== (rec.displayMode ?? 'all') : sets.length > 0
   }
+  const pronounsChanged = () => pronounsDirty() || (showNone() && pronounsRead()?.kind === 'none' && !setsFromRows(shownRows()).length)
   const altInitial = (slot: Slot) => (picked()[slot] !== undefined ? '' : (altForImage(altRead()?.record, slot, props.profile[slot]) ?? ''))
   const altText = (slot: Slot) => altEdit()[slot] ?? altInitial(slot)
   const altDirty = () => !!altRead() && (['avatar', 'banner'] as Slot[]).some((s) => altText(s).trim() !== (altForImage(altRead()?.record, s, props.profile[s]) ?? ''))
@@ -115,7 +117,7 @@ export function EditProfile(props: {profile: ProfileDetailed; onClose: () => voi
     name() !== (props.profile.displayName ?? '') ||
     bio() !== (props.profile.description ?? '') ||
     Object.keys(picked()).length > 0 ||
-    pronounsDirty() ||
+    pronounsChanged() ||
     altDirty()
   const nameLong = () => graphemes(name()) > MAX_DISPLAY_NAME
   const bioLong = () => graphemes(bio()) > MAX_DESCRIPTION
@@ -179,7 +181,7 @@ export function EditProfile(props: {profile: ProfileDetailed; onClose: () => voi
           description: bio(),
           avatar: await prepare('avatar'),
           banner: await prepare('banner'),
-          pronouns: pronounsDirty()
+          pronouns: pronounsChanged()
             ? {previous: pronounsRead()!, sets, displayMode: shownMode(), blueskyField: blueskyPronouns(sets.map((s) => s.forms), shownMode()) ?? ''}
             : undefined,
           alt: altDirty() ? {previous: altRead()!, avatar: altText('avatar'), banner: altText('banner')} : undefined,
@@ -251,41 +253,56 @@ export function EditProfile(props: {profile: ProfileDetailed; onClose: () => voi
     </span>
   )
 
-  /* Presets not already in a set, offered as one-tap chips. */
-  const unusedPresets = () => {
-    const used = new Set(shownRows().map((r) => r.text.trim().toLowerCase()))
-    return PRONOUN_PRESETS.filter((p) => !used.has(p))
-  }
-  const addSet = (text = '') => {
-    const rowsNow = shownRows().filter((r) => r.text.trim())
-    setRows([...rowsNow, newRow(text)])
-    if (!text) queueMicrotask(() => document.getElementById(`${id}-p-${rowsNow.length}`)?.focus())
-  }
-  const roomForMore = () => setsFromRows(shownRows()).length < ACCOUNT_PRONOUN_LIMITS.sets
 
+  const tabKeys = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const next = tab() === 'profile' ? 'plurality' : 'profile'
+    setTab(next)
+    document.getElementById(`${id}-tab-${next}`)?.focus()
+  }
   return (
-    <form
+    <div
       class="edit-page"
+      role="region"
       aria-labelledby={`${id}-title`}
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save()
-      }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && !confirmLeave()) {
+        if (e.key === 'Escape' && !confirmLeave() && !e.defaultPrevented) {
           e.preventDefault()
           leave()
         }
       }}
     >
       <div class="ep-bar">
-        <button type="button" class="ep-bar-btn" aria-label="Cancel editing" title="Cancel" onClick={leave}>
+        <button type="button" class="ep-bar-btn" aria-label={tab() === 'profile' ? 'Cancel editing' : 'Done'} title={tab() === 'profile' ? 'Cancel' : 'Done'} onClick={leave}>
           <CloseIcon />
         </button>
         <h1 id={`${id}-title`}>Edit profile</h1>
-        <button type="submit" class="btn primary" disabled={!canSave()} aria-busy={saving()}>
-          {saving() ? 'Saving…' : 'Save'}
-        </button>
+        {/* The profile's own Save; the Plurality tab's parts save on their own. */}
+        <Show when={tab() === 'profile'}>
+          <button type="submit" form={`${id}-form`} class="btn primary" disabled={!canSave()} aria-busy={saving()}>
+            {saving() ? 'Saving…' : 'Save'}
+          </button>
+        </Show>
+      </div>
+      <div class="ep-tabs" role="tablist" aria-label="Edit profile sections">
+        <For each={['profile', 'plurality'] as const}>
+          {(t) => (
+            <button
+              type="button"
+              role="tab"
+              id={`${id}-tab-${t}`}
+              class="ep-tab"
+              aria-selected={tab() === t}
+              aria-controls={`${id}-panel-${t}`}
+              tabIndex={tab() === t ? 0 : -1}
+              onClick={() => setTab(t)}
+              onKeyDown={tabKeys}
+            >
+              {t === 'profile' ? 'Profile' : 'Plurality'}
+            </button>
+          )}
+        </For>
       </div>
 
       <Show when={confirmLeave()}>
@@ -300,6 +317,22 @@ export function EditProfile(props: {profile: ProfileDetailed; onClose: () => voi
         </div>
       </Show>
 
+      <Show when={tab() === 'plurality'}>
+        <div id={`${id}-panel-plurality`} role="tabpanel" aria-labelledby={`${id}-tab-plurality`}>
+          <PluralityEditor startAt={props.start === 'front' ? 'front' : undefined} />
+        </div>
+      </Show>
+      {/* Kept while the Plurality tab shows, so nothing typed here is lost. */}
+      <form
+        id={`${id}-form`}
+        hidden={tab() !== 'profile'}
+        role="tabpanel"
+        aria-labelledby={`${id}-tab-profile`}
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save()
+        }}
+      >
       <Show when={error()}>
         <p class="ep-error" role="alert">
           {error()}
@@ -358,72 +391,40 @@ export function EditProfile(props: {profile: ProfileDetailed; onClose: () => voi
         <fieldset class="ep-section">
           <legend>Pronouns</legend>
           <Show when={!start.loading} fallback={<p class="muted">Loading your pronouns…</p>}>
-            <Show when={pronounsRead()} fallback={<p class="muted">Your pronouns couldn’t be loaded, so they can’t be changed right now.</p>}>
-              <p class="ep-help">Each set is one way to refer to you, like she/her. Put the one you'd like used most first.</p>
-              <ol class="ep-sets">
-                <Index each={shownRows()}>
-                  {(row, i) => {
-                    const problem = () => rowProblem(row(), ACCOUNT_PRONOUN_LIMITS)
-                    return (
-                      <li class="ep-set">
-                        <label class="sr" for={`${id}-p-${i}`}>
-                          Pronoun set {i + 1}
-                        </label>
-                        <input
-                          id={`${id}-p-${i}`}
-                          class="input"
-                          value={row().text}
-                          placeholder="e.g. she/her"
-                          list={`${id}-presets`}
-                          aria-invalid={!!problem()}
-                          aria-describedby={problem() ? `${id}-p-${i}-err` : undefined}
-                          onInput={(e) => setRows(shownRows().map((r, k) => (k === i ? editRow(r, e.currentTarget.value) : r)))}
-                        />
-                        <button type="button" class="ep-icon-btn" disabled={i === 0} onClick={() => setRows(moveRow(shownRows(), i, -1))} aria-label={`Move set ${i + 1} up`} title="Move up">
-                          <ArrowUpIcon />
-                        </button>
-                        <button
-                          type="button"
-                          class="ep-icon-btn"
-                          disabled={i === shownRows().length - 1}
-                          onClick={() => setRows(moveRow(shownRows(), i, 1))}
-                          aria-label={`Move set ${i + 1} down`}
-                          title="Move down"
-                        >
-                          <ArrowDownIcon />
-                        </button>
-                        <button type="button" class="ep-icon-btn" onClick={() => setRows(shownRows().filter((_, k) => k !== i))} aria-label={`Remove set ${i + 1}`} title="Remove">
-                          <TrashIcon />
-                        </button>
-                        <Show when={problem()}>
-                          {(p) => (
-                            <span id={`${id}-p-${i}-err`} class="ep-row-error">
-                              {p().kind === 'tooManyForms' ? `At most ${ACCOUNT_PRONOUN_LIMITS.forms} forms in a set.` : `“${(p() as {form: string}).form}” is too long.`}
-                            </span>
-                          )}
-                        </Show>
-                      </li>
-                    )
-                  }}
-                </Index>
-              </ol>
-              <datalist id={`${id}-presets`}>
-                <For each={PRONOUN_PRESETS}>{(p) => <option value={p} />}</For>
-              </datalist>
-              <Show when={roomForMore()}>
-                <div class="ep-chips" role="group" aria-label="Add a common set">
-                  <For each={unusedPresets()}>
-                    {(p) => (
-                      <button type="button" class="ep-chip" onClick={() => addSet(p)}>
-                        <span aria-hidden="true">+ </span>
-                        {p}
-                      </button>
-                    )}
-                  </For>
-                  <button type="button" class="ep-chip ep-chip-own" onClick={() => addSet()}>
-                    <span aria-hidden="true">+ </span>Your own…
+            <Show
+              when={pronounsRead()}
+              fallback={
+                <div class="ep-inline-note">
+                  <span>Your pronouns couldn’t be loaded.</span>
+                  <button type="button" class="btn" aria-label="Try loading your pronouns again" onClick={() => void refetchStart()}>
+                    Try again
                   </button>
                 </div>
+              }
+            >
+              <p class="ep-help">Each set is one way to refer to you, like she/her. Put the one you'd like used most first.</p>
+              {/* No pronouns of Horizon's yet, but Bluesky's own field is set: that's what readers see now. */}
+              <Show when={pronounsRead()?.kind === 'none' && shortField()}>
+                <div class="ep-inline-note">
+                  <span>
+                    <Show when={!showNone()} fallback="No pronouns will show once you save.">
+                      Your Bluesky profile shows: <b>{shortField()}</b>
+                    </Show>
+                  </span>
+                  <button
+                    type="button"
+                    class="btn"
+                    aria-pressed={showNone()}
+                    aria-label={showNone() ? 'Show your Bluesky pronouns' : 'Show no pronouns'}
+                    onClick={() => setShowNone(!showNone())}
+                  >
+                    {showNone() ? 'Undo' : 'Show no pronouns'}
+                  </button>
+                </div>
+              </Show>
+              <PronounSets rows={shownRows()} onRows={setRows} limits={ACCOUNT_PRONOUN_LIMITS} label="Your pronoun sets" />
+              <Show when={record()?.sets.length && !setsFromRows(shownRows()).length}>
+                <p class="ep-warn">No pronouns will show once you save.</p>
               </Show>
               <Show when={setsFromRows(shownRows()).length > 1}>
                 <div
@@ -481,6 +482,7 @@ export function EditProfile(props: {profile: ProfileDetailed; onClose: () => voi
           </fieldset>
         </Show>
       </div>
-    </form>
+      </form>
+    </div>
   )
 }

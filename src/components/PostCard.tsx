@@ -3,7 +3,7 @@ import {createEffect, createMemo, createSignal, For, Show, useContext} from 'sol
 
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 
-import {moderatePostView} from '../lib/moderation'
+import {moderatePostView, moderateProfileView} from '../lib/moderation'
 import type {AllowSetting} from '../lib/settings-edits'
 import {whoCanReplyText} from '../lib/who-can-reply'
 import {displayName, isKryphocron, postPath, profilePath} from '../lib/paths'
@@ -29,7 +29,7 @@ import {NameBadges} from './NameBadges'
 import {PostMenu} from './PostMenu'
 import {ShareMenu} from './ShareMenu'
 import {PendingStatus, usePendingStatus} from './Unsent'
-import {AuthorPronouns, useFronterNames} from './PostIdentity'
+import {AuthorPronouns, FronterNames, fronterAvatar, fronterLabel, usePostFronters} from './PostIdentity'
 import {RichText} from './RichText'
 import {hasSpoilers, SpoilerText} from './SpoilerText'
 import {ColumnBox, usePostOpener} from '../state/open-post'
@@ -126,10 +126,12 @@ export function PostCard(props: {
   const columnBox = useContext(ColumnBox)
   const pending = usePendingStatus(() => props.post.uri, bridge.clients.did)
 
-  const fronters = useFronterNames(
+  const allFronters = usePostFronters(
     () => props.post.author.did,
     () => props.post.record,
   )
+  /* A hidden name hides its members' names too. */
+  const fronters = () => (moderateProfileView(props.post.author).blurName ? undefined : allFronters())
 
   /* the shared WhoCanReply line, on the focused post when it has a threadgate or quotes are off. */
   const replyRules = () => {
@@ -220,21 +222,25 @@ export function PostCard(props: {
         </Show>
         <div class="post-grid">
           <A class="post-avatar" href={profilePath(props.post.author.handle)} tabIndex={-1} aria-hidden="true">
-            <Avatar profile={props.post.author} size={variant() === 'focus' ? 48 : 40} />
+            <Avatar profile={props.post.author} size={variant() === 'focus' ? 48 : 40} image={fronterAvatar(props.post.author.did, fronters())} />
           </A>
           <div class="post-body">
             <div class="post-meta">
               <HoverCard actor={props.post.author.did}>
                 <A class="post-name" id={nameId()} href={profilePath(props.post.author.handle)}>
-                  {fronters() ?? displayName(props.post.author)}
-                  <Show when={fronters()}>
-                    <span class="sr">, fronting for {displayName(props.post.author)}</span>
+                  <Show when={fronters()} fallback={displayName(props.post.author)}>
+                    {(f) => (
+                      <>
+                        <FronterNames fronters={f()} />
+                        <span class="sr">{fronterLabel(f(), props.post.author)}</span>
+                      </>
+                    )}
                   </Show>
                 </A>
               </HoverCard>
               <NameBadges profile={props.post.author} />
               <span class="handle">@{props.post.author.handle}</span>
-              <AuthorPronouns did={props.post.author.did} fallback={(props.post.author as {pronouns?: string}).pronouns} />
+              <AuthorPronouns did={props.post.author.did} fallback={(props.post.author as {pronouns?: string}).pronouns} fronters={fronters()} full={variant() === 'focus'} />
               <Show when={isKryphocron(props.post.uri)}>
                 <span class="kryph-badge" title="Only its audience can see this post">
                   Kryphocron

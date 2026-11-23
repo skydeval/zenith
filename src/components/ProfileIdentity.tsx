@@ -1,17 +1,31 @@
-import {createResource, createSignal, For, Show} from 'solid-js'
+import {createResource, createSignal, For, type Resource, Show} from 'solid-js'
 
-import {formatFronterNames, formatFrontState, formatMemberLabel, formatPronouns, formatSets} from '#/horizon/identity/format'
+import {formatFrontState, formatMemberLabel, formatSets} from '#/horizon/identity/format'
+import {isEngaging, type PluralFront} from '#/horizon/identity/parse'
+import {sanitizeDisplayName} from '#/lib/strings/display-names'
 
-import {loadIdentity} from '../horizon/identity'
+import {type Identity, loadIdentity} from '../horizon/identity'
 import {useApp} from '../state/api-context'
 import {Dialog} from './Dialog'
+import {MemberSwatch, memberImageUrl, pronounsFromAnswer} from './PostIdentity'
 
 /*
- * A profile's Horizon identity: the
- * account's pronoun sets (in place of Bluesky's short field), and for a
- * plural system its badge, who is fronting and the member list. Front
- * switching and member editing are the shared code-only for now.
+ * A profile's Horizon identity, under
+ * the handle:
+ * - pronouns: with one member fronting, that member's; else the account's
+ *   by the three answers (its record, Bluesky's field when it has none,
+ *   nothing while unknown);
+ * - for a plural system, its badge (name, else collective noun, else
+ *   "Plural system", and the member count), which opens the member list
+ *   (not in a hover card);
+ * - the front indicator: the state or "Nobody fronting", the members in
+ *   front other than the header's single fronter (with pronouns, and a
+ *   status when not engaging), and the comment. On your own profile it's a
+ *   button that opens the front switcher ("Set front" / "Change front"
+ *   when there's nothing to show).
  */
+const MIDDLE_DOT = ' · '
+
 function label(text: unknown): string {
   if (!text) return ''
   if (typeof text === 'string') return text
@@ -19,24 +33,49 @@ function label(text: unknown): string {
   return d.message ?? d.id ?? ''
 }
 
-export function ProfileIdentity(props: {did: string; blueskyPronouns?: string}) {
+/** An account's identity, read fresh (as a profile or hover card reads it). */
+export function useIdentity(did: () => string | undefined) {
   const {bridge} = useApp()
-  const [identity] = createResource(
-    () => props.did,
-    (did) => loadIdentity(bridge.clients.queryClient, did),
-  )
-  const id = () => (identity.error ? undefined : identity())
+  const [identity, {refetch}] = createResource(did, (d) => loadIdentity(bridge.clients.queryClient, d))
+  return {identity, refetch}
+}
+
+const readOf = (r: Resource<Identity>) => (r.error ? undefined : r())
+
+function memberCountText(id: Identity) {
+  const reported = id.system?.memberCount?.trim()
+  if (reported) return /^\d+$/.test(reported) ? `${reported} ${reported === '1' ? 'member' : 'members'}` : `Members: ${reported}`
+  const list = id.members
+  if (!list?.members.length) return undefined
+  const n = list.members.length
+  return `${n} ${n === 1 ? 'member' : 'members'}${list.partial ? ' and more' : ''}`
+}
+
+export function ProfileIdentity(props: {
+  did: string
+  blueskyPronouns?: string
+  /** Already loaded by the profile (so its header can use the fronters too); else read here. */
+  identity?: Resource<Identity>
+  /** In a hover card: the badge isn't a button. */
+  card?: boolean
+  /** Your own profile: the front indicator opens the front switcher, the member list can edit. */
+  onChangeFront?: () => void
+  onEditPlurality?: () => void
+}) {
+  const own = props.identity ? undefined : useIdentity(() => props.did)
+  const id = () => readOf(props.identity ?? own!.identity)
   const [members, setMembers] = createSignal(false)
+  const single = () => (id()?.fronting.length === 1 ? id()!.fronting[0] : undefined)
   const pronouns = () => {
-    const p = id()?.pronouns
-    return p ? formatPronouns(p) : props.blueskyPronouns
+    const one = single()
+    if (one) return formatSets(one.member.pronouns)
+    return pronounsFromAnswer(id()?.pronounsAnswer, props.blueskyPronouns)
   }
-  const count = () => {
+  const badgeText = () => {
     const sys = id()?.system
-    const listed = id()?.members?.members.length
-    if (sys?.memberCount) return `${sys.memberCount} members`
-    if (listed) return `${listed}${id()?.members?.partial ? '+' : ''} ${listed === 1 ? 'member' : 'members'}`
-    return undefined
+    const name = sys?.name?.trim() || sys?.collectiveNoun?.trim() || 'Plural system'
+    const count = id() ? memberCountText(id()!) : undefined
+    return count ? `${name}${MIDDLE_DOT}${count}` : name
   }
   return (
     <div class="profile-identity">
@@ -44,48 +83,204 @@ export function ProfileIdentity(props: {did: string; blueskyPronouns?: string}) 
       <Show when={id()?.system}>
         {(sys) => (
           <>
-            <button type="button" class="pill identity-badge" onClick={() => setMembers(true)} aria-haspopup="dialog">
-              {[sys().name || 'Plural system', count()].filter(Boolean).join(' · ')}
-            </button>
-            <Show when={id()?.fronting.length}>
-              <p class="fronting">
-                Fronting: <b>{formatFronterNames(id()!.fronting.map((f) => formatMemberLabel(f.member)))}</b>
-                <Show when={label(formatFrontState(id()?.front?.state))}>{(s) => <span class="muted"> · {s()}</span>}</Show>
-              </p>
+            <Show when={!props.card} fallback={<span class="pill identity-badge">{badgeText()}</span>}>
+              <button type="button" class="pill identity-badge" onClick={() => setMembers(true)} aria-haspopup="dialog" aria-label={`${badgeText()}. Show members`}>
+                {badgeText()}
+              </button>
             </Show>
-            <Dialog open={members()} onClose={() => setMembers(false)} title={sys().name || 'Members'} description={sys().description}>
-              <Show when={id()?.members?.members.length} fallback={<p class="muted">No members are listed.</p>}>
-                <ul class="member-list">
-                  <For each={id()!.members!.members}>
-                    {(m) => (
-                      <li class="member">
-                        <span class="member-swatch" style={{background: m.value.color ?? 'var(--line)'}} aria-hidden="true" />
-                        <span class="member-name">
-                          <b>{formatMemberLabel(m.value)}</b>
-                          <Show when={m.value.pronouns.length}>
-                            <span class="muted"> · {formatSets(m.value.pronouns)}</span>
-                          </Show>
-                          <Show when={id()!.fronting.some((f) => f.rkey === m.rkey)}>
-                            <span class="pill">Fronting</span>
-                          </Show>
-                        </span>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-                <Show when={id()!.members!.partial}>
-                  <p class="muted">And more.</p>
+            <FrontIndicator identity={id()!} onPress={props.onChangeFront} />
+            <Show when={!props.card}>
+              <Dialog open={members()} onClose={() => setMembers(false)} title={sys().name?.trim() || 'Members'} description={sys().description?.trim()}>
+                <Show when={props.onChangeFront || props.onEditPlurality}>
+                  <div class="member-list-actions">
+                    <Show when={props.onChangeFront}>
+                      <button
+                        type="button"
+                        class="btn"
+                        onClick={() => {
+                          setMembers(false)
+                          props.onChangeFront!()
+                        }}
+                      >
+                        Change front
+                      </button>
+                    </Show>
+                    <Show when={props.onEditPlurality}>
+                      <button
+                        type="button"
+                        class="btn"
+                        onClick={() => {
+                          setMembers(false)
+                          props.onEditPlurality!()
+                        }}
+                      >
+                        Edit
+                      </button>
+                    </Show>
+                  </div>
                 </Show>
-              </Show>
-              <div class="dialog-actions">
-                <button type="button" class="btn" onClick={() => setMembers(false)}>
-                  Close
-                </button>
-              </div>
-            </Dialog>
+                <MemberList did={props.did} identity={id()!} />
+                <div class="dialog-actions">
+                  <button type="button" class="btn" onClick={() => setMembers(false)}>
+                    Close
+                  </button>
+                </div>
+              </Dialog>
+            </Show>
           </>
         )}
       </Show>
     </div>
+  )
+}
+
+/** The front's members the indicator lists: every front member known, but the header's single fronter. */
+function indicatorMembers(id: Identity, front: PluralFront) {
+  const byRkey = new Map(id.engaging.map((f) => [f.rkey, f]))
+  for (const m of id.members?.members ?? []) if (!byRkey.has(m.rkey)) byRkey.set(m.rkey, {rkey: m.rkey, member: m.value})
+  const skip = id.fronting.length === 1 ? id.fronting[0]!.rkey : undefined
+  const seen = new Set<string>()
+  return [...front.members]
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .flatMap((entry) => {
+      if (entry.id === skip || seen.has(entry.id)) return []
+      seen.add(entry.id)
+      const f = byRkey.get(entry.id)
+      return f ? [{fronter: f, status: isEngaging(entry) ? undefined : entry.status?.trim()}] : []
+    })
+}
+
+function FrontIndicator(props: {identity: Identity; onPress?: () => void}) {
+  const front = () => props.identity.front
+  const state = () => label(formatFrontState(front()?.state ?? undefined))
+  const comment = () => front()?.comment?.trim()
+  const nobody = () => !!front() && front()!.members.length === 0
+  const members = () => (front() && !nobody() ? indicatorMembers(props.identity, front()!) : [])
+  const empty = () => !nobody() && !state() && !comment() && members().length === 0
+  const words = () =>
+    [
+      nobody() ? 'Front: nobody fronting' : state() ? `Front: ${state()}` : 'Front',
+      ...members().map(({fronter, status}) => [sanitizeDisplayName(fronter.member.displayName), formatSets(fronter.member.pronouns), status].filter(Boolean).join(', ')),
+      comment(),
+    ]
+      .filter(Boolean)
+      .join('. ')
+  const content = () => (
+    <span class="front-indicator-content" aria-hidden={props.onPress ? 'true' : undefined}>
+      <Show when={nobody()} fallback={<Show when={state()}>{(s) => <b class="front-state">{s()}</b>}</Show>}>
+        <b class="front-state">Nobody fronting</b>
+      </Show>
+      <For each={members()}>
+        {({fronter, status}, i) => {
+          const extra = [formatSets(fronter.member.pronouns), status].filter(Boolean).join(', ')
+          return (
+            <>
+              <Show when={i() > 0 || nobody() || state()}>
+                <span class="muted" aria-hidden="true">
+                  {' · '}
+                </span>
+              </Show>
+              <span class="front-member">
+                <MemberSwatch color={fronter.member.color} small />
+                <bdi>{formatMemberLabel(fronter.member)}</bdi>
+                <Show when={extra}>
+                  <span class="muted"> {extra}</span>
+                </Show>
+              </span>
+            </>
+          )
+        }}
+      </For>
+      <Show when={comment()}>{(c) => <span class="front-comment">{c()}</span>}</Show>
+    </span>
+  )
+  return (
+    <Show
+      when={props.onPress}
+      fallback={
+        <Show when={front() && !empty()}>
+          <p class="front-indicator" aria-label={words()}>
+            {content()}
+          </p>
+        </Show>
+      }
+    >
+      {(press) => (
+        <Show
+          when={front() && !empty()}
+          fallback={
+            <button type="button" class="btn front-trigger" onClick={press()} aria-label={front() === null ? 'Set front. Change who’s fronting' : 'Change who’s fronting'}>
+              {front() === null ? 'Set front' : 'Change front'}
+            </button>
+          }
+        >
+          <button type="button" class="front-indicator front-indicator-btn" onClick={press()} aria-label={`${words()}. Change who’s fronting`}>
+            {content()}
+          </button>
+        </Show>
+      )}
+    </Show>
+  )
+}
+
+/** As the shared member list: picture, emoji, colour, name, pronouns, in front (and status), roles, types, age, proxy, description. */
+function MemberList(props: {did: string; identity: Identity}) {
+  const list = () => props.identity.members
+  const inFront = () => {
+    const m = new Map<string, string | undefined>()
+    for (const e of props.identity.front?.members ?? []) m.set(e.id, isEngaging(e) ? undefined : e.status)
+    return m
+  }
+  return (
+    <Show when={list()} fallback={<p class="muted">Members couldn’t be loaded right now.</p>}>
+      {(l) => (
+        <Show when={l().members.length} fallback={<p class="muted">No members listed.</p>}>
+          <ul class="member-cards">
+            <For each={l().members}>
+              {(m) => {
+                const v = m.value
+                const details = [
+                  v.roles?.length ? `Roles: ${v.roles.join(', ')}` : '',
+                  v.memberTypes?.length ? `Member types: ${v.memberTypes.join(', ')}` : '',
+                  v.agePresentation?.trim() ? `Age presentation: ${v.agePresentation.trim()}` : '',
+                ].filter(Boolean)
+                const proxyName = v.proxy ? l().members.find((x) => x.rkey === v.proxy!.id)?.value.displayName : undefined
+                const proxy = v.proxy ? [proxyName ? `Speaks through ${sanitizeDisplayName(proxyName)}` : 'Speaks through another member', v.proxy.note?.trim()].filter(Boolean).join(' – ') : ''
+                const status = () => inFront().get(m.rkey)?.trim()
+                return (
+                  <li class="member-card">
+                    <span class="member-card-pic" aria-hidden="true">
+                      <Show when={v.avatar} fallback={<span class="member-card-initial" style={{background: v.color ?? undefined}}>{(v.displayName.trim() || '?').slice(0, 1).toUpperCase()}</span>}>
+                        {(b) => <img src={memberImageUrl(props.did, b(), 'avatar_thumbnail')} alt="" loading="lazy" />}
+                      </Show>
+                    </span>
+                    <div class="member-card-body">
+                      <p class="member-card-name">
+                        <MemberSwatch color={v.color} small />
+                        <b>
+                          <bdi>{formatMemberLabel(v)}</bdi>
+                        </b>
+                        <Show when={formatSets(v.pronouns)}>{(p) => <span class="muted"> {p()}</span>}</Show>
+                        <Show when={inFront().has(m.rkey)}>
+                          <span class="pill member-front">{status() ? `In front: ${status()}` : 'In front'}</span>
+                        </Show>
+                      </p>
+                      <For each={details}>{(d) => <p class="member-card-detail">{d}</p>}</For>
+                      <Show when={proxy}>
+                        <p class="member-card-detail">{proxy}</p>
+                      </Show>
+                      <Show when={v.description?.trim()}>{(d) => <p class="member-card-desc">{d()}</p>}</Show>
+                    </div>
+                  </li>
+                )
+              }}
+            </For>
+          </ul>
+          <Show when={l().partial}>
+            <p class="muted">And more</p>
+          </Show>
+        </Show>
+      )}
+    </Show>
   )
 }

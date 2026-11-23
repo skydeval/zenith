@@ -7,12 +7,17 @@ import {FeedList} from '../components/FeedList'
 import {EditProfile} from '../components/EditProfile'
 import {openLightbox} from '../components/Lightbox'
 import {ProfileCollection} from '../components/ProfileCollection'
-import {ProfileIdentity} from '../components/ProfileIdentity'
+import {ProfileIdentity, useIdentity} from '../components/ProfileIdentity'
+import {memberImageUrl} from '../components/PostIdentity'
+import {formatFronterNames} from '#/horizon/identity/format'
+import {sanitizeDisplayName} from '#/lib/strings/display-names'
+import {moderateProfileView} from '../lib/moderation'
 import {NameBadges} from '../components/NameBadges'
 import {ProfileActions} from '../components/ProfileActions'
 import {ProfileMenu} from '../components/ProfileMenu'
 import {RichText} from '../components/RichText'
 import type {ProfileTab} from '../horizon/feeds'
+import type {ProfileDetailed} from '../types'
 import {displayName, profilePath} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
@@ -49,8 +54,31 @@ export function Profile(props: {actor?: string}) {
   const {api, bridge} = useApp()
   const actor = () => props.actor ?? decodeURIComponent(params.actor)
   const [profile, {refetch}] = createResource(actor, (a) => api.profile(a))
-  const [editing, setEditing] = createSignal(false)
+  /* Editing in place: which part it opens on. */
+  const [editing, setEditing] = createSignal<false | 'profile' | 'plurality' | 'front'>(false)
   const loaded = () => (profile.error ? undefined : profile())
+  /*
+   * The account's plural identity, read once for the whole header: with one
+   * or more members fronting (all known), the name shows theirs; with one,
+   * its picture and banner too (where it has them)
+   */
+  const {identity, refetch: refetchIdentity} = useIdentity(() => loaded()?.did)
+  const headerFronters = () => {
+    const id = identity.error ? undefined : identity()
+    const p = loaded()
+    if (!id?.fronting.length || !p || moderateProfileView(p).blurName) return undefined
+    return id.fronting
+  }
+  const shownName = (p: ProfileDetailed) => {
+    const f = headerFronters()
+    return f ? formatFronterNames(f.map((x) => sanitizeDisplayName(x.member.displayName))) : displayName(p)
+  }
+  const fronterImage = (p: ProfileDetailed, slot: 'avatar' | 'banner') => {
+    const f = headerFronters()
+    const blob = f?.length === 1 ? f[0]!.member[slot] : undefined
+    return blob ? memberImageUrl(p.did, blob, slot) : undefined
+  }
+  const own = () => !!loaded() && loaded()!.did === bridge.clients.did
   const [tab, setTab] = createSignal<Tab>('posts')
 
   /* the shared order; Feeds, Starter Packs and Lists only when the account has some. */
@@ -101,9 +129,23 @@ export function Profile(props: {actor?: string}) {
     <>
     {/* Editing takes the profile's own place (its column, or the page); the profile stays underneath, as it was. */}
     <Show when={editing() && loaded()}>
-      {(p) => <EditProfile profile={p()} onClose={() => setEditing(false)} onSaved={() => void refetch()} />}
+      {(p) => (
+        <EditProfile
+          profile={p()}
+          start={editing() || 'profile'}
+          onClose={() => {
+            setEditing(false)
+            /* The Plurality tab saves as it goes: the header reads it again. */
+            void refetchIdentity()
+          }}
+          onSaved={() => {
+            void refetch()
+            void refetchIdentity()
+          }}
+        />
+      )}
     </Show>
-    <section aria-labelledby="profile-name" hidden={editing()}>
+    <section aria-labelledby="profile-name" hidden={!!editing()}>
       <Show when={profile.error}>
         <div class="notice" role="alert">
           <span>Couldn't load this profile.</span>
@@ -112,7 +154,7 @@ export function Profile(props: {actor?: string}) {
       <Show when={loaded()}>
         {(p) => (
           <header class="profile-head">
-            <Show when={p().banner}>
+            <Show when={fronterImage(p(), 'banner') ?? p().banner}>
               {(b) => (
                 <button
                   type="button"
@@ -125,26 +167,35 @@ export function Profile(props: {actor?: string}) {
               )}
             </Show>
             <div class="profile-id">
-              <Show when={p().avatar} fallback={<Avatar profile={p()} size={72} noCard />}>
+              <Show when={fronterImage(p(), 'avatar') ?? p().avatar} fallback={<Avatar profile={p()} size={72} noCard />}>
                 {(src) => (
                   <button
                     type="button"
                     class="avatar-btn"
                     onClick={() => openLightbox([{src: src(), alt: `${displayName(p())}’s profile picture`, kind: 'avatar'}])}
                   >
-                    <Avatar profile={p()} size={72} noCard />
+                    <Avatar profile={p()} size={72} noCard image={fronterImage(p(), 'avatar')} />
                     <span class="sr">Open {displayName(p())}’s profile picture</span>
                   </button>
                 )}
               </Show>
               <div class="profile-names">
                 <h1 id="profile-name">
-                  {displayName(p())}
+                  <bdi>{shownName(p())}</bdi>
+                  <Show when={headerFronters()}>
+                    <span class="sr"> of {displayName(p())}</span>
+                  </Show>
                   <NameBadges profile={p()} />
                 </h1>
                 <p class="handle">@{p().handle}</p>
                 {/* Pronouns (and a plural system's badge) under the handle, lined up with it; then "Follows you", as on hover cards. */}
-                <ProfileIdentity did={p().did} blueskyPronouns={p().pronouns} />
+                <ProfileIdentity
+                  did={p().did}
+                  blueskyPronouns={p().pronouns}
+                  identity={identity}
+                  onChangeFront={own() ? () => setEditing('front') : undefined}
+                  onEditPlurality={own() ? () => setEditing('plurality') : undefined}
+                />
                 <Show when={p().viewer?.followedBy}>
                   <span class="pill profile-follows">Follows you</span>
                 </Show>
@@ -155,7 +206,7 @@ export function Profile(props: {actor?: string}) {
                   <ProfileActions profile={p()} />
                 </Show>
                 <Show when={p().did === bridge.clients.did}>
-                  <button type="button" class="btn follow-btn" onClick={() => setEditing(true)}>
+                  <button type="button" class="btn follow-btn" onClick={() => setEditing('profile')}>
                     Edit profile
                   </button>
                 </Show>
