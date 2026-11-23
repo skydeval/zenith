@@ -205,6 +205,32 @@ export function Profile(props: {actor?: string}) {
                 </button>
               )}
             </Show>
+            {/* The buttons on a row of their own above the name, so a narrow column never squeezes the name, handle or pronouns. */}
+            <div class="profile-bar">
+              <div class="profile-actions">
+                <ProfileMenu profile={p()} onChanged={() => void refetch()} />
+                <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
+                  <ProfileActions profile={p()} />
+                </Show>
+                <Show when={p().did === bridge.clients.did}>
+                  <button type="button" class="btn follow-btn" onClick={() => setEditing('profile')}>
+                    Edit profile
+                  </button>
+                </Show>
+              </div>
+              <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
+                <button
+                  type="button"
+                  class="btn follow-btn"
+                  classList={{primary: !isFollowing(p())}}
+                  aria-pressed={isFollowing(p())}
+                  onClick={() => toggleFollow(bridge.clients.pdsClient, p())}
+                >
+                  {isFollowing(p()) ? 'Following' : 'Follow'}
+                  <span class="sr"> {displayName(p())}</span>
+                </button>
+              </Show>
+            </div>
             <div class="profile-id">
               <Show when={fronterImage(p(), 'avatar') ?? p().avatar} fallback={<Avatar profile={p()} size={72} noCard />}>
                 {(src) => (
@@ -240,29 +266,6 @@ export function Profile(props: {actor?: string}) {
                 </Show>
 
               </div>
-              <div class="profile-actions">
-                <ProfileMenu profile={p()} onChanged={() => void refetch()} />
-                <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
-                  <ProfileActions profile={p()} />
-                </Show>
-                <Show when={p().did === bridge.clients.did}>
-                  <button type="button" class="btn follow-btn" onClick={() => setEditing('profile')}>
-                    Edit profile
-                  </button>
-                </Show>
-              </div>
-              <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
-                <button
-                  type="button"
-                  class="btn follow-btn"
-                  classList={{primary: !isFollowing(p())}}
-                  aria-pressed={isFollowing(p())}
-                  onClick={() => toggleFollow(bridge.clients.pdsClient, p())}
-                >
-                  {isFollowing(p()) ? 'Following' : 'Follow'}
-                  <span class="sr"> {displayName(p())}</span>
-                </button>
-              </Show>
             </div>
             <Show when={p().viewer?.blocking || p().viewer?.blockedBy}>
               <p class="profile-block-note">{p().viewer?.blocking ? 'You blocked this account.' : 'This account blocked you.'}</p>
