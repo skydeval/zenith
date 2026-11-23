@@ -74,6 +74,20 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
                     <A href={profilePath(pr().handle)} tabIndex={-1}>
                       <Avatar profile={pr()} size={56} noCard />
                     </A>
+                    {/* Name, handle and pronouns, beside the picture. */}
+                    <div class="hover-card-who">
+                      <A href={profilePath(pr().handle)} class="hover-card-name" tabIndex={-1}>
+                        <b>{displayName(pr())}</b>
+                        <NameBadges profile={pr()} />
+                      </A>
+                      <span class="hover-card-handle">
+                        <span class="handle">@{pr().handle}</span>
+                        <Show when={pr().viewer?.followedBy}>
+                          <span class="pill">Follows you</span>
+                        </Show>
+                      </span>
+                      <ProfileIdentity did={pr().did} blueskyPronouns={pr().pronouns} />
+                    </div>
                     <Show when={pr().did !== bridge.clients.did && !pr().viewer?.blocking && !pr().viewer?.blockedBy}>
                       <button
                         type="button"
@@ -86,17 +100,6 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
                       </button>
                     </Show>
                   </div>
-                  <A href={profilePath(pr().handle)} class="hover-card-name" tabIndex={-1}>
-                    <b>{displayName(pr())}</b>
-                    <NameBadges profile={pr()} />
-                  </A>
-                  <span class="hover-card-handle">
-                    <span class="handle">@{pr().handle}</span>
-                    <Show when={pr().viewer?.followedBy}>
-                      <span class="pill">Follows you</span>
-                    </Show>
-                  </span>
-                  <ProfileIdentity did={pr().did} blueskyPronouns={pr().pronouns} />
                   <Show when={pr().description}>
                     <p class="hover-card-bio">{pr().description}</p>
                   </Show>
