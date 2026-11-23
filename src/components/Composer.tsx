@@ -41,7 +41,7 @@ import {styleForKey, styleSelection, STYLE_KEYS, STYLE_LABEL, type TextStyle} fr
 import {type Alphabet, ALPHABETS, plainLetters, toAlphabet} from '../lib/fancy-letters'
 import {Avatar} from './Avatar'
 import {fronterChoice, frontAfterPost, holdPostingSession, postingState, toggleMember} from '../horizon/posting-as'
-import {memberImageUrl} from './PostIdentity'
+import {AuthorPronouns, FronterNames, fronterLabel, memberImageUrl, usePostFronters} from './PostIdentity'
 import {formatSets} from '#/horizon/identity/format'
 import {ComposeField, insertAtCaret} from './ComposeField'
 import {EmojiButton} from './EmojiPicker'
@@ -741,12 +741,31 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               </button>
             </div>
             <Show when={t().replyTo ?? t().quote}>
-              {(p) => (
+              {(p) => {
+                /* As the shared reply-to line: who wrote it (its fronters, if any) and their pronouns. */
+                const fronters = usePostFronters(
+                  () => p().author.did,
+                  () => p().record,
+                )
+                return (
                 <blockquote class="composer-parent">
-                  <span class="composer-parent-name">@{p().author.handle}</span>
+                  <span class="composer-parent-name">
+                    <Show when={fronters()}>
+                      {(f) => (
+                        <>
+                          <FronterNames fronters={f()} />
+                          <span class="sr">{fronterLabel(f(), p().author)}</span>{' '}
+                        </>
+                      )}
+                    </Show>
+                    @{p().author.handle}
+                    <AuthorPronouns did={p().author.did} fallback={(p().author as {pronouns?: string}).pronouns} fronters={fronters()} />
+                  </span>
                   <span class="composer-parent-text">{p().record.text}</span>
                 </blockquote>
-              )}
+                )
+              }}
+              
             </Show>
             <div class="cmp-post">
               <Show

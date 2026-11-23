@@ -9,6 +9,7 @@ import {feedPath} from '../state/saved-feeds'
 import {ago, now} from '../lib/time'
 import type {EmbeddedRecord, EmbedView} from '../types'
 import {Avatar} from './Avatar'
+import {FronterNames, fronterAvatar, fronterLabel, usePostFronters} from './PostIdentity'
 import {ExternalEmbed} from './ExternalEmbed'
 import {Images} from './Images'
 import {RichText} from './RichText'
@@ -252,11 +253,26 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
         </Show>
       }
     >
-      {(r) => (
+      {(r) => {
+        /* A quoted post's fronters, as on any post. */
+        const fronters = usePostFronters(
+          () => r().author.did,
+          () => r().value,
+        )
+        return (
         <div class="quote">
           <div class="quote-meta">
-            <Avatar profile={r().author} size={18} />
-            <b>{displayName(r().author)}</b>
+            <Avatar profile={r().author} size={18} image={fronterAvatar(r().author.did, fronters())} />
+            <b>
+              <Show when={fronters()} fallback={displayName(r().author)}>
+                {(f) => (
+                  <>
+                    <FronterNames fronters={f()} />
+                    <span class="sr">{fronterLabel(f(), r().author)}</span>
+                  </>
+                )}
+              </Show>
+            </b>
             <span class="handle">@{r().author.handle}</span>
             <span class="dot" aria-hidden="true">
               ·
@@ -280,7 +296,8 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
             Open quoted post by {displayName(r().author)}
           </A>
         </div>
-      )}
+        )
+      }}
     </Show>
   )
 }
