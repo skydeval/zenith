@@ -1474,7 +1474,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .music-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, transparent); }
 .music-btn:disabled { opacity: 0.4; cursor: default; }
 .music-btn .icon { width: 16px; height: 16px; fill: currentColor; stroke: none; }
-.music-repeat .icon, .music-strip .music-btn:last-child .icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.music-repeat .icon, .music-list-btn .icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .music-btn[aria-pressed="true"], .music-btn[aria-expanded="true"] { color: var(--accent); }
 .music-volume { display: flex; align-items: center; gap: 2px; flex: none; }
 .music-volume .icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
