@@ -1013,9 +1013,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .fb-guest { display: grid; gap: 10px; }
 
 /* Horizon's video controls, over a post's video or a YouTube player. */
-.yt { position: absolute; inset: 0; }
+.popframe { position: absolute; inset: 0; }
 .yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
-.yt:fullscreen, .video:fullscreen { max-height: none; border-radius: 0; background: #000; }
+.popframe:fullscreen, .video:fullscreen { max-height: none; border-radius: 0; background: #000; }
 .mc { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; color: #fff; }
 .mc-surface { flex: 1; cursor: pointer; outline: none; }
 .mc-surface:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
@@ -1171,3 +1171,40 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .deck, .empty-col { cursor: grab; }
 .deck > .column:not(.empty-col) { cursor: auto; }
 .deck.panning, .deck.panning * { cursor: grabbing !important; user-select: none; }
+
+/* Volume, beside mute. */
+.mc-vol {
+  flex: none; width: 64px; height: 5px; margin: 0 4px; appearance: none; -webkit-appearance: none; border-radius: 3px; cursor: pointer;
+  background: linear-gradient(to right, #fff var(--done, 0%), rgb(255 255 255 / 0.35) var(--done, 0%));
+}
+.mc-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 0; }
+.mc-vol::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 0; }
+.mc-vol:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (max-width: 420px) { .mc-vol { width: 44px; } }
+
+/* A YouTube player popped out: a small window over the page. */
+.yt-stage { position: absolute; inset: 0; }
+.popframe.floating { position: fixed; z-index: 900; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 16px 48px rgb(0 0 0 / 0.45); }
+.popframe.floating .yt-stage { position: relative; flex: 1; }
+.popframe.floating.moving, .popframe.floating.moving * { user-select: none; }
+.popframe.floating.moving iframe { pointer-events: none; }
+.yt-bar { flex: none; display: flex; align-items: center; height: 30px; background: var(--surface); color: var(--fg); border-bottom: 1px solid var(--line); }
+.yt-grab { flex: 1; min-width: 0; height: 100%; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: calc(13px * var(--fs)); font-weight: 600; text-align: left; cursor: grab; touch-action: none; }
+.popframe.floating.moving .yt-grab { cursor: grabbing; }
+.yt-bar-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yt-bar-btn { flex: none; width: 30px; height: 30px; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+.yt-bar-btn:hover { color: var(--fg); }
+.yt-grab:focus-visible, .yt-bar-btn:focus-visible, .yt-size:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.yt-size { position: absolute; right: 0; bottom: 0; z-index: 2; width: 18px; height: 18px; padding: 0; border: 0; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, rgb(255 255 255 / 0.55) 50% 60%, transparent 60% 70%, rgb(255 255 255 / 0.55) 70% 80%, transparent 80%); }
+.yt-away { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; justify-items: center; color: #fff; background: #111; font-size: calc(14px * var(--fs)); }
+
+/* Another site's player: its own controls; Horizon's bar in the top corner, on hover or focus. */
+.embed-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.embed-bar { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; }
+.player:hover .embed-bar, .embed-bar:focus-within { opacity: 1; }
+@media (hover: none) { .embed-bar { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .embed-bar { transition: none; } }
+.embed-bar-btn { padding: 5px 10px; border: 0; border-radius: 8px; background: rgb(0 0 0 / 0.7); color: #fff; font: inherit; font-size: calc(12px * var(--fs)); font-weight: 600; cursor: pointer; }
+.embed-bar-btn:hover { background: rgb(0 0 0 / 0.85); }
+.embed-bar-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }

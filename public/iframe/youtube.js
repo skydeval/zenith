@@ -2,7 +2,7 @@
  * The YouTube player, framed by Horizon from its own origin. YouTube's own
  * controls are off: Horizon draws its own over the player and drives this
  * one by message ({hz: 'yt', cmd, arg}); this page reports what the player
- * is doing back ({hz: 'yt', state, time, duration, muted}). Messages are
+ * is doing back ({hz: 'yt', state, time, duration, muted, volume}). Messages are
  * taken only from, and sent only to, the page that framed it on this origin.
  */
 const url = new URL(window.location)
@@ -16,6 +16,8 @@ firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
 let player
 let ready = false
 let timer
+/* Loop: Horizon's switch. At the end it starts again from the top. */
+let loop = false
 
 function report() {
   if (!ready || window.parent === window) return
@@ -25,6 +27,7 @@ function report() {
     time: player.getCurrentTime() || 0,
     duration: player.getDuration() || 0,
     muted: player.isMuted(),
+    volume: player.getVolume(),
   }, ORIGIN)
 }
 
@@ -61,7 +64,13 @@ function onYouTubeIframeAPIReady() {
         clearInterval(timer)
         timer = setInterval(report, 250)
       },
-      onStateChange: report,
+      onStateChange: (e) => {
+        if (e.data === 0 && loop) {
+          player.seekTo(0, true)
+          player.playVideo()
+        }
+        report()
+      },
     },
   });
 }
@@ -77,6 +86,8 @@ window.addEventListener('message', (e) => {
     case 'seek': if (typeof m.arg === 'number') player.seekTo(Math.max(0, m.arg), true); break
     case 'mute': player.mute(); break
     case 'unmute': player.unMute(); break
+    case 'volume': if (typeof m.arg === 'number') { player.setVolume(Math.max(0, Math.min(100, m.arg))); if (m.arg > 0) player.unMute() } break
+    case 'loop': loop = !!m.arg; break
   }
   report()
 })

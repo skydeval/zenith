@@ -71,10 +71,16 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   const [muted, setMuted] = createSignal(false)
   const [time, setTime] = createSignal(0)
   const [duration, setDuration] = createSignal(0)
+  const [volume, setVolumeSig] = createSignal(1)
+  const [loop, setLoopSig] = createSignal(false)
+  const [pip, setPip] = createSignal(false)
   const sync = () => {
     if (!el) return
     setPlaying(!el.paused && !el.ended)
     setMuted(el.muted)
+    setVolumeSig(el.volume)
+    setLoopSig(el.loop)
+    setPip(document.pictureInPictureElement === el)
     setTime(el.currentTime)
     setDuration(Number.isFinite(el.duration) ? el.duration : 0)
   }
@@ -96,6 +102,29 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     seek: (s) => {
       if (el) el.currentTime = Math.max(0, Math.min(s, el.duration || s))
     },
+    volume,
+    setVolume: (v) => {
+      if (!el) return
+      el.volume = v
+      el.muted = v === 0
+    },
+    loop,
+    setLoop: (on) => {
+      if (!el) return
+      el.loop = on
+      setLoopSig(on)
+    },
+    /* The browser's own picture-in-picture: a small window it keeps on top, moved and sized like any. */
+    popOut: document.pictureInPictureEnabled
+      ? {
+          active: pip,
+          toggle: () => {
+            if (!el) return
+            if (document.pictureInPictureElement === el) void document.exitPictureInPicture().catch(() => {})
+            else void el.requestPictureInPicture().catch(() => {})
+          },
+        }
+      : undefined,
   }
   /* A kryphocron video is a plain file that can be saved; a streamed one can't. */
   const extra = (): MenuItem[] =>
@@ -119,6 +148,8 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
         onDurationChange={sync}
         onVolumeChange={sync}
         onLoadedMetadata={sync}
+        onEnterPictureInPicture={sync}
+        onLeavePictureInPicture={sync}
         playsinline
         preload={videoPreload({playlist: props.playlist, thumbnail: props.thumbnail})}
         poster={props.thumbnail}

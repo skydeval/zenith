@@ -6,6 +6,7 @@ import {safeHref, shortUrl} from '../lib/richtext'
 import {provideContextMenu} from '../state/context-menu'
 import {openContextMenu} from './ContextMenuHost'
 import {copyText, type MediaApi, MediaControls, saveFile} from './MediaControls'
+import {createPopOut, PopOutFrame} from './PopOut'
 import type {MenuItem} from './Menu'
 import {setSettings, settings} from '../state/settings'
 import {Dialog} from './Dialog'
@@ -95,12 +96,12 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
                 <Show
                   when={isOwnYouTube(params()!.playerUri)}
                   fallback={
-                    <iframe
+                    <EmbedPlayer
                       src={params()!.playerUri}
                       title={props.external.title ?? `${externalEmbedLabels[params()!.source]} player`}
-                      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                      allowfullscreen
-                      referrerpolicy="strict-origin-when-cross-origin"
+                      site={externalEmbedLabels[params()!.source]}
+                      link={props.external.uri}
+                      onClose={() => setPlaying(false)}
                     />
                   }
                 >
@@ -182,12 +183,12 @@ const isOwnYouTube = (uri: string) => {
   }
 }
 
-type YtState = {state: number; time: number; duration: number; muted: boolean}
+type YtState = {state: number; time: number; duration: number; muted: boolean; volume: number}
 
 function YouTubePlayer(props: {src: string; title: string; link: string; onClose: () => void}) {
   let frame: HTMLIFrameElement | undefined
   let wrap: HTMLDivElement | undefined
-  const [st, setSt] = createSignal<YtState>({state: -1, time: 0, duration: 0, muted: false})
+  const [st, setSt] = createSignal<YtState>({state: -1, time: 0, duration: 0, muted: false, volume: 100})
   const [reported, setReported] = createSignal(false)
   /* Only what this player's own page says. */
   const onMessage = (e: MessageEvent) => {
@@ -195,13 +196,15 @@ function YouTubePlayer(props: {src: string; title: string; link: string; onClose
     const m = e.data as Partial<YtState> & {hz?: string}
     if (m?.hz !== 'yt') return
     setReported(true)
-    setSt({state: Number(m.state ?? -1), time: Number(m.time ?? 0), duration: Number(m.duration ?? 0), muted: !!m.muted})
+    setSt({state: Number(m.state ?? -1), time: Number(m.time ?? 0), duration: Number(m.duration ?? 0), muted: !!m.muted, volume: Number(m.volume ?? 100)})
   }
   window.addEventListener('message', onMessage)
   onCleanup(() => window.removeEventListener('message', onMessage))
   const send = (cmd: string, arg?: number) => frame?.contentWindow?.postMessage({hz: 'yt', cmd, arg}, location.origin)
   /* Shown at once; the player's own report follows. */
   const set = (patch: Partial<YtState>) => setSt((s) => ({...s, ...patch}))
+  const [loop, setLoop] = createSignal(false)
+  const po = createPopOut()
   const api: MediaApi = {
     /* Starting, until the player first says otherwise (it may not start, if the browser blocks autoplay). */
     playing: () => (reported() ? st().state === 1 || st().state === 3 : true),
@@ -217,6 +220,19 @@ function YouTubePlayer(props: {src: string; title: string; link: string; onClose
       set({time: t})
       send('seek', t)
     },
+    volume: () => st().volume / 100,
+    setVolume: (v) => {
+      const pct = Math.round(v * 100)
+      set({volume: pct, muted: pct === 0})
+      if (pct === 0) send('mute')
+      else send('volume', pct)
+    },
+    loop,
+    setLoop: (on) => {
+      setLoop(on)
+      send('loop', on ? 1 : 0)
+    },
+    popOut: {active: po.active, toggle: po.toggle},
   }
   const videoId = () => new URL(props.src).searchParams.get('videoId') ?? ''
   const extra = (): MenuItem[] => [
@@ -225,9 +241,48 @@ function YouTubePlayer(props: {src: string; title: string; link: string; onClose
     {label: 'Open on YouTube', onSelect: () => window.open(props.link, '_blank', 'noopener,noreferrer')},
   ]
   return (
-    <div class="yt" ref={wrap}>
+    <PopOutFrame ctl={po} title={props.title} class="yt" onClose={props.onClose} ref={(el) => (wrap = el)}>
       <iframe ref={frame} src={props.src} title={props.title} allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" tabIndex={-1} />
       <MediaControls api={api} label={props.title} frame={() => wrap} extra={extra} onClose={props.onClose} />
-    </div>
+    </PopOutFrame>
+  )
+}
+
+/*
+ * Another site's player (Twitch, Vimeo, Spotify…). That site runs it, so
+ * Horizon can't play, pause or change its volume; it can pop it out, open
+ * it on the site, or close it, from a slim bar under it (right-click the bar
+ * for the same).
+ */
+function EmbedPlayer(props: {src: string; title: string; site: string; link: string; onClose: () => void}) {
+  const po = createPopOut()
+  let bar: HTMLDivElement | undefined
+  const items = (): MenuItem[] => [
+    {label: po.active() ? 'Bring back into the post' : 'Pop out', onSelect: po.toggle},
+    {label: `Open on ${props.site}`, onSelect: () => window.open(props.link, '_blank', 'noopener,noreferrer')},
+    {label: 'Copy link', onSelect: () => copyText(props.link)},
+    'divider',
+    {label: 'Close player', onSelect: props.onClose},
+  ]
+  onMount(() => {
+    if (bar) onCleanup(provideContextMenu(bar, (x, y) => openContextMenu({x, y, from: bar!, label: `${props.site} player options`, items: items()})))
+  })
+  return (
+    <>
+      <PopOutFrame ctl={po} title={props.title} class="embed-frame" onClose={props.onClose}>
+        <iframe src={props.src} title={props.title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" />
+      </PopOutFrame>
+      <div class="embed-bar" ref={bar} role="toolbar" aria-label={`${props.site} player`} onClick={(e) => e.stopPropagation()}>
+        <button type="button" class="embed-bar-btn" aria-pressed={po.active()} onClick={po.toggle}>
+          {po.active() ? 'Bring back' : 'Pop out'}
+        </button>
+        <button type="button" class="embed-bar-btn" onClick={() => window.open(props.link, '_blank', 'noopener,noreferrer')}>
+          Open on {props.site}
+        </button>
+        <button type="button" class="embed-bar-btn" onClick={props.onClose}>
+          Close
+        </button>
+      </div>
+    </>
   )
 }

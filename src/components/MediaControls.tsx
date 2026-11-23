@@ -12,7 +12,8 @@ import type {MenuItem} from './Menu'
  * while focus is in it, or while it's paused) and a right-click menu.
  * A click on the picture plays or pauses; a double-click goes full screen.
  * Keys, with focus in the player: Space or K plays and pauses, M mutes,
- * the left and right arrows step back and forward five seconds.
+ * the left and right arrows step back and forward five seconds, up and down
+ * change the volume, L loops, P pops it out.
  */
 export type MediaApi = {
   playing: () => boolean
@@ -25,6 +26,13 @@ export type MediaApi = {
   stop(): void
   setMuted(muted: boolean): void
   seek(seconds: number): void
+  /** 0 to 1. */
+  volume: () => number
+  setVolume(v: number): void
+  loop: () => boolean
+  setLoop(on: boolean): void
+  /** A small window of its own that stays on screen while you scroll and move about (where the player can). */
+  popOut?: {active: () => boolean; toggle(): void}
 }
 
 export const copyText = (text: string) =>
@@ -80,7 +88,9 @@ export function MediaControls(props: {
       {label: props.api.playing() ? 'Pause' : 'Play', onSelect: toggle},
       {label: 'Stop', onSelect: () => props.api.stop()},
       {label: props.api.muted() ? 'Unmute' : 'Mute', onSelect: () => props.api.setMuted(!props.api.muted())},
+      {label: 'Loop', checked: props.api.loop(), onSelect: () => props.api.setLoop(!props.api.loop())},
       {label: full() ? 'Exit full screen' : 'Full screen', onSelect: toggleFull},
+      ...(props.api.popOut ? [{label: props.api.popOut.active() ? 'Bring back into the post' : 'Pop out', onSelect: () => props.api.popOut!.toggle()} as MenuItem] : []),
       ...(extra.length ? (['divider', ...extra] as MenuItem[]) : []),
       ...(props.onClose ? (['divider', {label: 'Close player', onSelect: props.onClose}] as MenuItem[]) : []),
     ]
@@ -100,6 +110,10 @@ export function MediaControls(props: {
     else if (k === 'arrowleft') props.api.seek(props.api.time() - 5)
     else if (k === 'arrowright') props.api.seek(props.api.time() + 5)
     else if (k === 'f') toggleFull()
+    else if (k === 'arrowup' && !(e.target instanceof HTMLInputElement)) props.api.setVolume(Math.min(1, props.api.volume() + 0.1))
+    else if (k === 'arrowdown' && !(e.target instanceof HTMLInputElement)) props.api.setVolume(Math.max(0, props.api.volume() - 0.1))
+    else if (k === 'l') props.api.setLoop(!props.api.loop())
+    else if (k === 'p' && props.api.popOut) props.api.popOut.toggle()
     else return
     e.preventDefault()
     e.stopPropagation()
@@ -146,6 +160,25 @@ export function MediaControls(props: {
             <MutedGlyph />
           </Show>
         </button>
+        <input
+          class="mc-vol"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          value={Math.round((props.api.muted() ? 0 : props.api.volume()) * 100)}
+          aria-label="Volume"
+          aria-valuetext={props.api.muted() ? 'Muted' : `${Math.round(props.api.volume() * 100)}%`}
+          onInput={(e) => props.api.setVolume(Number(e.currentTarget.value) / 100)}
+          style={{'--done': `${(props.api.muted() ? 0 : props.api.volume()) * 100}%`}}
+        />
+        <Show when={props.api.popOut}>
+          {(po) => (
+            <button type="button" class="mc-btn" aria-label={po().active() ? 'Bring back into the post' : 'Pop out'} aria-pressed={po().active()} onClick={() => po().toggle()}>
+              <PopGlyph />
+            </button>
+          )}
+        </Show>
         <button type="button" class="mc-btn" aria-label={full() ? 'Exit full screen' : 'Full screen'} onClick={toggleFull}>
           <FullGlyph />
         </button>
@@ -169,4 +202,5 @@ const PauseGlyph = () => svg('M6 5h4v14H6zM14 5h4v14h-4z')
 const StopGlyph = () => svg('M6 6h12v12H6z')
 const SoundGlyph = () => svg('M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z')
 const MutedGlyph = () => svg('M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z')
+const PopGlyph = () => svg('M3 5h18v14H3zM5 7v10h14V7zM12 11h6v5h-6z')
 const FullGlyph = () => svg('M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z')
