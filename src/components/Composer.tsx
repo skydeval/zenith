@@ -988,6 +988,21 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </select>
               </Show>
             </div>
+            {/* GIFs open inside the composer, which grows for them and shrinks back after. */}
+            <Show when={pickingGif()}>
+              <GifPicker
+                id={`${uid}-gifs`}
+                onClose={() => {
+                  setPickingGif(false)
+                  field?.focus()
+                }}
+                onPick={(g) => {
+                  setGif({gif: g, alt: ''})
+                  setPickingGif(false)
+                  field?.focus()
+                }}
+              />
+            </Show>
             <div class="cmp-bar">
               <div class="cmp-tools" role="toolbar" aria-label="Add to your post" onKeyDown={toolbarKeys}>
                 <div class="tool-group">
@@ -1008,7 +1023,15 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   </label>
                 </Show>
                 <Show when={onlyMedia()}>
-                  <button type="button" class="tool tool-text" aria-label="Add GIF" title="Add GIF" onClick={() => setPickingGif(true)}>
+                  <button
+                    type="button"
+                    class="tool tool-text"
+                    aria-label="Add GIF"
+                    title="Add GIF"
+                    aria-expanded={pickingGif()}
+                    aria-controls={pickingGif() ? `${uid}-gifs` : undefined}
+                    onClick={() => setPickingGif(!pickingGif())}
+                  >
                     GIF
                   </button>
                 </Show>
@@ -1184,15 +1207,6 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   void refetchReplyLists()
                   const g = gate() ?? defaultGate().reply
                   setGate(toggleReplyGroup(g, `list:${uri}`, true))
-                }}
-              />
-            </Show>
-            <Show when={pickingGif()}>
-              <GifPicker
-                onClose={() => setPickingGif(false)}
-                onPick={(g) => {
-                  setGif({gif: g, alt: ''})
-                  setPickingGif(false)
                 }}
               />
             </Show>
