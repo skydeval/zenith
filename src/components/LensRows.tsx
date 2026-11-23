@@ -97,11 +97,14 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
     >
       {(view) => (
         <div class="lens-shown">
-          <div class="post-rehide lens-marker">
-            <span class="muted">{labels()!.marker}</span>
-            <button type="button" class="linklike" onClick={() => setState({status: 'idle'})}>
-              {labels()!.undo}
-            </button>
+          {/* The same bar as the placeholder it replaced, with its undo where that one's action was. */}
+          <div class="post post-hidden lens-gap lens-marker" role="group" aria-label={labels()!.marker}>
+            <span>{labels()!.marker}</span>
+            <span class="lens-gap-actions">
+              <button type="button" class="btn" onClick={() => setState({status: 'idle'})}>
+                {labels()!.undo}
+              </button>
+            </span>
           </div>
           <PostCard post={view()} variant={props.anchor ? 'focus' : 'reply'} />
         </div>
