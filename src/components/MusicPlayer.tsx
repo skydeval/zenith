@@ -147,10 +147,13 @@ function MusicPanel(props: {id: string; open: boolean}) {
   /* Lists of yours first, then other members' under their names. */
   const mine = () => musicState.lists.filter((l) => l.owner.kind === 'me')
   const theirs = () => musicState.lists.filter((l) => l.owner.kind === 'member')
-  const add = () => {
+  const [adding, setAdding] = createSignal(false)
+  const add = async () => {
     const l = list()
-    if (!l || !url().trim()) return
-    const err = addSong(l.id, url())
+    if (!l || !url().trim() || adding()) return
+    setAdding(true)
+    const err = await addSong(l.id, url())
+    setAdding(false)
     setError(err)
     if (!err) setUrl('')
   }
@@ -247,7 +250,7 @@ function MusicPanel(props: {id: string; open: boolean}) {
                 class="music-row-form"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  add()
+                  void add()
                 }}
               >
                 <label class="sr" for={`${id}-url`}>
@@ -266,8 +269,8 @@ function MusicPanel(props: {id: string; open: boolean}) {
                     setError(undefined)
                   }}
                 />
-                <button type="submit" class="btn" disabled={!url().trim()}>
-                  Add
+                <button type="submit" class="btn" disabled={!url().trim() || adding()} aria-busy={adding()}>
+                  {adding() ? 'Adding…' : 'Add'}
                 </button>
               </form>
               <Show when={error()}>

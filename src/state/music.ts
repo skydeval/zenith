@@ -43,9 +43,17 @@ export function songFromUrl(raw: string): Omit<Song, 'id' | 'shared'> | {error: 
     if (!v || !/^[a-zA-Z0-9_-]{11}$/.test(v)) return {error: 'That YouTube link doesn’t point at a video.'}
     return {url: u.href, kind: 'youtube', ref: v}
   }
-  if (host === 'soundcloud.com' || host === 'on.soundcloud.com') {
-    if (u.pathname.split('/').filter(Boolean).length < (host === 'on.soundcloud.com' ? 1 : 2)) return {error: 'That SoundCloud link doesn’t point at a track.'}
-    return {url: `https://${host}${u.pathname}`, kind: 'soundcloud', ref: `https://${host}${u.pathname}`}
+  if (host === 'soundcloud.com' || host === 'on.soundcloud.com' || host === 'api.soundcloud.com') {
+    const path = decodeURIComponent(u.pathname)
+    /*
+     * A song shared from one of SoundCloud's own mixes ("personalized
+     * tracks", stations) names the mix, which is yours alone; the number at
+     * its end is the track.
+     */
+    const inMix = /::[^/]*:(\d+)\/?$/.exec(path)
+    if (inMix) return {url: u.href, kind: 'soundcloud', ref: `https://api.soundcloud.com/tracks/${inMix[1]}`}
+    if (path.split('/').filter(Boolean).length < (host === 'soundcloud.com' ? 2 : 1)) return {error: 'That SoundCloud link doesn’t point at a track.'}
+    return {url: u.href, kind: 'soundcloud', ref: `https://${host}${u.pathname}`}
   }
   return {error: 'Paste a YouTube, YouTube Music or SoundCloud link.'}
 }
@@ -98,16 +106,44 @@ export function removeList(listId: string) {
 
 export const showList = (listId: string) => set('shownList', listId)
 
-export function addSong(listId: string, url: string): string | undefined {
+/*
+ * Add a song by its link. A SoundCloud link is looked up first with
+ * SoundCloud's own oEmbed, for its title and the track's lasting address
+ * (share links with tracking bits and short links can trip up the player;
+ * the address SoundCloud gives back always plays). One SoundCloud won't
+ * hand out (a short link to a mix made for you, a private track) isn't
+ * added: the answer says why. Resolves to an error message, or nothing.
+ */
+export async function addSong(listId: string, url: string): Promise<string | undefined> {
   const s = songFromUrl(url)
   if ('error' in s) return s.error
-  set(
-    'lists',
-    (l) => l.id === listId,
-    'songs',
-    (songs) => [...songs, {...s, id: id('song'), shared: false}],
-  )
+  let song = {...s, id: id('song'), shared: false} as Song
+  if (s.kind === 'soundcloud') {
+    const found = await lookUpSoundCloud(s.ref)
+    if (found === 'missing') {
+      return new URL(s.url).hostname === 'on.soundcloud.com'
+        ? 'SoundCloud won’t share that short link with other players (mixes made for you do this). Untick “Shorten link” on SoundCloud and paste the long one.'
+        : 'SoundCloud says that track isn’t public, or doesn’t exist.'
+    }
+    if (found) song = {...song, ref: found.ref, ...(found.title ? {title: found.title} : {})}
+  }
+  set('lists', (l) => l.id === listId, 'songs', (songs) => [...songs, song])
   return undefined
+}
+
+async function lookUpSoundCloud(ref: string): Promise<{ref: string; title?: string} | 'missing' | undefined> {
+  try {
+    const r = await fetch(`https://soundcloud.com/oembed?format=json&url=${encodeURIComponent(ref)}`)
+    if (r.status === 404 || r.status === 403) return 'missing'
+    if (!r.ok) return undefined
+    const j = (await r.json()) as {title?: string; html?: string}
+    const src = /src="([^"]+)"/.exec(j.html ?? '')?.[1]
+    const lasting = src ? new URL(src.replace(/&amp;/g, '&')).searchParams.get('url') : null
+    return {ref: lasting ?? ref, title: j.title}
+  } catch {
+    /* SoundCloud didn't answer: played from the link as given. */
+    return undefined
+  }
 }
 
 export function removeSong(listId: string, songId: string) {
