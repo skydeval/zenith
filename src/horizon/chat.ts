@@ -92,6 +92,8 @@ const unread = createRoot(() => {
 export const chatUnread = unread.count
 
 export function startChatUnreadPolling(bridge: Bridge): () => void {
+  /* A sign-in without chat's permission would only be refused. */
+  if (!bridge.chatAllowed) return () => {}
   let stopped = false
   const tick = async () => {
     try {

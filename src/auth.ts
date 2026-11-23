@@ -4,7 +4,9 @@ import {BrowserOAuthClient, type OAuthSession} from '@atproto/oauth-client-brows
  * `transition:generic` is what the home timeline, threads and profiles need.
  * Narrower scopes can come later.
  */
-const SCOPE = 'atproto transition:generic'
+/* As the shared code asks (horizon/session/oauth-metadata.ts): chat and the account's email need their own permissions. */
+const SCOPE = 'atproto transition:generic transition:email transition:chat.bsky'
+export const CHAT_SCOPE = 'transition:chat.bsky'
 
 const HANDLE_RESOLVER = 'https://bsky.social'
 

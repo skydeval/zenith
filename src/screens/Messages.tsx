@@ -37,6 +37,7 @@ import {useApp} from '../state/api-context'
 import {showMessage} from '../state/interactions'
 import type {EmbedView, PostView, ProfileBasic} from '../types'
 import {setScreenTitle} from '../state/titles'
+import {signIn} from '../auth'
 
 /*
  * Chat, as the shared Messages screens: your conversations and requests, a
@@ -64,7 +65,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
   const go = (id: string) => (props.open ? props.open(id) : navigate(`/messages/${encodeURIComponent(id)}`))
   const me = bridge.clients.did
   const [tab, setTab] = createSignal<'accepted' | 'request'>('accepted')
-  const [convos, {refetch}] = createResource(tab, (t) => listConvos(bridge, t))
+  const [convos, {refetch}] = createResource(() => (bridge.chatAllowed ? tab() : undefined), (t) => listConvos(bridge, t))
   const [newChat, setNewChat] = createSignal(false)
   /* New group chat: its name and the people picked so far. */
   const [groupMode, setGroupMode] = createSignal(false)
@@ -131,7 +132,16 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
         </button>
       </div>
       <Show when={!convos.loading || convos()} fallback={<p class="muted pad">Loading…</p>}>
-        <Show when={list().length} fallback={<p class="muted pad">{convos.error ? 'Chat isn’t available right now.' : tab() === 'request' ? 'No chat requests.' : 'Nothing here yet. Start a chat!'}</p>}>
+        <Show when={!bridge.chatAllowed}>
+          {/* Signed in before Horizon asked for chat's permission: one more sign-in grants it. */}
+          <div class="notice chat-reauth" role="status">
+            <span>Chats need one more permission from your account. Sign in again to allow them; you’ll come straight back.</span>
+            <button type="button" class="btn primary" onClick={() => void signIn(bridge.clients.handle).catch((e) => showMessage(e instanceof Error ? e.message : String(e)))}>
+              Sign in again
+            </button>
+          </div>
+        </Show>
+        <Show when={bridge.chatAllowed && list().length} fallback={<Show when={bridge.chatAllowed}><p class="muted pad">{convos.error ? 'Chat isn’t available right now.' : tab() === 'request' ? 'No chat requests.' : 'Nothing here yet. Start a chat!'}</p></Show>}>
           <ul class="people" aria-label={tab() === 'request' ? 'Chat requests' : 'Conversations'}>
             <For each={list()}>
               {(c) => {
