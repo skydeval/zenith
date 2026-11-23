@@ -18,6 +18,7 @@ import {BellIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {loadDeck, openInDeck, openRoute} from '../state/deck'
+import {MusicStage, MusicStrip} from '../components/MusicPlayer'
 import {clearInteractionError, interactionError} from '../state/interactions'
 import {startUnreadPolling, unreadCount} from '../state/unread'
 import {tabPage, tabTitle} from '../state/titles'
@@ -193,6 +194,8 @@ export function Shell(props: {children?: JSX.Element}) {
             </button>
           </nav>
         </Show>
+        {/* The music player, on the right. */}
+        <MusicStrip />
         <A href="/" class="brand" end onClick={scrollDeckHome}>
           <HorizonLogo />
           <span>Horizon</span>
@@ -207,6 +210,8 @@ export function Shell(props: {children?: JSX.Element}) {
           </button>
         </div>
       </Show>
+      {/* The playing song's window, once for the whole app, so music carries on everywhere. */}
+      <MusicStage />
       <LinkWarningDialog />
       <SignInDialog open={signInOpen()} onClose={() => setSignInOpen(false)} current={api.did || undefined} />
       <div class="deck-row">

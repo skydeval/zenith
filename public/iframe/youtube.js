@@ -2,7 +2,7 @@
  * The YouTube player, framed by Horizon from its own origin. YouTube's own
  * controls are off: Horizon draws its own over the player and drives this
  * one by message ({hz: 'yt', cmd, arg}); this page reports what the player
- * is doing back ({hz: 'yt', state, time, duration, muted, volume, tracks, cc}). Messages are
+ * is doing back ({hz: 'yt', state, time, duration, muted, volume, tracks, cc, title}). Messages are
  * taken only from, and sent only to, the page that framed it on this origin.
  */
 const url = new URL(window.location)
@@ -36,6 +36,7 @@ function report() {
     volume: player.getVolume(),
     tracks,
     cc,
+    title: (player.getVideoData && player.getVideoData().title) || '',
   }, ORIGIN)
 }
 
