@@ -79,7 +79,8 @@ const sizeBy = (b: Box, dx: number, dy: number) => {
 }
 
 /** The player's frame: in place in the post, or popped out. `ref` gets the frame (for full screen). */
-export function PopOutFrame(props: {ctl: PopOut; title: string; class?: string; onClose?: () => void; ref?: (el: HTMLDivElement) => void; children: JSX.Element}) {
+/** `fixed`: moved only, never resized or closed (the music player's window). */
+export function PopOutFrame(props: {ctl: PopOut; title: string; class?: string; fixed?: boolean; onClose?: () => void; ref?: (el: HTMLDivElement) => void; children: JSX.Element}) {
   let wrap: HTMLDivElement | undefined
   const drag = (e: PointerEvent, change: (b: Box, dx: number, dy: number) => Box) => {
     const start = props.ctl.box()
@@ -143,13 +144,15 @@ export function PopOutFrame(props: {ctl: PopOut; title: string; class?: string; 
               <span class="yt-bar-title">{props.title}</span>
             </button>
             {/* Closing the window puts the player back in its post. */}
-            <button type="button" class="yt-bar-btn" aria-label="Close the pop-out (back into the post)" title="Close the pop-out" onClick={() => props.ctl.close()}>
-              <span aria-hidden="true">×</span>
-            </button>
+            <Show when={!props.fixed}>
+              <button type="button" class="yt-bar-btn" aria-label="Close the pop-out (back into the post)" title="Close the pop-out" onClick={() => props.ctl.close()}>
+                <span aria-hidden="true">×</span>
+              </button>
+            </Show>
           </div>
         </Show>
         <div class="yt-stage">{props.children}</div>
-        <Show when={props.ctl.active()}>
+        <Show when={props.ctl.active() && !props.fixed}>
           {/* Every edge and corner resizes it, keeping its shape, as a window's do. */}
           <For each={EDGES}>{(dir) => <span class={`pop-edge pop-${dir}`} aria-hidden="true" onPointerDown={(e) => drag(e, resizeFrom(dir))} />}</For>
           {/* From the keyboard: shown only while focused (arrow keys). */}

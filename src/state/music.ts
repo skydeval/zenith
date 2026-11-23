@@ -67,14 +67,11 @@ const music = createRoot(() => {
     current?: {listId: string; songId: string}
     status: PlayStatus
     repeat: Repeat
-    /** The player window: in its own floating window, or tucked into the panel. */
-    floating: boolean
   }>({
     lists: [{id: 'mine', name: 'My songs', owner: {kind: 'me'}, songs: []}],
     shownList: 'mine',
     status: 'idle',
     repeat: 'off',
-    floating: true,
   })
   const [engine, setEngine] = createSignal<Engine>()
   return {state, set, engine, setEngine}
@@ -249,4 +246,3 @@ export function ended() {
 
 export const cycleRepeat = () => set('repeat', (r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'))
 export const setStatus = (s: PlayStatus) => set('status', s)
-export const setFloating = (f: boolean) => set('floating', f)

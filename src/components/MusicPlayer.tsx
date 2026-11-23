@@ -16,7 +16,6 @@ import {
   previous,
   removeList,
   removeSong,
-  setFloating,
   setMusicEngine,
   setShared,
   setStatus,
@@ -34,10 +33,10 @@ import {createPopOut, PopOutFrame} from './PopOut'
  * song's name scrolling by; its list button opens the playlists (pick a
  * list, + for a new one, add a song by its YouTube, YouTube Music or
  * SoundCloud link, reorder, remove, and tick the ones that play for others
- * too). The song plays in a small window of its own you can move and
- * resize (never below the 200px YouTube's rules ask for), or tucked into
- * the open playlist panel; it's always in sight while it plays, and keeps
- * playing as you move around Horizon.
+ * too). The song plays in a small window of its own you can move (never
+ * below the 200px YouTube's rules ask for), shown while it plays and out
+ * of the way while paused; it keeps playing as you move around Horizon.
+ * The strip itself can be dragged anywhere along the header by its grip.
  */
 const svg = (...d: string[]) => (
   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -58,8 +57,68 @@ const [panelOpen, setPanelOpen] = createSignal(false)
 
 const repeatLabel = () => ({off: 'Repeat: off', all: 'Repeat: all songs', one: 'Repeat: this song'})[musicState.repeat]
 
+/*
+ * Where the strip sits along the header: 0 at the left edge, 1 at the
+ * right (where it starts). Kept on this device (a per-device preference).
+ */
+const AT_KEY = 'horizon-solid:music-at'
+function readAt() {
+  try {
+    const v = Number(localStorage.getItem(AT_KEY))
+    return localStorage.getItem(AT_KEY) !== null && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1
+  } catch {
+    return 1
+  }
+}
+function saveAt(v: number) {
+  try {
+    localStorage.setItem(AT_KEY, String(v))
+  } catch {
+    /* Storage blocked: lasts until reload. */
+  }
+}
+
 export function MusicStrip() {
   const id = createUniqueId()
+  const [at, setAt] = createSignal(readAt())
+  const [room, setRoom] = createSignal(0)
+  const measure = () => {
+    const parent = wrap?.offsetParent as HTMLElement | null
+    if (wrap && parent) setRoom(Math.max(0, parent.clientWidth - wrap.offsetWidth - 32))
+  }
+  onMount(() => {
+    measure()
+    const ro = new ResizeObserver(measure)
+    if (wrap) ro.observe(wrap)
+    if (wrap?.offsetParent) ro.observe(wrap.offsetParent)
+    onCleanup(() => ro.disconnect())
+  })
+  /* Dragged by its grip, or moved with the arrow keys on it (Shift for bigger steps). */
+  const drag = (e: PointerEvent) => {
+    if (e.button !== 0 || !wrap) return
+    e.preventDefault()
+    const start = e.clientX
+    const from = at()
+    const r = room() || 1
+    const move = (ev: PointerEvent) => setAt(Math.max(0, Math.min(1, from + (ev.clientX - start) / r)))
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      wrap?.classList.remove('dragging')
+      saveAt(at())
+    }
+    wrap.classList.add('dragging')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+  const nudge = (e: KeyboardEvent) => {
+    const step = (e.shiftKey ? 120 : 30) / (room() || 1)
+    const d = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : e.key === 'Home' ? -1 : e.key === 'End' ? 1 : 0
+    if (!d) return
+    e.preventDefault()
+    setAt(Math.max(0, Math.min(1, at() + d)))
+    saveAt(at())
+  }
   const open = panelOpen
   const setOpen = setPanelOpen
   let wrap: HTMLDivElement | undefined
@@ -82,6 +141,7 @@ export function MusicStrip() {
     <div
       class="music"
       ref={wrap}
+      style={{left: `${16 + at() * room()}px`}}
       role="group"
       aria-label="Music player"
       onKeyDown={(e) => {
@@ -92,6 +152,16 @@ export function MusicStrip() {
       }}
     >
       <div class="music-strip">
+        <button
+          type="button"
+          class="music-grip"
+          aria-label="Move the music player along the header (arrow keys)"
+          title="Drag to move"
+          onPointerDown={drag}
+          onKeyDown={nudge}
+        >
+          <span aria-hidden="true">⠿</span>
+        </button>
         <button type="button" class="music-btn" aria-label="Previous song" title="Previous" onClick={previous} disabled={!song()}>
           <PrevG />
         </button>
@@ -284,10 +354,6 @@ function MusicPanel(props: {id: string; open: boolean}) {
           </>
         )}
       </Show>
-      {/* Where the player sits when it isn't floating (it's drawn over this slot, so it never reloads). */}
-      <Show when={currentSong() && !musicState.floating}>
-        <div class="music-dock" id="music-dock" />
-      </Show>
     </section>
   )
 }
@@ -299,59 +365,31 @@ function MusicPanel(props: {id: string; open: boolean}) {
  */
 export function MusicStage() {
   const song = currentSong
-  /* Never smaller than YouTube allows its player to be (200 high), and never hidden while it plays. */
-  const ctl = createPopOut(() => 16 / 9, 204) /* 200 of picture inside its 2px border */
-  /* Floating by default; its × tucks it into the playlist panel. */
+  /*
+   * A small window you can only move (by its bar): never smaller than
+   * YouTube allows its player to be (200 high, inside its 2px border), in
+   * sight whenever a song plays, and out of the way while paused or stopped
+   * (still loaded underneath, so play picks up at once).
+   */
+  const ctl = createPopOut(() => 16 / 9, 204)
   createEffect(
     on(
       () => !!song(),
       (has) => {
-        if (has && musicState.floating && !ctl.active()) ctl.open()
+        if (has && !ctl.active()) ctl.open()
       },
     ),
   )
-  createEffect(on(ctl.active, (a) => song() && setFloating(a), {defer: true}))
-  /* Tucked into the panel and the panel closes: it comes back out as the small window, so it's always in sight. */
-  createEffect(
-    on(
-      panelOpen,
-      (open) => {
-        if (!open && song() && !ctl.active()) ctl.open()
-      },
-      {defer: true},
-    ),
-  )
-  /* Tucked in: over the panel's slot while the panel is open; out of sight (still playing) while it's closed. */
-  const [dock, setDock] = createSignal<{x: number; y: number; w: number; h: number}>()
-  const measure = () => {
-    const el = document.getElementById('music-dock')
-    const r = el?.getBoundingClientRect()
-    setDock(r && r.width ? {x: r.left, y: r.top, w: r.width, h: r.height} : undefined)
-  }
-  createEffect(
-    on([panelOpen, () => musicState.floating, () => musicState.lists.length, () => currentList()?.songs.length], () => requestAnimationFrame(measure)),
-  )
-  window.addEventListener('resize', measure)
-  onCleanup(() => window.removeEventListener('resize', measure))
-  const dockStyle = () => {
-    const d = dock()
-    if (ctl.active()) return undefined
-    return d && panelOpen() ? {left: `${d.x}px`, top: `${d.y}px`, width: `${d.w}px`, height: `${d.h}px`} : undefined
-  }
+  const showing = () => musicState.status === 'playing' || musicState.status === 'loading'
   return (
     <Show when={song()} keyed>
       {(s) => (
-        <div class="music-stage" classList={{docked: !ctl.active()}} style={dockStyle()}>
-          <PopOutFrame ctl={ctl} title={`♫ ${songName(s)}`} class="music-frame">
+        <div class="music-stage" classList={{resting: !showing()}} aria-hidden={showing() ? undefined : 'true'} inert={!showing()}>
+          <PopOutFrame ctl={ctl} title={`♫ ${songName(s)}`} class="music-frame" fixed>
             <Show when={s.kind === 'youtube'} fallback={<SoundCloudEngine song={s} />}>
               <YouTubeEngine song={s} />
             </Show>
           </PopOutFrame>
-          <Show when={!ctl.active() && panelOpen()}>
-            <button type="button" class="btn music-popout" onClick={() => ctl.open()}>
-              Pop out
-            </button>
-          </Show>
         </div>
       )}
     </Show>
