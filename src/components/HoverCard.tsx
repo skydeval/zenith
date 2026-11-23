@@ -70,25 +70,11 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
             <Show when={p()} fallback={<p class="muted">{profile.error ? 'Couldn’t load this profile.' : 'Loading…'}</p>}>
               {(pr) => (
                 <>
+                  {/* The picture and Follow on the top row; the name, handle and pronouns below at full width, never squeezed by the button. */}
                   <div class="hover-card-head">
                     <A href={profilePath(pr().handle)} tabIndex={-1}>
                       <Avatar profile={pr()} size={56} noCard />
                     </A>
-                    {/* Name, handle and pronouns, beside the picture. */}
-                    <div class="hover-card-who">
-                      <A href={profilePath(pr().handle)} class="hover-card-name" tabIndex={-1}>
-                        <b>{displayName(pr())}</b>
-                        <NameBadges profile={pr()} />
-                      </A>
-                      <span class="hover-card-handle">
-                        <span class="handle">@{pr().handle}</span>
-                      </span>
-                      <ProfileIdentity did={pr().did} blueskyPronouns={pr().pronouns} card />
-                      {/* After the pronouns. */}
-                      <Show when={pr().viewer?.followedBy}>
-                        <span class="pill hover-card-follows">Follows you</span>
-                      </Show>
-                    </div>
                     <Show when={pr().did !== bridge.clients.did && !pr().viewer?.blocking && !pr().viewer?.blockedBy}>
                       <button
                         type="button"
@@ -99,6 +85,20 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
                       >
                         {isFollowing(pr()) ? 'Following' : 'Follow'}
                       </button>
+                    </Show>
+                  </div>
+                  <div class="hover-card-who">
+                    <A href={profilePath(pr().handle)} class="hover-card-name" tabIndex={-1}>
+                      <b>{displayName(pr())}</b>
+                      <NameBadges profile={pr()} />
+                    </A>
+                    <span class="hover-card-handle">
+                      <span class="handle">@{pr().handle}</span>
+                    </span>
+                    <ProfileIdentity did={pr().did} blueskyPronouns={pr().pronouns} card />
+                    {/* After the pronouns. */}
+                    <Show when={pr().viewer?.followedBy}>
+                      <span class="pill hover-card-follows">Follows you</span>
                     </Show>
                   </div>
                   <Show when={pr().description}>
