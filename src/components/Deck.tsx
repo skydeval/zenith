@@ -46,7 +46,7 @@ import {rawSavedFeeds, type ResolvedFeed, savedFeeds, writeSavedFeeds} from '../
 import {moveSavedTo, stepSaved} from '../lib/settings-edits'
 import {showMessage} from '../state/interactions'
 import type {SavedFeed} from '../types'
-import {ColumnBox, PostOpener, postUriFromHref} from '../state/open-post'
+import {ColumnBox, InColumnRoute, PostOpener, postUriFromHref} from '../state/open-post'
 import {composer, type Target} from '../state/reply'
 import {ColumnRefresh, type Refresher, ScrollRoot} from '../state/scroll-root'
 import {lensSwitches} from '../state/thread-lens'
@@ -602,6 +602,8 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
    * brings the in-column way back.
    */
   const beside = POSTS_BESIDE || props.slot.kind === 'notifications'
+  /* A Post column keeps everything it opens inside itself (Back returns); only composing opens a column of its own. */
+  const keepIn = props.slot.kind === 'post'
 
   const push = (v: ViewTarget) => {
     setStack((s) => [...s, {...v, id: ++viewIds} as View])
@@ -611,7 +613,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     setStack((s) => s.slice(0, -1))
     requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
   }
-  const openPost = (uri: string) => (beside ? openPostNext(props.slot.id, uri) : push({kind: 'post', uri}))
+  const openPost = (uri: string) => (beside && !keepIn ? openPostNext(props.slot.id, uri) : push({kind: 'post', uri}))
 
   /* The address of the page this column shows on top, when it's a page column. */
   const topPath = (): string | undefined => {
@@ -623,9 +625,9 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
 
   /*
    * Links inside the column, caught on the way down, before any router's own
-   * link handling. Only thread navigation stays in the column (a post opens
-   * on top of it, with Back). Everything else in the app opens in a new
-   * column of its own, right after this one; no column is ever reused for it.
+   * link handling. In a Post column everything opens on top of it, with
+   * Back. Elsewhere only thread navigation stays in the column, and
+   * everything else opens in a new column of its own, right after this one.
    * Links to other sites go as usual.
    */
   const onBodyClick = (e: MouseEvent) => {
@@ -645,6 +647,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     e.preventDefault()
     e.stopPropagation()
     const eng = engagementFromHref(href)
+    if (keepIn) return push(eng ? {kind: 'route', path} : (viewFromHref(href) ?? {kind: 'route', path}))
     if (eng) return openEngagementNext(props.slot.id, eng.of, eng.uri)
     const v = viewFromHref(href)
     if (v?.kind === 'post') return openPost(v.uri)
@@ -892,6 +895,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         {/* A failure inside a column stays in that column: it says so, with a way to try again, and the rest of the page goes on. */}
         <ErrorBoundary fallback={(err, reset) => <ColumnError error={err} reset={reset} />}>
         <ColumnBox.Provider value={props.slot.id}>
+        <InColumnRoute.Provider value={keepIn ? (path: string) => push({kind: 'route', path}) : undefined}>
         <PostOpener.Provider value={isPage ? undefined : openPost}>
           <ColumnRefresh.Provider value={setRefresher}>
           <Layer index={props.index} under={stack().length > 0} onTitle={titleSetter('base')}>
@@ -965,6 +969,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
             )}
           </For>
         </PostOpener.Provider>
+        </InColumnRoute.Provider>
         </ColumnBox.Provider>
         </ErrorBoundary>
       </div>

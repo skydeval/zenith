@@ -32,7 +32,7 @@ import {PendingStatus, usePendingStatus} from './Unsent'
 import {AuthorPronouns, FronterNames, fronterAvatar, fronterLabel, usePostFronters} from './PostIdentity'
 import {RichText} from './RichText'
 import {hasSpoilers, SpoilerText} from './SpoilerText'
-import {ColumnBox, usePostOpener} from '../state/open-post'
+import {ColumnBox, InColumnRoute, usePostOpener} from '../state/open-post'
 import {openEngagementNext} from '../state/deck'
 import type {Engagement} from '../lib/deck'
 
@@ -84,7 +84,8 @@ export function PostCard(props: {
     return was
   }
   const showWho = (of: Engagement) => {
-    if (columnBox) openEngagementNext(columnBox, of, props.post.uri)
+    if (inColumn) inColumn(`${href()}/${of}`)
+    else if (columnBox) openEngagementNext(columnBox, of, props.post.uri)
     else navigate(`${href()}/${of}`)
   }
   const holdFor = (of: Engagement) => ({
@@ -124,6 +125,7 @@ export function PostCard(props: {
   /* Your kryphocron post while it is still sending, or after it failed: its status in place of the action row. */
   /* In a column, a reply opens in a column beside it. */
   const columnBox = useContext(ColumnBox)
+  const inColumn = useContext(InColumnRoute)
   const pending = usePendingStatus(() => props.post.uri, bridge.clients.did)
 
   const allFronters = usePostFronters(

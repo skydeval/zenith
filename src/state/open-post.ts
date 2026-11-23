@@ -30,3 +30,10 @@ export function postUriFromHref(href: string, collection: (kryphocron: boolean) 
 
 /** The box id of the column something is shown in, for actions that open beside it (a reply). */
 export const ColumnBox = createContext<string>()
+
+/*
+ * Inside a Post column, everything opens in that column (with Back), not in
+ * a new one: this takes the app address to show there. Composing still opens
+ * its own column.
+ */
+export const InColumnRoute = createContext<((path: string) => void) | undefined>()
