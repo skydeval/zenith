@@ -77,20 +77,23 @@ export function EmojiPopover(props: {anchor: HTMLElement; onPick: (emoji: string
   const id = createUniqueId()
   const [at, setAt] = createSignal<{x: number; y: number}>()
   let pop: HTMLDivElement | undefined
+  /* Held once: the anchor can come from a <Show> that's gone by the time this closes. */
+  const anchor = props.anchor
+  const {onPick, onClose} = props
   const close = (refocus = true) => {
-    props.onClose()
-    if (refocus && props.anchor.isConnected) props.anchor.focus({preventScroll: true})
+    onClose()
+    if (refocus && anchor.isConnected) anchor.focus({preventScroll: true})
   }
   void import('emoji-picker-element').then(() => {
-    const r = props.anchor.getBoundingClientRect()
+    const r = anchor.getBoundingClientRect()
     const w = Math.min(352, innerWidth - 16)
     const h = Math.min(420, innerHeight - 16)
     const x = Math.max(8, Math.min(r.left, innerWidth - w - 8))
     const y = r.bottom + 6 + h <= innerHeight ? r.bottom + 6 : Math.max(8, r.top - 6 - h)
     setAt({x, y})
   })
-  props.anchor.setAttribute('aria-controls', id)
-  onCleanup(() => props.anchor.removeAttribute('aria-controls'))
+  anchor.setAttribute('aria-controls', id)
+  onCleanup(() => anchor.removeAttribute('aria-controls'))
   const mountPicker = (host: HTMLDivElement) => {
     const picker = document.createElement('emoji-picker') as PickerEl
     picker.dataSource = emojiData
@@ -102,8 +105,8 @@ export function EmojiPopover(props: {anchor: HTMLElement; onPick: (emoji: string
       const d = (e as CustomEvent<{unicode?: string; name?: string}>).detail
       const text = d.unicode ?? (d.name ? textOf(d.name) : undefined)
       if (text) {
+        onPick(text)
         close(false)
-        props.onPick(text)
       }
     })
     host.appendChild(picker)
@@ -139,7 +142,7 @@ export function EmojiPopover(props: {anchor: HTMLElement; onPick: (emoji: string
   }
   const onDoc = (e: Event) => {
     const t = e.target as Node
-    if (pop?.contains(t) || props.anchor.contains(t)) return
+    if (pop?.contains(t) || anchor.contains(t)) return
     /* Its own right-click menu (pinning to Favorites) doesn't close it. */
     if (t instanceof Element && t.closest('.menu-list')) return
     close(false)
@@ -150,7 +153,7 @@ export function EmojiPopover(props: {anchor: HTMLElement; onPick: (emoji: string
   return (
     <Show when={at()}>
       {(p) => (
-        <Portal mount={props.anchor.closest('dialog[open]') ?? document.body}>
+        <Portal mount={anchor.closest('dialog[open]') ?? document.body}>
           <div
             ref={(el) => {
               pop = el
