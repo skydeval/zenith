@@ -86,14 +86,14 @@ const sharingOn = () => (featureTick(), servesFeature('music.share'))
 /*
  * Each player's own shape, so none is clipped: videos (and SoundCloud's
  * artwork) 16:9 and never under 200 high; Mixcloud's and Bandcamp's players
- * 120 high, Spotify's 152, as wide as there's room; an audio file has no
+ * 120 high, as wide as there's room; an audio file has no
  * window at all (Horizon Amp's display is the whole player).
  */
-const FIXED_HEIGHT: Partial<Record<SongKind, number>> = {mixcloud: 120, bandcamp: 120, spotify: 152}
+const FIXED_HEIGHT: Partial<Record<SongKind, number>> = {mixcloud: 120, bandcamp: 120}
 const fixedHeight = (k?: SongKind) => (k ? FIXED_HEIGHT[k] : undefined)
 const HEADER_WINDOW_W = 400
-const KIND_NAME: Record<SongKind, string> = {youtube: 'YouTube', soundcloud: 'SoundCloud', vimeo: 'Vimeo', mixcloud: 'Mixcloud', spotify: 'Spotify', bandcamp: 'Bandcamp', audio: 'Audio file'}
-const KIND_GLYPH: Record<SongKind, string> = {youtube: '▶', vimeo: '▶', soundcloud: '☁', mixcloud: '☁', spotify: '♫', bandcamp: '♫', audio: '♪'}
+const KIND_NAME: Record<SongKind, string> = {youtube: 'YouTube', soundcloud: 'SoundCloud', vimeo: 'Vimeo', mixcloud: 'Mixcloud', bandcamp: 'Bandcamp', audio: 'Audio file'}
+const KIND_GLYPH: Record<SongKind, string> = {youtube: '▶', vimeo: '▶', soundcloud: '☁', mixcloud: '☁', bandcamp: '♫', audio: '♪'}
 
 const songName = (s: Song) => s.title || (s.kind === 'soundcloud' ? decodeURIComponent(s.ref.split('/').filter(Boolean).slice(-1)[0] ?? 'SoundCloud track').replace(/-/g, ' ') : `${KIND_NAME[s.kind] ?? 'Song'}`)
 const repeatLabel = () => ({off: 'Repeat: off', all: 'Repeat: all songs', one: 'Repeat: this song'})[musicState.repeat]
@@ -291,7 +291,7 @@ function Controls() {
 
 /* Mute, and the level: a slider (arrow keys, Page Up and Down, Home and End move it). */
 /* Players whose loudness Horizon Amp can't set: their own volume control does it. */
-const NO_VOLUME = new Set<SongKind>(['mixcloud', 'spotify', 'bandcamp'])
+const NO_VOLUME = new Set<SongKind>(['mixcloud', 'bandcamp'])
 
 function Volume() {
   const silent = () => heardVolume() === 0
@@ -550,7 +550,7 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
       <Show when={list()}>
         {(l) => (
           <>
-            <Show when={l().songs.length} fallback={<p class="muted music-empty">No songs yet. Paste a link below: YouTube, YouTube Music, SoundCloud, Spotify, Mixcloud, Vimeo, an Internet Archive item or an audio file, for a song or a whole playlist. For Bandcamp, paste its embed code.</p>}>
+            <Show when={l().songs.length} fallback={<p class="muted music-empty">No songs yet. Paste a link below: YouTube, YouTube Music, SoundCloud, Mixcloud, Vimeo, an Internet Archive item or an audio file, for a song or a whole playlist. For Bandcamp, paste its embed code.</p>}>
               <ol class="music-songs" aria-label={`Songs in ${l().name}`}>
                 <For each={l().songs}>
                   {(s, i) => {
@@ -762,9 +762,6 @@ export function MusicStage() {
               <Match when={s.kind === 'mixcloud'}>
                 <MixcloudEngine song={s} />
               </Match>
-              <Match when={s.kind === 'spotify'}>
-                <SpotifyEngine song={s} />
-              </Match>
               <Match when={s.kind === 'bandcamp'}>
                 <BandcampEngine song={s} />
               </Match>
@@ -959,80 +956,6 @@ function MixcloudEngine(props: {song: Song}) {
   setMusicEngine({play: () => widget?.play(), pause: () => widget?.pause(), restart: () => widget?.seek(0), volume: () => {}})
   onCleanup(() => setMusicEngine(undefined))
   return <iframe ref={frame} class="music-iframe" title={`Mixcloud player: ${songName(props.song)}`} src={src} allow="autoplay; encrypted-media" />
-}
-
-/*
- * Spotify, through its embed script. It plays whole songs for listeners
- * signed in to Spotify in this browser, and 30-second previews otherwise.
- * It takes play, pause and seek; it has no volume of its own to set.
- */
-type SpotifyController = {
-  play: () => void
-  pause: () => void
-  resume: () => void
-  seek: (s: number) => void
-  addListener: (ev: string, f: (e: {data: {isPaused: boolean; position: number; duration: number}}) => void) => void
-  destroy: () => void
-}
-type SpotifyApi = {createController: (el: HTMLElement, opts: {uri: string; width: string; height: number}, cb: (c: SpotifyController) => void) => void}
-let spotifyApi: Promise<SpotifyApi> | undefined
-function loadSpotify(): Promise<SpotifyApi> {
-  spotifyApi ??= new Promise<SpotifyApi>((resolve, reject) => {
-    ;(window as unknown as {onSpotifyIframeApiReady?: (api: SpotifyApi) => void}).onSpotifyIframeApiReady = resolve
-    loadScript('https://open.spotify.com/embed/iframe-api/v1').catch((e) => {
-      spotifyApi = undefined
-      reject(e)
-    })
-  })
-  return spotifyApi
-}
-function SpotifyEngine(props: {song: Song}) {
-  let host: HTMLDivElement | undefined
-  let ctl: SpotifyController | undefined
-  let disposed = false
-  let endedOnce = false
-  let started = false
-  onMount(() => {
-    if (!props.song.title) {
-      void fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(props.song.url)}`)
-        .then((r) => (r.ok ? r.json() : undefined))
-        .then((j: {title?: string} | undefined) => j?.title && noteTitle(props.song.id, j.title))
-        .catch(() => {})
-    }
-    void loadSpotify().then(
-      (api) => {
-        if (disposed || !host) return
-        const el = document.createElement('div')
-        host.appendChild(el)
-        api.createController(el, {uri: props.song.ref, width: '100%', height: 152}, (c) => {
-          if (disposed) return c.destroy()
-          ctl = c
-          c.addListener('ready', () => c.play())
-          c.addListener('playback_update', (e) => {
-            const {isPaused, position, duration} = e.data
-            if (!isPaused) {
-              started = true
-              endedOnce = false
-              setStatus('playing')
-            } else if (started && duration > 0 && position >= duration - 800) {
-              if (!endedOnce) {
-                endedOnce = true
-                ended()
-              }
-            } else if (started && musicState.status !== 'paused') setStatus('paused')
-          })
-        })
-      },
-      () => setStatus('paused'),
-    )
-  })
-  setMusicEngine({play: () => ctl?.resume(), pause: () => ctl?.pause(), restart: () => ctl?.seek(0), volume: () => {}})
-  onCleanup(() => {
-    disposed = true
-    ctl?.destroy()
-    setMusicEngine(undefined)
-  })
-  return <div ref={host} class="music-iframe music-spotify" role="group" aria-label={`Spotify player: ${songName(props.song)}`} />
 }
 
 /*

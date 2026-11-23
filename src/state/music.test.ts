@@ -14,8 +14,6 @@ describe('songFromUrl', () => {
     expect(kindOf('https://vimeo.com/76979871/abc123')).toBe('vimeo 76979871?h=abc123')
     expect(kindOf('https://player.vimeo.com/video/76979871?h=ff00')).toBe('vimeo 76979871?h=ff00')
     expect(kindOf('https://www.mixcloud.com/spartacus/party-time/')).toBe('mixcloud /spartacus/party-time/')
-    expect(kindOf('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=x')).toBe('spotify spotify:track:4cOdK2wGLETKBW3PvgPWqT')
-    expect(kindOf('https://open.spotify.com/intl-de/episode/4cOdK2wGLETKBW3PvgPWqT')).toBe('spotify spotify:episode:4cOdK2wGLETKBW3PvgPWqT')
     expect(kindOf('https://example.org/music/song%20one.mp3')).toBe('audio https://example.org/music/song%20one.mp3')
   })
 
@@ -27,9 +25,9 @@ describe('songFromUrl', () => {
     expect(kindOf('https://x.bandcamp.com/track/z')).toBe('error')
   })
 
-  it('says why a Spotify list can’t be added', () => {
-    const s = songFromUrl('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M')
-    expect('error' in s && s.error).toMatch(/one at a time/)
+  it('says Spotify isn’t played', () => {
+    const s = songFromUrl('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT')
+    expect('error' in s && s.error).toMatch(/doesn’t play Spotify/)
   })
 
   it('finds Internet Archive items', () => {

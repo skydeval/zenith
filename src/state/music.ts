@@ -17,7 +17,7 @@ import {fillTitles, type FoundList, MAX_PLAYLIST_SONGS, readArchiveItem, readSou
  * songs are prism modules an operator turns on (`music.sync`,
  * `music.share`); without them, lists are yours alone, on this device.
  */
-export type SongKind = 'youtube' | 'soundcloud' | 'vimeo' | 'mixcloud' | 'spotify' | 'bandcamp' | 'audio'
+export type SongKind = 'youtube' | 'soundcloud' | 'vimeo' | 'mixcloud' | 'bandcamp' | 'audio'
 export type Song = {id: string; url: string; kind: SongKind; ref: string; title?: string; shared: boolean}
 export type ListOwner = {kind: 'me'} | {kind: 'member'; did: string; handle: string}
 export type Playlist = {id: string; name: string; owner: ListOwner; songs: Song[]}
@@ -108,15 +108,8 @@ export function songFromUrl(raw: string): Omit<Song, 'id' | 'shared'> | {error: 
     if (parts.length !== 2) return {error: 'That Mixcloud link doesn’t point at a show.'}
     return {url: u.href, kind: 'mixcloud', ref: `/${parts[0]}/${parts[1]}/`, title: decodeURIComponent(parts[1]!).replace(/-/g, ' ')}
   }
-  if (host === 'open.spotify.com' || host === 'play.spotify.com') {
-    const m = /^\/(?:intl-[a-z-]+\/)?(track|episode)\/([A-Za-z0-9]{22})/.exec(u.pathname)
-    if (!m) {
-      return /\/(album|playlist|artist|show)\//.test(u.pathname)
-        ? {error: 'Spotify lists can’t be added in one go (Spotify only shares them with apps it signs up). Add their songs one at a time.'}
-        : {error: 'That Spotify link doesn’t point at a song.'}
-    }
-    return {url: u.href, kind: 'spotify', ref: `spotify:${m[1]}:${m[2]}`}
-  }
+  /* Spotify's player plays only previews unless you're signed in to Spotify in that browser, so it isn't offered. */
+  if (host.endsWith('spotify.com')) return {error: 'Horizon Amp doesn’t play Spotify: its player only gives previews unless you’re signed in to Spotify.'}
   if (host.endsWith('bandcamp.com')) {
     return {error: 'Bandcamp’s player needs its embed code: on the song’s page choose Share, then Embed, copy the code and paste it here.'}
   }
@@ -124,7 +117,7 @@ export function songFromUrl(raw: string): Omit<Song, 'id' | 'shared'> | {error: 
     const file = decodeURIComponent(u.pathname.split('/').pop() ?? '').replace(AUDIO_FILE, '')
     return {url: u.href, kind: 'audio', ref: u.href, ...(file ? {title: file} : {})}
   }
-  return {error: 'Paste a song link from YouTube, YouTube Music, SoundCloud, Spotify, Mixcloud or Vimeo, Bandcamp’s embed code, an Internet Archive item, or a link to an audio file.'}
+  return {error: 'Paste a song link from YouTube, YouTube Music, SoundCloud, Mixcloud or Vimeo, Bandcamp’s embed code, an Internet Archive item, or a link to an audio file.'}
 }
 
 const music = createRoot(() => {
