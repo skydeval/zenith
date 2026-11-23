@@ -137,15 +137,12 @@ export function Profile(props: {actor?: string}) {
                   {displayName(p())}
                   <NameBadges profile={p()} />
                 </h1>
-                <p class="handle">
-                  @{p().handle}
-
-                  <Show when={p().viewer?.followedBy}>
-                    <span class="pill">Follows you</span>
-                  </Show>
-                </p>
-                {/* Pronouns (and a plural system's badge) under the handle, lined up with it. */}
+                <p class="handle">@{p().handle}</p>
+                {/* Pronouns (and a plural system's badge) under the handle, lined up with it; then "Follows you", as on hover cards. */}
                 <ProfileIdentity did={p().did} blueskyPronouns={p().pronouns} />
+                <Show when={p().viewer?.followedBy}>
+                  <span class="pill profile-follows">Follows you</span>
+                </Show>
               </div>
               <div class="profile-actions">
                 <ProfileMenu profile={p()} onChanged={() => void refetch()} />

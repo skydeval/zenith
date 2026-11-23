@@ -287,6 +287,7 @@ main:focus { outline: none; }
 .known-followers { display: block; margin: 6px 0; font-size: calc(14px * var(--fs)); color: var(--muted); }
 .profile-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0 0; font-size: calc(14px * var(--fs)); color: var(--muted); }
 .profile-identity:empty { display: none; }
+.profile-follows { display: inline-block; margin-top: 6px; }
 .identity-badge { cursor: pointer; border: 1px solid var(--line); background: none; color: inherit; font: inherit; }
 .fronting { margin: 0; width: 100%; }
 .member-swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
