@@ -1,4 +1,4 @@
-import {createSignal, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createSignal, onCleanup, onMount, Show} from 'solid-js'
 
 import {provideContextMenu} from '../state/context-menu'
 import {showMessage} from '../state/interactions'
@@ -13,7 +13,8 @@ import type {MenuItem} from './Menu'
  * A click on the picture plays or pauses; a double-click goes full screen.
  * Keys, with focus in the player: Space or K plays and pauses, M mutes,
  * the left and right arrows step back and forward five seconds, up and down
- * change the volume, L loops, P pops it out, I goes picture-in-picture.
+ * change the volume, L loops, P pops it out, I goes picture-in-picture, C
+ * turns captions on and off.
  */
 export type MediaApi = {
   playing: () => boolean
@@ -33,6 +34,8 @@ export type MediaApi = {
   setLoop(on: boolean): void
   /** A small window of its own that stays on screen while you scroll and move about (where the player can). */
   popOut?: {active: () => boolean; toggle(): void}
+  /** Caption tracks, where the video has any: choose one by id, or -1 for none. */
+  captions?: {tracks: () => Array<{id: number; label: string}>; current: () => number; choose(id: number): void}
   /** The browser's picture-in-picture: a system window over other tabs and apps (uploaded videos only). */
   pip?: {active: () => boolean; toggle(): void}
 }
@@ -74,6 +77,12 @@ export function MediaControls(props: {
   let surface: HTMLDivElement | undefined
   const [full, setFull] = createSignal(false)
   const toggle = () => (props.api.playing() ? props.api.pause() : props.api.play())
+  /* CC turns back on the track last chosen. */
+  let lastTrack = -1
+  createEffect(() => {
+    const c = props.api.captions?.current() ?? -1
+    if (c >= 0) lastTrack = c
+  })
   const toggleFull = () => {
     const f = props.frame()
     if (!f) return
@@ -92,6 +101,14 @@ export function MediaControls(props: {
       {label: props.api.muted() ? 'Unmute' : 'Mute', onSelect: () => props.api.setMuted(!props.api.muted())},
       {label: full() ? 'Exit full screen' : 'Full screen', onSelect: toggleFull},
       ...(props.api.popOut ? [{label: props.api.popOut.active() ? 'Bring back into the post' : 'Pop out', onSelect: () => props.api.popOut!.toggle()} as MenuItem] : []),
+      ...(props.api.captions?.tracks().length
+        ? ([
+            {section: 'Captions'},
+            {label: 'Off', radio: true, checked: props.api.captions.current() < 0, onSelect: () => props.api.captions!.choose(-1)},
+            ...props.api.captions.tracks().map((t) => ({label: t.label, radio: true, checked: props.api.captions!.current() === t.id, onSelect: () => props.api.captions!.choose(t.id)})),
+            'divider',
+          ] as MenuItem[])
+        : []),
       ...(props.api.pip ? [{label: props.api.pip.active() ? 'Leave picture in picture' : 'Picture in picture', onSelect: () => props.api.pip!.toggle()} as MenuItem] : []),
       ...(extra.length ? (['divider', ...extra] as MenuItem[]) : []),
       ...(props.onClose ? (['divider', {label: 'Close player', onSelect: props.onClose}] as MenuItem[]) : []),
@@ -117,6 +134,7 @@ export function MediaControls(props: {
     else if (k === 'l') props.api.setLoop(!props.api.loop())
     else if (k === 'p' && props.api.popOut) props.api.popOut.toggle()
     else if (k === 'i' && props.api.pip) props.api.pip.toggle()
+    else if (k === 'c' && props.api.captions?.tracks().length) (e.currentTarget as HTMLElement).querySelector<HTMLButtonElement>('.mc-cc')?.click()
     else return
     e.preventDefault()
     e.stopPropagation()
@@ -180,6 +198,21 @@ export function MediaControls(props: {
             />
           </div>
         </div>
+        <Show when={props.api.captions?.tracks().length}>
+          <button
+            type="button"
+            class="mc-btn mc-cc"
+            aria-label="Captions"
+            aria-pressed={props.api.captions!.current() >= 0}
+            title={props.api.captions!.current() >= 0 ? 'Captions on' : 'Captions off'}
+            onClick={() => {
+              const c = props.api.captions!
+              c.choose(c.current() >= 0 ? -1 : (lastTrack >= 0 && c.tracks().some((t) => t.id === lastTrack) ? lastTrack : c.tracks()[0]!.id))
+            }}
+          >
+            <span aria-hidden="true">CC</span>
+          </button>
+        </Show>
         <Show when={props.api.popOut}>
           {(po) => (
             <button type="button" class="mc-btn" aria-label={po().active() ? 'Bring back into the post' : 'Pop out'} aria-pressed={po().active()} onClick={() => po().toggle()}>

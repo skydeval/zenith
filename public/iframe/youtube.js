@@ -2,7 +2,7 @@
  * The YouTube player, framed by Horizon from its own origin. YouTube's own
  * controls are off: Horizon draws its own over the player and drives this
  * one by message ({hz: 'yt', cmd, arg}); this page reports what the player
- * is doing back ({hz: 'yt', state, time, duration, muted, volume}). Messages are
+ * is doing back ({hz: 'yt', state, time, duration, muted, volume, tracks, cc}). Messages are
  * taken only from, and sent only to, the page that framed it on this origin.
  */
 const url = new URL(window.location)
@@ -18,6 +18,12 @@ let ready = false
 let timer
 /* Loop: Horizon's switch. At the end it starts again from the top. */
 let loop = false
+/*
+ * Captions: the captions module is loaded at the start so the video's tracks
+ * can be listed, and kept hidden until Horizon chooses one.
+ */
+let tracks = []
+let cc = ''
 
 function report() {
   if (!ready || window.parent === window) return
@@ -28,6 +34,8 @@ function report() {
     duration: player.getDuration() || 0,
     muted: player.isMuted(),
     volume: player.getVolume(),
+    tracks,
+    cc,
   }, ORIGIN)
 }
 
@@ -59,10 +67,19 @@ function onYouTubeIframeAPIReady() {
     events: {
       onReady: (event) => {
         ready = true
+        try { player.loadModule('captions') } catch {}
         event.target.playVideo()
         report()
         clearInterval(timer)
         timer = setInterval(report, 250)
+      },
+      onApiChange: () => {
+        try {
+          const list = player.getOption('captions', 'tracklist') || []
+          tracks = list.map((t) => ({code: t.languageCode, name: t.displayName || t.languageName || t.languageCode}))
+          if (!cc) player.setOption('captions', 'track', {})
+        } catch {}
+        report()
       },
       onStateChange: (e) => {
         if (e.data === 0 && loop) {
@@ -88,6 +105,15 @@ window.addEventListener('message', (e) => {
     case 'unmute': player.unMute(); break
     case 'volume': if (typeof m.arg === 'number') { player.setVolume(Math.max(0, Math.min(100, m.arg))); if (m.arg > 0) player.unMute() } break
     case 'loop': loop = !!m.arg; break
+    case 'captions':
+      cc = typeof m.arg === 'string' ? m.arg : ''
+      try {
+        if (cc) {
+          player.loadModule('captions')
+          player.setOption('captions', 'track', {languageCode: cc})
+        } else player.setOption('captions', 'track', {})
+      } catch {}
+      break
   }
   report()
 })

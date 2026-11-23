@@ -1,8 +1,8 @@
-import {createSignal, type JSX, onCleanup, Show} from 'solid-js'
+import {createSignal, For, type JSX, onCleanup, Show} from 'solid-js'
 
 /*
  * Popping a player out: it floats over the page in a small window you can
- * move (by its bar) and resize (by its corner), from the mouse or the
+ * move (by its bar) and resize (by any edge or corner), from the mouse or the
  * keyboard (arrow keys; Shift for bigger steps), and it keeps playing while
  * you scroll and open other columns. It's the same player, only placed
  * differently, so nothing reloads. Where it was, a note says it's popped out,
@@ -55,6 +55,19 @@ export function createPopOut(ratio: () => number | undefined = () => undefined) 
 }
 
 const moveBy = (b: Box, dx: number, dy: number) => ({...b, x: b.x + dx, y: b.y + dy})
+
+type Edge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+const EDGES: Edge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
+/* Resizing from an edge or corner: the shape is kept, and the opposite side stays put. */
+const resizeFrom = (dir: Edge) => (b: Box, dx: number, dy: number): Box => {
+  const ratio = b.w / (b.h - BAR)
+  const fromW = dir.includes('e') ? dx : dir.includes('w') ? -dx : 0
+  const fromH = (dir.includes('s') ? dy : dir.includes('n') ? -dy : 0) * ratio
+  const grow = Math.abs(fromW) >= Math.abs(fromH) ? fromW : fromH
+  const w = b.w + grow
+  const h = Math.round(w / ratio) + BAR
+  return {w, h, x: dir.includes('w') ? b.x + (b.w - w) : b.x, y: dir.includes('n') ? b.y + (b.h - h) : b.y}
+}
 /* Resizing follows whichever way the corner moved more; the shape is kept. */
 const sizeBy = (b: Box, dx: number, dy: number) => {
   const ratio = b.w / (b.h - BAR)
@@ -134,14 +147,17 @@ export function PopOutFrame(props: {ctl: PopOut; title: string; class?: string; 
         </Show>
         <div class="yt-stage">{props.children}</div>
         <Show when={props.ctl.active()}>
+          {/* Every edge and corner resizes it, keeping its shape, as a window's do. */}
+          <For each={EDGES}>{(dir) => <span class={`pop-edge pop-${dir}`} aria-hidden="true" onPointerDown={(e) => drag(e, resizeFrom(dir))} />}</For>
+          {/* From the keyboard: shown only while focused (arrow keys). */}
           <button
             type="button"
-            class="yt-size"
+            class="pop-size-key"
             aria-label="Resize the pop-out player (arrow keys)"
-            title="Drag to resize"
-            onPointerDown={(e) => drag(e, sizeBy)}
             onKeyDown={(e) => keys(e, sizeBy)}
-          />
+          >
+            Resize
+          </button>
         </Show>
       </div>
     </>

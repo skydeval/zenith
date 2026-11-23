@@ -15,7 +15,15 @@ import {PlayIcon} from './Icons'
  * starts muted when it scrolls into view unless autoplay is off in Content
  * and media; captions follow the video's own setting.
  */
-type HlsLike = {loadSource(url: string): void; attachMedia(el: HTMLVideoElement): void; destroy(): void; subtitleDisplay: boolean}
+type HlsLike = {
+  loadSource(url: string): void
+  attachMedia(el: HTMLVideoElement): void
+  destroy(): void
+  subtitleDisplay: boolean
+  subtitleTrack: number
+  subtitleTracks: Array<{name?: string; lang?: string}>
+  on(event: string, cb: () => void): void
+}
 
 export function Video(props: {playlist: string; thumbnail?: string; alt?: string; aspectRatio?: {width: number; height: number}; spoiler?: string}) {
   const [uncovered, setUncovered] = createSignal(false)
@@ -25,6 +33,33 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   const [started, setStarted] = createSignal(false)
   const [error, setError] = createSignal<string>()
 
+  /*
+   * Captions: the stream's caption tracks (through hls.js), or the element's
+   * own text tracks (a browser playing HLS itself, or a file with tracks).
+   * They start as Settings > Accessibility says; CC and the menu choose.
+   */
+  type Track = {id: number; label: string}
+  const [tracks, setTracks] = createSignal<Track[]>([])
+  const [track, setTrack] = createSignal(-1)
+  const label = (name: string | undefined, lang: string | undefined, i: number) => name || (lang ? (new Intl.DisplayNames(undefined, {type: 'language'}).of(lang) ?? lang) : `Track ${i + 1}`)
+  const textTracks = () => (el ? [...el.textTracks].filter((t) => t.kind === 'subtitles' || t.kind === 'captions') : [])
+  const readTracks = () => {
+    if (hls) {
+      setTracks(hls.subtitleTracks.map((t, i) => ({id: i, label: label(t.name, t.lang, i)})))
+      setTrack(hls.subtitleDisplay ? hls.subtitleTrack : -1)
+      return
+    }
+    const list = textTracks()
+    setTracks(list.map((t, i) => ({id: i, label: label(t.label, t.language, i)})))
+    setTrack(list.findIndex((t) => t.mode === 'showing'))
+  }
+  const chooseTrack = (id: number) => {
+    if (hls) {
+      hls.subtitleDisplay = id >= 0
+      if (id >= 0) hls.subtitleTrack = id
+    } else textTracks().forEach((t, i) => (t.mode = i === id ? 'showing' : 'disabled'))
+    setTrack(id)
+  }
   const attach = async () => {
     if (!el || started()) return
     setStarted(true)
@@ -38,6 +73,9 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
         if (!Hls.isSupported()) throw new Error('This browser can’t play this video.')
         const h = new Hls({capLevelToPlayerSize: true}) as unknown as HlsLike
         h.subtitleDisplay = settings.subtitlesEnabled
+        /* Its caption tracks, once the stream lists them. */
+        h.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, readTracks)
+        h.on(Hls.Events.SUBTITLE_TRACK_SWITCH, readTracks)
         h.loadSource(props.playlist)
         h.attachMedia(el)
         hls = h
@@ -117,6 +155,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
       el.loop = on
       setLoopSig(on)
     },
+    captions: {tracks, current: track, choose: chooseTrack},
     /* Horizon's floating window, inside the tab, as every player has. */
     popOut: {active: () => po.active(), toggle: () => po.toggle()},
     /* The browser's own picture-in-picture: a system window that stays on top of other tabs and apps. */
@@ -156,7 +195,15 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
         onTimeUpdate={sync}
         onDurationChange={sync}
         onVolumeChange={sync}
-        onLoadedMetadata={sync}
+        onLoadedMetadata={() => {
+          sync()
+          if (!hls) {
+            readTracks()
+            /* Off unless captions are on in Settings. */
+            if (settings.subtitlesEnabled && tracks().length && track() < 0) chooseTrack(0)
+            else if (!settings.subtitlesEnabled) chooseTrack(-1)
+          }
+        }}
         onEnterPictureInPicture={sync}
         onLeavePictureInPicture={sync}
         playsinline

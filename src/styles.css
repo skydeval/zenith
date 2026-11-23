@@ -1232,3 +1232,23 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* An on/off item with its tick after the label, in line with the plain items. */
 .menu-tick-after { margin-left: 8px; color: var(--accent); font-weight: 700; }
 .mc-btn[aria-pressed="true"] { background: rgb(255 255 255 / 0.2); }
+
+/* The pop-out's edges and corners resize it. */
+.pop-edge { position: absolute; z-index: 4; touch-action: none; }
+.pop-n, .pop-s { left: 10px; right: 10px; height: 6px; }
+.pop-n { top: -3px; cursor: ns-resize; }
+.pop-s { bottom: -3px; cursor: ns-resize; }
+.pop-e, .pop-w { top: 10px; bottom: 10px; width: 6px; }
+.pop-e { right: -3px; cursor: ew-resize; }
+.pop-w { left: -3px; cursor: ew-resize; }
+.pop-ne, .pop-nw, .pop-se, .pop-sw { width: 14px; height: 14px; }
+.pop-ne { top: -3px; right: -3px; cursor: nesw-resize; }
+.pop-sw { bottom: -3px; left: -3px; cursor: nesw-resize; }
+.pop-nw { top: -3px; left: -3px; cursor: nwse-resize; }
+.pop-se { bottom: -3px; right: -3px; cursor: nwse-resize; }
+.popframe.floating { overflow: visible; }
+.popframe.floating > .yt-stage { overflow: hidden; border-radius: 0 0 10px 10px; }
+.popframe.floating > .yt-bar { border-radius: 10px 10px 0 0; }
+.pop-size-key { position: absolute; right: 6px; bottom: 6px; z-index: 5; padding: 4px 8px; border: 0; border-radius: 6px; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: calc(12px * var(--fs)); font-weight: 700; opacity: 0; pointer-events: none; }
+.pop-size-key:focus-visible { opacity: 1; outline: 2px solid #fff; outline-offset: 1px; }
+.mc-cc span { font-size: calc(12px * var(--fs)); font-weight: 800; letter-spacing: 0.02em; border: 1.5px solid currentColor; border-radius: 4px; padding: 1px 3px; }

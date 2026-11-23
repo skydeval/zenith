@@ -190,12 +190,12 @@ const isOwnYouTube = (uri: string) => {
   }
 }
 
-type YtState = {state: number; time: number; duration: number; muted: boolean; volume: number}
+type YtState = {state: number; time: number; duration: number; muted: boolean; volume: number; tracks: Array<{code: string; name: string}>; cc: string}
 
 function YouTubePlayer(props: {src: string; title: string; link: string; onClose: () => void; ratio?: number}) {
   let frame: HTMLIFrameElement | undefined
   let wrap: HTMLDivElement | undefined
-  const [st, setSt] = createSignal<YtState>({state: -1, time: 0, duration: 0, muted: false, volume: 100})
+  const [st, setSt] = createSignal<YtState>({state: -1, time: 0, duration: 0, muted: false, volume: 100, tracks: [], cc: ''})
   const [reported, setReported] = createSignal(false)
   /* Only what this player's own page says. */
   const onMessage = (e: MessageEvent) => {
@@ -203,11 +203,11 @@ function YouTubePlayer(props: {src: string; title: string; link: string; onClose
     const m = e.data as Partial<YtState> & {hz?: string}
     if (m?.hz !== 'yt') return
     setReported(true)
-    setSt({state: Number(m.state ?? -1), time: Number(m.time ?? 0), duration: Number(m.duration ?? 0), muted: !!m.muted, volume: Number(m.volume ?? 100)})
+    setSt({state: Number(m.state ?? -1), time: Number(m.time ?? 0), duration: Number(m.duration ?? 0), muted: !!m.muted, volume: Number(m.volume ?? 100), tracks: Array.isArray(m.tracks) ? m.tracks.filter((t) => t && typeof t.code === 'string').map((t) => ({code: t.code, name: String(t.name ?? t.code)})) : [], cc: typeof m.cc === 'string' ? m.cc : ''})
   }
   window.addEventListener('message', onMessage)
   onCleanup(() => window.removeEventListener('message', onMessage))
-  const send = (cmd: string, arg?: number) => frame?.contentWindow?.postMessage({hz: 'yt', cmd, arg}, location.origin)
+  const send = (cmd: string, arg?: number | string) => frame?.contentWindow?.postMessage({hz: 'yt', cmd, arg}, location.origin)
   /* Shown at once; the player's own report follows. */
   const set = (patch: Partial<YtState>) => setSt((s) => ({...s, ...patch}))
   const [loop, setLoop] = createSignal(false)
@@ -240,6 +240,16 @@ function YouTubePlayer(props: {src: string; title: string; link: string; onClose
       send('loop', on ? 1 : 0)
     },
     popOut: {active: po.active, toggle: po.toggle},
+    /* YouTube's own caption tracks (the uploader's, and automatic ones). */
+    captions: {
+      tracks: () => st().tracks.map((t, i) => ({id: i, label: t.name})),
+      current: () => st().tracks.findIndex((t) => t.code === st().cc),
+      choose: (id) => {
+        const code = id >= 0 ? (st().tracks[id]?.code ?? '') : ''
+        set({cc: code})
+        send('captions', code as never)
+      },
+    },
   }
   const videoId = () => new URL(props.src).searchParams.get('videoId') ?? ''
   const extra = (): MenuItem[] => [
