@@ -1564,14 +1564,21 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .music-note:empty { margin: 0; padding: 0; }
 
 /* Composer pictures: a row of tiles, each with its alt pill, spoiler switch and remove; alt text in one panel under the row. */
-.cmp-pics { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 8px; }
-.cmp-pics[data-count="2"] { --n: 2; }
-.cmp-pics[data-count="3"] { --n: 3; }
-.cmp-pics[data-count="4"] { --n: 4; }
-/* Five to ten: as many across as fit, each wide enough for its buttons. */
-.cmp-pics.many { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
-.cmp-pic { position: relative; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: #000; border: 1px solid var(--line); }
-.cmp-pics[data-count="1"] .cmp-pic { max-height: 360px; max-width: 100%; justify-self: start; }
+/* The pictures as the post will show them: a grid like a posted one (2 side by side, 3 with the first tall, 4 in a square), or one sliding row for a carousel. */
+.cmp-pics { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; border-radius: 12px; }
+.cmp-pics .cmp-pic { aspect-ratio: 1; border-radius: 0; }
+.cmp-pics[data-count="1"] { grid-template-columns: 1fr; }
+.cmp-pics[data-count="1"] .cmp-pic { max-height: 520px; width: 100%; border-radius: 12px; }
+.cmp-pics[data-count="2"] .cmp-pic:first-child, .cmp-pics[data-count="3"] .cmp-pic:first-child, .cmp-pics[data-count="4"] .cmp-pic:first-child { border-top-left-radius: 12px; }
+.cmp-pics[data-count="2"] .cmp-pic:first-child, .cmp-pics[data-count="3"] .cmp-pic:first-child, .cmp-pics[data-count="4"] .cmp-pic:nth-child(3) { border-bottom-left-radius: 12px; }
+.cmp-pics[data-count="2"] .cmp-pic:last-child, .cmp-pics[data-count="3"] .cmp-pic:nth-child(2), .cmp-pics[data-count="4"] .cmp-pic:nth-child(2) { border-top-right-radius: 12px; }
+.cmp-pics[data-count="2"] .cmp-pic:last-child, .cmp-pics[data-count="3"] .cmp-pic:last-child, .cmp-pics[data-count="4"] .cmp-pic:last-child { border-bottom-right-radius: 12px; }
+.cmp-pics[data-count="3"] .cmp-pic:first-child { grid-row: span 2; aspect-ratio: auto; }
+.cmp-pics.carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 6px; }
+.cmp-pics.carousel .cmp-pic { flex: 0 0 auto; height: 320px; width: auto; max-width: 85%; scroll-snap-align: start; border-radius: 12px; cursor: grab; grid-row: auto; }
+.cmp-pics.carousel.dragging { scroll-snap-type: none; cursor: grabbing; }
+.cmp-pics.carousel.dragging .cmp-pic { cursor: grabbing; }
+.cmp-pic { position: relative; overflow: hidden; background: #000; border: 1px solid var(--line); }
 .cmp-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cmp-pic.spoilered img { filter: blur(14px) brightness(0.8); transform: scale(1.08); }
 .cmp-pic.editing { outline: 3px solid var(--accent); outline-offset: 1px; }

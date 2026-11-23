@@ -1,5 +1,6 @@
 import {For, Show} from 'solid-js'
 
+import {dragScroll} from '../lib/drag-scroll'
 import {settings} from '../state/settings'
 import type {ImageView} from '../types'
 import {openLightbox} from './Lightbox'
@@ -32,39 +33,7 @@ export function Images(props: {
    * in it, or a drag would end up opening the picture.
    */
   let strip: HTMLDivElement | undefined
-  const drag = (e: PointerEvent) => {
-    if (!strip || e.pointerType !== 'mouse' || e.button !== 0 || strip.scrollWidth <= strip.clientWidth) return
-    const el = strip
-    const x0 = e.clientX
-    const start = el.scrollLeft
-    let moved = false
-    const move = (ev: PointerEvent) => {
-      const dx = ev.clientX - x0
-      if (!moved && Math.abs(dx) < 6) return
-      if (!moved) {
-        moved = true
-        el.classList.add('dragging')
-      }
-      el.scrollLeft = start - dx
-    }
-    const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-      if (!moved) return
-      el.classList.remove('dragging')
-      /* The drag isn't a click on the picture it ends over. */
-      const eat = (ev: MouseEvent) => {
-        ev.stopPropagation()
-        ev.preventDefault()
-      }
-      window.addEventListener('click', eat, {capture: true, once: true})
-      setTimeout(() => window.removeEventListener('click', eat, {capture: true}), 0)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-  }
+  const drag = (e: PointerEvent) => strip && dragScroll(e, strip)
 
   return (
     <>

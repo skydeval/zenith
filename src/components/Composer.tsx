@@ -56,6 +56,7 @@ import {setSettings, settings} from '../state/settings'
 import {Dialog} from './Dialog'
 import {DraftsDialog} from './DraftsDialog'
 import {GifPicker} from './GifPicker'
+import {dragScroll} from '../lib/drag-scroll'
 import {deleteDraft, type DraftSummary, restoreDraftVisibility, saveDraft} from '../horizon/drafts'
 import type {Gif} from '../horizon/gifs'
 import {gifPreviewUrl} from '../horizon/gifs'
@@ -841,15 +842,22 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                    * spoiler switch and remove. Alt text is written in one
                    * panel under the row, opened from a picture's pill.
                    */}
-                  <ul class="cmp-pics" classList={{many: images().length > GRID_MAX_IMAGES}} data-count={images().length} aria-label={`Attached images, ${images().length} of ${MAX_IMAGES}`}>
+                  <ul
+                    class="cmp-pics"
+                    classList={{carousel: asCarousel()}}
+                    data-count={images().length}
+                    aria-label={`Attached images, ${images().length} of ${MAX_IMAGES}${asCarousel() ? ', as a carousel' : ''}`}
+                    onPointerDown={(e) => asCarousel() && dragScroll(e, e.currentTarget)}
+                    onDragStart={(e) => e.preventDefault()}
+                  >
                     <For each={images()}>
                       {(img, i) => {
                         const hasAlt = () => !!img.alt.trim()
                         const open = () => altFor() === img.source.id
                         const ratio = () => (img.source.width && img.source.height ? `${img.source.width} / ${img.source.height}` : '4 / 3')
                         return (
-                          <li class="cmp-pic" classList={{spoilered: spoilered().has(img.source.id), editing: open()}} style={images().length === 1 ? {'aspect-ratio': ratio()} : undefined}>
-                            <img src={img.source.path} alt="" />
+                          <li class="cmp-pic" classList={{spoilered: spoilered().has(img.source.id), editing: open()}} style={images().length === 1 || asCarousel() ? {'aspect-ratio': ratio()} : undefined}>
+                            <img src={img.source.path} alt="" draggable={false} />
                             <button
                               type="button"
                               class="cmp-pic-alt"
