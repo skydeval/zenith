@@ -1,5 +1,5 @@
 import {A, useNavigate} from '@solidjs/router'
-import {createEffect, createMemo, createSignal, For, Show, useContext} from 'solid-js'
+import {createEffect, createMemo, createSignal, For, Show, useContext, onCleanup} from 'solid-js'
 
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 
@@ -17,6 +17,7 @@ import {openComposer, openReply, quoteBlockedReason, replyBlockedReason} from '.
 import {isDeleted} from '../state/post-actions'
 import {isSaved, toggleSaved} from '../state/saved'
 import {prewarmThread} from '../state/threads'
+import {prefetch, whenDwelling} from '../state/prefetch'
 import {detachedOverride} from '../state/gates'
 import {withDetachedQuote} from '../lib/detach'
 import type {PostView, ProfileBasic} from '../types'
@@ -149,8 +150,13 @@ export function PostCard(props: {
     return parts.length ? parts.join(' ') : undefined
   }
 
+  /* Its thread is read ahead: on hover, focus or press, and steadily once the post has sat in view a moment (kryphocron ones too). */
   const warm = () => {
-    if (variant() !== 'focus' && !isKryphocron(props.post.uri)) prewarmThread(bridge, props.post.uri)
+    if (variant() !== 'focus') prewarmThread(bridge, props.post.uri)
+  }
+  const watchInView = (el: HTMLElement) => {
+    if (variant() === 'focus') return
+    onCleanup(whenDwelling(el, () => prefetch(`thread:${props.post.uri}`, () => prewarmThread(bridge, props.post.uri))))
   }
 
   /*
@@ -194,6 +200,7 @@ export function PostCard(props: {
         classList={{linked: !!props.linked}}
         aria-labelledby={nameId()}
         onClick={onClick}
+        ref={watchInView}
         onPointerEnter={warm}
         onFocusIn={warm}
         onPointerDown={warm}

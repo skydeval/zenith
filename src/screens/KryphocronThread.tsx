@@ -13,6 +13,7 @@ import {composer, localRepliesTo, localReplyUris} from '../state/reply'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
 import {setScreenTitle} from '../state/titles'
+import {loadKryphocronThread, rememberKryphocronThread} from '../state/threads'
 
 /*
  * A kryphocron thread, read through the shared thread fetch. It answers in
@@ -44,7 +45,8 @@ function Unavailable(props: {item: V2Item}) {
 export function KryphocronThread(props: {uri?: string}) {
   const params = useParams<{actor: string; rkey: string}>()
   const anchor = () => props.uri ?? `at://${decodeURIComponent(params.actor)}/${PP_COLLECTION}/${decodeURIComponent(params.rkey)}`
-  const [thread, {mutate}] = createResource(anchor, (a) => fetchPrivateThreadV2(a, {below: BELOW}))
+  /* Read ahead (hover, or a moment in view) when it can be: then it's there at once. */
+  const [thread, {mutate}] = createResource(anchor, (a) => loadKryphocronThread(a) as unknown as ReturnType<typeof fetchPrivateThreadV2>)
   /* Read again while shown, so new replies come in; unchanged rows stay as they are. */
   let refreshing = false
   const refresh = async () => {
@@ -53,7 +55,10 @@ export function KryphocronThread(props: {uri?: string}) {
     const a = anchor()
     try {
       const next = await fetchPrivateThreadV2(a, {below: BELOW})
-      if (a === anchor() && !thread.loading) mutate(share(thread(), next))
+      if (a === anchor() && !thread.loading) {
+        mutate(share(thread(), next))
+        rememberKryphocronThread(a, next)
+      }
     } catch {
       /* Try again next time. */
     } finally {

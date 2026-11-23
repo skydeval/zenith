@@ -172,6 +172,14 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
  * `inColumn`: shown as a column of the deck, which has its own title.
  * `live`: the column's switch (in its title bar) for loading new ones as they come.
  */
+/*
+ * The first page of each view (Public or Kryphocron, and its pill), kept for
+ * the session: switching to a view shows what it had at once, then brings
+ * it up to date. While Notifications is open, the other view's first page
+ * is read in the background too, so switching to it doesn't wait.
+ */
+const firstPages = new Map<string, NotificationsPage>()
+
 /** `pauseLive`: called when new ones arrive while you're scrolled down; the column's Live switch turns off until you turn it back on. */
 export function Notifications(props: {inColumn?: boolean; live?: () => boolean; pauseLive?: () => void}) {
   const {bridge} = useApp()
@@ -195,6 +203,18 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const [error, setError] = createSignal<string>()
   let sentinel: HTMLDivElement | undefined
   let generation = 0
+  const pageKey = (m: NotificationsMode = mode(), f: NotificationsFilter = filter()) => `${bridge.clients.did}|${m}|${f}`
+  /* The other view's first page, read ahead (it isn't marked seen: that's only when it's shown). */
+  const readOtherAhead = () => {
+    if (document.visibilityState !== 'visible') return
+    for (const m of modes()) {
+      if (m === mode()) continue
+      void fetchNotificationsPage(bridge, m, undefined, 'all').then(
+        (page) => firstPages.set(pageKey(m, 'all'), page),
+        () => {},
+      )
+    }
+  }
 
   const load = async (first: boolean) => {
     if (loading() || (!first && done())) return
@@ -204,7 +224,9 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     try {
       const page = await fetchNotificationsPage(bridge, mode(), first ? undefined : cursor(), filter())
       if (gen !== generation) return
-      setItems((prev) => (first ? page.notifications : [...prev, ...page.notifications]))
+      if (first) firstPages.set(pageKey(), page)
+      /* A first page over one shown from before: what's unchanged stays as it is. */
+      setItems((prev) => (first ? shareList(prev, page.notifications, (n) => n.id) : [...prev, ...page.notifications]))
       setCursor(page.cursor)
       setDone(!page.cursor || page.notifications.length === 0)
       /* Only All marks what it loads as seen. */
@@ -262,7 +284,10 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       checking = false
     }
   }
-  const timer = setInterval(() => void check(), CHECK_EVERY_MS)
+  const timer = setInterval(() => {
+    void check()
+    readOtherAhead()
+  }, CHECK_EVERY_MS)
   onCleanup(() => clearInterval(timer))
   createEffect(on(unreadCount, (n, prev) => n > (prev ?? 0) && void check(), {defer: true}))
 
@@ -289,8 +314,10 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       generation++
       arrived.clear()
       setFresh(undefined)
-      setItems([])
-      setCursor(undefined)
+      /* What this view had (read ahead, or from before) shows at once while it's brought up to date. */
+      const had = firstPages.get(pageKey())
+      setItems(had?.notifications ?? [])
+      setCursor(had?.cursor)
       setDone(false)
       setLoading(false)
       void load(true)
@@ -299,6 +326,9 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
 
   onMount(() => {
     setScreenTitle('Notifications')
+    /* A moment after it opens, so the shown view's own read goes first. */
+    const ahead = setTimeout(readOtherAhead, 1500)
+    onCleanup(() => clearTimeout(ahead))
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void load(false), {
       root: scroll.root() ?? null,
       rootMargin: '0px 0px 1200px 0px',

@@ -1,7 +1,7 @@
 import {setThreadViewPrefs} from '@bsky/sdk'
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
 import {withPrivateBranches} from '#/horizon/private/thread/replies'
-import {isPrivateRead} from '#/horizon/private/uri'
+import {isPrivatePostUri, isPrivateRead} from '#/horizon/private/uri'
 
 import type {Bridge} from '../horizon/bridge'
 import {app} from '../lexicons'
@@ -102,8 +102,31 @@ export function forgetThread(uri: string) {
   for (const key of cache.keys()) if (key.startsWith(`${uri}|`)) cache.delete(key)
 }
 
+/*
+ * A kryphocron thread as its own screen reads it (prism's thread, a few
+ * replies deep), kept a minute like the others, so one read ahead opens at
+ * once.
+ */
+export const KRYPHOCRON_BELOW = 6
+const kryphCache = new Map<string, Entry>()
+export function loadKryphocronThread(uri: string): Promise<ThreadAnswer> {
+  const hit = kryphCache.get(uri)
+  if (hit && Date.now() - hit.at < FRESH_MS) return hit.promise
+  const promise = fetchPrivateThreadV2(uri, {below: KRYPHOCRON_BELOW}) as unknown as Promise<ThreadAnswer>
+  promise.catch(() => kryphCache.delete(uri))
+  kryphCache.set(uri, {at: Date.now(), promise})
+  return promise
+}
+/** A kryphocron thread read again while shown: the cache keeps the newest. */
+export function rememberKryphocronThread(uri: string, answer: unknown) {
+  kryphCache.set(uri, {at: Date.now(), promise: Promise.resolve(answer as ThreadAnswer)})
+}
+
+/** Read a post's thread ahead, the way its screen will read it. */
 export function prewarmThread(bridge: Bridge, uri: string) {
-  void loadThread(bridge, uri).catch(() => {})
+  const read = isPrivatePostUri(uri) ? loadKryphocronThread(uri) : loadThread(bridge, uri)
+  void read.catch(() => {})
+  return read
 }
 
 /** Change how threads show (tree or linear, reply sort): shown at once, saved to the account behind, as the shared thread menu does. */
