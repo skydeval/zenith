@@ -1528,3 +1528,5 @@ body.music-dragging iframe { pointer-events: none; }
 body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .music-grip .menu-list { left: 0; right: auto; }
 .music-amp-nav .music-amp-video { aspect-ratio: auto; height: 200px; min-height: 0; }
+.menu-scroll > .music-amp-bottom { margin-top: auto; }
+.menu-scroll > .music-amp-bottom ~ .menu-section { margin-top: 0; }

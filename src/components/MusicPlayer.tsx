@@ -88,6 +88,10 @@ function save(key: string, v: unknown) {
 const [place, setPlaceRaw] = createSignal<MusicPlace>(read(PLACE_KEY, 'header', (v) => v === 'header' || v === 'float' || v === 'nav'))
 /* Along the header: 0 at the left edge, 1 at the right (where it starts). */
 const [headerAt, setHeaderAt] = createSignal<number>(read(AT_KEY, 1, (v) => typeof v === 'number' && v >= 0 && v <= 1))
+/* Docked in the left menu: at its top (under Go to) or its bottom (above the links at its foot). */
+const NAV_AT_KEY = 'horizon-solid:music-nav-at'
+const [navAt, setNavAtRaw] = createSignal<'top' | 'bottom'>(read(NAV_AT_KEY, 'top', (v) => v === 'top' || v === 'bottom'))
+const setNavAt = (v: 'top' | 'bottom') => (setNavAtRaw(v), save(NAV_AT_KEY, v))
 const [floatAt, setFloatAt] = createSignal<{x: number; y: number}>(read(FLOAT_KEY, {x: 80, y: 80}, (v) => !!v && typeof (v as {x?: unknown}).x === 'number'))
 /* While dragging: where it would land. */
 const [dropZone, setDropZone] = createSignal<MusicPlace>()
@@ -160,6 +164,11 @@ function startPlayerDrag(e: PointerEvent, el: HTMLElement) {
       headerSlide(ev.clientX)
       save(AT_KEY, headerAt())
     } else {
+      /* Into the left menu: its top half docks it at the top, its bottom half at the bottom. */
+      if (zone === 'nav') {
+        const m = document.querySelector('.menu-col')?.getBoundingClientRect()
+        if (m) setNavAt(ev.clientY > m.top + m.height / 2 ? 'bottom' : 'top')
+      }
       setPlace(zone)
       save(FLOAT_KEY, floatAt())
     }
@@ -174,7 +183,8 @@ function Grip(props: {wrap: () => HTMLElement | undefined}) {
     {section: 'Put the player'},
     {label: 'In the header', checked: place() === 'header', radio: true, onSelect: () => setPlace('header')},
     {label: 'In its own window', checked: place() === 'float', radio: true, onSelect: () => setPlace('float')},
-    {label: 'In the left menu', checked: place() === 'nav', radio: true, onSelect: () => setPlace('nav')},
+    {label: 'At the top of the left menu', checked: place() === 'nav' && navAt() === 'top', radio: true, onSelect: () => (setNavAt('top'), setPlace('nav'))},
+    {label: 'At the bottom of the left menu', checked: place() === 'nav' && navAt() === 'bottom', radio: true, onSelect: () => (setNavAt('bottom'), setPlace('nav'))},
     ...(place() === 'header'
       ? (['divider', {label: 'Slide it left', onSelect: () => (setHeaderAt(Math.max(0, headerAt() - 0.1)), save(AT_KEY, headerAt()))}, {label: 'Slide it right', onSelect: () => (setHeaderAt(Math.min(1, headerAt() + 0.1)), save(AT_KEY, headerAt()))}] as MenuItem[])
       : []),
@@ -312,7 +322,7 @@ function AllInOne(props: {nav?: boolean}) {
     <section
       ref={(el) => (wrap = el)}
       class="music-amp"
-      classList={{'music-amp-nav': !!props.nav, 'music-amp-float': !props.nav}}
+      classList={{'music-amp-nav': !!props.nav, 'music-amp-float': !props.nav, 'music-amp-bottom': !!props.nav && navAt() === 'bottom'}}
       aria-label="Music player"
       style={props.nav ? undefined : {left: `${floatAt().x}px`, top: `${floatAt().y}px`}}
     >
@@ -348,10 +358,10 @@ export function MusicWindow() {
   )
 }
 
-/* Docked in the left menu. */
-export function MusicDock() {
+/* Docked in the left menu, at the spot (`at`) it was put. */
+export function MusicDock(props: {at: 'top' | 'bottom'}) {
   return (
-    <Show when={place() === 'nav'}>
+    <Show when={place() === 'nav' && navAt() === props.at}>
       <AllInOne nav />
     </Show>
   )

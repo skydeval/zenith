@@ -126,7 +126,7 @@ export function MenuColumn() {
       <nav class="menu-col" aria-label="Menu">
         <GoTo />
         {/* The music player, when it's docked here. */}
-        <MusicDock />
+        <MusicDock at="top" />
         {/* Go to stays put at the top; the rest scrolls under it. */}
         <div class="menu-scroll">
         <Drawer
@@ -245,6 +245,8 @@ export function MenuColumn() {
             </ol>
           </Drawer>
         </Show>
+        {/* Or at the bottom, above the links. */}
+        <MusicDock at="bottom" />
         <section class="menu-section" aria-label="About">
           <div class="menu-footer">
             <button type="button" class="linklike" onClick={() => setFeedback(true)}>
