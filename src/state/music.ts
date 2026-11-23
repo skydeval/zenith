@@ -21,7 +21,7 @@ export type Repeat = 'off' | 'all' | 'one'
 export type PlayStatus = 'idle' | 'loading' | 'playing' | 'paused'
 
 /** What actually plays the current song (the player window registers it). */
-export type Engine = {play: () => void; pause: () => void; restart: () => void}
+export type Engine = {play: () => void; pause: () => void; restart: () => void; volume: (v: number) => void}
 
 let nextId = 0
 const id = (p: string) => `${p}-${Date.now().toString(36)}-${(nextId++).toString(36)}`
@@ -246,3 +246,46 @@ export function ended() {
 
 export const cycleRepeat = () => set('repeat', (r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'))
 export const setStatus = (s: PlayStatus) => set('status', s)
+
+/*
+ * Volume, 0 to 100, and muting (which keeps the level to come back to).
+ * A per-device choice, kept in this browser: how loud suits the speakers
+ * at hand, so it doesn't follow you to other devices.
+ */
+const VOLUME_KEY = 'horizon-solid:music-volume'
+function readVolume(): {level: number; muted: boolean} {
+  try {
+    const v = JSON.parse(localStorage.getItem(VOLUME_KEY) ?? 'null') as {level?: unknown; muted?: unknown} | null
+    const level = typeof v?.level === 'number' && v.level >= 0 && v.level <= 100 ? Math.round(v.level) : 80
+    return {level, muted: v?.muted === true}
+  } catch {
+    return {level: 80, muted: false}
+  }
+}
+const [volumeState, setVolumeState] = createRoot(() => createSignal(readVolume()))
+export const volume = volumeState
+/** What the engine should play at now. */
+export const heardVolume = () => (volumeState().muted ? 0 : volumeState().level)
+
+function saveVolume(v: {level: number; muted: boolean}) {
+  setVolumeState(v)
+  try {
+    localStorage.setItem(VOLUME_KEY, JSON.stringify(v))
+  } catch {
+    /* Storage blocked: the level holds for this visit. */
+  }
+  music.engine()?.volume(heardVolume())
+}
+
+/** A new level; moving it up from nothing unmutes. */
+export function setVolume(level: number) {
+  const l = Math.max(0, Math.min(100, Math.round(level)))
+  saveVolume({level: l, muted: l === 0 ? volumeState().muted : false})
+}
+
+export function toggleMute() {
+  const v = volumeState()
+  /* Unmuting at nothing would be silent still: back to a level you can hear. */
+  if (v.muted || v.level === 0) saveVolume({level: v.level || 50, muted: false})
+  else saveVolume({...v, muted: true})
+}

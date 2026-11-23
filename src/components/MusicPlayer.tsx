@@ -16,7 +16,11 @@ import {
   previous,
   removeList,
   removeSong,
+  heardVolume,
   setMusicEngine,
+  setVolume,
+  toggleMute,
+  volume,
   setShared,
   setStatus,
   showList,
@@ -52,6 +56,18 @@ const StopG = () => svg('M6 6h12v12H6z')
 const PrevG = () => svg('M6 5h2v14H6zM20 5v14L9 12z')
 const NextG = () => svg('M16 5h2v14h-2zM4 5v14l11-7z')
 const RepeatG = () => svg('M5 9a4 4 0 0 1 4-4h9M15 2l3 3-3 3M19 15a4 4 0 0 1-4 4H6M9 22l-3-3 3-3')
+/* A speaker: waves for the level, a cross when silent. */
+const VolumeG = (props: {level: number}) => (
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 9h4l5-4v14l-5-4H4z" />
+    <Show when={props.level > 0} fallback={<path d="M16.5 9.5l5 5M21.5 9.5l-5 5" />}>
+      <path d="M16 9.5a3.5 3.5 0 0 1 0 5" />
+      <Show when={props.level > 50}>
+        <path d="M18.5 7a7 7 0 0 1 0 10" />
+      </Show>
+    </Show>
+  </svg>
+)
 const ListG = () => svg('M4 6h11M4 11h11M4 16h7M18 14v6M18 14l3-1')
 
 const songName = (s: Song) => s.title || (s.kind === 'soundcloud' ? decodeURIComponent(s.ref.split('/').filter(Boolean).slice(-1)[0] ?? 'SoundCloud track').replace(/-/g, ' ') : 'YouTube video')
@@ -236,7 +252,34 @@ function Controls() {
           </span>
         </Show>
       </button>
+      <Volume />
     </>
+  )
+}
+
+/* Mute, and the level: a slider (arrow keys, Page Up and Down, Home and End move it). */
+function Volume() {
+  const silent = () => heardVolume() === 0
+  return (
+    <span class="music-volume">
+      <button type="button" class="music-btn" aria-label={silent() ? 'Unmute' : 'Mute'} title={silent() ? 'Unmute' : 'Mute'} aria-pressed={volume().muted} onClick={toggleMute}>
+        <VolumeG level={heardVolume()} />
+      </button>
+      <input
+        type="range"
+        class="music-level"
+        min="0"
+        max="100"
+        step="5"
+        value={heardVolume()}
+        aria-label="Volume"
+        aria-valuetext={silent() ? 'Muted' : `${heardVolume()}%`}
+        title={silent() ? 'Muted' : `Volume ${heardVolume()}%`}
+        style={{'--level': `${heardVolume()}%`}}
+        onInput={(e) => setVolume(Number(e.currentTarget.value))}
+        onPointerDown={(e) => e.stopPropagation()}
+      />
+    </span>
   )
 }
 
@@ -638,11 +681,18 @@ export function MusicStage() {
 function YouTubeEngine(props: {song: Song}) {
   let frame: HTMLIFrameElement | undefined
   const send = (cmd: string, arg?: number) => frame?.contentWindow?.postMessage({hz: 'yt', cmd, arg}, location.origin)
+  let levelSent = false
   const onMessage = (e: MessageEvent) => {
     if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow) return
     const m = e.data as {hz?: string; state?: number; title?: string}
     if (m?.hz !== 'yt') return
     if (m.title) noteTitle(props.song.id, m.title)
+    /* Its first report means it's ready to take the volume. */
+    if (!levelSent) {
+      levelSent = true
+      send('volume', heardVolume())
+      if (heardVolume() === 0) send('mute')
+    }
     if (m.state === 1) setStatus('playing')
     else if (m.state === 2 && musicState.status !== 'paused') setStatus('paused')
   }
@@ -663,7 +713,15 @@ function YouTubeEngine(props: {song: Song}) {
     window.removeEventListener('message', onMessage)
     window.removeEventListener('message', onEnd)
   })
-  setMusicEngine({play: () => send('play'), pause: () => send('pause'), restart: () => send('seek', 0)})
+  setMusicEngine({
+    play: () => send('play'),
+    pause: () => send('pause'),
+    restart: () => send('seek', 0),
+    volume: (v) => {
+      send('volume', v)
+      if (v === 0) send('mute')
+    },
+  })
   onCleanup(() => setMusicEngine(undefined))
   return (
     <iframe
@@ -681,6 +739,7 @@ type ScWidget = {
   play: () => void
   pause: () => void
   seekTo: (ms: number) => void
+  setVolume: (v: number) => void
   bind: (ev: string, f: () => void) => void
   getCurrentSound: (f: (s: {title?: string} | null) => void) => void
 }
@@ -713,7 +772,10 @@ function SoundCloudEngine(props: {song: Song}) {
         const w = SC.Widget(frame)
         widget = w
         const E = SC.Widget.Events
-        w.bind(E.READY!, () => w.getCurrentSound((s) => s?.title && noteTitle(props.song.id, s.title)))
+        w.bind(E.READY!, () => {
+          w.setVolume(heardVolume())
+          w.getCurrentSound((s) => s?.title && noteTitle(props.song.id, s.title))
+        })
         w.bind(E.PLAY!, () => setStatus('playing'))
         w.bind(E.PAUSE!, () => musicState.status !== 'paused' && setStatus('paused'))
         w.bind(E.FINISH!, () => ended())
@@ -721,7 +783,7 @@ function SoundCloudEngine(props: {song: Song}) {
       () => setStatus('paused'),
     )
   })
-  setMusicEngine({play: () => widget?.play(), pause: () => widget?.pause(), restart: () => widget?.seekTo(0)})
+  setMusicEngine({play: () => widget?.play(), pause: () => widget?.pause(), restart: () => widget?.seekTo(0), volume: (v) => widget?.setVolume(v)})
   onCleanup(() => setMusicEngine(undefined))
   return <iframe ref={frame} class="music-iframe" title={`SoundCloud player: ${songName(props.song)}`} src={src} allow="autoplay; encrypted-media" />
 }
