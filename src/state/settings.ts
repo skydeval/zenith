@@ -42,7 +42,12 @@ export type AppSettings = {
   welcomeDismissed: boolean
   /** the shared "Enable trending topics", off. */
   trendingDisabled: boolean
+  /** How each labeler's labels look on posts, by the labeler's DID: a colour and a look. */
+  labelStyles: Record<string, LabelStyle>
 }
+
+export type LabelLook = 'outline' | 'soft' | 'solid'
+export type LabelStyle = {color: string; look: LabelLook}
 
 export type LanguageSettings = {
   /** The language posts are translated into. */
@@ -102,6 +107,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hiddenPosts: [],
   welcomeDismissed: false,
   trendingDisabled: false,
+  labelStyles: {},
 }
 
 const key = (did: string) => `horizon-solid:settings:${did}`
@@ -120,6 +126,7 @@ function read(did: string): AppSettings {
       postingDefaults: {...DEFAULT_PRIVATE_DEFAULTS, ...(parsed.postingDefaults ?? {})},
       languages: {...DEFAULT_SETTINGS.languages, ...(parsed.languages ?? {})},
       externalEmbeds: {...(parsed.externalEmbeds ?? {})},
+      labelStyles: {...(parsed.labelStyles ?? {})},
       v: 1,
     }
   } catch {

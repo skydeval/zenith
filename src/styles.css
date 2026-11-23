@@ -536,6 +536,10 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .feed-row-detail { font-size: calc(13px * var(--fs)); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Labels (Follows you, labeler labels, List, Fronting…): easy to read, with slightly rounded corners rather than a pill. */
 .pill { display: inline-block; font-size: calc(13px * var(--fs)); line-height: 1.45; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; }
+/* Labels in their labeler's colour: outline, soft tint, or filled (text picked to read). */
+.label-pill.label-outline { border-color: var(--lc); color: color-mix(in srgb, var(--lc) 70%, var(--fg)); }
+.label-pill.label-soft { border-color: color-mix(in srgb, var(--lc) 45%, transparent); background: color-mix(in srgb, var(--lc) 16%, transparent); color: color-mix(in srgb, var(--lc) 55%, var(--fg)); }
+.label-pill.label-solid { border-color: var(--lc); background: var(--lc); color: var(--lc-ink); }
 
 .avatar { display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; background: var(--line); flex: none; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -1530,3 +1534,10 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .music-amp-nav .music-amp-video { aspect-ratio: auto; height: 200px; min-height: 0; }
 .menu-scroll > .music-amp-bottom { margin-top: auto; }
 .menu-scroll > .music-amp-bottom ~ .menu-section { margin-top: 0; }
+
+.label-colours { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.label-colour-row { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.label-colour-row:last-child { border-bottom: 0; }
+.label-colour-who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.label-colour-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.label-colour-look { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

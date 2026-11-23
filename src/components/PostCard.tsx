@@ -23,6 +23,7 @@ import {withDetachedQuote} from '../lib/detach'
 import type {PostView, ProfileBasic} from '../types'
 import {AudienceLabel} from './AudienceLabel'
 import {Avatar} from './Avatar'
+import {LabelPill} from './LabelPill'
 import {Embed} from './Embed'
 import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
 import {HoverCard} from './HoverCard'
@@ -283,9 +284,9 @@ export function PostCard(props: {
                 </A>
               )}
             </Show>
-            <Show when={mod().notes.length}>
+            <Show when={mod().labels.length}>
               <ul class="label-notes" aria-label="Labels">
-                <For each={mod().notes}>{(n) => <li class="pill">{n}</li>}</For>
+                <For each={mod().labels}>{(l) => <LabelPill name={l.name} src={l.src} />}</For>
               </ul>
             </Show>
             <Show when={props.post.record.text}>

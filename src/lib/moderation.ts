@@ -23,6 +23,8 @@ export type Decision = {
   reasons: string[]
   /** Labels to show as small notes. */
   notes: string[]
+  /** The same notes with who gave each (a label's labeler, for its colour). */
+  labels: Array<{name: string; src?: string}>
 }
 
 /** The viewer's options with the posts they hid on this device. */
@@ -45,6 +47,7 @@ function fallback(labels: Label[] | undefined, author: ProfileBasic): Decision {
     noOverride: false,
     reasons: hide ? ['Moderation label'] : vals.includes('!warn') ? ['Content warning'] : [],
     notes: [],
+    labels: [],
   }
 }
 
@@ -69,6 +72,21 @@ function causeName(c: ModerationCause): string {
   }
 }
 
+/* Each note once, with the labeler that gave it (for a label). */
+function withSources(cs: ModerationCause[]) {
+  const seen = new Set<string>()
+  const out: Array<{name: string; src?: string}> = []
+  for (const c of cs) {
+    const name = causeName(c)
+    const src = c.type === 'label' ? (c.label as {src?: string}).src : undefined
+    const key = `${name}|${src ?? ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({name, src})
+  }
+  return out
+}
+
 function fromDecision(d: ModerationDecision, context: 'contentList' | 'contentView'): Decision {
   const ui = d.ui(context)
   const media = d.ui('contentMedia')
@@ -80,6 +98,7 @@ function fromDecision(d: ModerationDecision, context: 'contentList' | 'contentVi
     noOverride: ui.noOverride || (media.blur && media.noOverride),
     reasons: names(ui.blur ? ui.blurs : media.blurs),
     notes: names([...ui.alerts, ...ui.informs]),
+    labels: withSources([...ui.alerts, ...ui.informs]),
   }
 }
 
