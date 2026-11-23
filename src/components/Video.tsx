@@ -85,7 +85,8 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     setTime(el.currentTime)
     setDuration(Number.isFinite(el.duration) ? el.duration : 0)
   }
-  const po = createPopOut()
+  /* Its own shape: from the post, or from the video once it's loaded. */
+  const po = createPopOut(() => (props.aspectRatio ? props.aspectRatio.width / props.aspectRatio.height : el && el.videoWidth ? el.videoWidth / el.videoHeight : undefined))
   const api: MediaApi = {
     playing,
     muted,

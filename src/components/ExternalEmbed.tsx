@@ -50,6 +50,12 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
     setAsking(false)
     if (choice !== 'none') setPlaying(true)
   }
+  /* The player's shape (width over height), for its pop-out. */
+  const ratio = () => {
+    const p = params()!
+    const a = getPlayerAspect({type: p.type, hasThumb: !!props.external.thumb, width: 600})
+    return a.aspectRatio ?? (a.height ? 600 / a.height : undefined)
+  }
   const frameStyle = () => {
     const p = params()!
     const a = getPlayerAspect({type: p.type, hasThumb: !!props.external.thumb, width: 600})
@@ -97,6 +103,7 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
                   when={isOwnYouTube(params()!.playerUri)}
                   fallback={
                     <EmbedPlayer
+                      ratio={ratio()}
                       src={params()!.playerUri}
                       title={props.external.title ?? `${externalEmbedLabels[params()!.source]} player`}
                       site={externalEmbedLabels[params()!.source]}
@@ -105,7 +112,7 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
                     />
                   }
                 >
-                  <YouTubePlayer src={params()!.playerUri} title={props.external.title ?? 'YouTube video'} link={props.external.uri} onClose={() => setPlaying(false)} />
+                  <YouTubePlayer ratio={ratio()} src={params()!.playerUri} title={props.external.title ?? 'YouTube video'} link={props.external.uri} onClose={() => setPlaying(false)} />
                 </Show>
               </Show>
             </div>
@@ -185,7 +192,7 @@ const isOwnYouTube = (uri: string) => {
 
 type YtState = {state: number; time: number; duration: number; muted: boolean; volume: number}
 
-function YouTubePlayer(props: {src: string; title: string; link: string; onClose: () => void}) {
+function YouTubePlayer(props: {src: string; title: string; link: string; onClose: () => void; ratio?: number}) {
   let frame: HTMLIFrameElement | undefined
   let wrap: HTMLDivElement | undefined
   const [st, setSt] = createSignal<YtState>({state: -1, time: 0, duration: 0, muted: false, volume: 100})
@@ -204,7 +211,7 @@ function YouTubePlayer(props: {src: string; title: string; link: string; onClose
   /* Shown at once; the player's own report follows. */
   const set = (patch: Partial<YtState>) => setSt((s) => ({...s, ...patch}))
   const [loop, setLoop] = createSignal(false)
-  const po = createPopOut()
+  const po = createPopOut(() => props.ratio)
   const api: MediaApi = {
     /* Starting, until the player first says otherwise (it may not start, if the browser blocks autoplay). */
     playing: () => (reported() ? st().state === 1 || st().state === 3 : true),
@@ -254,8 +261,8 @@ function YouTubePlayer(props: {src: string; title: string; link: string; onClose
  * it on the site, or close it, from a slim bar under it (right-click the bar
  * for the same).
  */
-function EmbedPlayer(props: {src: string; title: string; site: string; link: string; onClose: () => void}) {
-  const po = createPopOut()
+function EmbedPlayer(props: {src: string; title: string; site: string; link: string; onClose: () => void; ratio?: number}) {
+  const po = createPopOut(() => props.ratio)
   let bar: HTMLDivElement | undefined
   const items = (): MenuItem[] => [
     {label: po.active() ? 'Bring back into the post' : 'Pop out', onSelect: po.toggle},

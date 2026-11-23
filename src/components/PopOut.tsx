@@ -13,25 +13,40 @@ export type PopOut = ReturnType<typeof createPopOut>
 
 const BAR = 30
 
-function clampBox(b: Box): Box {
-  const w = Math.max(240, Math.min(b.w, innerWidth - 16))
-  const h = Math.max(135 + BAR, Math.min(b.h, innerHeight - 16))
+/*
+ * The window takes the video's own shape (wide, square or tall), with its bar
+ * on top, and keeps that shape as it's resized: the picture fills it with no
+ * bars at the sides or top. `ratio` is the video's width over its height.
+ */
+function fit(b: Box, ratio: number): Box {
+  const maxW = Math.min(innerWidth - 16, (innerHeight - 16 - BAR) * ratio)
+  const minW = Math.max(160, 120 * ratio)
+  const w = Math.max(Math.min(minW, maxW), Math.min(b.w, maxW))
+  const h = Math.round(w / ratio) + BAR
   return {w, h, x: Math.max(8, Math.min(b.x, innerWidth - w - 8)), y: Math.max(8, Math.min(b.y, innerHeight - h - 8))}
 }
 
-export function createPopOut() {
+/** `ratio`: the video's width over its height, when it's known (16:9 otherwise). */
+export function createPopOut(ratio: () => number | undefined = () => undefined) {
   const [box, setBox] = createSignal<Box>()
-  const open = () => {
-    const w = Math.min(400, innerWidth - 32)
-    const h = Math.round((w * 9) / 16) + BAR
-    setBox(clampBox({w, h, x: innerWidth - w - 24, y: innerHeight - h - 24}))
+  const r = () => {
+    const v = ratio()
+    return v && Number.isFinite(v) && v > 0 ? v : 16 / 9
   }
-  const onResize = () => box() && setBox(clampBox(box()!))
+  const open = () => {
+    const k = r()
+    /* Wide videos 400 across; tall ones 420 high (both kept within the window). */
+    const w = k >= 1 ? 400 : 420 * k
+    const b = fit({w, h: 0, x: innerWidth, y: innerHeight}, k)
+    setBox({...b, x: innerWidth - b.w - 24, y: innerHeight - b.h - 24})
+    setBox(fit(box()!, k))
+  }
+  const onResize = () => box() && setBox(fit(box()!, r()))
   window.addEventListener('resize', onResize)
   onCleanup(() => window.removeEventListener('resize', onResize))
   return {
     box,
-    set: (b: Box) => setBox(clampBox(b)),
+    set: (b: Box) => setBox(fit(b, r())),
     active: () => !!box(),
     open,
     close: () => setBox(undefined),
@@ -40,7 +55,12 @@ export function createPopOut() {
 }
 
 const moveBy = (b: Box, dx: number, dy: number) => ({...b, x: b.x + dx, y: b.y + dy})
-const sizeBy = (b: Box, dx: number, dy: number) => ({...b, w: b.w + dx, h: b.h + dy})
+/* Resizing follows whichever way the corner moved more; the shape is kept. */
+const sizeBy = (b: Box, dx: number, dy: number) => {
+  const ratio = b.w / (b.h - BAR)
+  const grow = Math.abs(dx) >= Math.abs(dy * ratio) ? dx : dy * ratio
+  return {...b, w: b.w + grow}
+}
 
 /** The player's frame: in place in the post, or popped out. `ref` gets the frame (for full screen). */
 export function PopOutFrame(props: {ctl: PopOut; title: string; class?: string; onClose?: () => void; ref?: (el: HTMLDivElement) => void; children: JSX.Element}) {
