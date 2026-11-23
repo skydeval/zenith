@@ -1,4 +1,4 @@
-import {createSignal, For, onCleanup, onMount, Show} from 'solid-js'
+import {For, Show} from 'solid-js'
 
 import {settings} from '../state/settings'
 import type {ImageView} from '../types'
@@ -27,32 +27,11 @@ export function Images(props: {
 
   const isCarousel = () => !!props.carousel && !single()
   /*
-   * A carousel moves with its arrows, by dragging it with the mouse, with a
-   * swipe or trackpad, or its scrollbar. The arrows show only where there's
-   * more to see.
+   * A carousel moves by dragging it with the mouse, with a swipe or
+   * trackpad, or its scrollbar. The browser's own picture dragging is off
+   * in it, or a drag would end up opening the picture.
    */
   let strip: HTMLDivElement | undefined
-  const [atStart, setAtStart] = createSignal(true)
-  const [atEnd, setAtEnd] = createSignal(true)
-  const measure = () => {
-    if (!strip) return
-    setAtStart(strip.scrollLeft <= 2)
-    setAtEnd(strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2)
-  }
-  onMount(() => {
-    if (!strip || !isCarousel()) return
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(strip)
-    onCleanup(() => ro.disconnect())
-  })
-  const step = (dir: -1 | 1) => {
-    if (!strip) return
-    const tile = strip.querySelector<HTMLElement>('.image')
-    const by = (tile?.offsetWidth ?? strip.clientWidth * 0.8) + 6
-    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
-    strip.scrollBy({left: dir * by, behavior: smooth ? 'smooth' : 'auto'})
-  }
   const drag = (e: PointerEvent) => {
     if (!strip || e.pointerType !== 'mouse' || e.button !== 0 || strip.scrollWidth <= strip.clientWidth) return
     const el = strip
@@ -89,11 +68,10 @@ export function Images(props: {
 
   return (
     <>
-    <div class="images-wrap" classList={{'has-carousel': isCarousel()}}>
     <div
       ref={strip}
-      onScroll={isCarousel() ? measure : undefined}
       onPointerDown={isCarousel() ? drag : undefined}
+      onDragStart={isCarousel() ? (e) => e.preventDefault() : undefined}
       class="images"
       classList={{single: single(), carousel: !!props.carousel && !single()}}
       data-count={props.images.length}
@@ -121,7 +99,7 @@ export function Images(props: {
               )
             }}
           >
-            <img src={img.thumb} alt={props.covered?.[i()] ? '' : img.alt} loading="lazy" decoding="async" />
+            <img draggable={!isCarousel()} src={img.thumb} alt={props.covered?.[i()] ? '' : img.alt} loading="lazy" decoding="async" />
             <Show
               when={props.covered?.[i()]}
               fallback={
@@ -143,35 +121,6 @@ export function Images(props: {
           </button>
         )}
       </For>
-    </div>
-    <Show when={isCarousel() && !atStart()}>
-      <button
-        type="button"
-        class="carousel-arrow prev"
-        aria-label="Previous image"
-        title="Previous image"
-        onClick={(e) => {
-          e.stopPropagation()
-          step(-1)
-        }}
-      >
-        <span aria-hidden="true">‹</span>
-      </button>
-    </Show>
-    <Show when={isCarousel() && !atEnd()}>
-      <button
-        type="button"
-        class="carousel-arrow next"
-        aria-label="Next image"
-        title="Next image"
-        onClick={(e) => {
-          e.stopPropagation()
-          step(1)
-        }}
-      >
-        <span aria-hidden="true">›</span>
-      </button>
-    </Show>
     </div>
     <Show when={props.revealed && props.onHide}>
       <button
