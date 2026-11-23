@@ -1,5 +1,5 @@
 import {A, createMemoryHistory, MemoryRouter, useLocation, useNavigate} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, createUniqueId, ErrorBoundary, untrack, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
+import {batch, createEffect, createMemo, createResource, createSignal, createUniqueId, ErrorBoundary, untrack, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
@@ -574,14 +574,17 @@ function Layer(props: {index: () => number; under: boolean; enter?: boolean; onT
       el.animate([{transform: 'translateX(100%)'}, {transform: 'none'}], SLIDE).onfinish = () => el?.classList.remove('sliding')
     }
   })
+  /* Only a real change slides it (the column's stack changing otherwise leaves it be). */
+  const under = createMemo(() => props.under)
   createEffect(
     on(
-      () => props.under,
+      under,
       (under) => {
         if (!el) return setHidden(under)
         if (under) {
           if (!slidesOn()) return setHidden(true)
           el.animate([{transform: 'none', opacity: 1}, {transform: UNDER_SHIFT, opacity: 0.7}], SLIDE).onfinish = () => props.under && setHidden(true)
+          return
         } else {
           setHidden(false)
           if (slidesOn()) el.animate([{transform: UNDER_SHIFT, opacity: 0.7}, {transform: 'none', opacity: 1}], SLIDE)
@@ -650,8 +653,11 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   const back = () => {
     if (leaving() || !stack().length) return
     const done = () => {
-      setLeaving(false)
-      setStack((s) => s.slice(0, -1))
+      /* Both at once: in between, the layer coming back would count as under again and slide away. */
+      batch(() => {
+        setLeaving(false)
+        setStack((s) => s.slice(0, -1))
+      })
       requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
     }
     const layers = body?.querySelectorAll<HTMLElement>(':scope > .col-layer')
