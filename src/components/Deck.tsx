@@ -60,7 +60,7 @@ import {Menu, type MenuItem} from './Menu'
 import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
-import {BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, ShieldIcon} from './Icons'
+import {BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, ShieldIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const ComposeEditor = lazy(() => import('./Composer').then((m) => ({default: m.ComposeEditor})))
@@ -200,15 +200,20 @@ export function MenuColumn() {
                         openInDeck(c())
                       }}
                     >
-                      <Show when={f.type !== 'timeline'} fallback={<span class="menu-feed-glyph" aria-hidden="true" />}>
+                      <Show
+                        when={f.type !== 'timeline'}
+                        fallback={
+                          /* Following: the people you follow, drawn as its own feed picture. */
+                          <span class="menu-feed-glyph" aria-hidden="true">
+                            <PeopleIcon />
+                          </span>
+                        }
+                      >
                         <Avatar profile={{did: f.uri, handle: f.name, avatar: f.avatar}} size={22} />
                       </Show>
                       <span class="menu-feed-name">{f.name}</span>
                       <Show when={at() >= 0}>
-                        <span class="menu-feed-at" aria-hidden="true">
-                          {at() + 2}
-                        </span>
-                        <span class="sr">, open in column {at() + 2}</span>
+                        <span class="sr">, open</span>
                       </Show>
                     </button>
                   </li>

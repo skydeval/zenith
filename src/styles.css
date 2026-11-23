@@ -877,8 +877,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .menu-feed:hover { color: var(--accent); }
 .menu-feed.open { font-weight: 600; }
 .menu-feed-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-feed-glyph { width: 22px; height: 22px; border-radius: 6px; flex: none; background: color-mix(in srgb, var(--accent) 25%, transparent); }
-.menu-feed-at { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: calc(12px * var(--fs)); font-weight: 700; line-height: 20px; text-align: center; }
+.menu-feed-glyph { width: 22px; height: 22px; border-radius: 6px; flex: none; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
+.menu-feed-glyph svg { width: 15px; height: 15px; }
 .menu-more { display: block; padding: 7px 8px; font-size: calc(14px * var(--fs)); }
 .menu-trends a { display: block; padding: 5px 8px; border-radius: 8px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-trends a:hover { color: var(--accent); text-decoration: none; }
