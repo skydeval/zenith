@@ -547,12 +547,12 @@ function RouteView(props: {path: string}) {
 }
 
 /*
- * Moving between a column's layers slides, as a phone's back and forward
- * do: a new layer comes in from the right over the one it opened from,
- * which eases a little to the left; Back slides the top one away to the
- * right and the one under comes back. Only position and opacity change
- * (no layout), the layer under is already drawn, and it's short, so it
- * stays smooth; none at all when the system asks for reduced motion.
+ * Back slides, as a phone's does: the top layer slides away to the right
+ * and the one under it (already drawn) eases back in from the left. Going
+ * forward shows the new layer at once (a slide in stuttered while the new
+ * view was built). Only position and opacity change, and it's short; none
+ * at all when the system asks for reduced motion. `enter` (unused now)
+ * would slide a layer in when it opens.
  */
 const SLIDE = {duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'}
 /*
@@ -597,14 +597,9 @@ function Layer(props: {index: () => number; under: boolean; enter?: boolean; onT
       under,
       (under) => {
         if (!el) return setHidden(under)
+        /* Going forward shows the new layer at once; only Back slides. */
         if (under) {
-          if (!slidesOn()) return setHidden(true)
-          /* In step with the new layer sliding over it. */
-          const layer = el
-          afterPaint(() => {
-            if (!props.under) return
-            layer.animate([{transform: 'none', opacity: 1}, {transform: UNDER_SHIFT, opacity: 0.7}], SLIDE).onfinish = () => props.under && setHidden(true)
-          })
+          setHidden(true)
           return
         } else {
           setHidden(false)
@@ -1027,7 +1022,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
           </ColumnRefresh.Provider>
           <For each={stack()}>
             {(v, i) => (
-              <Layer index={props.index} under={i() < shown() - 1} enter onTitle={titleSetter(String(v.id))}>
+              <Layer index={props.index} under={i() < shown() - 1} onTitle={titleSetter(String(v.id))}>
                 <Switch>
                   <Match when={v.kind === 'post'}>
                     <PostView uri={(v as {uri: string}).uri} />
