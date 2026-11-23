@@ -25,7 +25,7 @@ import {ago, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
 import {useScrollRoot} from '../state/scroll-root'
-import {refreshUnread, unreadCount} from '../state/unread'
+import {notificationsRefreshAsked, refreshUnread, unreadCount} from '../state/unread'
 import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
 import {setScreenTitle} from '../state/titles'
@@ -285,6 +285,26 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       checking = false
     }
   }
+  /*
+   * Brought up to date now, live or not (the bell, or pressing the view
+   * or pill that's already shown): what's new goes in at the top.
+   */
+  let refreshing = false
+  const refreshNow = async () => {
+    if (refreshing || loading()) return
+    refreshing = true
+    const gen = generation
+    try {
+      const page = await fetchNotificationsPage(bridge, mode(), undefined, filter())
+      if (gen === generation) apply(page)
+    } catch {
+      /* The regular check tries again. */
+    } finally {
+      refreshing = false
+    }
+  }
+  createEffect(on(notificationsRefreshAsked, () => void refreshNow(), {defer: true}))
+
   const timer = setInterval(() => {
     void check()
     readOtherAhead()
@@ -359,7 +379,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
                 class="feed-tab"
                 classList={{active: mode() === m}}
                 aria-pressed={mode() === m}
-                onClick={() => setMode(m)}
+                onClick={() => (mode() === m ? void refreshNow() : setMode(m))}
               >
                 {m === 'public' ? 'Public' : 'Kryphocron'}
               </button>
@@ -370,7 +390,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       <div class="pills" role="group" aria-label="Show">
         <For each={filters()}>
           {(f) => (
-            <button type="button" class="pill-btn" classList={{active: filter() === f.key}} aria-pressed={filter() === f.key} onClick={() => setFilter(f.key)}>
+            <button type="button" class="pill-btn" classList={{active: filter() === f.key}} aria-pressed={filter() === f.key} onClick={() => (filter() === f.key ? void refreshNow() : setFilter(f.key))}>
               {f.label}
             </button>
           )}

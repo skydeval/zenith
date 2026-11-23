@@ -11,6 +11,11 @@ const state = createRoot(() => {
 
 export const unreadCount = state.count
 
+/* Asked for from the bell: an open Notifications list brings in what's new at once, live or not. */
+const [refreshAsked, setRefreshAsked] = createRoot(() => createSignal(0))
+export const notificationsRefreshAsked = refreshAsked
+export const askNotificationsRefresh = () => setRefreshAsked((n) => n + 1)
+
 export async function refreshUnread(bridge: Bridge) {
   try {
     const c = await unreadCounts(bridge)

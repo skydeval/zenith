@@ -20,7 +20,7 @@ import {useApp} from '../state/api-context'
 import {loadDeck, openInDeck, openRoute} from '../state/deck'
 import {MusicDropHints, MusicStage, MusicStrip, MusicWindow, musicPlace} from '../components/MusicPlayer'
 import {clearInteractionError, interactionError} from '../state/interactions'
-import {startUnreadPolling, unreadCount} from '../state/unread'
+import {askNotificationsRefresh, startUnreadPolling, unreadCount} from '../state/unread'
 import {tabPage, tabTitle} from '../state/titles'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
 
@@ -178,8 +178,15 @@ export function Shell(props: {children?: JSX.Element}) {
               <GearIcon />
               <span class="sr">Settings</span>
             </A>
-            {/* Opens (or brings into view) the Notifications column. */}
-            <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'notifications'})}>
+            {/* Opens (or brings into view) the Notifications column, and brings in what's new. */}
+            <button
+              type="button"
+              class="navlink btn-plain"
+              onClick={() => {
+                openInDeck({kind: 'notifications'})
+                askNotificationsRefresh()
+              }}
+            >
               <BellIcon />
               <span class="sr">Notifications</span>
               <Show when={unreadCount() > 0}>
