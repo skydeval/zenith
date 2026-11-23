@@ -41,3 +41,26 @@ export function mergeFresh<T extends Item>(fresh: T[], shown: T[]): {list: T[]; 
   const rest = shown.filter((n) => !ids.has(n.id) && Date.parse(n.indexedAt) < oldest)
   return {list: [...fresh, ...rest], replaced: false}
 }
+
+type Grouped = Item & {type: string; post?: {uri: string}; posts?: {uri: string}[]; actors?: {did: string}[]; actor?: {did: string}}
+const subjectOf = (n: Grouped) => n.post?.uri ?? n.posts?.[0]?.uri ?? ''
+const actorsOf = (n: Grouped) => (n.actors ?? (n.actor ? [n.actor] : [])).map((a) => a.did)
+
+/*
+ * A group's key is its newest notification, so a group that gains a like
+ * or a follow comes back under a new key. Matched to the shown group it
+ * grew from (same kind, same post, someone in common), it keeps the shown
+ * key: the row updates in place instead of being torn down and rebuilt.
+ */
+export function keepGroupKeys<T extends Grouped>(fresh: T[], shown: T[]): T[] {
+  const freshIds = new Set(fresh.map((n) => n.id))
+  const free = shown.filter((s) => !freshIds.has(s.id) && actorsOf(s).length)
+  return fresh.map((n) => {
+    if (!n.actors?.length || free.length === 0 || shown.some((s) => s.id === n.id)) return n
+    const who = new Set(actorsOf(n))
+    const at = free.findIndex((s) => s.type === n.type && subjectOf(s) === subjectOf(n) && actorsOf(s).some((d) => who.has(d)))
+    if (at < 0) return n
+    const [was] = free.splice(at, 1)
+    return {...n, id: was!.id}
+  })
+}

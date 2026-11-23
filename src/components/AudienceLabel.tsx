@@ -1,4 +1,6 @@
-import {createResource, createSignal, onCleanup, Show} from 'solid-js'
+import {createSignal, onCleanup, Show} from 'solid-js'
+
+import {quietLoad} from '../lib/quiet-load'
 
 import {createLexClient} from '#/lib/lexClient'
 import {resolvePdsForIdentifier} from '#/state/queries/pds-detection'
@@ -51,11 +53,11 @@ export function AudienceLabel(props: {uri: string; ownerHandle: string}) {
   const audienceUri = () => served()?.uri ?? facts()?.audienceUri
   const owner = () => ownerOf(audienceUri())
   const onPrism = () => (features(), servesFeature('private.audiences', me))
-  const [own] = createResource(
+  const own = quietLoad(
     () => (facts() && owner() === me ? me : undefined),
     () => listAudiences(bridge),
   )
-  const [record] = createResource(
+  const record = quietLoad(
     () => {
       const uri = audienceUri()
       const o = owner()
@@ -69,8 +71,8 @@ export function AudienceLabel(props: {uri: string; ownerHandle: string}) {
     return postAudienceLabel({
       audienceUri: audienceUri(),
       currentDid: me,
-      ownAudiences: own.error ? undefined : own(),
-      record: (record.error ? undefined : record()) ?? undefined,
+      ownAudiences: own(),
+      record: record() ?? undefined,
       ownerHandle: props.ownerHandle,
       served: served(),
       recordsHeld: onPrism() ? 'prism' : 'repo',

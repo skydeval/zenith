@@ -1,4 +1,6 @@
-import {createResource, For, Show} from 'solid-js'
+import {For, Show} from 'solid-js'
+
+import {quietLoad} from '../lib/quiet-load'
 
 import {readFronters} from '#/horizon/identity/fronters'
 import {formatPronouns, formatSets, fronterSeparator} from '#/horizon/identity/format'
@@ -52,7 +54,7 @@ export function resolvePostFronters(
 /** A post's fronters, or undefined to show the account as it is. */
 export function usePostFronters(did: () => string, record: () => unknown) {
   const {bridge} = useApp()
-  const [fronters] = createResource(
+  const fronters = quietLoad(
     () => {
       const ids = readFronters(record())
       return ids?.length ? {did: did(), ids} : undefined
@@ -66,7 +68,7 @@ export function usePostFronters(did: () => string, record: () => unknown) {
       return resolvePostFronters(system as IdentityAnswer<PluralSystem> | undefined, ids.map((rkey, i) => ({rkey, answer: members[i] as IdentityAnswer<PluralMember> | undefined}))) ?? undefined
     },
   )
-  return () => (fronters.error ? undefined : fronters())
+  return fronters
 }
 
 export const memberName = (f: PostFronter) => sanitizeDisplayName(f.member.displayName)
@@ -150,8 +152,8 @@ export function pronounsFromAnswer(a: IdentityAnswer<Pronouns> | undefined, fall
 /** An account's pronouns by the three answers. */
 export function useAccountPronouns(did: () => string | undefined, fallback: () => string | undefined) {
   const {bridge} = useApp()
-  const [read] = createResource(did, (d) => answer<Pronouns>(bridge.clients.queryClient as QC, 'pronouns', {did: d}))
-  return () => pronounsFromAnswer(read.error ? undefined : read(), fallback())
+  const read = quietLoad(did, (d) => answer<Pronouns>(bridge.clients.queryClient as QC, 'pronouns', {did: d}))
+  return () => pronounsFromAnswer(read(), fallback())
 }
 
 /** Pronouns after a post's handle: its fronters' when it names any, else the account's. */

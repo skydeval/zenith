@@ -20,7 +20,7 @@ import {
 } from '../horizon/notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
 import {shareList} from '../lib/keep-same'
-import {AT_TOP_PX, countNew, mergeFresh} from '../lib/notif-new'
+import {AT_TOP_PX, countNew, keepGroupKeys, mergeFresh} from '../lib/notif-new'
 import {ago, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
@@ -226,7 +226,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       if (gen !== generation) return
       if (first) firstPages.set(pageKey(), page)
       /* A first page over one shown from before: what's unchanged stays as it is. */
-      setItems((prev) => (first ? shareList(prev, page.notifications, (n) => n.id) : [...prev, ...page.notifications]))
+      setItems((prev) => (first ? shareList(prev, keepGroupKeys(page.notifications, prev), (n) => n.id) : [...prev, ...page.notifications]))
       setCursor(page.cursor)
       setDone(!page.cursor || page.notifications.length === 0)
       /* Only All marks what it loads as seen. */
@@ -251,9 +251,10 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     generation++
     setFresh(undefined)
     const shown = items()
-    const merged = mergeFresh(page.notifications, shown)
+    const incoming = keepGroupKeys(page.notifications, shown)
+    const merged = mergeFresh(incoming, shown)
     const had = new Set(shown.map((n) => n.id))
-    for (const n of page.notifications) if (!had.has(n.id) && shown.length) arrived.add(n.id)
+    for (const n of incoming) if (!had.has(n.id) && shown.length) arrived.add(n.id)
     if (scroll.top() > 0) scroll.scrollTo(0)
     setItems(shareList(shown, merged.list, (n) => n.id))
     if (merged.replaced) {

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {countNew, mergeFresh, newestTime} from './notif-new'
+import {countNew, keepGroupKeys, mergeFresh, newestTime} from './notif-new'
 
 const at = (iso: string) => ({indexedAt: iso})
 
@@ -33,5 +33,19 @@ describe('new notifications', () => {
     const g = mergeFresh([n('x', 13), n('y', 12)], shown)
     expect(g.replaced).toBe(true)
     expect(g.list.map((x) => x.id)).toEqual(['x', 'y'])
+  })
+})
+
+describe('keepGroupKeys', () => {
+  const g = (id: string, type: string, post: string, dids: string[], t = '2026-11-23T10:00:00Z') => ({id, type, indexedAt: t, post: {uri: post}, actors: dids.map((did) => ({did}))})
+  it('keeps a grown group’s key, so its row updates in place', () => {
+    const shown = [g('like-a', 'like', 'at://p/1', ['ann']), g('like-b', 'like', 'at://p/2', ['bo'])]
+    const fresh = [g('like-c', 'like', 'at://p/1', ['cat', 'ann'], '2026-11-23T11:00:00Z'), g('like-b', 'like', 'at://p/2', ['bo'])]
+    expect(keepGroupKeys(fresh, shown).map((n) => n.id)).toEqual(['like-a', 'like-b'])
+  })
+  it('leaves a new group, or another post’s, under its own key', () => {
+    const shown = [g('like-a', 'like', 'at://p/1', ['ann'])]
+    const fresh = [g('like-c', 'like', 'at://p/9', ['ann']), g('rp-d', 'repost', 'at://p/1', ['ann'])]
+    expect(keepGroupKeys(fresh, shown).map((n) => n.id)).toEqual(['like-c', 'rp-d'])
   })
 })
