@@ -82,11 +82,12 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
                       </A>
                       <span class="hover-card-handle">
                         <span class="handle">@{pr().handle}</span>
-                        <Show when={pr().viewer?.followedBy}>
-                          <span class="pill">Follows you</span>
-                        </Show>
                       </span>
                       <ProfileIdentity did={pr().did} blueskyPronouns={pr().pronouns} />
+                      {/* After the pronouns. */}
+                      <Show when={pr().viewer?.followedBy}>
+                        <span class="pill hover-card-follows">Follows you</span>
+                      </Show>
                     </div>
                     <Show when={pr().did !== bridge.clients.did && !pr().viewer?.blocking && !pr().viewer?.blockedBy}>
                       <button

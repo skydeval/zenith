@@ -1255,3 +1255,5 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .pop-size-key { position: absolute; right: 6px; bottom: 6px; z-index: 5; padding: 4px 8px; border: 0; border-radius: 6px; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: calc(12px * var(--fs)); font-weight: 700; opacity: 0; pointer-events: none; }
 .pop-size-key:focus-visible { opacity: 1; outline: 2px solid #fff; outline-offset: 1px; }
 .mc-cc span { font-size: calc(12px * var(--fs)); font-weight: 800; letter-spacing: 0.02em; border: 1.5px solid currentColor; border-radius: 4px; padding: 1px 3px; }
+
+.hover-card-follows { justify-self: start; }
