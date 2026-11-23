@@ -1500,7 +1500,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .music-share { display: grid; place-items: center; width: 30px; height: 30px; cursor: pointer; }
 .music-share input { width: 16px; height: 16px; accent-color: var(--accent); }
 .music-empty, .music-hint { margin: 0; font-size: calc(13px * var(--fs)); color: var(--muted); }
-.music-dock { aspect-ratio: 16 / 9; width: 100%; border-radius: 10px; background: #000; }
+.music-dock { aspect-ratio: 16 / 9; width: 100%; min-height: 200px; border-radius: 10px; background: #000; }
 /* The playing window: floating, or over the panel's slot */
 .music-stage { position: fixed; z-index: 1000; }
 .music-stage:not(.docked) { left: 0; top: 0; width: 0; height: 0; }

@@ -35,8 +35,9 @@ import {createPopOut, PopOutFrame} from './PopOut'
  * list, + for a new one, add a song by its YouTube, YouTube Music or
  * SoundCloud link, reorder, remove, and tick the ones that play for others
  * too). The song plays in a small window of its own you can move and
- * resize, or tucked into the playlist panel; it keeps playing as you move
- * around Horizon.
+ * resize (never below the 200px YouTube's rules ask for), or tucked into
+ * the open playlist panel; it's always in sight while it plays, and keeps
+ * playing as you move around Horizon.
  */
 const svg = (...d: string[]) => (
   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -298,7 +299,8 @@ function MusicPanel(props: {id: string; open: boolean}) {
  */
 export function MusicStage() {
   const song = currentSong
-  const ctl = createPopOut(() => 16 / 9)
+  /* Never smaller than YouTube allows its player to be (200 high), and never hidden while it plays. */
+  const ctl = createPopOut(() => 16 / 9, 204) /* 200 of picture inside its 2px border */
   /* Floating by default; its × tucks it into the playlist panel. */
   createEffect(
     on(
@@ -309,6 +311,16 @@ export function MusicStage() {
     ),
   )
   createEffect(on(ctl.active, (a) => song() && setFloating(a), {defer: true}))
+  /* Tucked into the panel and the panel closes: it comes back out as the small window, so it's always in sight. */
+  createEffect(
+    on(
+      panelOpen,
+      (open) => {
+        if (!open && song() && !ctl.active()) ctl.open()
+      },
+      {defer: true},
+    ),
+  )
   /* Tucked in: over the panel's slot while the panel is open; out of sight (still playing) while it's closed. */
   const [dock, setDock] = createSignal<{x: number; y: number; w: number; h: number}>()
   const measure = () => {
@@ -324,12 +336,12 @@ export function MusicStage() {
   const dockStyle = () => {
     const d = dock()
     if (ctl.active()) return undefined
-    return d && panelOpen() ? {left: `${d.x}px`, top: `${d.y}px`, width: `${d.w}px`, height: `${d.h}px`} : {left: '-10000px', top: '0px', width: '320px', height: '180px'}
+    return d && panelOpen() ? {left: `${d.x}px`, top: `${d.y}px`, width: `${d.w}px`, height: `${d.h}px`} : undefined
   }
   return (
     <Show when={song()} keyed>
       {(s) => (
-        <div class="music-stage" classList={{docked: !ctl.active()}} style={dockStyle()} aria-hidden={!ctl.active() && !panelOpen() ? 'true' : undefined}>
+        <div class="music-stage" classList={{docked: !ctl.active()}} style={dockStyle()}>
           <PopOutFrame ctl={ctl} title={`♫ ${songName(s)}`} class="music-frame">
             <Show when={s.kind === 'youtube'} fallback={<SoundCloudEngine song={s} />}>
               <YouTubeEngine song={s} />

@@ -18,16 +18,19 @@ const BAR = 30
  * on top, and keeps that shape as it's resized: the picture fills it with no
  * bars at the sides or top. `ratio` is the video's width over its height.
  */
-function fit(b: Box, ratio: number): Box {
+function fit(b: Box, ratio: number, minH = 120): Box {
   const maxW = Math.min(innerWidth - 16, (innerHeight - 16 - BAR) * ratio)
-  const minW = Math.max(160, 120 * ratio)
+  const minW = Math.max(160, minH * ratio)
   const w = Math.max(Math.min(minW, maxW), Math.min(b.w, maxW))
   const h = Math.round(w / ratio) + BAR
   return {w, h, x: Math.max(8, Math.min(b.x, innerWidth - w - 8)), y: Math.max(8, Math.min(b.y, innerHeight - h - 8))}
 }
 
-/** `ratio`: the video's width over its height, when it's known (16:9 otherwise). */
-export function createPopOut(ratio: () => number | undefined = () => undefined) {
+/**
+ * `ratio`: the video's width over its height, when it's known (16:9 otherwise).
+ * `minHeight`: the smallest the picture may get (YouTube asks for at least 200 by 200 for its player).
+ */
+export function createPopOut(ratio: () => number | undefined = () => undefined, minHeight = 120) {
   const [box, setBox] = createSignal<Box>()
   const r = () => {
     const v = ratio()
@@ -37,16 +40,16 @@ export function createPopOut(ratio: () => number | undefined = () => undefined) 
     const k = r()
     /* Wide videos 400 across; tall ones 420 high (both kept within the window). */
     const w = k >= 1 ? 400 : 420 * k
-    const b = fit({w, h: 0, x: innerWidth, y: innerHeight}, k)
+    const b = fit({w, h: 0, x: innerWidth, y: innerHeight}, k, minHeight)
     setBox({...b, x: innerWidth - b.w - 24, y: innerHeight - b.h - 24})
-    setBox(fit(box()!, k))
+    setBox(fit(box()!, k, minHeight))
   }
-  const onResize = () => box() && setBox(fit(box()!, r()))
+  const onResize = () => box() && setBox(fit(box()!, r(), minHeight))
   window.addEventListener('resize', onResize)
   onCleanup(() => window.removeEventListener('resize', onResize))
   return {
     box,
-    set: (b: Box) => setBox(fit(b, r())),
+    set: (b: Box) => setBox(fit(b, r(), minHeight)),
     active: () => !!box(),
     open,
     close: () => setBox(undefined),
