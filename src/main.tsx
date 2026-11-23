@@ -11,6 +11,7 @@ import {SignIn} from './screens/SignIn'
 import {ApiContext} from './state/api-context'
 import {setGuest} from './state/guest'
 import {loadSettings} from './state/settings'
+import {startSynced} from './state/synced'
 import './styles.css'
 
 async function boot(): Promise<{session?: OAuthSession; bridge: Bridge}> {
@@ -19,10 +20,13 @@ async function boot(): Promise<{session?: OAuthSession; bridge: Bridge}> {
     /* Signed out: reading still works, from the public AppView. */
     setGuest(true)
     loadSettings(GUEST)
+    void startSynced(undefined)
     return {bridge: await startGuestBridge()}
   }
   /* Zenith's own settings for this account, before anything renders. */
   loadSettings(session.did)
+  /* This account's synced touches: the device's copy now; prism's merged in once prism serves it. */
+  void startSynced(session.did)
   const bridge = await startBridge(session)
   return {session, bridge}
 }

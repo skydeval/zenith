@@ -28,6 +28,7 @@ import {ArrowDownIcon, ArrowUpIcon, TrashIcon} from './Icons'
 import {createPopOut} from './PopOut'
 import {Menu, type MenuItem} from './Menu'
 import {suppressNextClick} from '../state/deck'
+import {registerSynced, touchSynced} from '../state/synced'
 
 /*
  * The music player in the header, Winamp and old MySpace style: a strip
@@ -91,7 +92,7 @@ const [headerAt, setHeaderAt] = createSignal<number>(read(AT_KEY, 1, (v) => type
 /* Docked in the left menu: at its top (under Go to) or its bottom (above the links at its foot). */
 const NAV_AT_KEY = 'horizon-solid:music-nav-at'
 const [navAt, setNavAtRaw] = createSignal<'top' | 'bottom'>(read(NAV_AT_KEY, 'top', (v) => v === 'top' || v === 'bottom'))
-const setNavAt = (v: 'top' | 'bottom') => (setNavAtRaw(v), save(NAV_AT_KEY, v))
+const setNavAt = (v: 'top' | 'bottom') => (setNavAtRaw(v), save(NAV_AT_KEY, v), touchSynced('music.navAt'))
 const [floatAt, setFloatAt] = createSignal<{x: number; y: number}>(read(FLOAT_KEY, {x: 80, y: 80}, (v) => !!v && typeof (v as {x?: unknown}).x === 'number'))
 /* While dragging: where it would land. */
 const [dropZone, setDropZone] = createSignal<MusicPlace>()
@@ -103,7 +104,12 @@ export const musicDropZone = dropZone
 function setPlace(p: MusicPlace) {
   setPlaceRaw(p)
   save(PLACE_KEY, p)
+  touchSynced('music.place')
 }
+/* Where the player lives follows a Horizon member between devices (the floating window's exact spot stays per device). */
+registerSynced('music.place', {read: () => place(), apply: (v) => (v === 'header' || v === 'float' || v === 'nav') && (setPlaceRaw(v), save(PLACE_KEY, v))})
+registerSynced('music.headerAt', {read: () => headerAt(), apply: (v) => typeof v === 'number' && v >= 0 && v <= 1 && (setHeaderAt(v), save(AT_KEY, v))})
+registerSynced('music.navAt', {read: () => navAt(), apply: (v) => (v === 'top' || v === 'bottom') && (setNavAtRaw(v), save(NAV_AT_KEY, v))})
 const keepOnScreen = (x: number, y: number) => ({x: Math.max(4, Math.min(x, innerWidth - 120)), y: Math.max(4, Math.min(y, innerHeight - 60))})
 
 function zoneAt(x: number, y: number): MusicPlace {
@@ -163,6 +169,7 @@ function startPlayerDrag(e: PointerEvent, el: HTMLElement) {
       setPlace('header')
       headerSlide(ev.clientX)
       save(AT_KEY, headerAt())
+      touchSynced('music.headerAt')
     } else {
       /* Into the left menu: its top half docks it at the top, its bottom half at the bottom. */
       if (zone === 'nav') {
@@ -186,7 +193,7 @@ function Grip(props: {wrap: () => HTMLElement | undefined}) {
     {label: 'At the top of the left menu', checked: place() === 'nav' && navAt() === 'top', radio: true, onSelect: () => (setNavAt('top'), setPlace('nav'))},
     {label: 'At the bottom of the left menu', checked: place() === 'nav' && navAt() === 'bottom', radio: true, onSelect: () => (setNavAt('bottom'), setPlace('nav'))},
     ...(place() === 'header'
-      ? (['divider', {label: 'Slide it left', onSelect: () => (setHeaderAt(Math.max(0, headerAt() - 0.1)), save(AT_KEY, headerAt()))}, {label: 'Slide it right', onSelect: () => (setHeaderAt(Math.min(1, headerAt() + 0.1)), save(AT_KEY, headerAt()))}] as MenuItem[])
+      ? (['divider', {label: 'Slide it left', onSelect: () => (setHeaderAt(Math.max(0, headerAt() - 0.1)), (save(AT_KEY, headerAt()), touchSynced('music.headerAt')))}, {label: 'Slide it right', onSelect: () => (setHeaderAt(Math.min(1, headerAt() + 0.1)), (save(AT_KEY, headerAt()), touchSynced('music.headerAt')))}] as MenuItem[])
       : []),
   ]
   return (

@@ -14,6 +14,7 @@ import {accountPrefs, accountPrefsError, changeAccountPrefs} from '../../state/a
 import {useApp} from '../../state/api-context'
 import {type LabelLook, type LabelStyle, setSettings, settings} from '../../state/settings'
 import {LabelPill} from '../../components/LabelPill'
+import {touchSynced} from '../../state/synced'
 import type {ProfileBasic} from '../../types'
 
 /*
@@ -209,6 +210,7 @@ function LabelColours() {
   )
   const styleOf = (did: string) => settings.labelStyles[did]
   const setStyle = (did: string, patch: Partial<LabelStyle> | undefined) => {
+    touchSynced('labelStyles')
     if (!patch) {
       setSettings('labelStyles', (all) => {
         const next = {...all}

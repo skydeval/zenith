@@ -1,3 +1,4 @@
+import {registerSynced} from './synced'
 import {createEffect, createRoot} from 'solid-js'
 import {createStore, reconcile, type SetStoreFunction} from 'solid-js/store'
 
@@ -163,3 +164,9 @@ export const setSettings: SetStoreFunction<AppSettings> = state.setSettings
 
 /** Load an account's settings (call when it signs in). */
 export const loadSettings = state.load
+
+/* Label colours follow a Horizon member between devices (state/synced.ts). */
+registerSynced('labelStyles', {
+  read: () => JSON.parse(JSON.stringify(state.settings.labelStyles)) as unknown,
+  apply: (v) => v && typeof v === 'object' && state.setSettings('labelStyles', reconcile(v as Record<string, LabelStyle>)),
+})
