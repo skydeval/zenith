@@ -36,6 +36,7 @@ import {Menu, type MenuItem} from './Menu'
 import {suppressNextClick} from '../state/deck'
 import {registerSynced, touchSynced} from '../state/synced'
 import {loadScApi, type ScWidget} from '../state/soundcloud'
+import {lookUpShape, noteShape, songShape} from '../state/music-shape'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
 
 /*
@@ -93,6 +94,18 @@ const sharingOn = () => (featureTick(), servesFeature('music.share') && servesFe
 const FIXED_HEIGHT: Partial<Record<SongKind, number>> = {mixcloud: 120, bandcamp: 120}
 const fixedHeight = (k?: SongKind) => (k ? FIXED_HEIGHT[k] : undefined)
 const HEADER_WINDOW_W = 400
+/* A video's shape: its own when it's known (a Short is tall), else 16:9. */
+const videoRatio = (s?: Song) => songShape(s) ?? 16 / 9
+/* How tall a tall video plays in the floating and docked players. */
+const TALL_SLOT_H = 400
+/* The slot over which the video's drawn: its own shape for videos (tall ones narrower, centred); a fixed height for Mixcloud and Bandcamp. */
+function slotStyle(s?: Song): Record<string, string> | undefined {
+  const h = fixedHeight(s?.kind)
+  if (h) return {height: `${h}px`, 'aspect-ratio': 'auto', 'min-height': '0'}
+  const r = videoRatio(s)
+  if (!s || s.kind === 'soundcloud' || r >= 1) return undefined
+  return {'aspect-ratio': `${r}`, height: 'auto', 'min-height': '0', width: `min(100%, ${Math.round(TALL_SLOT_H * r)}px)`, 'margin-inline': 'auto'}
+}
 const KIND_NAME: Record<SongKind, string> = {youtube: 'YouTube', soundcloud: 'SoundCloud', vimeo: 'Vimeo', mixcloud: 'Mixcloud', bandcamp: 'Bandcamp', audio: 'Audio file'}
 const KIND_GLYPH: Record<SongKind, string> = {youtube: '▶', vimeo: '▶', soundcloud: '☁', mixcloud: '☁', bandcamp: '♫', audio: '♪'}
 
@@ -439,7 +452,7 @@ function AllInOne(props: {nav?: boolean}) {
       <div
         class="music-amp-video"
         classList={{'audio-only': currentSong()?.kind === 'audio'}}
-        style={fixedHeight(currentSong()?.kind) ? {height: `${fixedHeight(currentSong()?.kind)}px`, 'aspect-ratio': 'auto', 'min-height': '0'} : undefined}
+        style={slotStyle(currentSong())}
         ref={(el) => (setVideoSlot(el), onCleanup(() => videoSlot() === el && setVideoSlot(undefined)))}
       >
         <Show when={!currentSong()}>
@@ -661,15 +674,24 @@ export function MusicStage() {
    */
   const fixed = () => fixedHeight(song()?.kind)
   /* The picture's height inside the window's 2px border. */
-  const ctl = createPopOut(
-    () => (fixed() ? HEADER_WINDOW_W / (fixed()! + 4) : 16 / 9),
-    () => (fixed() ? fixed()! + 4 : 204),
-  )
-  /* A song of another shape: the window takes it at once. */
+  const shape = () => (fixed() ? HEADER_WINDOW_W / (fixed()! + 4) : song()?.kind === 'soundcloud' ? 16 / 9 : videoRatio(song()))
+  /* YouTube's player needs 200 by 200: a tall video's window is never under 200 wide either. */
+  const ctl = createPopOut(shape, () => (fixed() ? fixed()! + 4 : Math.max(204, Math.ceil(204 / shape()))))
+  /* Each song's shape looked up as it starts (and the next one's, ready for it). */
+  createEffect(() => {
+    lookUpShape(song())
+    const list = currentList()
+    const at = list?.songs.findIndex((x) => x.id === song()?.id) ?? -1
+    if (list && at >= 0) lookUpShape(list.songs[at + 1])
+  })
+  /* A song of another shape: the window takes it at once, keeping its bottom-right corner. */
   createEffect(
-    on(fixed, (h) => {
+    on(shape, (r) => {
       const b = ctl.box()
-      if (b) ctl.set({...b, w: h ? HEADER_WINDOW_W : Math.max(b.w, HEADER_WINDOW_W)})
+      if (!b) return
+      const w = fixed() ? HEADER_WINDOW_W : r >= 1 ? Math.max(b.w, HEADER_WINDOW_W) : Math.round(420 * r)
+      const h = Math.round(w / r)
+      ctl.set({w, h, x: b.x + b.w - w, y: b.y + b.h - h})
     }, {defer: true}),
   )
   createEffect(
@@ -889,6 +911,8 @@ type VimeoPlayer = {
   setCurrentTime: (t: number) => Promise<number>
   setVolume: (v: number) => Promise<number>
   getVideoTitle: () => Promise<string>
+  getVideoWidth: () => Promise<number>
+  getVideoHeight: () => Promise<number>
   on: (ev: string, f: () => void) => void
   destroy: () => Promise<void>
 }
@@ -906,6 +930,7 @@ function VimeoEngine(props: {song: Song}) {
         player = p
         void p.setVolume(heardVolume() / 100)
         void p.getVideoTitle().then((t) => noteTitle(props.song.id, t), () => {})
+        void Promise.all([p.getVideoWidth(), p.getVideoHeight()]).then(([w, h]) => noteShape(props.song, w, h), () => {})
         p.on('play', () => setStatus('playing'))
         p.on('pause', () => musicState.status !== 'paused' && setStatus('paused'))
         p.on('ended', () => ended())
