@@ -25,7 +25,9 @@ import {
   toggle,
 } from '../state/music'
 import {ArrowDownIcon, ArrowUpIcon, TrashIcon} from './Icons'
-import {createPopOut, PopOutFrame} from './PopOut'
+import {createPopOut} from './PopOut'
+import {Menu, type MenuItem} from './Menu'
+import {suppressNextClick} from '../state/deck'
 
 /*
  * The music player in the header, Winamp and old MySpace style: a strip
@@ -52,36 +54,201 @@ const RepeatG = () => svg('M5 9a4 4 0 0 1 4-4h9M15 2l3 3-3 3M19 15a4 4 0 0 1-4 4
 const ListG = () => svg('M4 6h11M4 11h11M4 16h7M18 14v6M18 14l3-1')
 
 const songName = (s: Song) => s.title || (s.kind === 'soundcloud' ? decodeURIComponent(s.ref.split('/').filter(Boolean).slice(-1)[0] ?? 'SoundCloud track').replace(/-/g, ' ') : 'YouTube video')
-/* Whether the playlist panel is open (the tucked-in player shows over its slot then). */
-const [panelOpen, setPanelOpen] = createSignal(false)
-
 const repeatLabel = () => ({off: 'Repeat: off', all: 'Repeat: all songs', one: 'Repeat: this song'})[musicState.repeat]
+const playing = () => musicState.status === 'playing' || musicState.status === 'loading'
 
 /*
- * Where the strip sits along the header: 0 at the left edge, 1 at the
- * right (where it starts). Kept on this device (a per-device preference).
+ * Where the player lives, kept on this device: the header (a strip, with
+ * the video in its own window while a song plays), floating (one window,
+ * Winamp style: display, buttons, video and playlist together) or docked in
+ * the left menu (the same, fitted to the menu's width). Dragged between
+ * them by its grip; its grip's menu does the same from the keyboard.
  */
+export type MusicPlace = 'header' | 'float' | 'nav'
+const PLACE_KEY = 'horizon-solid:music-place'
 const AT_KEY = 'horizon-solid:music-at'
-function readAt() {
+const FLOAT_KEY = 'horizon-solid:music-float'
+function read<T>(key: string, fallback: T, ok: (v: unknown) => boolean): T {
   try {
-    const v = Number(localStorage.getItem(AT_KEY))
-    return localStorage.getItem(AT_KEY) !== null && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1
+    const raw = localStorage.getItem(key)
+    if (raw === null) return fallback
+    const v = JSON.parse(raw) as unknown
+    return ok(v) ? (v as T) : fallback
   } catch {
-    return 1
+    return fallback
   }
 }
-function saveAt(v: number) {
+function save(key: string, v: unknown) {
   try {
-    localStorage.setItem(AT_KEY, String(v))
+    localStorage.setItem(key, JSON.stringify(v))
   } catch {
     /* Storage blocked: lasts until reload. */
   }
 }
+const [place, setPlaceRaw] = createSignal<MusicPlace>(read(PLACE_KEY, 'header', (v) => v === 'header' || v === 'float' || v === 'nav'))
+/* Along the header: 0 at the left edge, 1 at the right (where it starts). */
+const [headerAt, setHeaderAt] = createSignal<number>(read(AT_KEY, 1, (v) => typeof v === 'number' && v >= 0 && v <= 1))
+const [floatAt, setFloatAt] = createSignal<{x: number; y: number}>(read(FLOAT_KEY, {x: 80, y: 80}, (v) => !!v && typeof (v as {x?: unknown}).x === 'number'))
+/* While dragging: where it would land. */
+const [dropZone, setDropZone] = createSignal<MusicPlace>()
+/* The playlist, open or folded (header: its drop-down; float and nav: under the video). */
+const [listOpen, setListOpen] = createSignal(false)
 
+export const musicPlace = place
+export const musicDropZone = dropZone
+function setPlace(p: MusicPlace) {
+  setPlaceRaw(p)
+  save(PLACE_KEY, p)
+}
+const keepOnScreen = (x: number, y: number) => ({x: Math.max(4, Math.min(x, innerWidth - 120)), y: Math.max(4, Math.min(y, innerHeight - 60))})
+
+function zoneAt(x: number, y: number): MusicPlace {
+  const inside = (sel: string) => {
+    const r = document.querySelector(sel)?.getBoundingClientRect()
+    return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+  }
+  if (inside('.topbar')) return 'header'
+  if (inside('.menu-col')) return 'nav'
+  return 'float'
+}
+
+/*
+ * Dragging the player by its grip. Along the header it slides; anywhere
+ * else it becomes the floating window under the pointer; let go over the
+ * header or the left menu and it settles there (both light up while it's
+ * dragged).
+ */
+function startPlayerDrag(e: PointerEvent, el: HTMLElement) {
+  if (e.button !== 0) return
+  const r = el.getBoundingClientRect()
+  const off = {x: e.clientX - r.left, y: e.clientY - r.top}
+  const sx = e.clientX
+  const sy = e.clientY
+  let moved = false
+  const headerSlide = (x: number) => {
+    const bar = document.querySelector('.topbar')?.getBoundingClientRect()
+    const w = document.querySelector('.music')?.getBoundingClientRect().width ?? 300
+    if (!bar) return
+    const room = Math.max(1, bar.width - w - 32)
+    setHeaderAt(Math.max(0, Math.min(1, (x - off.x - bar.left - 16) / room)))
+  }
+  const move = (ev: PointerEvent) => {
+    if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return
+    if (!moved) {
+      moved = true
+      document.body.classList.add('music-dragging')
+    }
+    const zone = zoneAt(ev.clientX, ev.clientY)
+    setDropZone(zone)
+    if (place() === 'header' && zone === 'header') headerSlide(ev.clientX)
+    else {
+      /* Off its home: it's the floating window, under the pointer, until let go. */
+      if (place() !== 'float') setPlaceRaw('float')
+      setFloatAt(keepOnScreen(ev.clientX - Math.min(off.x, 40), ev.clientY - Math.min(off.y, 16)))
+    }
+  }
+  const up = (ev: PointerEvent) => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    document.body.classList.remove('music-dragging')
+    setDropZone(undefined)
+    if (!moved) return
+    suppressNextClick()
+    const zone = zoneAt(ev.clientX, ev.clientY)
+    if (zone === 'header') {
+      setPlace('header')
+      headerSlide(ev.clientX)
+      save(AT_KEY, headerAt())
+    } else {
+      setPlace(zone)
+      save(FLOAT_KEY, floatAt())
+    }
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+}
+
+/* The grip: drag it, or open its menu (keyboard too) to move the player. */
+function Grip(props: {wrap: () => HTMLElement | undefined}) {
+  const items = (): MenuItem[] => [
+    {section: 'Put the player'},
+    {label: 'In the header', checked: place() === 'header', radio: true, onSelect: () => setPlace('header')},
+    {label: 'In its own window', checked: place() === 'float', radio: true, onSelect: () => setPlace('float')},
+    {label: 'In the left menu', checked: place() === 'nav', radio: true, onSelect: () => setPlace('nav')},
+    ...(place() === 'header'
+      ? (['divider', {label: 'Slide it left', onSelect: () => (setHeaderAt(Math.max(0, headerAt() - 0.1)), save(AT_KEY, headerAt()))}, {label: 'Slide it right', onSelect: () => (setHeaderAt(Math.min(1, headerAt() + 0.1)), save(AT_KEY, headerAt()))}] as MenuItem[])
+      : []),
+  ]
+  return (
+    <Menu
+      label="Move the music player"
+      class="music-grip"
+      button={<span aria-hidden="true">⠿</span>}
+      items={items()}
+      onDragStart={(e) => {
+        const w = props.wrap()
+        if (w) startPlayerDrag(e, w)
+      }}
+    />
+  )
+}
+
+function Controls() {
+  const song = currentSong
+  return (
+    <>
+      <button type="button" class="music-btn" aria-label="Previous song" title="Previous" onClick={previous} disabled={!song()}>
+        <PrevG />
+      </button>
+      <button type="button" class="music-btn music-main" aria-label={playing() ? 'Pause' : 'Play'} title={playing() ? 'Pause' : 'Play'} onClick={toggle}>
+        <Show when={playing()} fallback={<PlayG />}>
+          <PauseG />
+        </Show>
+      </button>
+      <button type="button" class="music-btn" aria-label="Stop" title="Stop" onClick={() => stop()} disabled={!song()}>
+        <StopG />
+      </button>
+      <button type="button" class="music-btn" aria-label="Next song" title="Next" onClick={next} disabled={!song()}>
+        <NextG />
+      </button>
+      <button type="button" class="music-btn music-repeat" aria-label={repeatLabel()} title={repeatLabel()} aria-pressed={musicState.repeat !== 'off'} onClick={cycleRepeat}>
+        <RepeatG />
+        <Show when={musicState.repeat === 'one'}>
+          <span class="music-one" aria-hidden="true">
+            1
+          </span>
+        </Show>
+      </button>
+    </>
+  )
+}
+
+/* What's playing, scrolling by as on old players. */
+function Display(props: {roll?: number}) {
+  const song = currentSong
+  return (
+    <div class="music-title" aria-live="polite" title={song() ? songName(song()!) : undefined}>
+      <span class="music-title-text" classList={{rolling: !!song() && songName(song()!).length > (props.roll ?? 22)}}>
+        {song() ? songName(song()!) : 'No song playing'}
+      </span>
+    </div>
+  )
+}
+
+function ListToggle(props: {controls: string; ref?: (el: HTMLButtonElement) => void}) {
+  return (
+    <button ref={props.ref} type="button" class="music-btn music-list-btn" aria-label="Playlists" title="Playlists" aria-expanded={listOpen()} aria-controls={props.controls} onClick={() => setListOpen(!listOpen())}>
+      <ListG />
+    </button>
+  )
+}
+
+/* In the header: the strip, along the header where you put it, with the playlist dropping down. */
 export function MusicStrip() {
   const id = createUniqueId()
-  const [at, setAt] = createSignal(readAt())
   const [room, setRoom] = createSignal(0)
+  let wrap: HTMLDivElement | undefined
+  let listBtn: HTMLButtonElement | undefined
   const measure = () => {
     const parent = wrap?.offsetParent as HTMLElement | null
     if (wrap && parent) setRoom(Math.max(0, parent.clientWidth - wrap.offsetWidth - 32))
@@ -93,44 +260,12 @@ export function MusicStrip() {
     if (wrap?.offsetParent) ro.observe(wrap.offsetParent)
     onCleanup(() => ro.disconnect())
   })
-  /* Dragged by its grip, or moved with the arrow keys on it (Shift for bigger steps). */
-  const drag = (e: PointerEvent) => {
-    if (e.button !== 0 || !wrap) return
-    e.preventDefault()
-    const start = e.clientX
-    const from = at()
-    const r = room() || 1
-    const move = (ev: PointerEvent) => setAt(Math.max(0, Math.min(1, from + (ev.clientX - start) / r)))
-    const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      wrap?.classList.remove('dragging')
-      saveAt(at())
-    }
-    wrap.classList.add('dragging')
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-  }
-  const nudge = (e: KeyboardEvent) => {
-    const step = (e.shiftKey ? 120 : 30) / (room() || 1)
-    const d = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : e.key === 'Home' ? -1 : e.key === 'End' ? 1 : 0
-    if (!d) return
-    e.preventDefault()
-    setAt(Math.max(0, Math.min(1, at() + d)))
-    saveAt(at())
-  }
-  const open = panelOpen
-  const setOpen = setPanelOpen
-  let wrap: HTMLDivElement | undefined
-  let listBtn: HTMLButtonElement | undefined
-  const playing = () => musicState.status === 'playing' || musicState.status === 'loading'
-  const song = currentSong
   const close = (refocus = true) => {
-    setOpen(false)
+    setListOpen(false)
     if (refocus) listBtn?.focus()
   }
   const onDoc = (e: PointerEvent) => {
-    if (!open()) return
+    if (!listOpen() || place() !== 'header') return
     const t = e.target as Element
     if (wrap?.contains(t) || t.closest?.('.music-stage')) return
     close(false)
@@ -141,74 +276,97 @@ export function MusicStrip() {
     <div
       class="music"
       ref={wrap}
-      style={{left: `${16 + at() * room()}px`}}
+      style={{left: `${16 + headerAt() * room()}px`}}
       role="group"
       aria-label="Music player"
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && open()) {
+        if (e.key === 'Escape' && listOpen()) {
           e.preventDefault()
           close()
         }
       }}
     >
       <div class="music-strip">
-        <button
-          type="button"
-          class="music-grip"
-          aria-label="Move the music player along the header (arrow keys)"
-          title="Drag to move"
-          onPointerDown={drag}
-          onKeyDown={nudge}
-        >
-          <span aria-hidden="true">⠿</span>
-        </button>
-        <button type="button" class="music-btn" aria-label="Previous song" title="Previous" onClick={previous} disabled={!song()}>
-          <PrevG />
-        </button>
-        <button type="button" class="music-btn music-main" aria-label={playing() ? 'Pause' : 'Play'} title={playing() ? 'Pause' : 'Play'} onClick={toggle}>
-          <Show when={playing()} fallback={<PlayG />}>
-            <PauseG />
-          </Show>
-        </button>
-        <button type="button" class="music-btn" aria-label="Stop" title="Stop" onClick={() => stop()} disabled={!song()}>
-          <StopG />
-        </button>
-        <button type="button" class="music-btn" aria-label="Next song" title="Next" onClick={next} disabled={!song()}>
-          <NextG />
-        </button>
-        <button type="button" class="music-btn music-repeat" aria-label={repeatLabel()} title={repeatLabel()} aria-pressed={musicState.repeat !== 'off'} onClick={cycleRepeat}>
-          <RepeatG />
-          <Show when={musicState.repeat === 'one'}>
-            <span class="music-one" aria-hidden="true">
-              1
-            </span>
-          </Show>
-        </button>
-        {/* What's playing, scrolling by as on old players. */}
-        <div class="music-title" aria-live="polite" title={song() ? songName(song()!) : undefined}>
-          <span class="music-title-text" classList={{rolling: !!song() && songName(song()!).length > 22}}>
-            {song() ? songName(song()!) : 'No song playing'}
-          </span>
-        </div>
-        <button
-          ref={listBtn}
-          type="button"
-          class="music-btn"
-          aria-label="Playlists"
-          title="Playlists"
-          aria-expanded={open()}
-          aria-controls={`${id}-panel`}
-          onClick={() => setOpen(!open())}
-        >
-          <ListG />
-        </button>
+        <Grip wrap={() => wrap} />
+        <Controls />
+        <Display />
+        <ListToggle controls={`${id}-panel`} ref={(el) => (listBtn = el)} />
       </div>
-      <MusicPanel id={`${id}-panel`} open={open()} />
+      <MusicPanel id={`${id}-panel`} open={listOpen()} />
     </div>
   )
 }
 
-function MusicPanel(props: {id: string; open: boolean}) {
+/*
+ * The video's place in the floating and docked players: the video itself
+ * stays put in the page (moving it would restart the song) and is drawn
+ * over this slot.
+ */
+const [videoSlot, setVideoSlot] = createSignal<HTMLElement>()
+
+/* Floating and docked: everything in one player. `nav`: fitted to the left menu. */
+function AllInOne(props: {nav?: boolean}) {
+  const id = createUniqueId()
+  let wrap: HTMLElement | undefined
+  return (
+    <section
+      ref={(el) => (wrap = el)}
+      class="music-amp"
+      classList={{'music-amp-nav': !!props.nav, 'music-amp-float': !props.nav}}
+      aria-label="Music player"
+      style={props.nav ? undefined : {left: `${floatAt().x}px`, top: `${floatAt().y}px`}}
+    >
+      <div class="music-amp-bar">
+        <Grip wrap={() => wrap} />
+        <span class="music-amp-name" aria-hidden="true">
+          ♫ Horizon Amp
+        </span>
+        <ListToggle controls={`${id}-list`} />
+      </div>
+      <Display roll={props.nav ? 18 : 30} />
+      <div class="music-amp-controls">
+        <Controls />
+      </div>
+      <div class="music-amp-video" ref={(el) => (setVideoSlot(el), onCleanup(() => videoSlot() === el && setVideoSlot(undefined)))}>
+        <Show when={!currentSong()}>
+          <span class="music-amp-idle">No song playing</span>
+        </Show>
+      </div>
+      <Show when={listOpen()}>
+        <MusicPanel id={`${id}-list`} open inline />
+      </Show>
+    </section>
+  )
+}
+
+/* The floating player (Shell mounts it; it shows when that's where the player lives). */
+export function MusicWindow() {
+  return (
+    <Show when={place() === 'float'}>
+      <AllInOne />
+    </Show>
+  )
+}
+
+/* Docked in the left menu. */
+export function MusicDock() {
+  return (
+    <Show when={place() === 'nav'}>
+      <AllInOne nav />
+    </Show>
+  )
+}
+
+/* While dragging, the header and the left menu light up as places to drop it. */
+export function MusicDropHints() {
+  return (
+    <Show when={dropZone()}>
+      <style>{`.topbar { outline: 2px dashed ${dropZone() === 'header' ? 'var(--accent)' : 'color-mix(in srgb, var(--accent) 40%, transparent)'}; outline-offset: -4px; } .menu-col { outline: 2px dashed ${dropZone() === 'nav' ? 'var(--accent)' : 'color-mix(in srgb, var(--accent) 40%, transparent)'}; outline-offset: -4px; }`}</style>
+    </Show>
+  )
+}
+
+function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
   const id = createUniqueId()
   const [url, setUrl] = createSignal('')
   const [error, setError] = createSignal<string>()
@@ -229,7 +387,7 @@ function MusicPanel(props: {id: string; open: boolean}) {
     if (!err) setUrl('')
   }
   return (
-    <section id={props.id} class="music-panel" classList={{open: props.open}} aria-label="Playlists" inert={!props.open}>
+    <section id={props.id} class="music-panel" classList={{open: props.open, inline: !!props.inline}} aria-label="Playlists" inert={!props.open}>
       <div class="music-lists">
         <label class="sr" for={`${id}-list`}>
           Playlist
@@ -366,10 +524,12 @@ function MusicPanel(props: {id: string; open: boolean}) {
 export function MusicStage() {
   const song = currentSong
   /*
-   * A small window you can only move (by its bar): never smaller than
-   * YouTube allows its player to be (200 high, inside its 2px border), in
-   * sight whenever a song plays, and out of the way while paused or stopped
-   * (still loaded underneath, so play picks up at once).
+   * In the header the video has a small window of its own: moved by its
+   * bar, never smaller than YouTube allows its player to be (200 high,
+   * inside its 2px border), in sight whenever a song plays and out of the
+   * way while paused or stopped (still loaded, so play picks up at once).
+   * Floating or docked, it's drawn over the player's video slot instead.
+   * Either way it's the same element, so a move never restarts the song.
    */
   const ctl = createPopOut(() => 16 / 9, 204)
   createEffect(
@@ -380,16 +540,78 @@ export function MusicStage() {
       },
     ),
   )
-  const showing = () => musicState.status === 'playing' || musicState.status === 'loading'
+  const inHeader = () => place() === 'header'
+  /* Over the slot: followed each frame while it's there (the slot moves with its window, or the menu's width). */
+  const [over, setOver] = createSignal<{x: number; y: number; w: number; h: number}>()
+  let raf = 0
+  const follow = () => {
+    const el = videoSlot()
+    const r = el?.getBoundingClientRect()
+    const o = over()
+    if (r && (!o || o.x !== r.left || o.y !== r.top || o.w !== r.width || o.h !== r.height)) setOver({x: r.left, y: r.top, w: r.width, h: r.height})
+    raf = requestAnimationFrame(follow)
+  }
+  createEffect(() => {
+    cancelAnimationFrame(raf)
+    if (!inHeader() && song() && videoSlot()) raf = requestAnimationFrame(follow)
+    else setOver(undefined)
+  })
+  onCleanup(() => cancelAnimationFrame(raf))
+  const resting = () => inHeader() && !playing()
+  const box = () => {
+    if (!inHeader()) {
+      const o = over()
+      return o ? {left: `${o.x}px`, top: `${o.y}px`, width: `${o.w}px`, height: `${o.h}px`} : {left: '-10000px', top: '0px', width: '356px', height: '200px'}
+    }
+    const b = ctl.box()
+    return b ? {left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`} : undefined
+  }
+  const dragBar = (e: PointerEvent) => {
+    const start = ctl.box()
+    if (e.button !== 0 || !start) return
+    e.preventDefault()
+    const sx = e.clientX
+    const sy = e.clientY
+    const move = (ev: PointerEvent) => ctl.set({...start, x: start.x + ev.clientX - sx, y: start.y + ev.clientY - sy})
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      document.body.classList.remove('music-dragging')
+    }
+    document.body.classList.add('music-dragging')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+  const keyMove = (e: KeyboardEvent) => {
+    const b = ctl.box()
+    const step = e.shiftKey ? 60 : 20
+    const d = ({ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]} as Record<string, [number, number]>)[e.key]
+    if (!b || !d) return
+    e.preventDefault()
+    ctl.set({...b, x: b.x + d[0], y: b.y + d[1]})
+  }
   return (
     <Show when={song()} keyed>
       {(s) => (
-        <div class="music-stage" classList={{resting: !showing()}} aria-hidden={showing() ? undefined : 'true'} inert={!showing()}>
-          <PopOutFrame ctl={ctl} title={`♫ ${songName(s)}`} class="music-frame" fixed>
+        <div
+          class="music-stage"
+          classList={{resting: resting(), 'music-stage-window': inHeader(), 'music-stage-slot': !inHeader()}}
+          style={box()}
+          role={inHeader() ? 'region' : undefined}
+          aria-label={inHeader() ? `Now playing: ${songName(s)}` : undefined}
+          aria-hidden={resting() ? 'true' : undefined}
+          inert={resting()}
+        >
+          <Show when={inHeader()}>
+            <button type="button" class="music-stage-bar" aria-label="Move the video window (arrow keys)" title="Drag to move" onPointerDown={dragBar} onKeyDown={keyMove}>
+              <span class="music-stage-title">♫ {songName(s)}</span>
+            </button>
+          </Show>
+          <div class="music-stage-video">
             <Show when={s.kind === 'youtube'} fallback={<SoundCloudEngine song={s} />}>
               <YouTubeEngine song={s} />
             </Show>
-          </PopOutFrame>
+          </div>
         </div>
       )}
     </Show>

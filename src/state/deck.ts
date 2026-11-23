@@ -291,6 +291,12 @@ export const dragOver = drag.over
 const THRESHOLD = 6
 let suppressClick = false
 
+/** A drag of something else (the music player) ended: the press that began it doesn't also click. */
+export function suppressNextClick() {
+  suppressClick = true
+  setTimeout(() => (suppressClick = false), 0)
+}
+
 /** True once after a drag ends, so the press that began it doesn't also click. */
 export function consumeDragClick() {
   const s = suppressClick

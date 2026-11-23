@@ -6,6 +6,7 @@ import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} fr
 import {displayName, isKryphocron, postUri} from '../lib/paths'
 import {routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
+import {MusicDock} from './MusicPlayer'
 import {Welcome} from '../screens/Home'
 import {Profile} from '../screens/Profile'
 import {Thread} from '../screens/Thread'
@@ -124,6 +125,8 @@ export function MenuColumn() {
     <div class="menu-wrap" style={{'--w': `${menuWidth()}px`}}>
       <nav class="menu-col" aria-label="Menu">
         <GoTo />
+        {/* The music player, when it's docked here. */}
+        <MusicDock />
         {/* Go to stays put at the top; the rest scrolls under it. */}
         <div class="menu-scroll">
         <Drawer
