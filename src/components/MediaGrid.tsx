@@ -1,5 +1,7 @@
 import {A} from '@solidjs/router'
-import {createEffect, createMemo, For, on, onCleanup, onMount, Show, useContext} from 'solid-js'
+import {createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, useContext} from 'solid-js'
+
+import {directSourceUrl, playsAsDirectSource} from '#/horizon/video/playback'
 
 import {moderatePostView} from '../lib/moderation'
 import {displayName, postPath} from '../lib/paths'
@@ -13,7 +15,7 @@ import type {EmbedView, PostView} from '../types'
  * Videos is posts with a video. A tile opens its post. Media a label covers
  * stays covered here, with its reason. More load as you scroll, as in a feed.
  */
-type Tile = {post: PostView; thumb?: string; count: number; alts: string[]; video: boolean}
+type Tile = {post: PostView; thumb?: string; count: number; alts: string[]; video: boolean; playlist?: string}
 
 function mediaOf(embed: EmbedView | undefined): EmbedView | undefined {
   if (!embed) return undefined
@@ -26,7 +28,7 @@ export function tileOf(post: PostView, kind: 'images' | 'videos'): Tile | undefi
     return {post, thumb: m.images[0]!.thumb, count: m.images.length, alts: m.images.map((i) => i.alt).filter(Boolean), video: false}
   }
   if (kind === 'videos' && m?.$type === 'app.bsky.embed.video#view') {
-    return {post, thumb: m.thumbnail, count: 1, alts: m.alt ? [m.alt] : [], video: true}
+    return {post, thumb: m.thumbnail, count: 1, alts: m.alt ? [m.alt] : [], video: true, playlist: m.playlist}
   }
   return undefined
 }
@@ -97,7 +99,15 @@ export function MediaGrid(props: {feed: Feed; kind: 'images' | 'videos'; label: 
             return (
               <li class="media-tile">
                 <A href={postPath(t.post.uri)} aria-label={covered ? `${name(t)} (covered: ${mod.reasons.join(', ') || 'content warning'})` : name(t)}>
-                  <Show when={t.thumb} fallback={<span class="media-tile-empty" />}>
+                  <Show
+                    when={t.thumb}
+                    fallback={
+                      /* A kryphocron video is a plain file without a thumbnail: its first frame stands in. */
+                      <Show when={t.playlist && playsAsDirectSource(t.playlist)} fallback={<span class="media-tile-empty" />}>
+                        <FirstFrame src={directSourceUrl(t.playlist!)} covered={covered} />
+                      </Show>
+                    }
+                  >
                     <img src={t.thumb} alt="" loading="lazy" classList={{covered}} />
                   </Show>
                   <Show when={covered}>
@@ -145,5 +155,25 @@ export function MediaGrid(props: {feed: Feed; kind: 'images' | 'videos'; label: 
         </Show>
       </div>
     </>
+  )
+}
+
+/* A video's first frame, fetched only once its tile comes near the screen (only the start of the file is read). */
+function FirstFrame(props: {src: string; covered: boolean}) {
+  const scroll = useScrollRoot()
+  const [near, setNear] = createSignal(false)
+  let box: HTMLSpanElement | undefined
+  onMount(() => {
+    if (!box) return
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (setNear(true), io.disconnect()), {root: scroll.root() ?? null, rootMargin: '400px'})
+    io.observe(box)
+    onCleanup(() => io.disconnect())
+  })
+  return (
+    <span class="media-tile-empty" ref={box}>
+      <Show when={near()}>
+        <video class="media-tile-frame" classList={{covered: props.covered}} src={props.src} preload="metadata" muted playsinline tabIndex={-1} aria-hidden="true" />
+      </Show>
+    </span>
   )
 }
