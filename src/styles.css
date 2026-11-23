@@ -904,6 +904,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 /* A column's views, one on top of another: the ones underneath keep their place. */
 .col-layer { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: var(--surface); }
 .col-layer.under { visibility: hidden; }
+/* While sliding: drawn on its own layer, with a soft edge over the one beneath. */
+.col-layer.sliding { will-change: transform; box-shadow: -10px 0 24px rgb(0 0 0 / 0.12); }
 .empty-col { background: color-mix(in srgb, var(--surface) 30%, transparent); border-color: transparent; }
 /* A column's right edge: drag (or focus and use the arrow keys) to resize. */
 .resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; z-index: 2; }

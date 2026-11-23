@@ -547,13 +547,49 @@ function RouteView(props: {path: string}) {
 }
 
 /*
+ * Moving between a column's layers slides, as a phone's back and forward
+ * do: a new layer comes in from the right over the one it opened from,
+ * which eases a little to the left; Back slides the top one away to the
+ * right and the one under comes back. Only position and opacity change
+ * (no layout), the layer under is already drawn, and it's short, so it
+ * stays smooth; none at all when the system asks for reduced motion.
+ */
+const SLIDE = {duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'}
+const UNDER_SHIFT = 'translateX(-22%)'
+export const slidesOn = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+/*
  * One scrolling layer of a column. Layers under the top one keep their
  * place (hidden, not removed), and a column that's moved gets its scroll
- * back.
+ * back. `enter`: it slides in when it opens.
  */
-function Layer(props: {index: () => number; under: boolean; onTitle: (t: string | undefined) => void; children: JSX.Element}) {
+function Layer(props: {index: () => number; under: boolean; enter?: boolean; onTitle: (t: string | undefined) => void; children: JSX.Element}) {
   let el: HTMLDivElement | undefined
   let top = 0
+  /* Hidden only once it has finished sliding under. */
+  const [hidden, setHidden] = createSignal(props.under)
+  onMount(() => {
+    if (props.enter && el && slidesOn()) {
+      el.classList.add('sliding')
+      el.animate([{transform: 'translateX(100%)'}, {transform: 'none'}], SLIDE).onfinish = () => el?.classList.remove('sliding')
+    }
+  })
+  createEffect(
+    on(
+      () => props.under,
+      (under) => {
+        if (!el) return setHidden(under)
+        if (under) {
+          if (!slidesOn()) return setHidden(true)
+          el.animate([{transform: 'none', opacity: 1}, {transform: UNDER_SHIFT, opacity: 0.7}], SLIDE).onfinish = () => props.under && setHidden(true)
+        } else {
+          setHidden(false)
+          if (slidesOn()) el.animate([{transform: UNDER_SHIFT, opacity: 0.7}, {transform: 'none', opacity: 1}], SLIDE)
+        }
+      },
+      {defer: true},
+    ),
+  )
   createEffect(
     on(
       props.index,
@@ -565,7 +601,7 @@ function Layer(props: {index: () => number; under: boolean; onTitle: (t: string 
     ),
   )
   return (
-    <div class="col-layer" classList={{under: props.under}} ref={el} inert={props.under} onScroll={() => (top = el!.scrollTop)}>
+    <div class="col-layer" classList={{under: hidden()}} ref={el} inert={props.under} onScroll={() => (top = el!.scrollTop)}>
       <ScrollRoot.Provider value={() => el}>
         <LayerTitle.Provider value={props.onTitle}>{props.children}</LayerTitle.Provider>
       </ScrollRoot.Provider>
@@ -609,10 +645,24 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     setStack((s) => [...s, {...v, id: ++viewIds} as View])
     requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
   }
+  /* Back slides the top layer away first (the one under comes back meanwhile), then drops it. */
+  const [leaving, setLeaving] = createSignal(false)
   const back = () => {
-    setStack((s) => s.slice(0, -1))
-    requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
+    if (leaving() || !stack().length) return
+    const done = () => {
+      setLeaving(false)
+      setStack((s) => s.slice(0, -1))
+      requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
+    }
+    const layers = body?.querySelectorAll<HTMLElement>(':scope > .col-layer')
+    const topEl = layers?.[layers.length - 1]
+    if (!topEl || !slidesOn()) return done()
+    setLeaving(true)
+    topEl.classList.add('sliding')
+    topEl.animate([{transform: 'none'}, {transform: 'translateX(100%)'}], {...SLIDE, fill: 'forwards'}).onfinish = done
   }
+  /* How many layers are in view on top: the one leaving no longer counts. */
+  const shown = () => stack().length - (leaving() ? 1 : 0)
   const openPost = (uri: string) => (beside && !keepIn ? openPostNext(props.slot.id, uri) : push({kind: 'post', uri}))
 
   /* The address of the page this column shows on top, when it's a page column. */
@@ -898,7 +948,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         <InColumnRoute.Provider value={keepIn ? (path: string) => push({kind: 'route', path}) : undefined}>
         <PostOpener.Provider value={isPage ? undefined : openPost}>
           <ColumnRefresh.Provider value={setRefresher}>
-          <Layer index={props.index} under={stack().length > 0} onTitle={titleSetter('base')}>
+          <Layer index={props.index} under={shown() > 0} onTitle={titleSetter('base')}>
             <Switch>
               <Match when={isPage}>{props.page()}</Match>
               <Match when={props.slot.kind === 'following'}>
@@ -948,7 +998,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
           </ColumnRefresh.Provider>
           <For each={stack()}>
             {(v, i) => (
-              <Layer index={props.index} under={i() < stack().length - 1} onTitle={titleSetter(String(v.id))}>
+              <Layer index={props.index} under={i() < shown() - 1} enter onTitle={titleSetter(String(v.id))}>
                 <Switch>
                   <Match when={v.kind === 'post'}>
                     <PostView uri={(v as {uri: string}).uri} />
