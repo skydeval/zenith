@@ -871,7 +871,9 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .menu-drawer-head .menu-head-row { flex: 1; min-width: 0; }
 .menu-drawer-body { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 .menu-scroll > .menu-section { flex: none; margin-top: auto; }
-.menu-wrap { position: relative; flex: 0 0 var(--w, 250px); min-height: 0; display: flex; }
+.menu-wrap { position: relative; flex: 0 0 var(--w, 250px); min-width: 0; min-height: 0; display: flex; }
+/* Docked, the player fits the menu's width (a long title or the controls never hold the menu wider than it's set). */
+.music-amp-nav > * { min-width: 0; }
 .menu-head { display: inline; font-family: var(--display); font-size: calc(13px * var(--fs)); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0; }
 .menu-summary { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 8px; cursor: pointer; list-style: none; user-select: none; }
 .menu-summary::-webkit-details-marker { display: none; }

@@ -6,7 +6,7 @@ import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} fr
 import {displayName, isKryphocron, postUri} from '../lib/paths'
 import {routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
-import {MusicDock} from './MusicPlayer'
+import {MusicDock, musicPlace} from './MusicPlayer'
 import {Welcome} from '../screens/Home'
 import {Profile} from '../screens/Profile'
 import {Thread} from '../screens/Thread'
@@ -122,7 +122,7 @@ export function MenuColumn() {
   }
 
   return (
-    <div class="menu-wrap" style={{'--w': `${menuWidth()}px`}}>
+    <div class="menu-wrap" style={{'--w': `${shownMenuWidth()}px`}}>
       <nav class="menu-col" aria-label="Menu">
         <GoTo />
         {/* The music player, when it's docked here. */}
@@ -262,7 +262,7 @@ export function MenuColumn() {
         </Show>
         </div>
       </nav>
-      <Resizer label="Resize the menu" range={MENU} width={menuWidth} onWidth={setMenuWidth} />
+      <Resizer label="Resize the menu" range={menuRange()} width={shownMenuWidth} onWidth={setMenuWidth} />
     </div>
   )
 }
@@ -362,6 +362,15 @@ function Drawer(props: {name: string; title: string; actions?: JSX.Element; chil
  * a focusable separator: arrow keys step it, Home and End go to the
  * narrowest and widest.
  */
+/*
+ * The music player docked in the menu needs its width (YouTube's player is
+ * never under 200 across): while it's there, the menu is at least that
+ * wide, and the width you chose comes back when it leaves.
+ */
+const DOCKED_MENU_MIN = 242
+const menuRange = () => (musicPlace() === 'nav' ? {...MENU, min: DOCKED_MENU_MIN} : MENU)
+const shownMenuWidth = () => Math.max(menuWidth(), menuRange().min)
+
 function Resizer(props: {label: string; range: {min: number; max: number}; width: () => number; onWidth: (w: number) => void}) {
   const down = (e: PointerEvent) => {
     if (e.button !== 0) return
