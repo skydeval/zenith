@@ -1,4 +1,4 @@
-import {createEffect, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createRoot, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {
   addList,
@@ -33,6 +33,7 @@ import {createPopOut} from './PopOut'
 import {Menu, type MenuItem} from './Menu'
 import {suppressNextClick} from '../state/deck'
 import {registerSynced, touchSynced} from '../state/synced'
+import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
 
 /*
  * The music player in the header, Winamp and old MySpace style: a strip
@@ -69,6 +70,15 @@ const VolumeG = (props: {level: number}) => (
   </svg>
 )
 const ListG = () => svg('M4 6h11M4 11h11M4 16h7M18 14v6M18 14l3-1')
+
+/*
+ * Sharing songs with others ("plays for others too") is a prism module an
+ * operator turns on (`music.share`); off unless your own prism lists it, so
+ * an install without it never shows or fetches shared songs.
+ */
+const [featureTick, setFeatureTick] = createRoot(() => createSignal(0))
+subscribePrismFeatures(() => setFeatureTick((t) => t + 1))
+const sharingOn = () => (featureTick(), servesFeature('music.share'))
 
 const songName = (s: Song) => s.title || (s.kind === 'soundcloud' ? decodeURIComponent(s.ref.split('/').filter(Boolean).slice(-1)[0] ?? 'SoundCloud track').replace(/-/g, ' ') : 'YouTube video')
 const repeatLabel = () => ({off: 'Repeat: off', all: 'Repeat: all songs', one: 'Repeat: this song'})[musicState.repeat]
@@ -514,10 +524,12 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
                           <span class="sr">{isCurrent() ? (musicState.status === 'playing' ? ', playing' : ', paused') : ''}</span>
                         </button>
                         <Show when={l().owner.kind === 'me'}>
-                          <label class="music-share" title="Plays for others too (your profile songs)">
-                            <input type="checkbox" checked={s.shared} onChange={(e) => setShared(l().id, s.id, e.currentTarget.checked)} />
-                            <span class="sr">Plays for others too: {songName(s)}</span>
-                          </label>
+                          <Show when={sharingOn()}>
+                            <label class="music-share" title="Plays for others too (your profile songs)">
+                              <input type="checkbox" checked={s.shared} onChange={(e) => setShared(l().id, s.id, e.currentTarget.checked)} />
+                              <span class="sr">Plays for others too: {songName(s)}</span>
+                            </label>
+                          </Show>
                           <button type="button" class="ep-icon-btn" disabled={i() === 0} aria-label={`Move ${songName(s)} up`} onClick={() => moveSong(l().id, s.id, -1)}>
                             <ArrowUpIcon />
                           </button>

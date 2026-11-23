@@ -11,7 +11,9 @@ import {createStore, produce} from 'solid-js/store'
  * other Horizon members' (a friend's list loaded to listen to never
  * replaces yours). A song is a link to where it streams (YouTube, YouTube
  * Music or SoundCloud); `shared` is the tick for "plays for others too"
- * (your profile songs), stored but not used yet.
+ * (your profile songs), stored but not used yet. Syncing lists and sharing
+ * songs are prism modules an operator turns on (`music.sync`,
+ * `music.share`); without them, lists are yours alone, on this device.
  */
 export type SongKind = 'youtube' | 'soundcloud'
 export type Song = {id: string; url: string; kind: SongKind; ref: string; title?: string; shared: boolean}
