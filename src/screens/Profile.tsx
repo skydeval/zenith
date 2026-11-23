@@ -74,7 +74,7 @@ export function Profile(props: {actor?: string}) {
 
   createEffect(() => {
     const p = loaded()
-    if (p) setScreenTitle(`@${p.handle}`)
+    if (p && !editing()) setScreenTitle(`@${p.handle}`)
   })
 
   const feed = createMemo(() => {
@@ -98,7 +98,12 @@ export function Profile(props: {actor?: string}) {
   }
 
   return (
-    <section aria-labelledby="profile-name">
+    <>
+    {/* Editing takes the profile's own place (its column, or the page); the profile stays underneath, as it was. */}
+    <Show when={editing() && loaded()}>
+      {(p) => <EditProfile profile={p()} onClose={() => setEditing(false)} onSaved={() => void refetch()} />}
+    </Show>
+    <section aria-labelledby="profile-name" hidden={editing()}>
       <Show when={profile.error}>
         <div class="notice" role="alert">
           <span>Couldn't load this profile.</span>
@@ -168,9 +173,6 @@ export function Profile(props: {actor?: string}) {
                 </button>
               </Show>
             </div>
-            <Show when={editing()}>
-              <EditProfile profile={p()} open={editing()} onClose={() => setEditing(false)} onSaved={() => void refetch()} />
-            </Show>
             <Show when={p().viewer?.blocking || p().viewer?.blockedBy}>
               <p class="profile-block-note">{p().viewer?.blocking ? 'You blocked this account.' : 'This account blocked you.'}</p>
             </Show>
@@ -241,5 +243,6 @@ export function Profile(props: {actor?: string}) {
         </div>
       </Show>
     </section>
+    </>
   )
 }

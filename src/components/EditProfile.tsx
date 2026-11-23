@@ -1,4 +1,4 @@
-import {createResource, createSignal, createUniqueId, For, Index, onCleanup, Show} from 'solid-js'
+import {createMemo, createResource, createSignal, createUniqueId, For, Index, onCleanup, onMount, Show} from 'solid-js'
 
 import {
   ACCOUNT_PRONOUN_LIMITS,
@@ -22,14 +22,18 @@ import {AVATAR, BANNER, drawFrame, type Frame, loadImage} from '../lib/crop'
 import {loadEditStart, saveProfileEdit, type NewImage} from '../horizon/profile-edit'
 import {useApp} from '../state/api-context'
 import type {ProfileDetailed} from '../types'
-import {Dialog} from './Dialog'
-import {Choice} from './settings'
+import {setScreenTitle} from '../state/titles'
+import {useScrollRoot} from '../state/scroll-root'
+import {Avatar} from './Avatar'
+import {ArrowDownIcon, ArrowUpIcon, CameraIcon, CloseIcon, TrashIcon} from './Icons'
 
 /*
- * Edit profile: banner and avatar (pick, frame,
- * remove), display name, description, pronouns (Horizon's sets, with
+ * Edit profile, but as a page in the profile's own
+ * place (its column, or the page): a live preview of the banner and picture
+ * with their own change and remove buttons (a new image is framed right in
+ * the preview), display name, description, pronouns (Horizon's sets, with
  * Bluesky's short field kept in step) and descriptions of the two images.
- * The Plurality tab joins with the identity screens.
+ * Leaving with changes asks first, in the page itself.
  */
 const MAX_DISPLAY_NAME = 64
 const MAX_DESCRIPTION = 256
@@ -41,43 +45,18 @@ const graphemes = (s: string) => (segmenter ? [...segmenter.segment(s)].length :
 type Slot = 'avatar' | 'banner'
 type Picked = {src: string; img: HTMLImageElement; frame: Frame}
 
-function FramePicker(props: {slot: Slot; picked: Picked; onFrame: (f: Frame) => void}) {
-  let canvas: HTMLCanvasElement | undefined
-  const shape = () => (props.slot === 'avatar' ? AVATAR : BANNER)
-  const redraw = () => {
-    if (!canvas) return
-    const preview = drawFrame(props.picked.img, {aspect: shape().aspect, width: props.slot === 'avatar' ? 160 : 480}, props.picked.frame)
-    const ctx = canvas.getContext('2d')
-    const tmp = new Image()
-    tmp.onload = () => {
-      canvas!.width = preview.width
-      canvas!.height = preview.height
-      ctx?.drawImage(tmp, 0, 0)
-    }
-    tmp.src = preview.path
-  }
+/* Framing a new image: sliders under the preview, which shows the result as they move. */
+function FrameControls(props: {slot: Slot; frame: Frame; onFrame: (f: Frame) => void}) {
   const slider = (key: keyof Frame, label: string, min: number, max: number, step: number) => (
-    <label class="rgb-slider">
+    <label class="ep-slider">
       <span>{label}</span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={props.picked.frame[key]}
-        onInput={(e) => {
-          props.onFrame({...props.picked.frame, [key]: Number(e.currentTarget.value)})
-          queueMicrotask(redraw)
-        }}
-      />
-      <output>{key === 'zoom' ? `${props.picked.frame.zoom.toFixed(1)}×` : `${Math.round(props.picked.frame[key] * 100)}%`}</output>
+      <input type="range" min={min} max={max} step={step} value={props.frame[key]} onInput={(e) => props.onFrame({...props.frame, [key]: Number(e.currentTarget.value)})} />
+      <output>{key === 'zoom' ? `${props.frame.zoom.toFixed(1)}×` : `${Math.round(props.frame[key] * 100)}%`}</output>
     </label>
   )
-  queueMicrotask(redraw)
   return (
-    <fieldset class="frame-picker">
-      <legend>Frame the {props.slot === 'avatar' ? 'profile picture' : 'banner'}</legend>
-      <canvas ref={canvas} class={`frame-preview ${props.slot}`} role="img" aria-label={`Preview of the new ${props.slot === 'avatar' ? 'profile picture' : 'banner'}`} />
+    <fieldset class="ep-frame">
+      <legend>Frame the new {props.slot === 'avatar' ? 'profile picture' : 'banner'}</legend>
       {slider('zoom', 'Zoom', 1, 4, 0.1)}
       {slider('x', 'Left to right', 0, 1, 0.01)}
       {slider('y', 'Top to bottom', 0, 1, 0.01)}
@@ -85,14 +64,16 @@ function FramePicker(props: {slot: Slot; picked: Picked; onFrame: (f: Frame) => 
   )
 }
 
-export function EditProfile(props: {profile: ProfileDetailed; open: boolean; onClose: () => void; onSaved: () => void}) {
+export function EditProfile(props: {profile: ProfileDetailed; onClose: () => void; onSaved: () => void}) {
   const {bridge} = useApp()
   const c = bridge.clients
   const id = createUniqueId()
-  const [start] = createResource(
-    () => (props.open ? true : undefined),
-    () => loadEditStart({did: c.did, pdsClient: c.pdsClient, appviewClient: c.appviewClient, queryClient: c.queryClient}),
-  )
+  const scroll = useScrollRoot()
+  onMount(() => {
+    scroll.scrollTo(0)
+    setScreenTitle('Edit profile')
+  })
+  const [start] = createResource(() => loadEditStart({did: c.did, pdsClient: c.pdsClient, appviewClient: c.appviewClient, queryClient: c.queryClient}))
   const st = () => (start.error ? undefined : start())
   const pronounsRead = () => {
     const p = st()?.pronouns
@@ -115,7 +96,7 @@ export function EditProfile(props: {profile: ProfileDetailed; open: boolean; onC
   const [altEdit, setAltEdit] = createSignal<Partial<Record<Slot, string>>>({})
   const [error, setError] = createSignal<string>()
   const [saving, setSaving] = createSignal(false)
-  const [confirmDiscard, setConfirmDiscard] = createSignal(false)
+  const [confirmLeave, setConfirmLeave] = createSignal(false)
 
   const baseRows = () => rowsFromSets(record()?.sets ?? [])
   const shownRows = () => rows() ?? baseRows()
@@ -144,6 +125,7 @@ export function EditProfile(props: {profile: ProfileDetailed; open: boolean; onC
 
   const urls: string[] = []
   onCleanup(() => urls.forEach((u) => URL.revokeObjectURL(u)))
+  const inputs: Partial<Record<Slot, HTMLInputElement>> = {}
   const pick = async (slot: Slot, file: File | undefined) => {
     if (!file) return
     if (!file.type.startsWith('image/')) {
@@ -161,6 +143,16 @@ export function EditProfile(props: {profile: ProfileDetailed; open: boolean; onC
       setError(e instanceof Error ? e.message : String(e))
     }
   }
+  /* What the preview shows: the new image as framed now, the current one, or nothing. */
+  const previews = createMemo(() => {
+    const out: Partial<Record<Slot, string>> = {}
+    for (const slot of ['avatar', 'banner'] as Slot[]) {
+      const p = picked()[slot]
+      if (p === null) continue
+      out[slot] = p ? drawFrame(p.img, {aspect: slot === 'avatar' ? AVATAR.aspect : BANNER.aspect, width: slot === 'avatar' ? 240 : 720}, p.frame).path : props.profile[slot]
+    }
+    return out
+  })
   const prepare = async (slot: Slot): Promise<NewImage> => {
     const p = picked()[slot]
     if (p === undefined) return undefined
@@ -202,70 +194,140 @@ export function EditProfile(props: {profile: ProfileDetailed; open: boolean; onC
     }
   }
 
-  const close = () => {
-    if (dirty() && !saving()) setConfirmDiscard(true)
-    else props.onClose()
+  const leave = () => {
+    if (dirty() && !saving()) {
+      setConfirmLeave(true)
+      scroll.scrollTo(0)
+    } else props.onClose()
   }
 
-  const imageField = (slot: Slot, label: string) => {
-    const current = () => {
-      const p = picked()[slot]
-      if (p === null) return undefined
-      return p?.src ?? props.profile[slot]
-    }
-    return (
-      <fieldset class="setting-choice edit-image">
-        <legend>{label}</legend>
-        <Show when={current()} fallback={<p class="muted">No {slot === 'avatar' ? 'profile picture' : 'banner'}</p>}>
-          {(src) => <img class={`edit-${slot}`} src={src()} alt="" />}
-        </Show>
-        <div class="form-actions">
-          <label class="btn">
-            {current() ? 'Change' : 'Upload'}
-            <span class="sr"> {label.toLowerCase()}</span>
-            <input class="sr" type="file" accept="image/*" onChange={(e) => void pick(slot, e.currentTarget.files?.[0] ?? undefined)} />
-          </label>
-          <Show when={current()}>
-            <button type="button" class="btn" onClick={() => setPicked((p) => ({...p, [slot]: null}))}>
-              Remove<span class="sr"> {label.toLowerCase()}</span>
-            </button>
-          </Show>
-        </div>
-        <Show when={picked()[slot]}>
-          {(p) => <FramePicker slot={slot} picked={p()} onFrame={(frame) => setPicked((all) => ({...all, [slot]: {...p(), frame}}))} />}
-        </Show>
-        <Show when={current() && altRead()}>
-          <label for={`${id}-${slot}-alt`} class="field-label">
-            Describe the {slot === 'avatar' ? 'profile picture' : 'banner'}
-          </label>
-          <textarea
-            id={`${id}-${slot}-alt`}
-            class="input"
-            rows={2}
-            value={altText(slot)}
-            aria-invalid={altText(slot).length > MAX_ALT}
-            onInput={(e) => setAltEdit((a) => ({...a, [slot]: e.currentTarget.value}))}
-          />
-        </Show>
-      </fieldset>
-    )
+  const slotName = (slot: Slot) => (slot === 'avatar' ? 'profile picture' : 'banner')
+  /* The change and remove buttons drawn on an image. */
+  const imageButtons = (slot: Slot) => (
+    <span class={`ep-img-btns ep-${slot}-btns`}>
+      <input
+        ref={(el) => (inputs[slot] = el)}
+        class="sr"
+        type="file"
+        accept="image/*"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          void pick(slot, e.currentTarget.files?.[0] ?? undefined)
+          e.currentTarget.value = ''
+        }}
+      />
+      <button type="button" class="ep-img-btn" aria-label={`${previews()[slot] ? 'Change' : 'Add'} ${slotName(slot)}`} title={`${previews()[slot] ? 'Change' : 'Add'} ${slotName(slot)}`} onClick={() => inputs[slot]?.click()}>
+        <CameraIcon />
+      </button>
+      <Show when={previews()[slot]}>
+        <button type="button" class="ep-img-btn" aria-label={`Remove ${slotName(slot)}`} title={`Remove ${slotName(slot)}`} onClick={() => setPicked((p) => ({...p, [slot]: null}))}>
+          <TrashIcon />
+        </button>
+      </Show>
+      <Show when={picked()[slot] !== undefined}>
+        <button
+          type="button"
+          class="ep-img-btn"
+          aria-label={`Undo the ${slotName(slot)} change`}
+          title="Undo"
+          onClick={() =>
+            setPicked((p) => {
+              const next = {...p}
+              delete next[slot]
+              return next
+            })
+          }
+        >
+          <span aria-hidden="true">↺</span>
+        </button>
+      </Show>
+    </span>
+  )
+
+  const counter = (n: number, max: number, cid: string) => (
+    <span id={cid} class="ep-count" classList={{over: n > max}}>
+      {n}/{max}
+    </span>
+  )
+
+  /* Presets not already in a set, offered as one-tap chips. */
+  const unusedPresets = () => {
+    const used = new Set(shownRows().map((r) => r.text.trim().toLowerCase()))
+    return PRONOUN_PRESETS.filter((p) => !used.has(p))
   }
+  const addSet = (text = '') => {
+    const rowsNow = shownRows().filter((r) => r.text.trim())
+    setRows([...rowsNow, newRow(text)])
+    if (!text) queueMicrotask(() => document.getElementById(`${id}-p-${rowsNow.length}`)?.focus())
+  }
+  const roomForMore = () => setsFromRows(shownRows()).length < ACCOUNT_PRONOUN_LIMITS.sets
 
   return (
-    <>
-      <Dialog open={props.open} onClose={close} title="Edit profile">
-        <form
-          class="dialog-form edit-profile"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void save()
-          }}
-        >
-          {imageField('banner', 'Banner')}
-          {imageField('avatar', 'Profile picture')}
-          <label for={`${id}-name`} class="field-label">
-            Display name
-          </label>
+    <form
+      class="edit-page"
+      aria-labelledby={`${id}-title`}
+      onSubmit={(e) => {
+        e.preventDefault()
+        void save()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !confirmLeave()) {
+          e.preventDefault()
+          leave()
+        }
+      }}
+    >
+      <div class="ep-bar">
+        <button type="button" class="ep-bar-btn" aria-label="Cancel editing" title="Cancel" onClick={leave}>
+          <CloseIcon />
+        </button>
+        <h1 id={`${id}-title`}>Edit profile</h1>
+        <button type="submit" class="btn primary" disabled={!canSave()} aria-busy={saving()}>
+          {saving() ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+
+      <Show when={confirmLeave()}>
+        <div class="ep-confirm" role="alertdialog" aria-labelledby={`${id}-leave`}>
+          <span id={`${id}-leave`}>Discard your changes?</span>
+          <button type="button" class="btn" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => setConfirmLeave(false)}>
+            Keep editing
+          </button>
+          <button type="button" class="btn danger" onClick={props.onClose}>
+            Discard
+          </button>
+        </div>
+      </Show>
+
+      <Show when={error()}>
+        <p class="ep-error" role="alert">
+          {error()}
+        </p>
+      </Show>
+
+      {/* The profile's head as it will look. */}
+      <div class="ep-preview">
+        <div class="ep-banner">
+          <Show when={previews().banner}>{(src) => <img src={src()} alt="" />}</Show>
+          {imageButtons('banner')}
+        </div>
+        <div class="ep-avatar">
+          <Show when={previews().avatar} fallback={<Avatar profile={{...props.profile, avatar: undefined}} size={88} noCard />}>
+            {(src) => <img src={src()} alt="" />}
+          </Show>
+          {imageButtons('avatar')}
+        </div>
+      </div>
+      <Show when={picked().banner}>{(p) => <FrameControls slot="banner" frame={p().frame} onFrame={(frame) => setPicked((all) => ({...all, banner: {...p(), frame}}))} />}</Show>
+      <Show when={picked().avatar}>{(p) => <FrameControls slot="avatar" frame={p().frame} onFrame={(frame) => setPicked((all) => ({...all, avatar: {...p(), frame}}))} />}</Show>
+
+      <div class="ep-fields">
+        <div class="ep-field">
+          <div class="ep-label-row">
+            <label for={`${id}-name`}>Display name</label>
+            {counter(graphemes(name()), MAX_DISPLAY_NAME, `${id}-name-count`)}
+          </div>
           <input
             id={`${id}-name`}
             class="input"
@@ -275,12 +337,12 @@ export function EditProfile(props: {profile: ProfileDetailed; open: boolean; onC
             aria-describedby={`${id}-name-count`}
             onInput={(e) => setName(e.currentTarget.value)}
           />
-          <span id={`${id}-name-count`} class="muted setting-desc" classList={{'setting-error-inline': nameLong()}}>
-            {graphemes(name())}/{MAX_DISPLAY_NAME}
-          </span>
-          <label for={`${id}-bio`} class="field-label">
-            Description
-          </label>
+        </div>
+        <div class="ep-field">
+          <div class="ep-label-row">
+            <label for={`${id}-bio`}>Description</label>
+            {counter(graphemes(bio()), MAX_DESCRIPTION, `${id}-bio-count`)}
+          </div>
           <textarea
             id={`${id}-bio`}
             class="input"
@@ -291,108 +353,134 @@ export function EditProfile(props: {profile: ProfileDetailed; open: boolean; onC
             aria-describedby={`${id}-bio-count`}
             onInput={(e) => setBio(e.currentTarget.value)}
           />
-          <span id={`${id}-bio-count`} class="muted setting-desc" classList={{'setting-error-inline': bioLong()}}>
-            {graphemes(bio())}/{MAX_DESCRIPTION}
-          </span>
+        </div>
 
-          <fieldset class="setting-choice">
-            <legend>Pronouns</legend>
-            <Show when={!start.loading} fallback={<p class="muted">Loading your pronouns…</p>}>
-              <Show when={pronounsRead()} fallback={<p class="muted">Your pronouns couldn’t be loaded.</p>}>
-                <ul class="pronoun-rows">
-                  <Index each={shownRows()}>
-                    {(row, i) => {
-                      const problem = () => rowProblem(row(), ACCOUNT_PRONOUN_LIMITS)
-                      return (
-                        <li class="pronoun-row">
-                          <label class="sr" for={`${id}-p-${i}`}>
-                            Pronoun set {i + 1}
-                          </label>
-                          <input
-                            id={`${id}-p-${i}`}
-                            class="input"
-                            value={row().text}
-                            placeholder="she/her"
-                            list={`${id}-presets`}
-                            aria-invalid={!!problem()}
-                            onInput={(e) => setRows(shownRows().map((r, k) => (k === i ? editRow(r, e.currentTarget.value) : r)))}
-                          />
-                          <button type="button" class="btn" disabled={i === 0} onClick={() => setRows(moveRow(shownRows(), i, -1))} aria-label={`Move set ${i + 1} up`}>
-                            ↑
-                          </button>
-                          <button type="button" class="btn" onClick={() => setRows(shownRows().filter((_, k) => k !== i))} aria-label={`Remove set ${i + 1}`}>
-                            Remove
-                          </button>
-                          <Show when={problem()}>
-                            {(p) => (
-                              <span class="setting-error-inline">
-                                {p().kind === 'tooManyForms'
-                                  ? `At most ${ACCOUNT_PRONOUN_LIMITS.forms} forms in a set.`
-                                  : `“${(p() as {form: string}).form}” is too long.`}
-                              </span>
-                            )}
-                          </Show>
-                        </li>
-                      )
-                    }}
-                  </Index>
-                </ul>
-                <datalist id={`${id}-presets`}>
-                  <For each={PRONOUN_PRESETS}>{(p) => <option value={p} />}</For>
-                </datalist>
-                <Show when={setsFromRows(shownRows()).length < ACCOUNT_PRONOUN_LIMITS.sets}>
-                  <button type="button" class="btn" onClick={() => setRows([...shownRows(), newRow()])}>
-                    Add pronouns
+        <fieldset class="ep-section">
+          <legend>Pronouns</legend>
+          <Show when={!start.loading} fallback={<p class="muted">Loading your pronouns…</p>}>
+            <Show when={pronounsRead()} fallback={<p class="muted">Your pronouns couldn’t be loaded, so they can’t be changed right now.</p>}>
+              <p class="ep-help">Each set is one way to refer to you, like she/her. Put the one you'd like used most first.</p>
+              <ol class="ep-sets">
+                <Index each={shownRows()}>
+                  {(row, i) => {
+                    const problem = () => rowProblem(row(), ACCOUNT_PRONOUN_LIMITS)
+                    return (
+                      <li class="ep-set">
+                        <label class="sr" for={`${id}-p-${i}`}>
+                          Pronoun set {i + 1}
+                        </label>
+                        <input
+                          id={`${id}-p-${i}`}
+                          class="input"
+                          value={row().text}
+                          placeholder="e.g. she/her"
+                          list={`${id}-presets`}
+                          aria-invalid={!!problem()}
+                          aria-describedby={problem() ? `${id}-p-${i}-err` : undefined}
+                          onInput={(e) => setRows(shownRows().map((r, k) => (k === i ? editRow(r, e.currentTarget.value) : r)))}
+                        />
+                        <button type="button" class="ep-icon-btn" disabled={i === 0} onClick={() => setRows(moveRow(shownRows(), i, -1))} aria-label={`Move set ${i + 1} up`} title="Move up">
+                          <ArrowUpIcon />
+                        </button>
+                        <button
+                          type="button"
+                          class="ep-icon-btn"
+                          disabled={i === shownRows().length - 1}
+                          onClick={() => setRows(moveRow(shownRows(), i, 1))}
+                          aria-label={`Move set ${i + 1} down`}
+                          title="Move down"
+                        >
+                          <ArrowDownIcon />
+                        </button>
+                        <button type="button" class="ep-icon-btn" onClick={() => setRows(shownRows().filter((_, k) => k !== i))} aria-label={`Remove set ${i + 1}`} title="Remove">
+                          <TrashIcon />
+                        </button>
+                        <Show when={problem()}>
+                          {(p) => (
+                            <span id={`${id}-p-${i}-err`} class="ep-row-error">
+                              {p().kind === 'tooManyForms' ? `At most ${ACCOUNT_PRONOUN_LIMITS.forms} forms in a set.` : `“${(p() as {form: string}).form}” is too long.`}
+                            </span>
+                          )}
+                        </Show>
+                      </li>
+                    )
+                  }}
+                </Index>
+              </ol>
+              <datalist id={`${id}-presets`}>
+                <For each={PRONOUN_PRESETS}>{(p) => <option value={p} />}</For>
+              </datalist>
+              <Show when={roomForMore()}>
+                <div class="ep-chips" role="group" aria-label="Add a common set">
+                  <For each={unusedPresets()}>
+                    {(p) => (
+                      <button type="button" class="ep-chip" onClick={() => addSet(p)}>
+                        <span aria-hidden="true">+ </span>
+                        {p}
+                      </button>
+                    )}
+                  </For>
+                  <button type="button" class="ep-chip ep-chip-own" onClick={() => addSet()}>
+                    <span aria-hidden="true">+ </span>Your own…
                   </button>
-                </Show>
-                <Show when={setsFromRows(shownRows()).length > 1}>
-                  <Choice
-                    legend="Show"
-                    name={`${id}-pmode`}
-                    value={shownMode()}
-                    options={[
-                      {value: 'all', label: 'All sets'},
-                      {value: 'firstOnly', label: 'First set only'},
-                    ]}
-                    onChange={setMode}
-                  />
-                </Show>
+                </div>
+              </Show>
+              <Show when={setsFromRows(shownRows()).length > 1}>
+                <div
+                  class="ep-seg"
+                  role="radiogroup"
+                  aria-label="On your profile and posts, show"
+                  onKeyDown={(e) => {
+                    /* Arrow keys move between the two choices, as radio buttons do. */
+                    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
+                    e.preventDefault()
+                    const next: DisplayMode = shownMode() === 'all' ? 'firstOnly' : 'all'
+                    setMode(next)
+                    queueMicrotask(() => e.currentTarget.querySelector<HTMLElement>('[aria-checked="true"]')?.focus())
+                  }}
+                >
+                  <span class="ep-seg-label" aria-hidden="true">
+                    Show
+                  </span>
+                  <For each={[{value: 'all' as DisplayMode, label: 'All sets'}, {value: 'firstOnly' as DisplayMode, label: 'First set only'}]}>
+                    {(o) => (
+                      <button type="button" role="radio" aria-checked={shownMode() === o.value} tabIndex={shownMode() === o.value ? 0 : -1} class="ep-seg-opt" onClick={() => setMode(o.value)}>
+                        {o.label}
+                      </button>
+                    )}
+                  </For>
+                </div>
               </Show>
             </Show>
-          </fieldset>
-
-          <Show when={error()}>
-            <p class="setting-error-inline" role="alert">
-              {error()}
-            </p>
           </Show>
-          <div class="dialog-actions">
-            <button type="button" class="btn" onClick={close}>
-              Cancel
-            </button>
-            <button type="submit" class="btn primary" disabled={!canSave()} aria-busy={saving()}>
-              {saving() ? 'Saving…' : 'Save'}
-            </button>
-          </div>
-        </form>
-      </Dialog>
-      <Dialog open={confirmDiscard()} onClose={() => setConfirmDiscard(false)} title="Discard changes?" description="Are you sure you want to discard your changes?">
-        <div class="dialog-actions">
-          <button type="button" class="btn" onClick={() => setConfirmDiscard(false)}>
-            Keep editing
-          </button>
-          <button
-            type="button"
-            class="btn danger"
-            onClick={() => {
-              setConfirmDiscard(false)
-              props.onClose()
-            }}
-          >
-            Discard
-          </button>
-        </div>
-      </Dialog>
-    </>
+        </fieldset>
+
+        <Show when={altRead() && (previews().avatar || previews().banner)}>
+          <fieldset class="ep-section">
+            <legend>Image descriptions</legend>
+            <p class="ep-help">For people who use screen readers or can't see the images.</p>
+            <For each={(['avatar', 'banner'] as Slot[]).filter((s) => previews()[s])}>
+              {(slot) => (
+                <div class="ep-field">
+                  <div class="ep-label-row">
+                    <label for={`${id}-${slot}-alt`}>{slot === 'avatar' ? 'Profile picture' : 'Banner'}</label>
+                    <Show when={altText(slot).length > MAX_ALT * 0.8}>{counter(altText(slot).length, MAX_ALT, `${id}-${slot}-alt-count`)}</Show>
+                  </div>
+                  <textarea
+                    id={`${id}-${slot}-alt`}
+                    class="input"
+                    rows={2}
+                    value={altText(slot)}
+                    placeholder={`Describe the ${slotName(slot)}`}
+                    aria-invalid={altText(slot).length > MAX_ALT}
+                    onInput={(e) => setAltEdit((a) => ({...a, [slot]: e.currentTarget.value}))}
+                  />
+                </div>
+              )}
+            </For>
+          </fieldset>
+        </Show>
+      </div>
+    </form>
   )
 }
