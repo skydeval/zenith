@@ -20,6 +20,7 @@ import {
   type DraftPost,
   imageFromFile,
   listAudiences,
+  GRID_MAX_IMAGES,
   MAX_IMAGES,
   applyCompose,
   sendCompose as coreSend,
@@ -165,6 +166,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const [gif, setGif] = createSignal<{gif: Gif; alt: string}>()
   const [pickingGif, setPickingGif] = createSignal(false)
   /* A GIF's own description, as the shared code uses it when no alt text is written. */
+  /* Pictures as a carousel (swiped through) rather than a grid; more than a grid holds always are. */
+  const [carousel, setCarousel] = createSignal(false)
+  const asCarousel = () => images().length >= 2 && (carousel() || images().length > GRID_MAX_IMAGES)
   /* Which picture's alt text is open for writing (alt text is at most 2000 characters, as Bluesky's). */
   const [altFor, setAltFor] = createSignal<string>()
   const suggestedAlt = (g: Gif) => (g.content_description || g.title || '').trim()
@@ -512,6 +516,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             firstId: firstId(),
             firstLabels: attached.length ? imageLabels : [],
             firstGif: gif(),
+            firstCarousel: asCarousel(),
             firstVideo: videoDone() ? video() : undefined,
             more: more().map((p) => ({...p, labels: p.images.length ? imageLabels : []})),
             threadgate: t.replyTo || !gate() ? undefined : (allowFrom(gate()!) as unknown[]),
@@ -836,7 +841,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                    * spoiler switch and remove. Alt text is written in one
                    * panel under the row, opened from a picture's pill.
                    */}
-                  <ul class="cmp-pics" data-count={images().length} aria-label="Attached images">
+                  <ul class="cmp-pics" classList={{many: images().length > GRID_MAX_IMAGES}} data-count={images().length} aria-label={`Attached images, ${images().length} of ${MAX_IMAGES}`}>
                     <For each={images()}>
                       {(img, i) => {
                         const hasAlt = () => !!img.alt.trim()
@@ -1109,6 +1114,23 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   <option value="nudity">Adult: Nudity</option>
                   <option value="porn">Adult: Porn</option>
                   <option value="graphic-media">Graphic media</option>
+                </select>
+              </Show>
+              {/* from 2 pictures, a grid (Gallery) or a carousel; past 4 it can only be a carousel. */}
+              <Show when={images().length >= 2}>
+                <label class="sr" for={`${uid}-compose-layout`}>
+                  Image layout
+                </label>
+                <select
+                  id={`${uid}-compose-layout`}
+                  class="cmp-pill pill-select"
+                  value={asCarousel() ? 'carousel' : 'gallery'}
+                  onChange={(e) => setCarousel(e.currentTarget.value === 'carousel')}
+                >
+                  <option value="gallery" disabled={images().length > GRID_MAX_IMAGES}>
+                    {images().length > GRID_MAX_IMAGES ? `Gallery (up to ${GRID_MAX_IMAGES} images)` : 'Gallery'}
+                  </option>
+                  <option value="carousel">Carousel</option>
                 </select>
               </Show>
             </div>

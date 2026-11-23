@@ -110,7 +110,9 @@ function quoteLink(quote: PostView) {
 /** An attached image, as the shared composer holds it (path is an object URL here). */
 export type ComposeImage = {alt: string; source: {id: string; path: string; width: number; height: number; mime: string}}
 
-export const MAX_IMAGES = 4
+/* Up to 10 pictures (a gallery embed); a grid holds 4, so more than 4 always go as a carousel. */
+export const MAX_IMAGES = 10
+export const GRID_MAX_IMAGES = 4
 
 /** Read a picked file into a ComposeImage: its object URL and natural size. */
 export function imageFromFile(file: File): Promise<ComposeImage> {
@@ -131,7 +133,7 @@ const interaction = () => accountPrefs()?.postInteractionSettings as {threadgate
 
 /** One post of a thread being composed. `id` keys its content warning in the shared compose store. */
 /** A post of the thread; a GIF (from the GIF picker, with its alt text) takes the place of images. */
-export type DraftPost = {id: string; text: string; images: ComposeImage[]; labels?: string[]; gif?: {gif: unknown; alt: string}; video?: unknown}
+export type DraftPost = {id: string; text: string; images: ComposeImage[]; carousel?: boolean; labels?: string[]; gif?: {gif: unknown; alt: string}; video?: unknown}
 
 /** What the composer chose beyond the first post's text and images. */
 export type ComposeExtra = {
@@ -139,6 +141,8 @@ export type ComposeExtra = {
   firstId?: string
   firstLabels?: string[]
   firstGif?: {gif: unknown; alt: string}
+  /** The first post's pictures as a carousel (a gallery embed) rather than a grid. */
+  firstCarousel?: boolean
   /** the shared video state, once its upload is done. */
   firstVideo?: unknown
   more?: DraftPost[]
@@ -149,7 +153,7 @@ export type ComposeExtra = {
   langs?: string[]
 }
 
-function buildThread(text: string, quote: PostView | undefined, images: ComposeImage[] = [], extra: ComposeExtra = {}) {
+export function buildThread(text: string, quote: PostView | undefined, images: ComposeImage[] = [], extra: ComposeExtra = {}) {
   const post = (p: DraftPost, withQuote: boolean) => {
     const richtext = new RichText({text: p.text.trim()})
     return {
@@ -164,13 +168,15 @@ function buildThread(text: string, quote: PostView | undefined, images: ComposeI
           : p.gif
             ? {type: 'gif' as const, gif: p.gif.gif, alt: p.gif.alt}
             : p.images.length
-              ? {type: 'images' as const, images: p.images}
+              ? p.carousel || p.images.length > GRID_MAX_IMAGES
+                ? {type: 'gallery' as const, images: p.images}
+                : {type: 'images' as const, images: p.images}
               : undefined,
         link: undefined,
       },
     }
   }
-  const first: DraftPost = {id: extra.firstId ?? nanoid(), text, images, labels: extra.firstLabels, gif: extra.firstGif, video: extra.firstVideo}
+  const first: DraftPost = {id: extra.firstId ?? nanoid(), text, images, carousel: extra.firstCarousel, labels: extra.firstLabels, gif: extra.firstGif, video: extra.firstVideo}
   const quotesOff = extra.quotes === undefined ? undefined : !extra.quotes
   return {
     posts: [post(first, true), ...(extra.more ?? []).map((p) => post(p, false))],
