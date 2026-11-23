@@ -1,4 +1,4 @@
-import {createEffect, createRoot, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createRoot, createSignal, createUniqueId, For, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 import {
   addList,
@@ -25,6 +25,8 @@ import {
   setStatus,
   showList,
   type Song,
+  type SongKind,
+  uncontrolled,
   stop,
   toggle,
 } from '../state/music'
@@ -81,7 +83,19 @@ const [featureTick, setFeatureTick] = createRoot(() => createSignal(0))
 subscribePrismFeatures(() => setFeatureTick((t) => t + 1))
 const sharingOn = () => (featureTick(), servesFeature('music.share'))
 
-const songName = (s: Song) => s.title || (s.kind === 'soundcloud' ? decodeURIComponent(s.ref.split('/').filter(Boolean).slice(-1)[0] ?? 'SoundCloud track').replace(/-/g, ' ') : 'YouTube video')
+/*
+ * Each player's own shape, so none is clipped: videos (and SoundCloud's
+ * artwork) 16:9 and never under 200 high; Mixcloud's and Bandcamp's players
+ * 120 high, Spotify's 152, as wide as there's room; an audio file has no
+ * window at all (Horizon Amp's display is the whole player).
+ */
+const FIXED_HEIGHT: Partial<Record<SongKind, number>> = {mixcloud: 120, bandcamp: 120, spotify: 152}
+const fixedHeight = (k?: SongKind) => (k ? FIXED_HEIGHT[k] : undefined)
+const HEADER_WINDOW_W = 400
+const KIND_NAME: Record<SongKind, string> = {youtube: 'YouTube', soundcloud: 'SoundCloud', vimeo: 'Vimeo', mixcloud: 'Mixcloud', spotify: 'Spotify', bandcamp: 'Bandcamp', audio: 'Audio file'}
+const KIND_GLYPH: Record<SongKind, string> = {youtube: '▶', vimeo: '▶', soundcloud: '☁', mixcloud: '☁', spotify: '♫', bandcamp: '♫', audio: '♪'}
+
+const songName = (s: Song) => s.title || (s.kind === 'soundcloud' ? decodeURIComponent(s.ref.split('/').filter(Boolean).slice(-1)[0] ?? 'SoundCloud track').replace(/-/g, ' ') : `${KIND_NAME[s.kind] ?? 'Song'}`)
 const repeatLabel = () => ({off: 'Repeat: off', all: 'Repeat: all songs', one: 'Repeat: this song'})[musicState.repeat]
 const playing = () => musicState.status === 'playing' || musicState.status === 'loading'
 
@@ -244,7 +258,14 @@ function Controls() {
       <button type="button" class="music-btn" aria-label="Previous song" title="Previous" onClick={previous} disabled={!song()}>
         <PrevG />
       </button>
-      <button type="button" class="music-btn music-main" aria-label={playing() ? 'Pause' : 'Play'} title={playing() ? 'Pause' : 'Play'} onClick={toggle}>
+      <button
+        type="button"
+        class="music-btn music-main"
+        aria-label={playing() ? 'Pause' : 'Play'}
+        title={song() && uncontrolled(song()!.kind) ? `Use ${KIND_NAME[song()!.kind]}’s own play button` : playing() ? 'Pause' : 'Play'}
+        disabled={!!song() && uncontrolled(song()!.kind)}
+        onClick={toggle}
+      >
         <Show when={playing()} fallback={<PlayG />}>
           <PauseG />
         </Show>
@@ -269,11 +290,26 @@ function Controls() {
 }
 
 /* Mute, and the level: a slider (arrow keys, Page Up and Down, Home and End move it). */
+/* Players whose loudness Horizon Amp can't set: their own volume control does it. */
+const NO_VOLUME = new Set<SongKind>(['mixcloud', 'spotify', 'bandcamp'])
+
 function Volume() {
   const silent = () => heardVolume() === 0
+  const theirs = () => {
+    const k = currentSong()?.kind
+    return k && NO_VOLUME.has(k) ? KIND_NAME[k] : undefined
+  }
   return (
     <span class="music-volume">
-      <button type="button" class="music-btn" aria-label={silent() ? 'Unmute' : 'Mute'} title={silent() ? 'Unmute' : 'Mute'} aria-pressed={volume().muted} onClick={toggleMute}>
+      <button
+        type="button"
+        class="music-btn"
+        aria-label={silent() ? 'Unmute' : 'Mute'}
+        title={theirs() ? `Use ${theirs()}’s own volume` : silent() ? 'Unmute' : 'Mute'}
+        aria-pressed={volume().muted}
+        disabled={!!theirs()}
+        onClick={toggleMute}
+      >
         <VolumeG level={heardVolume()} />
       </button>
       <input
@@ -285,7 +321,8 @@ function Volume() {
         value={heardVolume()}
         aria-label="Volume"
         aria-valuetext={silent() ? 'Muted' : `${heardVolume()}%`}
-        title={silent() ? 'Muted' : `Volume ${heardVolume()}%`}
+        title={theirs() ? `Use ${theirs()}’s own volume` : silent() ? 'Muted' : `Volume ${heardVolume()}%`}
+        disabled={!!theirs()}
         style={{'--level': `${heardVolume()}%`}}
         onInput={(e) => setVolume(Number(e.currentTarget.value))}
         onPointerDown={(e) => e.stopPropagation()}
@@ -398,7 +435,12 @@ function AllInOne(props: {nav?: boolean}) {
       <div class="music-amp-controls">
         <Controls />
       </div>
-      <div class="music-amp-video" ref={(el) => (setVideoSlot(el), onCleanup(() => videoSlot() === el && setVideoSlot(undefined)))}>
+      <div
+        class="music-amp-video"
+        classList={{'audio-only': currentSong()?.kind === 'audio'}}
+        style={fixedHeight(currentSong()?.kind) ? {height: `${fixedHeight(currentSong()?.kind)}px`, 'aspect-ratio': 'auto', 'min-height': '0'} : undefined}
+        ref={(el) => (setVideoSlot(el), onCleanup(() => videoSlot() === el && setVideoSlot(undefined)))}
+      >
         <Show when={!currentSong()}>
           <span class="music-amp-idle">No song playing</span>
         </Show>
@@ -508,7 +550,7 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
       <Show when={list()}>
         {(l) => (
           <>
-            <Show when={l().songs.length} fallback={<p class="muted music-empty">No songs yet. Paste a YouTube, YouTube Music or SoundCloud link below, for a song or a whole playlist.</p>}>
+            <Show when={l().songs.length} fallback={<p class="muted music-empty">No songs yet. Paste a link below: YouTube, YouTube Music, SoundCloud, Spotify, Mixcloud, Vimeo, an Internet Archive item or an audio file, for a song or a whole playlist. For Bandcamp, paste its embed code.</p>}>
               <ol class="music-songs" aria-label={`Songs in ${l().name}`}>
                 <For each={l().songs}>
                   {(s, i) => {
@@ -521,10 +563,11 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
                           aria-current={isCurrent() ? 'true' : undefined}
                           onClick={() => (isCurrent() ? toggle() : playSong(l().id, s.id))}
                         >
-                          <span class="music-song-kind" aria-hidden="true">
-                            {s.kind === 'soundcloud' ? '☁' : '▶'}
+                          <span class="music-song-kind" aria-hidden="true" title={KIND_NAME[s.kind]}>
+                            {KIND_GLYPH[s.kind] ?? '♪'}
                           </span>
                           <span class="music-song-name">{songName(s)}</span>
+                          <span class="sr">, {KIND_NAME[s.kind]}</span>
                           <span class="sr">{isCurrent() ? (musicState.status === 'playing' ? ', playing' : ', paused') : ''}</span>
                         </button>
                         <Show when={l().owner.kind === 'me'}>
@@ -564,8 +607,10 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
                 <input
                   id={`${id}-url`}
                   class="input"
-                  type="url"
-                  placeholder="Paste a song or playlist link"
+                  type="text"
+                  inputmode="url"
+                  autocomplete="off"
+                  placeholder="Paste a song or playlist link, or an embed code"
                   value={url()}
                   aria-invalid={!!error()}
                   aria-describedby={error() ? `${id}-err` : undefined}
@@ -613,7 +658,19 @@ export function MusicStage() {
    * Floating or docked, it's drawn over the player's video slot instead.
    * Either way it's the same element, so a move never restarts the song.
    */
-  const ctl = createPopOut(() => 16 / 9, 204)
+  const fixed = () => fixedHeight(song()?.kind)
+  /* The picture's height inside the window's 2px border. */
+  const ctl = createPopOut(
+    () => (fixed() ? HEADER_WINDOW_W / (fixed()! + 4) : 16 / 9),
+    () => (fixed() ? fixed()! + 4 : 204),
+  )
+  /* A song of another shape: the window takes it at once. */
+  createEffect(
+    on(fixed, (h) => {
+      const b = ctl.box()
+      if (b) ctl.set({...b, w: h ? HEADER_WINDOW_W : Math.max(b.w, HEADER_WINDOW_W)})
+    }, {defer: true}),
+  )
   createEffect(
     on(
       () => !!song(),
@@ -639,7 +696,9 @@ export function MusicStage() {
     else setOver(undefined)
   })
   onCleanup(() => cancelAnimationFrame(raf))
-  const resting = () => inHeader() && !playing()
+  const audioOnly = () => song()?.kind === 'audio'
+  /* Shown while it plays; one Horizon Amp can't drive stays in sight (its own play starts it). An audio file never shows. */
+  const resting = () => audioOnly() || (inHeader() && !playing() && !(song() && uncontrolled(song()!.kind)))
   const box = () => {
     if (!inHeader()) {
       const o = over()
@@ -690,9 +749,29 @@ export function MusicStage() {
             </button>
           </Show>
           <div class="music-stage-video">
-            <Show when={s.kind === 'youtube'} fallback={<SoundCloudEngine song={s} />}>
-              <YouTubeEngine song={s} />
-            </Show>
+            <Switch>
+              <Match when={s.kind === 'youtube'}>
+                <YouTubeEngine song={s} />
+              </Match>
+              <Match when={s.kind === 'soundcloud'}>
+                <SoundCloudEngine song={s} />
+              </Match>
+              <Match when={s.kind === 'vimeo'}>
+                <VimeoEngine song={s} />
+              </Match>
+              <Match when={s.kind === 'mixcloud'}>
+                <MixcloudEngine song={s} />
+              </Match>
+              <Match when={s.kind === 'spotify'}>
+                <SpotifyEngine song={s} />
+              </Match>
+              <Match when={s.kind === 'bandcamp'}>
+                <BandcampEngine song={s} />
+              </Match>
+              <Match when={s.kind === 'audio'}>
+                <AudioEngine song={s} />
+              </Match>
+            </Switch>
           </div>
         </div>
       )}
@@ -782,6 +861,225 @@ function SoundCloudEngine(props: {song: Song}) {
   setMusicEngine({play: () => widget?.play(), pause: () => widget?.pause(), restart: () => widget?.seekTo(0), volume: (v) => widget?.setVolume(v)})
   onCleanup(() => setMusicEngine(undefined))
   return <iframe ref={frame} class="music-iframe" title={`SoundCloud player: ${songName(props.song)}`} src={src} allow="autoplay; encrypted-media" />
+}
+
+
+/* A site's player script, loaded once when first needed. */
+const scripts = new Map<string, Promise<void>>()
+function loadScript(src: string): Promise<void> {
+  let p = scripts.get(src)
+  if (!p) {
+    p = new Promise<void>((resolve, reject) => {
+      const tag = document.createElement('script')
+      tag.src = src
+      tag.onload = () => resolve()
+      tag.onerror = () => {
+        scripts.delete(src)
+        reject(new Error(`${src} unavailable`))
+      }
+      document.head.appendChild(tag)
+    })
+    scripts.set(src, p)
+  }
+  return p
+}
+
+/* Vimeo, through its player script. */
+type VimeoPlayer = {
+  play: () => Promise<void>
+  pause: () => Promise<void>
+  setCurrentTime: (t: number) => Promise<number>
+  setVolume: (v: number) => Promise<number>
+  getVideoTitle: () => Promise<string>
+  on: (ev: string, f: () => void) => void
+  destroy: () => Promise<void>
+}
+function VimeoEngine(props: {song: Song}) {
+  let frame: HTMLIFrameElement | undefined
+  let player: VimeoPlayer | undefined
+  const [id, key] = props.song.ref.split('?h=')
+  const src = `https://player.vimeo.com/video/${id}?${key ? `h=${key}&` : ''}autoplay=1&title=0&byline=0&portrait=0&dnt=1`
+  onMount(() => {
+    void loadScript('https://player.vimeo.com/api/player.js').then(
+      () => {
+        const V = (window as unknown as {Vimeo?: {Player: new (el: HTMLIFrameElement) => VimeoPlayer}}).Vimeo
+        if (!frame || !V) return
+        const p = new V.Player(frame)
+        player = p
+        void p.setVolume(heardVolume() / 100)
+        void p.getVideoTitle().then((t) => noteTitle(props.song.id, t), () => {})
+        p.on('play', () => setStatus('playing'))
+        p.on('pause', () => musicState.status !== 'paused' && setStatus('paused'))
+        p.on('ended', () => ended())
+      },
+      () => setStatus('paused'),
+    )
+  })
+  setMusicEngine({
+    play: () => void player?.play().catch(() => {}),
+    pause: () => void player?.pause().catch(() => {}),
+    restart: () => void player?.setCurrentTime(0).catch(() => {}),
+    volume: (v) => void player?.setVolume(v / 100).catch(() => {}),
+  })
+  onCleanup(() => setMusicEngine(undefined))
+  return <iframe ref={frame} class="music-iframe" title={`Vimeo player: ${songName(props.song)}`} src={src} allow="autoplay; encrypted-media; picture-in-picture" />
+}
+
+/*
+ * Mixcloud, through its widget script. Its widget takes play, pause and
+ * seek, and says when a show ends; it has no volume of its own to set.
+ */
+type MixcloudWidget = {
+  ready: Promise<void>
+  play: () => void
+  pause: () => void
+  seek: (s: number) => void
+  events: Record<'play' | 'pause' | 'ended', {on: (f: () => void) => void}>
+}
+function MixcloudEngine(props: {song: Song}) {
+  let frame: HTMLIFrameElement | undefined
+  let widget: MixcloudWidget | undefined
+  const src = `https://player-widget.mixcloud.com/widget/iframe/?feed=${encodeURIComponent(props.song.ref)}&hide_cover=1&autoplay=1&hide_artwork=0`
+  onMount(() => {
+    void loadScript('https://widget.mixcloud.com/media/js/widgetApi.js').then(
+      () => {
+        const M = (window as unknown as {Mixcloud?: {PlayerWidget: (el: HTMLIFrameElement) => MixcloudWidget}}).Mixcloud
+        if (!frame || !M) return
+        const w = M.PlayerWidget(frame)
+        void w.ready.then(() => {
+          widget = w
+          w.events.play.on(() => setStatus('playing'))
+          w.events.pause.on(() => musicState.status !== 'paused' && setStatus('paused'))
+          w.events.ended.on(() => ended())
+        })
+      },
+      () => setStatus('paused'),
+    )
+  })
+  setMusicEngine({play: () => widget?.play(), pause: () => widget?.pause(), restart: () => widget?.seek(0), volume: () => {}})
+  onCleanup(() => setMusicEngine(undefined))
+  return <iframe ref={frame} class="music-iframe" title={`Mixcloud player: ${songName(props.song)}`} src={src} allow="autoplay; encrypted-media" />
+}
+
+/*
+ * Spotify, through its embed script. It plays whole songs for listeners
+ * signed in to Spotify in this browser, and 30-second previews otherwise.
+ * It takes play, pause and seek; it has no volume of its own to set.
+ */
+type SpotifyController = {
+  play: () => void
+  pause: () => void
+  resume: () => void
+  seek: (s: number) => void
+  addListener: (ev: string, f: (e: {data: {isPaused: boolean; position: number; duration: number}}) => void) => void
+  destroy: () => void
+}
+type SpotifyApi = {createController: (el: HTMLElement, opts: {uri: string; width: string; height: number}, cb: (c: SpotifyController) => void) => void}
+let spotifyApi: Promise<SpotifyApi> | undefined
+function loadSpotify(): Promise<SpotifyApi> {
+  spotifyApi ??= new Promise<SpotifyApi>((resolve, reject) => {
+    ;(window as unknown as {onSpotifyIframeApiReady?: (api: SpotifyApi) => void}).onSpotifyIframeApiReady = resolve
+    loadScript('https://open.spotify.com/embed/iframe-api/v1').catch((e) => {
+      spotifyApi = undefined
+      reject(e)
+    })
+  })
+  return spotifyApi
+}
+function SpotifyEngine(props: {song: Song}) {
+  let host: HTMLDivElement | undefined
+  let ctl: SpotifyController | undefined
+  let disposed = false
+  let endedOnce = false
+  let started = false
+  onMount(() => {
+    if (!props.song.title) {
+      void fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(props.song.url)}`)
+        .then((r) => (r.ok ? r.json() : undefined))
+        .then((j: {title?: string} | undefined) => j?.title && noteTitle(props.song.id, j.title))
+        .catch(() => {})
+    }
+    void loadSpotify().then(
+      (api) => {
+        if (disposed || !host) return
+        const el = document.createElement('div')
+        host.appendChild(el)
+        api.createController(el, {uri: props.song.ref, width: '100%', height: 152}, (c) => {
+          if (disposed) return c.destroy()
+          ctl = c
+          c.addListener('ready', () => c.play())
+          c.addListener('playback_update', (e) => {
+            const {isPaused, position, duration} = e.data
+            if (!isPaused) {
+              started = true
+              endedOnce = false
+              setStatus('playing')
+            } else if (started && duration > 0 && position >= duration - 800) {
+              if (!endedOnce) {
+                endedOnce = true
+                ended()
+              }
+            } else if (started && musicState.status !== 'paused') setStatus('paused')
+          })
+        })
+      },
+      () => setStatus('paused'),
+    )
+  })
+  setMusicEngine({play: () => ctl?.resume(), pause: () => ctl?.pause(), restart: () => ctl?.seek(0), volume: () => {}})
+  onCleanup(() => {
+    disposed = true
+    ctl?.destroy()
+    setMusicEngine(undefined)
+  })
+  return <div ref={host} class="music-iframe music-spotify" role="group" aria-label={`Spotify player: ${songName(props.song)}`} />
+}
+
+/*
+ * Bandcamp's own player: shown as it is. It takes no commands and says
+ * nothing back, so you press its play; Horizon Amp's next and previous
+ * still move along the list.
+ */
+function BandcampEngine(props: {song: Song}) {
+  const src = `https://bandcamp.com/EmbeddedPlayer/${props.song.ref}/size=large/bgcol=333333/linkcol=4ec5ec/tracklist=false/artwork=small/transparent=true/`
+  setMusicEngine({play: () => {}, pause: () => {}, restart: () => {}, volume: () => {}})
+  onCleanup(() => setMusicEngine(undefined))
+  return <iframe class="music-iframe" title={`Bandcamp player: ${songName(props.song)}`} src={src} seamless />
+}
+
+/* An audio file, played by the browser itself (no window: Horizon Amp is the whole player). */
+function AudioEngine(props: {song: Song}) {
+  let el: HTMLAudioElement | undefined
+  onMount(() => {
+    if (!el) return
+    el.volume = heardVolume() / 100
+    void el.play().catch(() => setStatus('paused'))
+  })
+  setMusicEngine({
+    play: () => void el?.play().catch(() => setStatus('paused')),
+    pause: () => el?.pause(),
+    restart: () => {
+      if (el) el.currentTime = 0
+    },
+    volume: (v) => {
+      if (el) el.volume = v / 100
+    },
+  })
+  onCleanup(() => {
+    el?.pause()
+    setMusicEngine(undefined)
+  })
+  return (
+    <audio
+      ref={el}
+      src={props.song.ref}
+      preload="auto"
+      onPlay={() => setStatus('playing')}
+      onPause={() => musicState.status !== 'paused' && !el?.ended && setStatus('paused')}
+      onEnded={() => ended()}
+      onError={() => setStatus('paused')}
+    />
+  )
 }
 
 /* Re-exported for the Shell. */

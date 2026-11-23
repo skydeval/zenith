@@ -28,9 +28,10 @@ function fit(b: Box, ratio: number, minH = 120): Box {
 
 /**
  * `ratio`: the video's width over its height, when it's known (16:9 otherwise).
- * `minHeight`: the smallest the picture may get (YouTube asks for at least 200 by 200 for its player).
+ * `minHeightOf`: the smallest the picture may get (YouTube asks for at least 200 by 200 for its player).
  */
-export function createPopOut(ratio: () => number | undefined = () => undefined, minHeight = 120) {
+export function createPopOut(ratio: () => number | undefined = () => undefined, minHeightOf: number | (() => number) = 120) {
+  const mh = () => (typeof minHeightOf === 'function' ? minHeightOf() : minHeightOf)
   const [box, setBox] = createSignal<Box>()
   const r = () => {
     const v = ratio()
@@ -40,16 +41,16 @@ export function createPopOut(ratio: () => number | undefined = () => undefined, 
     const k = r()
     /* Wide videos 400 across; tall ones 420 high (both kept within the window). */
     const w = k >= 1 ? 400 : 420 * k
-    const b = fit({w, h: 0, x: innerWidth, y: innerHeight}, k, minHeight)
+    const b = fit({w, h: 0, x: innerWidth, y: innerHeight}, k, mh())
     setBox({...b, x: innerWidth - b.w - 24, y: innerHeight - b.h - 24})
-    setBox(fit(box()!, k, minHeight))
+    setBox(fit(box()!, k, mh()))
   }
-  const onResize = () => box() && setBox(fit(box()!, r(), minHeight))
+  const onResize = () => box() && setBox(fit(box()!, r(), mh()))
   window.addEventListener('resize', onResize)
   onCleanup(() => window.removeEventListener('resize', onResize))
   return {
     box,
-    set: (b: Box) => setBox(fit(b, r(), minHeight)),
+    set: (b: Box) => setBox(fit(b, r(), mh())),
     active: () => !!box(),
     open,
     close: () => setBox(undefined),

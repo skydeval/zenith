@@ -6,7 +6,7 @@ import {loadScApi, type ScSound} from './soundcloud'
  * read: the site's player is loaded out of sight only to list the songs,
  * then removed.
  */
-export type FoundSong = {url: string; kind: 'youtube' | 'soundcloud'; ref: string; title?: string}
+export type FoundSong = {url: string; kind: 'youtube' | 'soundcloud' | 'audio'; ref: string; title?: string}
 export type FoundList = {name?: string; songs: FoundSong[]} | {error: string}
 
 /** The most songs one playlist link adds. */
@@ -128,8 +128,8 @@ export async function readSoundCloudPlaylist(ref: string, name?: string): Promis
  * Titles for songs added without one, looked up a few at a time after
  * they're in the list (the list shows at once; names fill in).
  */
-export async function fillTitles(songs: {id: string; kind: 'youtube' | 'soundcloud'; url: string; ref: string; title?: string}[], note: (id: string, title: string) => void) {
-  const queue = songs.filter((s) => !s.title)
+export async function fillTitles(songs: {id: string; kind: string; url: string; ref: string; title?: string}[], note: (id: string, title: string) => void) {
+  const queue = songs.filter((s) => !s.title && (s.kind === 'youtube' || s.kind === 'soundcloud'))
   const worker = async () => {
     for (let s = queue.shift(); s; s = queue.shift()) {
       const t =
@@ -140,4 +140,32 @@ export async function fillTitles(songs: {id: string; kind: 'youtube' | 'soundclo
     }
   }
   await Promise.all([worker(), worker(), worker(), worker()])
+}
+
+/*
+ * An Internet Archive item's audio, as a list: one song per track, MP3s
+ * where the item has them (else Ogg), in the item's own order, named by
+ * their track titles.
+ */
+export async function readArchiveItem(id: string): Promise<FoundList> {
+  try {
+    const r = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`)
+    if (!r.ok) throw new Error(String(r.status))
+    const j = (await r.json()) as {metadata?: {title?: string}; files?: {name: string; format?: string; title?: string; track?: string}[]}
+    const files = j.files ?? []
+    const pick = (fmt: RegExp) => files.filter((f) => fmt.test(f.format ?? ''))
+    const tracks = [pick(/^VBR MP3$/), pick(/MP3/), pick(/Ogg Vorbis/)].find((l) => l.length) ?? []
+    if (!tracks.length) return {error: 'That Internet Archive item has no audio to play.'}
+    const num = (t?: string) => parseInt(t ?? '', 10)
+    tracks.sort((a, b) => (num(a.track) || 0) - (num(b.track) || 0) || a.name.localeCompare(b.name))
+    return {
+      name: j.metadata?.title,
+      songs: tracks.slice(0, MAX_PLAYLIST_SONGS).map((f) => {
+        const url = `https://archive.org/download/${encodeURIComponent(id)}/${f.name.split('/').map(encodeURIComponent).join('/')}`
+        return {url, kind: 'audio' as const, ref: url, title: f.title || f.name.replace(/\.[a-z0-9]+$/i, '')}
+      }),
+    }
+  } catch {
+    return {error: 'The Internet Archive didn’t answer about that item. Check the link, or try again.'}
+  }
 }

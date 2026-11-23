@@ -1,7 +1,7 @@
 import {createRoot, createSignal} from 'solid-js'
 import {createStore, produce} from 'solid-js/store'
 
-import {fillTitles, type FoundList, MAX_PLAYLIST_SONGS, readSoundCloudPlaylist, readYouTubePlaylist, youTubePlaylistId} from './music-playlists'
+import {fillTitles, type FoundList, MAX_PLAYLIST_SONGS, readArchiveItem, readSoundCloudPlaylist, readYouTubePlaylist, youTubePlaylistId} from './music-playlists'
 
 /*
  * The music player's lists and what's playing. For now everything lives
@@ -17,7 +17,7 @@ import {fillTitles, type FoundList, MAX_PLAYLIST_SONGS, readSoundCloudPlaylist, 
  * songs are prism modules an operator turns on (`music.sync`,
  * `music.share`); without them, lists are yours alone, on this device.
  */
-export type SongKind = 'youtube' | 'soundcloud'
+export type SongKind = 'youtube' | 'soundcloud' | 'vimeo' | 'mixcloud' | 'spotify' | 'bandcamp' | 'audio'
 export type Song = {id: string; url: string; kind: SongKind; ref: string; title?: string; shared: boolean}
 export type ListOwner = {kind: 'me'} | {kind: 'member'; did: string; handle: string}
 export type Playlist = {id: string; name: string; owner: ListOwner; songs: Song[]}
@@ -30,14 +30,51 @@ export type Engine = {play: () => void; pause: () => void; restart: () => void; 
 let nextId = 0
 const id = (p: string) => `${p}-${Date.now().toString(36)}-${(nextId++).toString(36)}`
 
+/*
+ * Players Horizon Amp can't drive: it shows them, and you press their own
+ * play (Bandcamp's player takes no commands and says nothing back, so next
+ * and repeat can't follow it).
+ */
+export const uncontrolled = (k: SongKind) => k === 'bandcamp'
+
+const AUDIO_FILE = /\.(mp3|ogg|oga|opus|m4a|aac|wav|flac|weba)$/i
+
+/** An Internet Archive item (its audio files become a list of songs). */
+export function archiveItemId(raw: string): string | undefined {
+  try {
+    const u = new URL(raw.trim())
+    if (u.hostname.replace(/^www\./, '') !== 'archive.org') return undefined
+    const m = /^\/(?:details|embed)\/([^/?#]+)\/?$/.exec(u.pathname)
+    return m ? decodeURIComponent(m[1]!) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/*
+ * Bandcamp's embed code (or the address inside it): its player needs the
+ * track's or album's number, which only the embed code carries.
+ */
+function bandcampFromEmbed(raw: string): Omit<Song, 'id' | 'shared'> | undefined {
+  const m = /bandcamp\.com\/EmbeddedPlayer\/([^"'\s<>]*)/i.exec(raw)
+  if (!m) return undefined
+  const item = /(?:^|\/)((?:track|album)=\d+)/.exec(m[1]!)?.[1]
+  if (!item) return undefined
+  const link = /<a\s+href="([^"]+)"[^>]*>([^<]*)<\/a>/i.exec(raw)
+  return {url: link?.[1] ?? `https://bandcamp.com/EmbeddedPlayer/${item}`, kind: 'bandcamp', ref: item, ...(link?.[2]?.trim() ? {title: link[2].trim()} : {})}
+}
+
 /** A link to a song this player can play, or a reason it can't. */
 export function songFromUrl(raw: string): Omit<Song, 'id' | 'shared'> | {error: string} {
+  const bc = bandcampFromEmbed(raw)
+  if (bc) return bc
   let u: URL
   try {
     u = new URL(raw.trim())
   } catch {
     return {error: 'That doesn’t look like a link.'}
   }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return {error: 'That doesn’t look like a link.'}
   const host = u.hostname.replace(/^(www\.|m\.)/, '')
   if (host === 'youtube.com' || host === 'music.youtube.com' || host === 'youtu.be' || host === 'youtube-nocookie.com') {
     let v: string | null = null
@@ -59,7 +96,35 @@ export function songFromUrl(raw: string): Omit<Song, 'id' | 'shared'> | {error: 
     if (path.split('/').filter(Boolean).length < (host === 'soundcloud.com' ? 2 : 1)) return {error: 'That SoundCloud link doesn’t point at a track.'}
     return {url: u.href, kind: 'soundcloud', ref: `https://${host}${u.pathname}`}
   }
-  return {error: 'Paste a YouTube, YouTube Music or SoundCloud link.'}
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    /* vimeo.com/123, vimeo.com/123/abc (an unlisted video's key), player.vimeo.com/video/123?h=abc */
+    const m = /^\/(?:video\/)?(\d+)(?:\/([0-9a-f]+))?\/?$/.exec(u.pathname)
+    if (!m) return {error: 'That Vimeo link doesn’t point at a video.'}
+    const key = m[2] ?? u.searchParams.get('h')
+    return {url: u.href, kind: 'vimeo', ref: key ? `${m[1]}?h=${key}` : m[1]!}
+  }
+  if (host === 'mixcloud.com') {
+    const parts = u.pathname.split('/').filter(Boolean)
+    if (parts.length !== 2) return {error: 'That Mixcloud link doesn’t point at a show.'}
+    return {url: u.href, kind: 'mixcloud', ref: `/${parts[0]}/${parts[1]}/`, title: decodeURIComponent(parts[1]!).replace(/-/g, ' ')}
+  }
+  if (host === 'open.spotify.com' || host === 'play.spotify.com') {
+    const m = /^\/(?:intl-[a-z-]+\/)?(track|episode)\/([A-Za-z0-9]{22})/.exec(u.pathname)
+    if (!m) {
+      return /\/(album|playlist|artist|show)\//.test(u.pathname)
+        ? {error: 'Spotify lists can’t be added in one go (Spotify only shares them with apps it signs up). Add their songs one at a time.'}
+        : {error: 'That Spotify link doesn’t point at a song.'}
+    }
+    return {url: u.href, kind: 'spotify', ref: `spotify:${m[1]}:${m[2]}`}
+  }
+  if (host.endsWith('bandcamp.com')) {
+    return {error: 'Bandcamp’s player needs its embed code: on the song’s page choose Share, then Embed, copy the code and paste it here.'}
+  }
+  if (AUDIO_FILE.test(u.pathname)) {
+    const file = decodeURIComponent(u.pathname.split('/').pop() ?? '').replace(AUDIO_FILE, '')
+    return {url: u.href, kind: 'audio', ref: u.href, ...(file ? {title: file} : {})}
+  }
+  return {error: 'Paste a song link from YouTube, YouTube Music, SoundCloud, Spotify, Mixcloud or Vimeo, Bandcamp’s embed code, an Internet Archive item, or a link to an audio file.'}
 }
 
 const music = createRoot(() => {
@@ -122,6 +187,8 @@ export const showList = (listId: string) => set('shownList', listId)
 export async function addSong(listId: string, url: string): Promise<{error?: string; note?: string}> {
   const ytList = youTubePlaylistId(url)
   if (ytList) return addPlaylist(await readYouTubePlaylist(ytList))
+  const archive = archiveItemId(url)
+  if (archive) return addPlaylist(await readArchiveItem(archive))
   const s = songFromUrl(url)
   if ('error' in s) return {error: s.error}
   let song = {...s, id: id('song'), shared: false} as Song
@@ -197,6 +264,7 @@ export function noteTitle(songId: string, title: string) {
 }
 
 export function playSong(listId: string, songId: string) {
+  const song = listOf(listId)?.songs.find((x) => x.id === songId)
   const same = music.state.current?.songId === songId && music.state.current.listId === listId
   if (same) {
     music.engine()?.play()
@@ -204,7 +272,8 @@ export function playSong(listId: string, songId: string) {
     return
   }
   set('current', {listId, songId})
-  set('status', 'loading')
+  /* One Horizon Amp can't drive starts paused: its own play button starts it. */
+  set('status', song && uncontrolled(song.kind) ? 'paused' : 'loading')
 }
 
 export function play() {
