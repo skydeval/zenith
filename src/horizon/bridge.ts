@@ -25,6 +25,7 @@ import {CHAT_SCOPE, type OAuthSession} from '../auth'
 import {showMessage} from '../state/interactions'
 import {loadPosting} from './posting'
 import {startGuestModeration, startModeration} from './moderation'
+import {startSettingsSync} from './settings-sync'
 
 /*
  * The bridge between Zenith and the shared shared modules.
@@ -106,6 +107,8 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   const unsubMembership = subscribeMembership(update)
   const unsubFeatures = subscribePrismFeatures(update)
   const stopProbe = startMembershipProbe(did, prismClient)
+  /* A member's synced touches (label colours, the music player's place) through prism. */
+  const stopSettingsSync = startSettingsSync(did, prismClient)
 
   /* Labeler headers go on before the first read; options fill in as they load. */
   const stopModeration = await startModeration({did, handle, pdsClient, appviewClient})
@@ -132,6 +135,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
       stopOutbox()
       stopModeration()
       stopProbe()
+      stopSettingsSync()
       unsubMembership()
       unsubFeatures()
       clearCurrentClients(clients)

@@ -66,6 +66,7 @@ declare module '#/horizon/routing/current-clients' {
 
 declare module '#/horizon/routing/features' {
   export function servesFeature(feature: string, did?: string): boolean
+  export function servesFeatureForWrite(feature: string, did?: string): boolean
   export function subscribePrismFeatures(listener: () => void): () => void
 }
 
