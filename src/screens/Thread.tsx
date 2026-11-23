@@ -1,21 +1,21 @@
 import {A, useParams} from '@solidjs/router'
 import {createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, useContext} from 'solid-js'
 
-import type {QueryClient} from '@tanstack/query-core'
+import type {QueryClient, QueryKey} from '@tanstack/query-core'
 import {gapInfoOf, type LensState} from '#/horizon/thread-lens/adapt'
 
 import {KeyedFor} from '../components/KeyedFor'
 import {LensGap, LensMore} from '../components/LensRows'
-import {reselectLens, watchLens} from '../state/thread-lens'
+import {LENS_REFRESH_MS, lensWanted, reselectLens, watchLens} from '../state/thread-lens'
 import {LocalReplies} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
 import {displayName, postPath, postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {noteHiddenReplies} from '../state/gates'
-import {share} from '../lib/keep-same'
+import {shareList} from '../lib/keep-same'
 import {type TreeRails, treeRails} from '../lib/thread-tree'
 import {composer, localRepliesTo, localReplyUris} from '../state/reply'
-import {forgetThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
+import {forgetThread, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 import {LayerSettled, useScrollRoot} from '../state/scroll-root'
 import {setScreenTitle} from '../state/titles'
@@ -121,17 +121,109 @@ export function Thread(props: {uri?: string}) {
    * replies come in. What came back unchanged keeps its rows; only new
    * replies and changed counts show up, with nothing reloading.
    */
-  const [thread, {mutate}] = createResource(key, () => loadThread(bridge, uri()))
+  /* A fresh answer against the shown one: every row that didn't change keeps its object, so it isn't drawn again. */
+  const keepRows = (prev: ThreadAnswer | undefined, next: ThreadAnswer): ThreadAnswer =>
+    prev ? {...next, thread: shareList(prev.thread, next.thread, (i) => i.uri)} : next
+  const [thread, {mutate}] = createResource(key, async () => {
+    try {
+      return await loadThread(bridge, uri())
+    } catch (e) {
+      /* A post only Thread Lens can read: wait for the lens. */
+      const viaLens = await loadLensThread(bridge, uri()).catch(() => undefined)
+      if (viaLens) return viaLens
+      throw e
+    }
+  })
+
+  /*
+   * Thread Lens: the ordinary thread shows first; the lens answer swaps in
+   * when it arrives, and the shared load more, retry and the counts it fills
+   * in later redraw it (state/thread-lens.ts batches and bounds those).
+   */
+  const qc = (bridge.clients as {queryClient?: QueryClient}).queryClient
+  const lensOn = createMemo(() => lensWanted(bridge.clients.did, uri()))
+  let lensOff = false
+  let lensRead = 0
+  let watched: string | undefined
+  let stopWatch = () => {}
+  onCleanup(() => stopWatch())
+  const backToStock = async () => {
+    stopWatch()
+    watched = undefined
+    forgetThread(uri())
+    try {
+      const next = await loadThread(bridge, uri())
+      mutate(keepRows(thread(), next))
+    } catch {
+      /* The lens answer stays until the next read. */
+    }
+  }
+  const watch = (lk: QueryKey | undefined) => {
+    if (!lk || !qc) return
+    const id = JSON.stringify(lk)
+    if (id === watched) return
+    stopWatch()
+    watched = id
+    stopWatch = watchLens(
+      qc,
+      lk,
+      () => {
+        const next = reselectLens<ThreadAnswer>(qc, lk)
+        if (next && !lensOff) mutate(keepRows(thread(), next))
+      },
+      () => {
+        lensOff = true
+        void backToStock()
+      },
+    )
+  }
+  const applyLens = async (fresh: boolean) => {
+    const k = key()
+    lensRead = Date.now()
+    try {
+      const next = await loadLensThread(bridge, uri(), fresh)
+      if (!next || k !== key() || lensOff || !lensOn()) return
+      mutate(keepRows(thread(), next))
+      watch(next.lensKey)
+    } catch (e) {
+      console.warn('thread lens: fell back', e)
+    }
+  }
+  createEffect(on(key, () => {
+    lensOff = false
+    lensRead = 0
+  }))
+  createEffect(
+    on([key, lensOn, () => !!thread() && !thread.loading] as const, ([, on, ready]) => {
+      if (!ready) return
+      if (!on) {
+        if (thread()?.lensKey) void backToStock()
+        return
+      }
+      if (!lensOff && !thread()?.lensKey) void applyLens(false)
+    }),
+  )
+
+  /*
+   * While it's shown, the thread is read again every so often, so new
+   * replies come in. What came back unchanged keeps its rows; only new
+   * replies and changed counts show up, with nothing reloading. A lens
+   * thread is read again at most once a minute.
+   */
   let refreshing = false
-  const refresh = async () => {
+  const refresh = async (force = false) => {
     const shown = thread()
     if (refreshing || !shown || document.visibilityState !== 'visible') return
     refreshing = true
     const k = key()
     try {
+      if (shown.lensKey && lensOn() && !lensOff) {
+        if (force || Date.now() - lensRead >= LENS_REFRESH_MS) await applyLens(true)
+        return
+      }
       forgetThread(uri())
       const next = await loadThread(bridge, uri())
-      if (k === key() && !thread.loading) mutate(next.lensKey ? next : share(thread(), next))
+      if (k === key() && !thread.loading) mutate(keepRows(thread(), next))
     } catch {
       /* Try again next time. */
     } finally {
@@ -147,7 +239,7 @@ export function Thread(props: {uri?: string}) {
       composer.sent,
       () => {
         void refresh()
-        soon.push(setTimeout(() => void refresh(), 2000), setTimeout(() => void refresh(), 6000))
+        soon.push(setTimeout(() => void refresh(true), 2000), setTimeout(() => void refresh(), 6000))
       },
       {defer: true},
     ),
@@ -162,23 +254,6 @@ export function Thread(props: {uri?: string}) {
   let focus: HTMLDivElement | undefined
 
   const items = () => (thread.error ? [] : (thread()?.thread ?? []))
-  /*
-   * Thread Lens: a "load more", "load earlier" or "retry" updates the held
-   * answer in the query client; draw it again when it does.
-   */
-  const qc = (bridge.clients as {queryClient?: QueryClient}).queryClient
-  createEffect(
-    on(
-      () => thread()?.lensKey,
-      (k) => {
-        if (!k || !qc) return
-        onCleanup(watchLens(qc, k, () => {
-          const next = reselectLens<ThreadAnswer>(qc, k)
-          if (next) mutate(next)
-        }))
-      },
-    ),
-  )
   const lens = (): Lens | undefined => (thread()?.lensState ? {state: thread()!.lensState, queueId: thread()!.queueId, below: renderedBelow(threadParams().view)} : undefined)
   /* Replies the thread's author hid for everyone, for the post menu's Show reply for everyone. */
   const noteHidden = (list: ThreadItem[]) =>

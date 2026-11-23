@@ -53,10 +53,10 @@ const FRESH_MS = 60_000
 type Entry = {at: number; promise: Promise<ThreadAnswer>}
 const cache = new Map<string, Entry>()
 
-/** What a thread's read depends on, for its cache and the screens' reload: the view, the sort, and whether Thread Lens reads it. */
-export function threadReadKey(bridge: Bridge, uri: string) {
+/** What a thread's ordinary read depends on, for its cache and the screens' reload: the view and the sort. */
+export function threadReadKey(_bridge: Bridge, uri: string) {
   const p = threadParams()
-  return `${uri}|${p.sort}|${p.view}|${lensWanted(bridge.clients.did, uri) ? 'lens' : ''}`
+  return `${uri}|${p.sort}|${p.view}`
 }
 
 export function loadThread(bridge: Bridge, uri: string): Promise<ThreadAnswer> {
@@ -72,23 +72,29 @@ export function loadThread(bridge: Bridge, uri: string): Promise<ThreadAnswer> {
       : withPrivateBranches(uri, opts, () =>
           av.call(app.bsky.unspecced.getPostThreadV2, {anchor: uri as never, below: p.below, branchingFactor: p.branchingFactor, sort: p.sort} as never) as never,
         )) as Promise<ThreadAnswer>
-  const did = bridge.clients.did
-  const qc = (bridge.clients as {queryClient?: QueryClient}).queryClient
-  /* Through Thread Lens when it's on (or the post is only readable through it); else the ordinary read. */
-  const promise =
-    qc && lensWanted(did, uri)
-      ? readLensThread(qc, did, uri, {sort: p.sort, view: p.view}, stock).then(
-          (a) => a ?? stock(),
-          /* Anything going wrong in the lens: the ordinary thread, quietly. */
-          (e) => {
-            console.warn('thread lens: fell back', e)
-            return stock()
-          },
-        )
-      : stock()
+  const promise = stock()
   promise.catch(() => cache.delete(key))
   cache.set(key, {at: Date.now(), promise})
   return promise
+}
+
+/*
+ * The thread through Thread Lens, when it's wanted for this post (served
+ * and switched on, or a post only the lens can read); undefined otherwise.
+ * The screen shows the ordinary read first and swaps this in when it comes.
+ */
+export async function loadLensThread(bridge: Bridge, uri: string, fresh = false): Promise<ThreadAnswer | undefined> {
+  const did = bridge.clients.did
+  const qc = (bridge.clients as {queryClient?: QueryClient}).queryClient
+  if (!qc || !lensWanted(did, uri)) return undefined
+  const p = threadParams()
+  const opts = {below: p.below, branchingFactor: p.branchingFactor, sort: p.sort}
+  const av = bridge.clients.appviewClient
+  const stock = () =>
+    withPrivateBranches(uri, opts, () =>
+      av.call(app.bsky.unspecced.getPostThreadV2, {anchor: uri as never, below: p.below, branchingFactor: p.branchingFactor, sort: p.sort} as never) as never,
+    ) as Promise<ThreadAnswer>
+  return readLensThread(qc, did, uri, {sort: p.sort, view: p.view, fresh}, stock)
 }
 
 /** The replies the author hid or you muted, for "Show more replies". */

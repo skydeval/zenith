@@ -35,12 +35,38 @@ const store = createRoot(() => {
 export const lensTick = store.tick
 
 /*
- * Off in Zenith for now (2026-11-22): the client failed about 20 s
- * after a thread opened with it wired in. Back on once it can be tried on a
- * deployed preview. Off, no thread reads through the lens and the thread menu
- * offers neither switch.
+ * Thread Lens is built so it can't drag the client down
+ * (the first wiring failed about 20 s into a thread: a fresh full lens read
+ * on every 20 s refresh, and a full redraw on every write to its cache):
+ *
+ * - The thread shows from the ordinary read first; the lens answer swaps in
+ *   when it arrives, rows that didn't change kept (screens/Thread.tsx).
+ * - One lens per thread and sort and view, reused; one read in flight per
+ *   thread; a lens thread reads again at most once a minute.
+ * - Writes to its cache entry (the shared load more, retry and the counts
+ *   it fills in after) redraw at most once a frame, and only when the held
+ *   answer really changed.
+ * - A safety switch: a thread whose lens keeps changing in a burst goes
+ *   back to the ordinary thread; reads that keep failing turn the lens off
+ *   for this visit. Either way the thread stays.
  */
-const LENS_ENABLED = false
+const LENS_ENABLED = true
+
+/* Lens reads that failed recently; three in five minutes turn the lens off until reload. */
+const failures: number[] = []
+const FAIL_WINDOW_MS = 5 * 60_000
+let tripped = false
+function noteFailure() {
+  const now = Date.now()
+  failures.push(now)
+  while (failures.length && now - failures[0]! > FAIL_WINDOW_MS) failures.shift()
+  if (failures.length >= 3 && !tripped) {
+    tripped = true
+    console.warn('thread lens: off for this visit after repeated failures')
+  }
+}
+/** Whether the lens is out of action for this visit (repeated failures). */
+export const lensTripped = () => tripped
 
 /** What a thread's header menu offers for the lens, for this account and post. */
 export function lensSwitches(did: string | undefined, anchor: string | undefined) {
@@ -59,7 +85,7 @@ export function lensSwitches(did: string | undefined, anchor: string | undefined
 
 /** Whether the post at `uri` should be read through the lens now (on, or a known lens-only anchor). */
 export function lensWanted(did: string | undefined, uri: string): boolean {
-  if (!LENS_ENABLED) return false
+  if (!LENS_ENABLED || tripped) return false
   lensTick()
   if (!did || isPrivatePostUri(uri)) return false
   return (isLensServed(did) && getThreadLensPreference(did)) || hasLensGap(did, uri)
@@ -67,41 +93,73 @@ export function lensWanted(did: string | undefined, uri: string): boolean {
 
 export type LensAnswer<T> = T & {lensState?: LensState; lensKey?: QueryKey; queueId?: string}
 
+type Held = {lens: ReturnType<typeof createThreadLens>; inflight?: Promise<unknown>; at: number}
+/* One lens per account, thread, sort and view, reused across reads. */
+const held = new Map<string, Held>()
+const heldId = (did: string, uri: string, opts: {sort: string; view: string}) => `${did}|${uri}|${opts.sort}|${opts.view}`
+/** A lens thread is read again no more often than this. */
+export const LENS_REFRESH_MS = 60_000
+
 /**
  * Read a thread through the lens, or undefined when the lens isn't
  * involved. `stock` is the ordinary read, used when prism can't answer
- * (the lens then marks the fallback as such).
+ * (the lens then marks the fallback as such). One read in flight per
+ * thread; another call while one runs shares it, and within a minute of
+ * the last one gets the held answer again unless `fresh`.
  */
 export async function readLensThread<T>(
   qc: QueryClient,
   did: string,
   uri: string,
-  opts: {sort: string; view: 'tree' | 'linear'},
+  opts: {sort: string; view: 'tree' | 'linear'; fresh?: boolean},
   stock: () => Promise<T>,
 ): Promise<LensAnswer<T> | undefined> {
-  const served = isLensServed(did)
-  const on = served && getThreadLensPreference(did)
-  const lens = createThreadLens(
-    qc,
-    {
-      did,
-      anchor: uri,
-      sort: opts.sort,
-      view: opts.view,
-      below: renderedBelow(opts.view, true),
-      active: on,
-      lensOnly: hasLensGap(did, uri),
-      marked: false,
-      inactiveReason: on ? undefined : served ? 'off' : 'not-served',
-    },
-    undefined,
-  )
-  const key = lens.key
+  const id = heldId(did, uri, opts)
+  let h = held.get(id)
+  if (!h) {
+    const served = isLensServed(did)
+    const on = served && getThreadLensPreference(did)
+    const lens = createThreadLens(
+      qc,
+      {
+        did,
+        anchor: uri,
+        sort: opts.sort,
+        view: opts.view,
+        below: renderedBelow(opts.view, true),
+        active: on,
+        lensOnly: hasLensGap(did, uri),
+        marked: false,
+        inactiveReason: on ? undefined : served ? 'off' : 'not-served',
+      },
+      undefined,
+    )
+    h = {lens, at: 0}
+    held.set(id, h)
+  }
+  const key = h.lens.key
   if (!key) return undefined
-  const run = await lens.run({queryKey: key, signal: new AbortController().signal}, undefined)
-  const data = run.data ?? run.tag(await stock())
-  qc.setQueryData(key, data)
-  return selectHeld(qc, key, lens.select) as LensAnswer<T>
+  if (h.inflight) return (await h.inflight, selectHeld(qc, key, h.lens.select) as LensAnswer<T>)
+  if (!opts.fresh && h.at && Date.now() - h.at < LENS_REFRESH_MS && qc.getQueryData(key) !== undefined) {
+    return selectHeld(qc, key, h.lens.select) as LensAnswer<T>
+  }
+  const entry = h
+  const read = (async () => {
+    const run = await entry.lens.run({queryKey: key, signal: AbortSignal.timeout(30_000)}, undefined)
+    const data = run.data ?? run.tag(await stock())
+    qc.setQueryData(key, data)
+    entry.at = Date.now()
+  })()
+  entry.inflight = read
+  try {
+    await read
+  } catch (e) {
+    noteFailure()
+    throw e
+  } finally {
+    entry.inflight = undefined
+  }
+  return selectHeld(qc, key, entry.lens.select) as LensAnswer<T>
 }
 
 /* The select of each key, to redraw a held answer after a lens step updates it. */
@@ -121,10 +179,47 @@ export function reselectLens<T>(qc: QueryClient, key: QueryKey): LensAnswer<T> |
   return selectHeld(qc, key, select) as LensAnswer<T>
 }
 
-/** Call `fn` whenever the held answer under `key` changes. Returns the stop. */
-export function watchLens(qc: QueryClient, key: QueryKey, fn: () => void): () => void {
+/*
+ * Call `fn` when the held answer under `key` changes: at most once a frame,
+ * and only when the data itself is new (the cache also reports fetch-state
+ * changes, which aren't). More than BURST changes inside BURST_MS calls
+ * `onBurst` once instead and stops watching: a lens that won't settle goes
+ * back to the ordinary thread rather than redrawing without end.
+ * Returns the stop.
+ */
+const BURST = 12
+const BURST_MS = 10_000
+export function watchLens(qc: QueryClient, key: QueryKey, fn: () => void, onBurst?: () => void): () => void {
   const id = hashKey(key)
-  return qc.getQueryCache().subscribe((e) => {
-    if (e.query.queryHash === id && e.type === 'updated') fn()
+  let last = qc.getQueryData(key)
+  let frame = 0
+  let stopped = false
+  const times: number[] = []
+  const flush = () => {
+    frame = 0
+    if (stopped) return
+    const now = qc.getQueryData(key)
+    if (now === last) return
+    last = now
+    const t = Date.now()
+    times.push(t)
+    while (times.length && t - times[0]! > BURST_MS) times.shift()
+    if (times.length > BURST) {
+      stop()
+      console.warn('thread lens: kept changing; showing the ordinary thread')
+      onBurst?.()
+      return
+    }
+    fn()
+  }
+  const unsubscribe = qc.getQueryCache().subscribe((e) => {
+    if (stopped || e.query.queryHash !== id || e.type !== 'updated' || frame) return
+    frame = requestAnimationFrame(flush)
   })
+  function stop() {
+    stopped = true
+    if (frame) cancelAnimationFrame(frame)
+    unsubscribe()
+  }
+  return stop
 }

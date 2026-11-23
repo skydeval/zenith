@@ -109,7 +109,7 @@ type LabelerView = {creator: ProfileBasic & {description?: string}}
 
 function Labelers() {
   const {bridge} = useApp()
-  const dids = () => accountPrefs()?.moderationPrefs.labelers.map((l) => l.did)
+  const dids = () => accountPrefs()?.moderationPrefs?.labelers?.map((l) => l.did)
   const [labelers] = createResource(
     () => dids()?.join(' '),
     async () => {
@@ -198,7 +198,7 @@ const LOOKS: Array<{value: LabelLook; label: string}> = [
 function LabelColours() {
   const {bridge} = useApp()
   /* Bluesky's own moderation service always, then the app's and the ones you subscribe to. */
-  const dids = () => [...new Set([BSKY_MODERATION, ...(LexClient.appLabelers as readonly string[]), ...(accountPrefs()?.moderationPrefs.labelers.map((l) => l.did) ?? [])])]
+  const dids = () => [...new Set([BSKY_MODERATION, ...(LexClient.appLabelers as readonly string[]), ...(accountPrefs()?.moderationPrefs?.labelers?.map((l) => l.did) ?? [])])]
   const [labelers] = createResource(
     () => dids().join(' '),
     async (key) => {
