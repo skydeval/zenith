@@ -1263,3 +1263,6 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .gif-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .gif-badge { position: absolute; left: 8px; bottom: 8px; padding: 1px 6px; border-radius: 4px; background: rgb(0 0 0 / 0.65); color: #fff; font-size: calc(11px * var(--fs)); font-weight: 800; letter-spacing: 0.04em; }
 .gif-toggle[aria-pressed="true"] .gif-badge::after { content: ' ▶'; }
+
+/* The sign-in ended: a banner under the top bar. */
+.session-lost { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 16px; background: color-mix(in srgb, var(--danger) 16%, var(--surface)); border-bottom: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line)); color: var(--fg); font-size: calc(14px * var(--fs)); }

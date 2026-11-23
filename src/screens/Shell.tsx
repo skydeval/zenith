@@ -3,7 +3,7 @@ import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX}
 
 import {Avatar} from '../components/Avatar'
 import {Menu, type MenuItem} from '../components/Menu'
-import {knownAccounts, rememberAccount, switchAccount} from '../auth'
+import {knownAccounts, lostSession, rememberAccount, signIn, switchAccount} from '../auth'
 import {SignInDialog} from './SignIn'
 import {signUp} from '../auth'
 import {DISCOVER_FEED, isGuest, setSignInOpen, signInOpen} from '../state/guest'
@@ -198,6 +198,15 @@ export function Shell(props: {children?: JSX.Element}) {
           <span>Horizon</span>
         </A>
       </header>
+      {/* This account's sign-in ended while the app was open. */}
+      <Show when={!guest && lostSession()?.did === api.did}>
+        <div class="session-lost" role="alert">
+          <span>Your sign-in ended, so actions like liking and posting won’t go through. Sign in again to keep going; you’ll come straight back.</span>
+          <button type="button" class="btn primary" onClick={() => void signIn(bridge.clients.handle).catch(() => {})}>
+            Sign in again
+          </button>
+        </div>
+      </Show>
       <LinkWarningDialog />
       <SignInDialog open={signInOpen()} onClose={() => setSignInOpen(false)} current={api.did || undefined} />
       <div class="deck-row">

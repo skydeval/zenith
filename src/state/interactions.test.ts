@@ -135,3 +135,20 @@ describe('the same post in several columns', () => {
     expect(isOn(p, 'like')).toBe(true)
   })
 })
+
+describe('a sign-in that ended', () => {
+  it('says so plainly instead of the library’s words', async () => {
+    clearInteractionError()
+    const client = {
+      async call() {
+        throw new Error('Unexpected fetchHandler() error: The session was deleted by another process')
+      },
+    } as unknown as Client
+    const p = post()
+    toggle(client, p, 'like')
+    await new Promise((r) => setTimeout(r, 0))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(interactionError()).toMatch(/signed out\. Sign in again/)
+    expect(isOn(p, 'like')).toBe(false)
+  })
+})

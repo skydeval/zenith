@@ -55,6 +55,11 @@ export function showMessage(text: string) {
 
 /** Show a write failure in the shared message area. */
 export function reportWriteError(what: string, e: unknown) {
+  /* An ended sign-in has its own banner; say it plainly here too. */
+  if (e instanceof Error && /session was (deleted|revoked)|TokenRefresh|No refresh token/i.test(`${e.name} ${e.message}`)) {
+    state.setError(`Couldn't ${what}: you're signed out. Sign in again from the banner at the top.`)
+    return
+  }
   const why = e instanceof Error && e.message ? ` ${e.message}` : ''
   state.setError(`Couldn't ${what}.${why}`)
 }
@@ -129,9 +134,7 @@ async function sync(client: Client, post: PostView, kind: Kind) {
         if (x.want !== had) x.delta += had ? 1 : -1
         x.want = had
       })
-      const what = wanted ? `${kind} that post` : `undo that ${kind}`
-      const why = e instanceof Error && e.message ? ` ${e.message}` : ''
-      state.setError(`Couldn't ${what}.${why}`)
+      reportWriteError(wanted ? `${kind} that post` : `undo that ${kind}`, e)
       return
     }
   }

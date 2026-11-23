@@ -1,4 +1,17 @@
 import {BrowserOAuthClient, type OAuthSession} from '@atproto/oauth-client-browser'
+import {createRoot, createSignal} from 'solid-js'
+
+/*
+ * A sign-in that ended while the app was open: the server refused to renew
+ * it, or it was signed out or replaced in another tab. Reactive; the shell
+ * shows a banner with a way to sign in again.
+ */
+const lostState = createRoot(() => {
+  const [lost, setLost] = createSignal<{did: string; reason: string}>()
+  return {lost, setLost}
+})
+export const lostSession = lostState.lost
+const setLost = lostState.setLost
 
 /**
  * `transition:generic` is what the home timeline, threads and profiles need.
@@ -31,7 +44,14 @@ let client: BrowserOAuthClient | undefined
 
 async function getClient() {
   if (!client) {
-    client = await BrowserOAuthClient.load({clientId: clientId(), handleResolver: HANDLE_RESOLVER})
+    client = await BrowserOAuthClient.load({
+      clientId: clientId(),
+      handleResolver: HANDLE_RESOLVER,
+      /* A sign-in removed (its renewal refused, signed out in another tab…): the app says so, instead of failing quietly. */
+      onSessionDeleted: (sub: string, cause: unknown) => {
+        setLost({did: sub, reason: cause instanceof Error ? cause.message : String(cause)})
+      },
+    } as never)
   }
   return client
 }
