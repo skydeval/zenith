@@ -399,10 +399,11 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .post-pronouns { font-size: calc(13px * var(--fs)); white-space: nowrap; }
 .hover-trigger { display: inline; }
 .hover-card { position: fixed; z-index: 40; width: 380px; max-width: calc(100vw - 16px); padding: 16px 18px; display: grid; gap: 6px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 32px rgb(0 0 0 / 0.22); font-size: calc(16px * var(--fs)); line-height: 1.5; }
-.hover-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hover-card-bar { display: flex; justify-content: flex-end; }
+.hover-card-head { display: flex; align-items: flex-start; gap: 12px; }
 .hover-card-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .hover-card-who .hover-card-name { overflow-wrap: anywhere; line-height: 1.25; }
-.hover-card-head .follow-btn { flex: none; align-self: center; }
+.hover-card-bar .follow-btn { flex: none; }
 .hover-card-name { color: inherit; font-size: calc(19px * var(--fs)); }
 /* Bios keep their own line breaks and spacing. */
 .hover-card-bio { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
