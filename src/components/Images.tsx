@@ -1,4 +1,4 @@
-import {For, Show} from 'solid-js'
+import {createSignal, For, onCleanup, onMount, Show} from 'solid-js'
 
 import {settings} from '../state/settings'
 import type {ImageView} from '../types'
@@ -25,9 +25,75 @@ export function Images(props: {
       ? `${img.aspectRatio.width} / ${img.aspectRatio.height}`
       : '4 / 3'
 
+  const isCarousel = () => !!props.carousel && !single()
+  /*
+   * A carousel moves with its arrows, by dragging it with the mouse, with a
+   * swipe or trackpad, or its scrollbar. The arrows show only where there's
+   * more to see.
+   */
+  let strip: HTMLDivElement | undefined
+  const [atStart, setAtStart] = createSignal(true)
+  const [atEnd, setAtEnd] = createSignal(true)
+  const measure = () => {
+    if (!strip) return
+    setAtStart(strip.scrollLeft <= 2)
+    setAtEnd(strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2)
+  }
+  onMount(() => {
+    if (!strip || !isCarousel()) return
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(strip)
+    onCleanup(() => ro.disconnect())
+  })
+  const step = (dir: -1 | 1) => {
+    if (!strip) return
+    const tile = strip.querySelector<HTMLElement>('.image')
+    const by = (tile?.offsetWidth ?? strip.clientWidth * 0.8) + 6
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
+    strip.scrollBy({left: dir * by, behavior: smooth ? 'smooth' : 'auto'})
+  }
+  const drag = (e: PointerEvent) => {
+    if (!strip || e.pointerType !== 'mouse' || e.button !== 0 || strip.scrollWidth <= strip.clientWidth) return
+    const el = strip
+    const x0 = e.clientX
+    const start = el.scrollLeft
+    let moved = false
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - x0
+      if (!moved && Math.abs(dx) < 6) return
+      if (!moved) {
+        moved = true
+        el.classList.add('dragging')
+      }
+      el.scrollLeft = start - dx
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      if (!moved) return
+      el.classList.remove('dragging')
+      /* The drag isn't a click on the picture it ends over. */
+      const eat = (ev: MouseEvent) => {
+        ev.stopPropagation()
+        ev.preventDefault()
+      }
+      window.addEventListener('click', eat, {capture: true, once: true})
+      setTimeout(() => window.removeEventListener('click', eat, {capture: true}), 0)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+
   return (
     <>
+    <div class="images-wrap" classList={{'has-carousel': isCarousel()}}>
     <div
+      ref={strip}
+      onScroll={isCarousel() ? measure : undefined}
+      onPointerDown={isCarousel() ? drag : undefined}
       class="images"
       classList={{single: single(), carousel: !!props.carousel && !single()}}
       data-count={props.images.length}
@@ -77,6 +143,35 @@ export function Images(props: {
           </button>
         )}
       </For>
+    </div>
+    <Show when={isCarousel() && !atStart()}>
+      <button
+        type="button"
+        class="carousel-arrow prev"
+        aria-label="Previous image"
+        title="Previous image"
+        onClick={(e) => {
+          e.stopPropagation()
+          step(-1)
+        }}
+      >
+        <span aria-hidden="true">‹</span>
+      </button>
+    </Show>
+    <Show when={isCarousel() && !atEnd()}>
+      <button
+        type="button"
+        class="carousel-arrow next"
+        aria-label="Next image"
+        title="Next image"
+        onClick={(e) => {
+          e.stopPropagation()
+          step(1)
+        }}
+      >
+        <span aria-hidden="true">›</span>
+      </button>
+    </Show>
     </div>
     <Show when={props.revealed && props.onHide}>
       <button
