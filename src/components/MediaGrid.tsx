@@ -1,0 +1,149 @@
+import {A} from '@solidjs/router'
+import {createEffect, createMemo, For, on, onCleanup, onMount, Show, useContext} from 'solid-js'
+
+import {moderatePostView} from '../lib/moderation'
+import {displayName, postPath} from '../lib/paths'
+import type {Feed} from '../state/feed'
+import {ColumnRefresh, useScrollRoot} from '../state/scroll-root'
+import type {EmbedView, PostView} from '../types'
+
+/*
+ * A profile's Media and Videos tabs as a grid of square tiles
+ * shows them: Media is posts with images (a badge when there are several),
+ * Videos is posts with a video. A tile opens its post. Media a label covers
+ * stays covered here, with its reason. More load as you scroll, as in a feed.
+ */
+type Tile = {post: PostView; thumb?: string; count: number; alts: string[]; video: boolean}
+
+function mediaOf(embed: EmbedView | undefined): EmbedView | undefined {
+  if (!embed) return undefined
+  return embed.$type === 'app.bsky.embed.recordWithMedia#view' ? embed.media : embed
+}
+
+export function tileOf(post: PostView, kind: 'images' | 'videos'): Tile | undefined {
+  const m = mediaOf((post as {embed?: EmbedView}).embed)
+  if (kind === 'images' && m?.$type === 'app.bsky.embed.images#view' && m.images.length) {
+    return {post, thumb: m.images[0]!.thumb, count: m.images.length, alts: m.images.map((i) => i.alt).filter(Boolean), video: false}
+  }
+  if (kind === 'videos' && m?.$type === 'app.bsky.embed.video#view') {
+    return {post, thumb: m.thumbnail, count: 1, alts: m.alt ? [m.alt] : [], video: true}
+  }
+  return undefined
+}
+
+const PREFETCH_MARGIN = '1200px'
+
+export function MediaGrid(props: {feed: Feed; kind: 'images' | 'videos'; label: string; empty: string}) {
+  let sentinel: HTMLDivElement | undefined
+  const scroll = useScrollRoot()
+  const tiles = createMemo(() => {
+    const seen = new Set<string>()
+    const out: Tile[] = []
+    for (const item of props.feed.items()) {
+      /* Reposts belong to someone else; each post once. */
+      if (item.reason || seen.has(item.post.uri)) continue
+      const t = tileOf(item.post, props.kind)
+      if (!t || moderatePostView(item.post, 'list').filter) continue
+      seen.add(item.post.uri)
+      out.push(t)
+    }
+    return out
+  })
+
+  const register = useContext(ColumnRefresh)
+  register?.({
+    run: () => {
+      scroll.scrollTo(0)
+      void props.feed.refresh()
+    },
+    busy: () => props.feed.loading(),
+  })
+  onCleanup(() => register?.(undefined))
+
+  onMount(() => {
+    props.feed.start()
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void props.feed.more(), {
+      root: scroll.root() ?? null,
+      rootMargin: `0px 0px ${PREFETCH_MARGIN} 0px`,
+    })
+    if (sentinel) io.observe(sentinel)
+    onCleanup(() => io.disconnect())
+  })
+
+  /* A page with few of these leaves the end still in view, which the observer won't report again: keep loading until it's past the bottom. */
+  createEffect(
+    on([() => props.feed.items().length, () => props.feed.loading()], ([, busy]) => {
+      if (busy || props.feed.done() || !sentinel) return
+      const root = scroll.root()
+      const bottom = root ? root.getBoundingClientRect().bottom : innerHeight
+      if (sentinel.getBoundingClientRect().top < bottom + 1200) requestAnimationFrame(() => void props.feed.more())
+    }),
+  )
+
+  const name = (t: Tile) => {
+    const who = displayName(t.post.author)
+    const what = t.video ? 'Video' : t.count > 1 ? `${t.count} images` : 'Image'
+    const alt = t.alts.length ? `: ${t.alts.join('; ')}` : ''
+    return `${what} from ${who}${alt}`
+  }
+
+  return (
+    <>
+      <ul class="media-grid" aria-label={props.label} aria-busy={props.feed.loading()}>
+        <For each={tiles()}>
+          {(t) => {
+            const mod = moderatePostView(t.post, 'list')
+            const covered = mod.blurMedia || mod.blur
+            return (
+              <li class="media-tile">
+                <A href={postPath(t.post.uri)} aria-label={covered ? `${name(t)} (covered: ${mod.reasons.join(', ') || 'content warning'})` : name(t)}>
+                  <Show when={t.thumb} fallback={<span class="media-tile-empty" />}>
+                    <img src={t.thumb} alt="" loading="lazy" classList={{covered}} />
+                  </Show>
+                  <Show when={covered}>
+                    <span class="media-tile-cover" aria-hidden="true">
+                      {mod.reasons[0] ?? 'Content warning'}
+                    </span>
+                  </Show>
+                  <Show when={t.count > 1}>
+                    <span class="media-tile-badge" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18">
+                        <path d="M8 3h13v13H8z" fill="none" stroke="currentColor" stroke-width="2" />
+                        <path d="M3 8v13h13" fill="none" stroke="currentColor" stroke-width="2" />
+                      </svg>
+                    </span>
+                  </Show>
+                  <Show when={t.video}>
+                    <span class="media-tile-badge" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16">
+                        <path d="M8 5v14l11-7z" fill="currentColor" />
+                      </svg>
+                    </span>
+                  </Show>
+                </A>
+              </li>
+            )
+          }}
+        </For>
+      </ul>
+      <div ref={sentinel} class="feed-end">
+        <Show when={props.feed.error()}>
+          {(err) => (
+            <div class="notice" role="alert">
+              <span>Couldn't load more: {err()}</span>
+              <button type="button" class="btn" onClick={() => void props.feed.more()}>
+                Try again
+              </button>
+            </div>
+          )}
+        </Show>
+        <Show when={props.feed.loading()}>
+          <span class="muted">Loading…</span>
+        </Show>
+        <Show when={props.feed.done() && !props.feed.loading()}>
+          <span class="muted">{tiles().length ? 'That’s everything.' : props.empty}</span>
+        </Show>
+      </div>
+    </>
+  )
+}

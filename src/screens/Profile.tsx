@@ -2,6 +2,7 @@ import {A, useParams} from '@solidjs/router'
 import {createEffect, createMemo, createResource, createSignal, For, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
+import {MediaGrid} from '../components/MediaGrid'
 import {FeedList} from '../components/FeedList'
 import {EditProfile} from '../components/EditProfile'
 import {openLightbox} from '../components/Lightbox'
@@ -221,7 +222,17 @@ export function Profile(props: {actor?: string}) {
           <Show when={isCollection(tab()) && loaded()}>
             {(p) => <ProfileCollection kind={tab() as CollectionTab} did={p().did} />}
           </Show>
-          <Show when={feed()} keyed>
+          <Show when={feed() && (tab() === 'media' || tab() === 'videos') && feed()} keyed>
+            {(f) => (
+              <MediaGrid
+                feed={f}
+                kind={tab() === 'videos' ? 'videos' : 'images'}
+                label={`${TAB_LABEL[tab()]} by ${loaded() ? displayName(loaded()!) : actor()}`}
+                empty={tab() === 'videos' ? 'No videos yet.' : 'No images yet.'}
+              />
+            )}
+          </Show>
+          <Show when={feed() && tab() !== 'media' && tab() !== 'videos' && feed()} keyed>
             {(f) => (
               <FeedList
                 feed={f}
