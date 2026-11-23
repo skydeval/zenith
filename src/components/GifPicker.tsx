@@ -1,4 +1,5 @@
 import {createResource, createSignal, For, onCleanup, onMount, Show} from 'solid-js'
+import {Portal} from 'solid-js/web'
 
 import {featuredGifs, type Gif, gifPreviewUrl, searchGifs} from '../horizon/gifs'
 import {CloseIcon} from './Icons'
@@ -28,6 +29,46 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
     return r.results
   })
   const gifs = () => [...(page.error ? [] : (page() ?? [])), ...extra()]
+
+  /*
+   * Resting on a GIF (or tabbing to it) shows it full size beside the
+   * pointer, after a moment: the grid's tiles are small in a column. It
+   * follows the pointer, stays on screen, and is only a picture (nothing
+   * to click, and screen readers have the GIF's name already).
+   */
+  const [peek, setPeek] = createSignal<{gif: Gif; x: number; y: number}>()
+  let peekTimer: number | undefined
+  onCleanup(() => window.clearTimeout(peekTimer))
+  const PEEK_MAX = 320
+  const peekSize = (g: Gif) => {
+    const [w, h] = g.media_formats.gif.dims
+    const k = Math.min(1, PEEK_MAX / Math.max(w, h, 1), (innerWidth - 24) / Math.max(w, 1), (innerHeight - 24) / Math.max(h, 1))
+    return {w: Math.round(w * k), h: Math.round(h * k)}
+  }
+  const place = (g: Gif, x: number, y: number) => {
+    const {w, h} = peekSize(g)
+    const gap = 18
+    const left = x + gap + w <= innerWidth - 8 ? x + gap : Math.max(8, x - gap - w)
+    const top = Math.max(8, Math.min(y + gap, innerHeight - h - 8))
+    return {x: left, y: top}
+  }
+  const startPeek = (g: Gif, x: number, y: number) => {
+    window.clearTimeout(peekTimer)
+    setPeek(undefined)
+    peekTimer = window.setTimeout(() => setPeek({gif: g, ...place(g, x, y)}), 450)
+  }
+  const movePeek = (g: Gif, x: number, y: number) => {
+    const p = peek()
+    if (p && p.gif === g) setPeek({gif: g, ...place(g, x, y)})
+    else if (!p) {
+      window.clearTimeout(peekTimer)
+      peekTimer = window.setTimeout(() => setPeek({gif: g, ...place(g, x, y)}), 450)
+    }
+  }
+  const endPeek = () => {
+    window.clearTimeout(peekTimer)
+    setPeek(undefined)
+  }
   const more = async () => {
     const pos = next()
     if (!pos || loadingMore() || page.loading) return
@@ -96,12 +137,43 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
       <p class="sr" role="status">
         {page.loading ? 'Loading GIFs' : `${gifs().length} GIFs`}
       </p>
+      <Show when={peek()}>
+        {(p) => (
+          <Portal>
+            <img
+              class="gif-peek"
+              src={gifPreviewUrl(p().gif.media_formats.gif.url)}
+              alt=""
+              aria-hidden="true"
+              width={peekSize(p().gif).w}
+              height={peekSize(p().gif).h}
+              style={{left: `${p().x}px`, top: `${p().y}px`}}
+            />
+          </Portal>
+        )}
+      </Show>
       <Show when={!page.error} fallback={<p class="muted">Failed to load GIFs. Please try again.</p>}>
-        <ul ref={grid} class="gif-grid" aria-label={query() ? `GIFs for ${query()}` : 'Trending GIFs'} aria-busy={page.loading || loadingMore()}>
+        <ul ref={grid} onScroll={endPeek} class="gif-grid" aria-label={query() ? `GIFs for ${query()}` : 'Trending GIFs'} aria-busy={page.loading || loadingMore()}>
           <For each={gifs()} fallback={<li class="muted gif-note">{page.loading ? 'Loading…' : 'No GIFs found.'}</li>}>
             {(g) => (
               <li>
-                <button type="button" class="gif-item" aria-label={`Select GIF "${g.title}"`} onClick={() => props.onPick(g)}>
+                <button
+                  type="button"
+                  class="gif-item"
+                  aria-label={`Select GIF "${g.title}"`}
+                  onClick={() => {
+                    endPeek()
+                    props.onPick(g)
+                  }}
+                  onPointerEnter={(e) => e.pointerType === 'mouse' && startPeek(g, e.clientX, e.clientY)}
+                  onPointerMove={(e) => e.pointerType === 'mouse' && movePeek(g, e.clientX, e.clientY)}
+                  onPointerLeave={endPeek}
+                  onFocus={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect()
+                    startPeek(g, r.right, r.top)
+                  }}
+                  onBlur={endPeek}
+                >
                   <img src={gifPreviewUrl(g.media_formats.tinygif.url)} width={g.media_formats.tinygif.dims[0]} height={g.media_formats.tinygif.dims[1]} alt="" loading="lazy" />
                 </button>
               </li>

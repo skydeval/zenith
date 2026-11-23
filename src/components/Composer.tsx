@@ -164,6 +164,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* A GIF in the first post, in place of images, with its alt text. */
   const [gif, setGif] = createSignal<{gif: Gif; alt: string}>()
   const [pickingGif, setPickingGif] = createSignal(false)
+  /* A GIF's own description, as the shared code uses it when no alt text is written. */
+  const suggestedAlt = (g: Gif) => (g.content_description || g.title || '').trim()
   /* Saved drafts: the one being edited, the list, and the shared "Save draft?" before opening the list. */
   const [draftId, setDraftId] = createSignal<string>()
   const [draftsOpen, setDraftsOpen] = createSignal(false)
@@ -862,27 +864,54 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </Show>
                 <Show when={gif()}>
                   {(g) => (
-                    <div class="compose-image compose-gif">
-                      <div class="cmp-thumb">
-                        <img src={gifPreviewUrl(g().gif.media_formats.tinygif.url)} alt="" />
+                    <div class="gif-card">
+                      <div class="cmp-thumb gif-card-pic">
+                        <img
+                          src={gifPreviewUrl(g().gif.media_formats.tinygif.url)}
+                          alt=""
+                          style={{'aspect-ratio': `${g().gif.media_formats.tinygif.dims[0]} / ${g().gif.media_formats.tinygif.dims[1]}`}}
+                        />
+                        <span class="gif-badge" aria-hidden="true">
+                          GIF
+                        </span>
                         <button type="button" class="cmp-thumb-x" aria-label="Remove GIF" onClick={() => setGif(undefined)}>
                           <CloseIcon />
                         </button>
                       </div>
-                      <label for={`${uid}-alt-gif`} class="compose-alt-label">
-                        Alt text for the GIF
-                      </label>
-                      <textarea
-                        id={`${uid}-alt-gif`}
-                        rows={2}
-                        maxLength={2000}
-                        value={g().alt}
-                        placeholder={g().gif.content_description || g().gif.title || 'Describe the GIF'}
-                        onInput={(e) => {
-                          const alt = e.currentTarget.value
-                          setGif((cur) => (cur ? {...cur, alt} : cur))
-                        }}
-                      />
+                      <div class="gif-card-alt">
+                        <div class="gif-card-alt-head">
+                          <span class="alt-tag" aria-hidden="true">
+                            ALT
+                          </span>
+                          <label for={`${uid}-alt-gif`}>Description</label>
+                          <span class="ep-count" classList={{over: g().alt.length > 2000}}>
+                            {g().alt.length}/2000
+                          </span>
+                        </div>
+                        <textarea
+                          id={`${uid}-alt-gif`}
+                          class="gif-card-input"
+                          rows={3}
+                          maxLength={2000}
+                          value={g().alt}
+                          placeholder="Describe the GIF for people who can’t see it"
+                          aria-describedby={`${uid}-alt-gif-hint`}
+                          onInput={(e) => {
+                            const alt = e.currentTarget.value
+                            setGif((cur) => (cur ? {...cur, alt} : cur))
+                          }}
+                        />
+                        <p id={`${uid}-alt-gif-hint`} class="gif-card-hint">
+                          <Show when={suggestedAlt(g().gif) && g().alt === suggestedAlt(g().gif)} fallback="In your own words is best.">
+                            Filled in from the GIF’s own description. Post it as it is, or put it in your own words.
+                          </Show>
+                        </p>
+                        <Show when={suggestedAlt(g().gif) && g().alt !== suggestedAlt(g().gif)}>
+                          <button type="button" class="linklike gif-card-reset" onClick={() => setGif((cur) => (cur ? {...cur, alt: suggestedAlt(cur.gif)} : cur))}>
+                            Use the suggested description
+                          </button>
+                        </Show>
+                      </div>
                     </div>
                   )}
                 </Show>
@@ -997,7 +1026,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   field?.focus()
                 }}
                 onPick={(g) => {
-                  setGif({gif: g, alt: ''})
+                  /* The GIF's own description goes in to start with, so it can be posted as it is. */
+                  setGif({gif: g, alt: suggestedAlt(g)})
                   setPickingGif(false)
                   field?.focus()
                 }}
