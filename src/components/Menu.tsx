@@ -21,10 +21,11 @@ import {isGuest} from '../state/guest'
 /**
  * `needsAccount`: hidden when signed out. `icon`: drawn before the label.
  * `keepOpen`: choosing it leaves the menu open (ticking several boxes).
+ * `tickAfter`: an on/off item whose tick comes after its label, so it lines up with plain items.
  * `{section}`: a small heading over the items after it.
  */
 export type MenuItem =
-  | {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean; checked?: boolean; radio?: boolean; needsAccount?: boolean; icon?: () => JSX.Element; keepOpen?: boolean}
+  | {label: string; onSelect: () => void; danger?: boolean; hidden?: boolean; checked?: boolean; radio?: boolean; needsAccount?: boolean; icon?: () => JSX.Element; keepOpen?: boolean; tickAfter?: boolean}
   | {section: string; hidden?: boolean}
   | 'divider'
 
@@ -181,19 +182,24 @@ export function MenuList(props: {
                 aria-checked={item.checked === undefined ? undefined : item.checked}
                 tabindex="-1"
                 class="menu-item"
-                classList={{danger: !!item.danger, choice: item.checked !== undefined}}
+                classList={{danger: !!item.danger, choice: item.checked !== undefined && !item.tickAfter}}
                 onClick={() => {
                   if (!item.keepOpen) props.onClose(true)
                   item.onSelect()
                 }}
               >
                 <Show when={item.icon}>{(ic) => <span class="menu-icon">{ic()()}</span>}</Show>
-                <Show when={item.checked !== undefined}>
+                <Show when={item.checked !== undefined && !item.tickAfter}>
                   <span class="menu-tick" aria-hidden="true">
                     {item.checked ? '✓' : ''}
                   </span>
                 </Show>
                 {item.label}
+                <Show when={item.checked && item.tickAfter}>
+                  <span class="menu-tick-after" aria-hidden="true">
+                    ✓
+                  </span>
+                </Show>
               </button>
             </li>
           )

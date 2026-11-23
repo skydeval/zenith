@@ -88,9 +88,8 @@ export function MediaControls(props: {
     const extra = props.extra?.() ?? []
     return [
       {label: props.api.playing() ? 'Pause' : 'Play', onSelect: toggle},
-      {label: 'Stop', onSelect: () => props.api.stop()},
+      {label: 'Loop', checked: props.api.loop(), tickAfter: true, onSelect: () => props.api.setLoop(!props.api.loop())},
       {label: props.api.muted() ? 'Unmute' : 'Mute', onSelect: () => props.api.setMuted(!props.api.muted())},
-      {label: 'Loop', checked: props.api.loop(), onSelect: () => props.api.setLoop(!props.api.loop())},
       {label: full() ? 'Exit full screen' : 'Full screen', onSelect: toggleFull},
       ...(props.api.popOut ? [{label: props.api.popOut.active() ? 'Bring back into the post' : 'Pop out', onSelect: () => props.api.popOut!.toggle()} as MenuItem] : []),
       ...(props.api.pip ? [{label: props.api.pip.active() ? 'Leave picture in picture' : 'Picture in picture', onSelect: () => props.api.pip!.toggle()} as MenuItem] : []),
@@ -141,8 +140,8 @@ export function MediaControls(props: {
             <PauseGlyph />
           </Show>
         </button>
-        <button type="button" class="mc-btn" aria-label="Stop" onClick={() => props.api.stop()}>
-          <StopGlyph />
+        <button type="button" class="mc-btn" aria-label="Loop" aria-pressed={props.api.loop()} onClick={() => props.api.setLoop(!props.api.loop())}>
+          <LoopGlyph />
         </button>
         <span class="mc-time" aria-hidden="true">
           {formatTime(props.api.time())} / {formatTime(props.api.duration())}
@@ -208,7 +207,7 @@ const svg = (d: string) => (
 )
 const PlayGlyph = () => svg('M8 5v14l11-7z')
 const PauseGlyph = () => svg('M6 5h4v14H6zM14 5h4v14h-4z')
-const StopGlyph = () => svg('M6 6h12v12H6z')
+const LoopGlyph = () => svg('M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z')
 const SoundGlyph = () => svg('M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z')
 const MutedGlyph = () => svg('M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z')
 const PopGlyph = () => svg('M3 5h18v14H3zM5 7v10h14V7zM12 11h6v5h-6z')

@@ -407,6 +407,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .notif-line { margin: 0; overflow-wrap: anywhere; }
 .notif-who { color: var(--fg); font-weight: 600; }
 /* The post it was about, with its own line breaks and spacing kept. */
+.notif-subject:hover { text-decoration: none; color: var(--fg); }
 .notif-subject { color: var(--muted); font-size: calc(14px * var(--fs)); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
 
 .screen-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
@@ -896,7 +897,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* A reply notification says what it answers: whose post, and a line of it. */
 .reply-parent { display: flex; gap: 6px; min-width: 0; margin: 1px 0 2px; color: var(--muted); }
 .reply-parent:hover { text-decoration: none; }
-.reply-parent:hover .reply-parent-text { text-decoration: underline; }
+.reply-parent:hover .reply-parent-text { color: var(--fg); }
 .reply-parent-who { flex: none; }
 .reply-parent-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reply-parent-text::before { content: '“'; }
@@ -1187,7 +1188,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 
 /* A YouTube player popped out: a small window over the page. */
 .yt-stage { position: absolute; inset: 0; }
-.popframe.floating { position: fixed; z-index: 900; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 16px 48px rgb(0 0 0 / 0.45); }
+.popframe.floating { position: fixed; z-index: 900; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #000; border: 2px solid var(--accent); box-shadow: 0 0 0 1px var(--bg), 0 16px 48px rgb(0 0 0 / 0.5); }
 .popframe.floating .yt-stage { position: relative; flex: 1; }
 .popframe.floating.moving, .popframe.floating.moving * { user-select: none; }
 .popframe.floating.moving iframe { pointer-events: none; }
@@ -1227,3 +1228,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .media-tile-cover { position: absolute; inset: auto 6px 6px; padding: 3px 6px; border-radius: 6px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: calc(11px * var(--fs)); font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .media-tile-badge { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: rgb(0 0 0 / 0.55); color: #fff; }
 .video-frame video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+
+/* An on/off item with its tick after the label, in line with the plain items. */
+.menu-tick-after { margin-left: 8px; color: var(--accent); font-weight: 700; }
+.mc-btn[aria-pressed="true"] { background: rgb(255 255 255 / 0.2); }

@@ -28,7 +28,7 @@ const isCollection = (t: Tab): t is CollectionTab => t === 'feeds' || t === 'sta
 const TAB_LABEL: Record<Tab, string> = {
   posts: 'Posts',
   replies: 'Replies',
-  media: 'Media',
+  media: 'Images',
   videos: 'Videos',
   likes: 'Likes',
   feeds: 'Feeds',

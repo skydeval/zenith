@@ -106,14 +106,10 @@ export function PopOutFrame(props: {ctl: PopOut; title: string; class?: string; 
             >
               <span class="yt-bar-title">{props.title}</span>
             </button>
-            <button type="button" class="yt-bar-btn" aria-label="Bring back into the post" title="Bring back into the post" onClick={() => props.ctl.close()}>
-              <span aria-hidden="true">⤓</span>
+            {/* Closing the window puts the player back in its post. */}
+            <button type="button" class="yt-bar-btn" aria-label="Close the pop-out (back into the post)" title="Close the pop-out" onClick={() => props.ctl.close()}>
+              <span aria-hidden="true">×</span>
             </button>
-            <Show when={props.onClose}>
-              <button type="button" class="yt-bar-btn" aria-label="Close player" title="Close player" onClick={() => props.onClose?.()}>
-                <span aria-hidden="true">×</span>
-              </button>
-            </Show>
           </div>
         </Show>
         <div class="yt-stage">{props.children}</div>
