@@ -26,6 +26,8 @@ import {
 import {compressImage} from '../../shims/gallery'
 import {AVATAR, BANNER, drawFrame, type Frame, loadImage} from '../lib/crop'
 import {useApp} from '../state/api-context'
+import {useScrollRoot} from '../state/scroll-root'
+import {setScreenTitle} from '../state/titles'
 import {FrameControls} from './EditProfile'
 import {EmojiButton} from './EmojiPicker'
 import {BackIcon, CameraIcon, CloseIcon, TrashIcon} from './Icons'
@@ -364,6 +366,28 @@ export function FrontSwitcher(props: {onDone: (saved: boolean) => void}) {
           />
         )}
       </Show>
+    </div>
+  )
+}
+
+/* The front switcher as a page in the profile's own place (its column, or the page), with a way back. */
+export function FrontPage(props: {onDone: (saved: boolean) => void}) {
+  const scroll = useScrollRoot()
+  onMount(() => {
+    scroll.scrollTo(0)
+    setScreenTitle('Front')
+  })
+  return (
+    <div class="edit-page" role="region" aria-labelledby="front-page-title">
+      <div class="ep-bar">
+        <button type="button" class="ep-bar-btn" aria-label="Back to your profile" title="Back" onClick={() => props.onDone(false)}>
+          <BackIcon />
+        </button>
+        <h1 id="front-page-title">Who’s fronting</h1>
+      </div>
+      <div class="plurality">
+        <FrontSwitcher onDone={props.onDone} />
+      </div>
     </div>
   )
 }

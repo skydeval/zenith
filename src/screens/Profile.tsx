@@ -8,7 +8,7 @@ import {EditProfile} from '../components/EditProfile'
 import {openLightbox} from '../components/Lightbox'
 import {ProfileCollection} from '../components/ProfileCollection'
 import {ProfileIdentity, useIdentity} from '../components/ProfileIdentity'
-import {FrontSwitcher} from '../components/PluralityEditor'
+import {FrontPage} from '../components/PluralityEditor'
 import {memberImageUrl} from '../components/PostIdentity'
 import {formatFronterNames} from '#/horizon/identity/format'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
@@ -80,7 +80,6 @@ export function Profile(props: {actor?: string}) {
     return blob ? memberImageUrl(p.did, blob, slot) : undefined
   }
   const own = () => !!loaded() && loaded()!.did === bridge.clients.did
-  const [frontOpen, setFrontOpen] = createSignal(false)
   const [tab, setTab] = createSignal<Tab>('posts')
 
   /* the shared order; Feeds, Starter Packs and Lists only when the account has some. */
@@ -130,7 +129,16 @@ export function Profile(props: {actor?: string}) {
   return (
     <>
     {/* Editing takes the profile's own place (its column, or the page); the profile stays underneath, as it was. */}
-    <Show when={editing() && loaded()}>
+    {/* Choosing who's fronting also takes the profile's place, on its own. */}
+    <Show when={editing() === 'front'}>
+      <FrontPage
+        onDone={(saved) => {
+          setEditing(false)
+          if (saved) void refetchIdentity()
+        }}
+      />
+    </Show>
+    <Show when={editing() && editing() !== 'front' && loaded()}>
       {(p) => (
         <EditProfile
           profile={p()}
@@ -195,21 +203,13 @@ export function Profile(props: {actor?: string}) {
                   did={p().did}
                   blueskyPronouns={p().pronouns}
                   identity={identity}
-                  onChangeFront={own() ? () => setFrontOpen(true) : undefined}
+                  onChangeFront={own() ? () => setEditing('front') : undefined}
                   onEditPlurality={own() ? () => setEditing('plurality') : undefined}
                 />
                 <Show when={p().viewer?.followedBy}>
                   <span class="pill profile-follows">Follows you</span>
                 </Show>
-                {/* Choosing who's fronting, right here. */}
-                <Show when={frontOpen()}>
-                  <FrontSwitcher
-                    onDone={(saved) => {
-                      setFrontOpen(false)
-                      if (saved) void refetchIdentity()
-                    }}
-                  />
-                </Show>
+
               </div>
               <div class="profile-actions">
                 <ProfileMenu profile={p()} onChanged={() => void refetch()} />
