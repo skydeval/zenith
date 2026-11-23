@@ -26,6 +26,7 @@ import {showMessage} from '../state/interactions'
 import {loadPosting} from './posting'
 import {startGuestModeration, startModeration} from './moderation'
 import {startSettingsSync} from './settings-sync'
+import {startMusicSync} from './music-sync'
 
 /*
  * The bridge between Zenith and the shared shared modules.
@@ -109,6 +110,8 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   const stopProbe = startMembershipProbe(did, prismClient)
   /* A member's synced touches (label colours, the music player's place) through prism. */
   const stopSettingsSync = startSettingsSync(did, prismClient)
+  /* Horizon Amp's lists between your devices, where prism's operator has the music module on. */
+  const stopMusicSync = startMusicSync(did, prismClient)
 
   /* Labeler headers go on before the first read; options fill in as they load. */
   const stopModeration = await startModeration({did, handle, pdsClient, appviewClient})
@@ -136,6 +139,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
       stopModeration()
       stopProbe()
       stopSettingsSync()
+      stopMusicSync()
       unsubMembership()
       unsubFeatures()
       clearCurrentClients(clients)

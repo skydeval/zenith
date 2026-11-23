@@ -81,7 +81,8 @@ const ListG = () => svg('M4 6h11M4 11h11M4 16h7M18 14v6M18 14l3-1')
  */
 const [featureTick, setFeatureTick] = createRoot(() => createSignal(0))
 subscribePrismFeatures(() => setFeatureTick((t) => t + 1))
-const sharingOn = () => (featureTick(), servesFeature('music.share'))
+/* Shared songs come from the synced lists, so sharing needs the sync module on too. */
+const sharingOn = () => (featureTick(), servesFeature('music.share') && servesFeature('music.sync'))
 
 /*
  * Each player's own shape, so none is clipped: videos (and SoundCloud's

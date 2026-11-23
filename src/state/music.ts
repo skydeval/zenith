@@ -144,6 +144,48 @@ export const setMusicEngine = music.setEngine
 const set = music.set
 
 const listOf = (listId: string) => music.state.lists.find((l) => l.id === listId)
+
+/*
+ * When each of your lists last changed on this device, so syncing (a prism
+ * module an operator turns on, state/music-sync.ts) knows which copy is
+ * newer. A list nobody changed here has no time, and any copy beats it.
+ */
+const stamps = new Map<string, string>()
+const changeListeners = new Set<(listId: string) => void>()
+function touched(listId: string) {
+  const l = listOf(listId)
+  if (l && l.owner.kind !== 'me') return
+  stamps.set(listId, new Date().toISOString())
+  changeListeners.forEach((f) => f(listId))
+}
+/** Your list changed here (added, edited or removed). Returns the stop. */
+export function onListChange(f: (listId: string) => void): () => void {
+  changeListeners.add(f)
+  return () => changeListeners.delete(f)
+}
+export const listStamp = (listId: string) => stamps.get(listId)
+/** One of your lists as it syncs: its name and songs, or null once removed. */
+export type ListValue = {name: string; songs: Song[]} | null
+export function listValue(listId: string): ListValue {
+  const l = listOf(listId)
+  return l && l.owner.kind === 'me' ? {name: l.name, songs: l.songs.map((x) => ({...x}))} : null
+}
+/** Lists from another device put in place (a null removes one), keeping their change times. */
+export function applySyncedLists(entries: Record<string, {value: ListValue; updatedAt: string}>) {
+  for (const [listId, e] of Object.entries(entries)) {
+    const v = e.value
+    if (!v) {
+      if (music.state.current?.listId === listId) stop(true)
+      set('lists', (all) => all.filter((l) => l.id !== listId))
+    } else if (listOf(listId)) {
+      set('lists', (l) => l.id === listId, (l) => ({...l, name: v.name, songs: v.songs}))
+    } else {
+      set('lists', (all) => [...all, {id: listId, name: v.name, owner: {kind: 'me' as const}, songs: v.songs}])
+    }
+    stamps.set(listId, e.updatedAt)
+  }
+  if (!listOf(music.state.shownList)) set('shownList', music.state.lists[0]?.id ?? '')
+}
 export const currentSong = () => {
   const c = music.state.current
   return c ? listOf(c.listId)?.songs.find((s) => s.id === c.songId) : undefined
@@ -154,12 +196,18 @@ export function addList(name: string): string {
   const listId = id('list')
   set('lists', (all) => [...all, {id: listId, name: name.trim() || 'New list', owner: {kind: 'me'}, songs: []}])
   set('shownList', listId)
+  touched(listId)
   return listId
 }
 
 export function removeList(listId: string) {
   if (music.state.current?.listId === listId) stop(true)
+  const mine = listOf(listId)?.owner.kind === 'me'
   set('lists', (all) => all.filter((l) => l.id !== listId))
+  if (mine) {
+    stamps.set(listId, new Date().toISOString())
+    changeListeners.forEach((f) => f(listId))
+  }
   if (music.state.shownList === listId) set('shownList', music.state.lists[0]?.id ?? '')
 }
 
@@ -199,6 +247,7 @@ export async function addSong(listId: string, url: string): Promise<{error?: str
     if (found) song = {...song, ref: found.ref, ...(found.title ? {title: found.title} : {})}
   }
   set('lists', (l) => l.id === listId, 'songs', (songs) => [...songs, song])
+  touched(listId)
   return {}
 }
 
@@ -208,6 +257,7 @@ function addPlaylist(found: FoundList): {error?: string; note?: string} {
   const name = found.name?.trim() || 'New list'
   const listId = addList(name)
   set('lists', (l) => l.id === listId, 'songs', songs)
+  touched(listId)
   void fillTitles(songs, noteTitle)
   const n = songs.length
   return {note: `Added ${n} song${n === 1 ? '' : 's'} as a new list, “${name}”.${n >= MAX_PLAYLIST_SONGS ? ` (The first ${MAX_PLAYLIST_SONGS}.)` : ''}`}
@@ -231,6 +281,7 @@ async function lookUpSoundCloud(ref: string): Promise<{ref: string; title?: stri
 export function removeSong(listId: string, songId: string) {
   if (music.state.current?.songId === songId) stop(true)
   set('lists', (l) => l.id === listId, 'songs', (songs) => songs.filter((s) => s.id !== songId))
+  touched(listId)
 }
 
 export function moveSong(listId: string, songId: string, by: -1 | 1) {
@@ -245,15 +296,21 @@ export function moveSong(listId: string, songId: string, by: -1 | 1) {
       l.songs.splice(j, 0, s!)
     }),
   )
+  touched(listId)
 }
 
-export const setShared = (listId: string, songId: string, shared: boolean) =>
+export function setShared(listId: string, songId: string, shared: boolean) {
   set('lists', (l) => l.id === listId, 'songs', (s) => s.id === songId, 'shared', shared)
+  touched(listId)
+}
 
 /** The title the player found for a song, kept so the list shows it. */
 export function noteTitle(songId: string, title: string) {
   if (!title) return
+  const where = music.state.lists.filter((l) => l.songs.some((x) => x.id === songId && x.title !== title)).map((l) => l.id)
+  if (!where.length) return
   set('lists', () => true, 'songs', (s) => s.id === songId && s.title !== title, 'title', title)
+  where.forEach(touched)
 }
 
 export function playSong(listId: string, songId: string) {
