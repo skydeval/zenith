@@ -118,6 +118,7 @@ export function Embed(props: {
               thumbnail={e().thumbnail}
               alt={e().alt}
               aspectRatio={e().aspectRatio}
+              gif={(e() as {presentation?: string}).presentation === 'gif'}
               spoiler={mediaSpoilerState(props.record, e() as never).flags[0] ? (mediaSpoilerState(props.record, e() as never).contentWarning ? 'Content warning' : 'Spoiler') : undefined}
             />
           </MediaGate>

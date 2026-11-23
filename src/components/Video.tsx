@@ -25,7 +25,8 @@ type HlsLike = {
   on(event: string, cb: () => void): void
 }
 
-export function Video(props: {playlist: string; thumbnail?: string; alt?: string; aspectRatio?: {width: number; height: number}; spoiler?: string}) {
+/** `gif`: a GIF uploaded as video (Bluesky's presentation "gif"): it plays as a GIF does, looping and silent, without the controls; a click pauses it. */
+export function Video(props: {playlist: string; thumbnail?: string; alt?: string; aspectRatio?: {width: number; height: number}; spoiler?: string; gif?: boolean}) {
   const [uncovered, setUncovered] = createSignal(false)
   const covered = () => !!props.spoiler && !uncovered()
   let el: HTMLVideoElement | undefined
@@ -94,6 +95,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
           void attach().then(() => {
             if (!el) return
             el.muted = true
+            if (props.gif) el.loop = true
             void el.play().catch(() => {})
           })
         } else el?.pause()
@@ -224,14 +226,33 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
           type="button"
           class="video-play"
           onClick={() => {
-            void attach().then(() => void el?.play().catch(() => {}))
+            void attach().then(() => {
+              if (el && props.gif) {
+                el.loop = true
+                el.muted = true
+              }
+              void el?.play().catch(() => {})
+            })
           }}
         >
           <PlayIcon />
           <span class="sr">Play video{props.alt ? `: ${props.alt}` : ''}</span>
         </button>
       </Show>
-      <Show when={started() && !error()}>
+      <Show when={props.gif && started() && !error()}>
+        <button
+          type="button"
+          class="gif-toggle"
+          aria-label={`${playing() ? 'Pause' : 'Play'} GIF${props.alt ? `: ${props.alt}` : ''}`}
+          aria-pressed={!playing()}
+          onClick={() => (playing() ? el?.pause() : void el?.play().catch(() => {}))}
+        >
+          <span class="gif-badge" aria-hidden="true">
+            GIF
+          </span>
+        </button>
+      </Show>
+      <Show when={!props.gif && started() && !error()}>
         <MediaControls api={api} label={props.alt ? `video: ${props.alt}` : 'video'} frame={() => frame} extra={extra} />
       </Show>
       </PopOutFrame>

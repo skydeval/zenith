@@ -1257,3 +1257,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .mc-cc span { font-size: calc(12px * var(--fs)); font-weight: 800; letter-spacing: 0.02em; border: 1.5px solid currentColor; border-radius: 4px; padding: 1px 3px; }
 
 .hover-card-follows { justify-self: start; }
+
+/* A GIF uploaded as video: the whole picture pauses and plays it; a GIF badge in the corner. */
+.gif-toggle { position: absolute; inset: 0; z-index: 2; border: 0; padding: 0; background: none; cursor: pointer; }
+.gif-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.gif-badge { position: absolute; left: 8px; bottom: 8px; padding: 1px 6px; border-radius: 4px; background: rgb(0 0 0 / 0.65); color: #fff; font-size: calc(11px * var(--fs)); font-weight: 800; letter-spacing: 0.04em; }
+.gif-toggle[aria-pressed="true"] .gif-badge::after { content: ' ▶'; }
