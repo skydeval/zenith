@@ -1,6 +1,8 @@
 import {createRoot, createSignal} from 'solid-js'
 import {createStore, produce} from 'solid-js/store'
 
+import {fillTitles, type FoundList, MAX_PLAYLIST_SONGS, readSoundCloudPlaylist, readYouTubePlaylist, youTubePlaylistId} from './music-playlists'
+
 /*
  * The music player's lists and what's playing. For now everything lives
  * in memory (it starts fresh on every reload) while the player takes
@@ -111,23 +113,44 @@ export const showList = (listId: string) => set('shownList', listId)
  * (share links with tracking bits and short links can trip up the player;
  * the address SoundCloud gives back always plays). One SoundCloud won't
  * hand out (a short link to a mix made for you, a private track) isn't
- * added: the answer says why. Resolves to an error message, or nothing.
+ * added: the answer says why.
+ *
+ * A playlist link (YouTube, YouTube Music or SoundCloud) adds its songs as
+ * a new list of yours, named after the playlist, and shows it; their names
+ * fill in as they're found.
  */
-export async function addSong(listId: string, url: string): Promise<string | undefined> {
+export async function addSong(listId: string, url: string): Promise<{error?: string; note?: string}> {
+  const ytList = youTubePlaylistId(url)
+  if (ytList) return addPlaylist(await readYouTubePlaylist(ytList))
   const s = songFromUrl(url)
-  if ('error' in s) return s.error
+  if ('error' in s) return {error: s.error}
   let song = {...s, id: id('song'), shared: false} as Song
   if (s.kind === 'soundcloud') {
     const found = await lookUpSoundCloud(s.ref)
     if (found === 'missing') {
-      return new URL(s.url).hostname === 'on.soundcloud.com'
-        ? 'SoundCloud won’t share that short link with other players (mixes made for you do this). Untick “Shorten link” on SoundCloud and paste the long one.'
-        : 'SoundCloud says that track isn’t public, or doesn’t exist.'
+      return {
+        error:
+          new URL(s.url).hostname === 'on.soundcloud.com'
+            ? 'SoundCloud won’t share that short link with other players (mixes made for you do this). Untick “Shorten link” on SoundCloud and paste the long one.'
+            : 'SoundCloud says that track isn’t public, or doesn’t exist.',
+      }
     }
+    if (found && /\/playlists\//.test(found.ref)) return addPlaylist(await readSoundCloudPlaylist(found.ref, found.title))
     if (found) song = {...song, ref: found.ref, ...(found.title ? {title: found.title} : {})}
   }
   set('lists', (l) => l.id === listId, 'songs', (songs) => [...songs, song])
-  return undefined
+  return {}
+}
+
+function addPlaylist(found: FoundList): {error?: string; note?: string} {
+  if ('error' in found) return {error: found.error}
+  const songs: Song[] = found.songs.map((f) => ({...f, id: id('song'), shared: false}))
+  const name = found.name?.trim() || 'New list'
+  const listId = addList(name)
+  set('lists', (l) => l.id === listId, 'songs', songs)
+  void fillTitles(songs, noteTitle)
+  const n = songs.length
+  return {note: `Added ${n} song${n === 1 ? '' : 's'} as a new list, “${name}”.${n >= MAX_PLAYLIST_SONGS ? ` (The first ${MAX_PLAYLIST_SONGS}.)` : ''}`}
 }
 
 async function lookUpSoundCloud(ref: string): Promise<{ref: string; title?: string} | 'missing' | undefined> {

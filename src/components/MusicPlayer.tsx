@@ -33,6 +33,7 @@ import {createPopOut} from './PopOut'
 import {Menu, type MenuItem} from './Menu'
 import {suppressNextClick} from '../state/deck'
 import {registerSynced, touchSynced} from '../state/synced'
+import {loadScApi, type ScWidget} from '../state/soundcloud'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
 
 /*
@@ -440,6 +441,7 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
   const id = createUniqueId()
   const [url, setUrl] = createSignal('')
   const [error, setError] = createSignal<string>()
+  const [note, setNote] = createSignal<string>()
   const [naming, setNaming] = createSignal(false)
   const [newName, setNewName] = createSignal('')
   const list = () => musicState.lists.find((l) => l.id === musicState.shownList) ?? musicState.lists[0]
@@ -451,10 +453,12 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
     const l = list()
     if (!l || !url().trim() || adding()) return
     setAdding(true)
-    const err = await addSong(l.id, url())
+    setNote(undefined)
+    const r = await addSong(l.id, url())
     setAdding(false)
-    setError(err)
-    if (!err) setUrl('')
+    setError(r.error)
+    setNote(r.note)
+    if (!r.error) setUrl('')
   }
   return (
     <section id={props.id} class="music-panel" classList={{open: props.open, inline: !!props.inline}} aria-label="Playlists" inert={!props.open}>
@@ -504,7 +508,7 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
       <Show when={list()}>
         {(l) => (
           <>
-            <Show when={l().songs.length} fallback={<p class="muted music-empty">No songs yet. Paste a YouTube or SoundCloud link below.</p>}>
+            <Show when={l().songs.length} fallback={<p class="muted music-empty">No songs yet. Paste a YouTube, YouTube Music or SoundCloud link below, for a song or a whole playlist.</p>}>
               <ol class="music-songs" aria-label={`Songs in ${l().name}`}>
                 <For each={l().songs}>
                   {(s, i) => {
@@ -555,19 +559,20 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
                 }}
               >
                 <label class="sr" for={`${id}-url`}>
-                  Song link
+                  Song or playlist link
                 </label>
                 <input
                   id={`${id}-url`}
                   class="input"
                   type="url"
-                  placeholder="Paste a YouTube or SoundCloud link"
+                  placeholder="Paste a song or playlist link"
                   value={url()}
                   aria-invalid={!!error()}
                   aria-describedby={error() ? `${id}-err` : undefined}
                   onInput={(e) => {
                     setUrl(e.currentTarget.value)
                     setError(undefined)
+                    setNote(undefined)
                   }}
                 />
                 <button type="submit" class="btn" disabled={!url().trim() || adding()} aria-busy={adding()}>
@@ -579,6 +584,9 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
                   {error()}
                 </p>
               </Show>
+              <p class="music-hint music-note" role="status">
+                {note() ?? ''}
+              </p>
               <Show when={sharingOn()}>
                 <p class="music-hint">Ticked songs play for others on your profile.</p>
               </Show>
@@ -749,32 +757,6 @@ function YouTubeEngine(props: {song: Song}) {
 }
 
 /* SoundCloud's widget, driven through its own API script. */
-type ScWidget = {
-  play: () => void
-  pause: () => void
-  seekTo: (ms: number) => void
-  setVolume: (v: number) => void
-  bind: (ev: string, f: () => void) => void
-  getCurrentSound: (f: (s: {title?: string} | null) => void) => void
-}
-type ScGlobal = {Widget: ((el: HTMLIFrameElement) => ScWidget) & {Events: Record<string, string>}}
-let scApi: Promise<ScGlobal> | undefined
-function loadScApi(): Promise<ScGlobal> {
-  scApi ??= new Promise((resolve, reject) => {
-    const w = window as unknown as {SC?: ScGlobal}
-    if (w.SC?.Widget) return resolve(w.SC)
-    const tag = document.createElement('script')
-    tag.src = 'https://w.soundcloud.com/player/api.js'
-    tag.onload = () => (w.SC ? resolve(w.SC) : reject(new Error('SoundCloud player unavailable')))
-    tag.onerror = () => {
-      scApi = undefined
-      reject(new Error('SoundCloud player unavailable'))
-    }
-    document.head.appendChild(tag)
-  })
-  return scApi
-}
-
 function SoundCloudEngine(props: {song: Song}) {
   let frame: HTMLIFrameElement | undefined
   let widget: ScWidget | undefined
