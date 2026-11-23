@@ -25,3 +25,10 @@ export function useScrollRoot() {
  */
 export type Refresher = {run: () => void; busy: () => boolean}
 export const ColumnRefresh = createContext<(r: Refresher | undefined) => void>()
+
+/*
+ * Whether the layer a screen is in has finished sliding into place. A
+ * screen holds back content that arrives during the slide (a thread's
+ * replies), so the slide isn't interrupted redrawing it.
+ */
+export const LayerSettled = createContext<() => boolean>(() => true)

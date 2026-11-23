@@ -48,7 +48,7 @@ import {showMessage} from '../state/interactions'
 import type {SavedFeed} from '../types'
 import {ColumnBox, InColumnRoute, PostOpener, postUriFromHref} from '../state/open-post'
 import {composer, type Target} from '../state/reply'
-import {ColumnRefresh, type Refresher, ScrollRoot} from '../state/scroll-root'
+import {ColumnRefresh, LayerSettled, type Refresher, ScrollRoot} from '../state/scroll-root'
 import {lensSwitches} from '../state/thread-lens'
 import {setThreadPrefs, threadParams} from '../state/threads'
 import {settings} from '../state/settings'
@@ -573,6 +573,8 @@ function Layer(props: {index: () => number; under: boolean; enter?: boolean; onT
   let top = 0
   /* Hidden only once it has finished sliding under. */
   const [hidden, setHidden] = createSignal(props.under)
+  /* Settled once in place (at once when it doesn't slide in). */
+  const [settled, setSettled] = createSignal(!(props.enter && slidesOn()))
   onMount(() => {
     if (props.enter && el && slidesOn()) {
       const layer = el
@@ -581,7 +583,10 @@ function Layer(props: {index: () => number; under: boolean; enter?: boolean; onT
       layer.classList.add('sliding')
       afterPaint(() => {
         layer.style.transform = ''
-        layer.animate([{transform: 'translateX(100%)'}, {transform: 'none'}], SLIDE).onfinish = () => layer.classList.remove('sliding')
+        layer.animate([{transform: 'translateX(100%)'}, {transform: 'none'}], SLIDE).onfinish = () => {
+          layer.classList.remove('sliding')
+          setSettled(true)
+        }
       })
     }
   })
@@ -622,7 +627,9 @@ function Layer(props: {index: () => number; under: boolean; enter?: boolean; onT
   return (
     <div class="col-layer" classList={{under: hidden()}} ref={el} inert={props.under} onScroll={() => (top = el!.scrollTop)}>
       <ScrollRoot.Provider value={() => el}>
-        <LayerTitle.Provider value={props.onTitle}>{props.children}</LayerTitle.Provider>
+        <LayerSettled.Provider value={settled}>
+          <LayerTitle.Provider value={props.onTitle}>{props.children}</LayerTitle.Provider>
+        </LayerSettled.Provider>
       </ScrollRoot.Provider>
     </div>
   )

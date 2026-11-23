@@ -1,5 +1,5 @@
 import {A, useParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, useContext} from 'solid-js'
 
 import type {QueryClient} from '@tanstack/query-core'
 import {gapInfoOf, type LensState} from '#/horizon/thread-lens/adapt'
@@ -17,7 +17,7 @@ import {type TreeRails, treeRails} from '../lib/thread-tree'
 import {composer, localRepliesTo, localReplyUris} from '../state/reply'
 import {forgetThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
-import {useScrollRoot} from '../state/scroll-root'
+import {LayerSettled, useScrollRoot} from '../state/scroll-root'
 import {setScreenTitle} from '../state/titles'
 
 /*
@@ -187,6 +187,8 @@ export function Thread(props: {uri?: string}) {
   const anchor = createMemo(() => items().find((i) => i.depth === 0))
   const parents = () => items().filter((i) => i.depth < 0)
   /* Replies you sent here show under the post, joined to it, so they're left out below. */
+  /* While the column slides this thread in, the posts around the main one wait (they'd interrupt the slide). */
+  const settled = useContext(LayerSettled)
   const replies = () => {
     const mine = localReplyUris()
     return items().filter((i) => i.depth > 0 && !mine.has(i.uri))
@@ -283,7 +285,7 @@ export function Thread(props: {uri?: string}) {
                     <LensMore kind="parents" uri={parents()[0]!.uri} depth={parents()[0]!.depth} below={lens()!.below} queueId={lens()?.queueId} />
                   </Show>
                   <ol class="ancestors">
-                    <KeyedFor each={parents()} by={(p) => p.uri}>
+                    <KeyedFor each={settled() ? parents() : []} by={(p) => p.uri}>
                       {(p) => (
                         <li>
                           <Show when={isPost(p()) && (p() as PostItem)} fallback={<Missing item={p()} />}>
@@ -305,7 +307,7 @@ export function Thread(props: {uri?: string}) {
                     <LocalReplies parentUri={main().value.post.uri} found={found} />
                   </div>
                   <ol class="replies" classList={{'tree-view': tree()}}>
-                    <KeyedFor each={replies()} by={(r) => r.uri}>
+                    <KeyedFor each={settled() ? replies() : []} by={(r) => r.uri}>
                       {(r) => <Reply item={r()} tree={tree()} lens={lens()} linked={chained().has(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} />}
                     </KeyedFor>
                   </ol>
