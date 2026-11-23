@@ -12,6 +12,8 @@ const lostState = createRoot(() => {
 })
 export const lostSession = lostState.lost
 const setLost = lostState.setLost
+/* Set once this page's sign-in is in place. */
+let started = false
 
 /**
  * `transition:generic` is what the home timeline, threads and profiles need.
@@ -49,7 +51,18 @@ async function getClient() {
       handleResolver: HANDLE_RESOLVER,
       /* A sign-in removed (its renewal refused, signed out in another tab…): the app says so, instead of failing quietly. */
       onSessionDeleted: (sub: string, cause: unknown) => {
-        setLost({did: sub, reason: cause instanceof Error ? cause.message : String(cause)})
+        /* Signing in replaces an account's old session, which removes it first: only a removal after start-up, with no session left, is an ended sign-in. */
+        if (!started) return
+        setTimeout(() => {
+          void client
+            ?.restore(sub, false)
+            .then(() => lostState.lost()?.did === sub && setLost(undefined))
+            .catch(() => setLost({did: sub, reason: cause instanceof Error ? cause.message : String(cause)}))
+        }, 1500)
+      },
+      /* Renewed or replaced (here or in another tab): signed in after all. */
+      onSessionUpdated: (sub: string) => {
+        if (lostState.lost()?.did === sub) setLost(undefined)
       },
     } as never)
   }
@@ -121,6 +134,7 @@ export async function initSession(): Promise<OAuthSession | undefined> {
       saveAccounts(knownAccounts().filter((a) => a.did !== wanted))
     }
   }
+  started = true
   if (session) {
     setCurrent(session.sub)
     if (!knownAccounts().some((a) => a.did === session!.sub)) rememberAccount({did: session.sub})
