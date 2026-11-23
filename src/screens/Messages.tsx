@@ -1,5 +1,5 @@
 import {A, useNavigate, useParams, useSearchParams} from '@solidjs/router'
-import {createMemo, createResource, createSignal, For, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {Dialog} from '../components/Dialog'
@@ -48,6 +48,33 @@ import {signIn} from '../auth'
  */
 const QUICK_REACTIONS = ['👍', '😆', '❤️', '👀', '😢']
 
+/*
+ * A fresh copy of a list, with every item that hasn't changed kept as the
+ * very same object, so checking for new messages redraws only what's new
+ * (an open menu, a playing video or a half-read embed stays as it was).
+ */
+function keepSame<T extends {id: string}>(prev: T[] | undefined, next: T[]): T[] {
+  const old = new Map((prev ?? []).map((x) => [x.id, x]))
+  const out = next.map((x) => {
+    const was = old.get(x.id)
+    return was && JSON.stringify(was) === JSON.stringify(x) ? was : x
+  })
+  return prev && prev.length === out.length && out.every((x, i) => x === prev[i]) ? prev : out
+}
+
+/* Messages from one person close together are drawn as one run of bubbles. */
+const RUN_GAP = 5 * 60_000
+const dayOf = (iso: string) => new Date(iso).toDateString()
+function dayLabel(iso: string) {
+  const d = new Date(iso)
+  const today = new Date()
+  const yesterday = new Date(Date.now() - 86_400_000)
+  if (d.toDateString() === today.toDateString()) return 'Today'
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  return d.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric', ...(d.getFullYear() === today.getFullYear() ? {} : {year: 'numeric'})})
+}
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'})
+
 function lastText(c: Convo) {
   const m = c.lastMessage as Message | undefined
   if (m?.$type === 'chat.bsky.convo.defs#systemMessageView') return 'The group changed'
@@ -65,7 +92,32 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
   const go = (id: string) => (props.open ? props.open(id) : navigate(`/messages/${encodeURIComponent(id)}`))
   const me = bridge.clients.did
   const [tab, setTab] = createSignal<'accepted' | 'request'>('accepted')
-  const [convos, {refetch}] = createResource(() => (bridge.chatAllowed ? tab() : undefined), (t) => listConvos(bridge, t))
+  /*
+   * Kept current quietly: a check for new chats changes only the rows that
+   * changed, with no "Loading…" in between (only the first load shows one).
+   */
+  const [convos, setConvos] = createSignal<Convo[]>()
+  const [listError, setListError] = createSignal(false)
+  const refetch = async () => {
+    if (!bridge.chatAllowed) return
+    const t = tab()
+    try {
+      const r = await listConvos(bridge, t)
+      if (t !== tab()) return
+      setConvos((prev) => keepSame(prev, r.convos))
+      setListError(false)
+    } catch {
+      if (t !== tab()) return
+      setListError(true)
+      setConvos((prev) => prev ?? [])
+    }
+  }
+  createEffect(
+    on(tab, () => {
+      setConvos(undefined)
+      void refetch()
+    }),
+  )
   const [newChat, setNewChat] = createSignal(false)
   /* New group chat: its name and the people picked so far. */
   const [groupMode, setGroupMode] = createSignal(false)
@@ -107,7 +159,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
       showMessage(e instanceof Error && /not allowed|disabled/i.test(e.message) ? `${displayName(p)} isn’t taking messages from you.` : `Couldn’t start a chat: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
-  const list = () => (convos.error ? [] : (convos()?.convos ?? []))
+  const list = () => convos() ?? []
   return (
     <section aria-labelledby="chats-title">
       <div class="screen-head">
@@ -131,7 +183,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
           Requests
         </button>
       </div>
-      <Show when={!convos.loading || convos()} fallback={<p class="muted pad">Loading…</p>}>
+      <Show when={!bridge.chatAllowed || convos()} fallback={<p class="muted pad">Loading…</p>}>
         <Show when={!bridge.chatAllowed}>
           {/* Signed in before Horizon asked for chat's permission: one more sign-in grants it. */}
           <div class="notice chat-reauth" role="status">
@@ -141,27 +193,43 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
             </button>
           </div>
         </Show>
-        <Show when={bridge.chatAllowed && list().length} fallback={<Show when={bridge.chatAllowed}><p class="muted pad">{convos.error ? 'Chat isn’t available right now.' : tab() === 'request' ? 'No chat requests.' : 'Nothing here yet. Start a chat!'}</p></Show>}>
+        <Show when={bridge.chatAllowed && list().length} fallback={<Show when={bridge.chatAllowed}><p class="muted pad">{listError() ? 'Chat isn’t available right now.' : tab() === 'request' ? 'No chat requests.' : 'Nothing here yet. Start a chat!'}</p></Show>}>
           <ul class="people" aria-label={tab() === 'request' ? 'Chat requests' : 'Conversations'}>
             <For each={list()}>
               {(c) => {
                 const other = () => c.members.find((m) => m.did !== me) ?? c.members[0]
+                const last = () => c.lastMessage as Message | undefined
+                const mineLast = () => last()?.sender?.did === me && !/#(deleted|system)MessageView$/.test(last()?.$type ?? '')
                 return (
-                  <li class="person" classList={{unread: c.unreadCount > 0}}>
+                  <li class="person convo-row" classList={{unread: c.unreadCount > 0}}>
                     <A href={`/messages/${encodeURIComponent(c.id)}`} class="person-link">
-                      <Show when={other()}>{(o) => <Avatar profile={o()} size={44} />}</Show>
+                      <Show when={other()}>{(o) => <Avatar profile={o()} size={48} />}</Show>
                       <span class="person-names">
-                        <b>
-                          {convoTitle(c, me)}
+                        <span class="convo-top">
+                          <b class="convo-name">{convoTitle(c, me)}</b>
                           <Show when={c.muted}>
-                            <span class="muted"> · muted</span>
+                            <span class="muted convo-muted">muted</span>
                           </Show>
-                        </b>
-                        <span class="person-bio">{lastText(c)}</span>
+                          <Show when={last()?.sentAt}>
+                            {(at) => (
+                              <time class="convo-when" datetime={at()} title={fullDate(at())}>
+                                {ago(at(), now())}
+                              </time>
+                            )}
+                          </Show>
+                        </span>
+                        <span class="convo-last">
+                          <Show when={mineLast()}>
+                            <span class="muted">You: </span>
+                          </Show>
+                          {lastText(c)}
+                        </span>
                       </span>
                       <Show when={c.unreadCount > 0}>
-                        <span class="badge">{c.unreadCount}</span>
-                        <span class="sr"> unread</span>
+                        <span class="convo-unread">
+                          {c.unreadCount > 99 ? '99+' : c.unreadCount}
+                          <span class="sr"> unread</span>
+                        </span>
                       </Show>
                     </A>
                   </li>
@@ -360,12 +428,17 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
   const merge = (incoming: Message[]) => {
     const byId = new Map(messages().map((m) => [m.id, m]))
     for (const m of incoming) byId.set(m.id, m)
-    setMessages([...byId.values()].sort((a, b) => a.sentAt.localeCompare(b.sentAt)))
+    setMessages((prev) => keepSame(prev, [...byId.values()].sort((a, b) => a.sentAt.localeCompare(b.sentAt))))
   }
   const loadLatest = async (first = false) => {
     try {
       const r = await getMessages(bridge, convoId())
+      /* Reading at the end: a new message scrolls into view. Reading further up: you stay where you are. */
+      const end = list?.lastElementChild?.getBoundingClientRect()
+      const atEnd = !!end && end.top < innerHeight
+      const before = messages().length
       merge(r.messages)
+      if (!first && atEnd && messages().length > before) requestAnimationFrame(() => list?.lastElementChild?.scrollIntoView({block: 'end', behavior: 'smooth'}))
       if (first) setOlder(r.cursor)
       setLoadError(undefined)
       const newest = r.messages[0]
@@ -439,13 +512,19 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
   return (
     <section class="conversation" aria-labelledby="convo-title">
       <div class="screen-head">
-        <span class="member">
-          <Show when={other()}>{(o) => <Avatar profile={o()} size={32} />}</Show>
-          <h1 id="convo-title">
-            <Show when={other()} fallback={title()}>
-              {(o) => <A href={profilePath(o().handle)}>{title()}</A>}
+        <span class="member convo-head">
+          <Show when={other()}>{(o) => <Avatar profile={o()} size={40} />}</Show>
+          <span class="convo-head-names">
+            <h1 id="convo-title">
+              <Show when={other()} fallback={title()}>
+                {(o) => <A href={profilePath(o().handle)}>{title()}</A>}
+              </Show>
+            </h1>
+            <Show when={convo() && !isGroup(convo()!) && other()}>{(o) => <span class="muted convo-handle">@{o().handle}</span>}</Show>
+            <Show when={convo() && isGroup(convo()!)}>
+              <span class="muted convo-handle">{convo()!.members.length} people</span>
             </Show>
-          </h1>
+          </span>
         </span>
         <Show when={convo()}>
           {(c) => (
@@ -491,68 +570,110 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
       </Show>
       <ol ref={list} class="messages" aria-label={`Messages with ${title()}`} aria-live="polite">
         <For each={messages()}>
-          {(m) => (
-            <Show
-              when={m.$type !== 'chat.bsky.convo.defs#systemMessageView'}
-              fallback={
-                <li class="message system">
-                  <p class="muted">{systemText((m as unknown as {data: SystemData}).data, nameOf)}</p>
-                </li>
-              }
-            >
-            <Show
-              when={m.$type !== 'chat.bsky.convo.defs#deletedMessageView'}
-              fallback={
-                <li class="message" classList={{mine: m.sender.did === me}}>
-                  <p class="muted">Message deleted</p>
-                </li>
-              }
-            >
-              <li class="message" classList={{mine: m.sender.did === me}}>
-                <Show when={m.sender.did !== me && (convo()?.members.length ?? 0) > 2}>
-                  <span class="message-sender">{sender(m.sender.did) ? displayName(sender(m.sender.did)!) : 'Someone'}</span>
+          {(m, i) => {
+            const prev = () => messages()[i() - 1]
+            const next = () => messages()[i() + 1]
+            const newDay = () => !prev() || dayOf(prev()!.sentAt) !== dayOf(m.sentAt)
+            const isSystem = (x?: Message) => x?.$type === 'chat.bsky.convo.defs#systemMessageView'
+            const joins = (a?: Message, b?: Message) =>
+              !!a && !!b && !isSystem(a) && !isSystem(b) && a.sender?.did === b.sender?.did && dayOf(a.sentAt) === dayOf(b.sentAt) && Date.parse(b.sentAt) - Date.parse(a.sentAt) < RUN_GAP
+            const first = () => !joins(prev(), m)
+            const lastOfRun = () => !joins(m, next())
+            const mine = () => m.sender?.did === me
+            const deleted = m.$type === 'chat.bsky.convo.defs#deletedMessageView'
+            const inGroup = () => (convo()?.members.length ?? 0) > 2
+            return (
+              <>
+                <Show when={newDay()}>
+                  <li class="day-sep">
+                    <span>{dayLabel(m.sentAt)}</span>
+                  </li>
                 </Show>
-                <div class="bubble">
-                  <Show when={m.text}>
-                    <RichText text={m.text} facets={m.facets} class="message-text" />
-                  </Show>
-                  <Show when={m.embed}>{(e) => <Embed embed={e() as unknown as EmbedView} blurMedia={false} />}</Show>
-                </div>
-                <div class="message-meta">
-                  <time datetime={m.sentAt} title={fullDate(m.sentAt)}>
-                    {ago(m.sentAt, now())}
-                  </time>
-                  <For each={grouped(m)}>
-                    {([value, g]) => (
-                      <button type="button" class="reaction" aria-pressed={g.mine} onClick={() => void toggleReaction(m, value)}>
-                        {value} {g.count}
-                        <span class="sr">{g.mine ? ', remove your reaction' : ', add this reaction'}</span>
-                      </button>
-                    )}
-                  </For>
-                  <Menu
-                    label="Message options"
-                    class="message-menu"
-                    items={[
-                      ...QUICK_REACTIONS.map((v) => ({label: `React ${v}`, onSelect: () => void toggleReaction(m, v)})),
-                      'divider' as const,
-                      {label: 'Copy message text', hidden: !m.text, onSelect: () => void navigator.clipboard?.writeText(m.text).then(() => showMessage('Copied to clipboard'))},
-                      {
-                        label: 'Delete for me',
-                        danger: true,
-                        onSelect: () =>
-                          void deleteForMe(bridge, convoId(), m.id).then(
-                            () => setMessages((all) => all.filter((x) => x.id !== m.id)),
-                            () => showMessage('Couldn’t delete the message.'),
-                          ),
-                      },
-                    ]}
-                  />
-                </div>
-              </li>
-            </Show>
-            </Show>
-          )}
+                <Show
+                  when={!isSystem(m)}
+                  fallback={
+                    <li class="message system">
+                      <p class="muted">{systemText((m as unknown as {data: SystemData}).data, nameOf)}</p>
+                    </li>
+                  }
+                >
+                  <li class="message" classList={{mine: mine(), first: first(), last: lastOfRun()}}>
+                    {/* Their picture beside the last bubble of a run, as in most chat apps. */}
+                    <Show when={!mine()}>
+                      <span class="message-face" aria-hidden="true">
+                        <Show when={lastOfRun() && sender(m.sender.did)}>{(p) => <Avatar profile={p()} size={28} />}</Show>
+                      </span>
+                    </Show>
+                    <div class="message-body">
+                      <Show when={!mine() && inGroup() && first()}>
+                        <span class="message-sender">{sender(m.sender.did) ? displayName(sender(m.sender.did)!) : 'Someone'}</span>
+                      </Show>
+                      <Show when={inGroup() || !first()}>
+                        <span class="sr">{mine() ? 'You' : nameOf(m.sender.did)}: </span>
+                      </Show>
+                      <div class="bubble-row">
+                        <div class="bubble" classList={{deleted}} title={fullDate(m.sentAt)}>
+                          <Show when={!deleted} fallback={<p class="message-text">Message deleted</p>}>
+                            <Show when={m.text}>
+                              <RichText text={m.text} facets={m.facets} class="message-text" />
+                            </Show>
+                            <Show when={m.embed}>{(e) => <Embed embed={e() as unknown as EmbedView} blurMedia={false} />}</Show>
+                          </Show>
+                        </div>
+                        <Show when={!deleted}>
+                          {/* Shown on hover or focus (always on touch screens). */}
+                          <span class="message-actions">
+                            <Menu
+                              label="React"
+                              class="message-menu react-menu"
+                              button={<span aria-hidden="true">☺</span>}
+                              items={QUICK_REACTIONS.map((v) => ({label: v, onSelect: () => void toggleReaction(m, v)}))}
+                            />
+                            <Menu
+                              label="Message options"
+                              class="message-menu"
+                              items={[
+                                {label: 'Copy message text', hidden: !m.text, onSelect: () => void navigator.clipboard?.writeText(m.text).then(() => showMessage('Copied to clipboard'))},
+                                {
+                                  label: 'Delete for me',
+                                  danger: true,
+                                  onSelect: () =>
+                                    void deleteForMe(bridge, convoId(), m.id).then(
+                                      () => setMessages((all) => all.filter((x) => x.id !== m.id)),
+                                      () => showMessage('Couldn’t delete the message.'),
+                                    ),
+                                },
+                              ]}
+                            />
+                          </span>
+                        </Show>
+                      </div>
+                      <Show when={!deleted && grouped(m).length}>
+                        <div class="reactions">
+                          <For each={grouped(m)}>
+                            {([value, g]) => (
+                              <button type="button" class="reaction" aria-pressed={g.mine} onClick={() => void toggleReaction(m, value)}>
+                                {value} {g.count > 1 ? g.count : ''}
+                                <span class="sr">
+                                  {g.count === 1 ? '' : ` from ${g.count}`}
+                                  {g.mine ? ', remove your reaction' : ', add this reaction'}
+                                </span>
+                              </button>
+                            )}
+                          </For>
+                        </div>
+                      </Show>
+                      <Show when={lastOfRun()}>
+                        <time class="message-meta" datetime={m.sentAt} title={fullDate(m.sentAt)}>
+                          {clock(m.sentAt)}
+                        </time>
+                      </Show>
+                    </div>
+                  </li>
+                </Show>
+              </>
+            )
+          }}
         </For>
       </ol>
       <Show when={groupOpen() && convo()}>
@@ -609,7 +730,16 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
           </label>
           <textarea
             id="message-text"
-            rows={2}
+            rows={1}
+            ref={(el) => {
+              /* Grows with what's written, up to a few lines, then scrolls. */
+              createEffect(() => {
+                text()
+                el.style.height = 'auto'
+                el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+                el.classList.toggle('full', el.scrollHeight > 160)
+              })
+            }}
             maxLength={10000}
             placeholder="Write a message"
             value={text()}
@@ -622,8 +752,10 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
               }
             }}
           />
-          <button type="submit" class="btn primary" disabled={(!text().trim() && !sharedPost()) || sending()}>
-            Send
+          <button type="submit" class="message-send" aria-label="Send" title="Send (Enter)" disabled={(!text().trim() && !sharedPost()) || sending()}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8z" fill="currentColor" />
+            </svg>
           </button>
         </form>
       </Show>

@@ -92,6 +92,41 @@ export function Menu(props: {
   )
 }
 
+/* The box the list can be seen in: the window, narrowed by every ancestor that clips its overflow. */
+function visibleBox(el: Element) {
+  const b = {left: 0, top: 0, right: innerWidth, bottom: innerHeight}
+  for (let p = el.parentElement?.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p)
+    if (s.overflowX === 'visible' && s.overflowY === 'visible') continue
+    const r = p.getBoundingClientRect()
+    if (s.overflowX !== 'visible') (b.left = Math.max(b.left, r.left), (b.right = Math.min(b.right, r.right)))
+    if (s.overflowY !== 'visible') (b.top = Math.max(b.top, r.top), (b.bottom = Math.min(b.bottom, r.bottom)))
+  }
+  return b
+}
+
+function keepInside(list: HTMLElement) {
+  const box = visibleBox(list)
+  const button = list.parentElement?.getBoundingClientRect()
+  let r = list.getBoundingClientRect()
+  if (r.left < box.left + 4) {
+    list.style.left = '0'
+    list.style.right = 'auto'
+    r = list.getBoundingClientRect()
+  } else if (r.right > box.right - 4) {
+    list.style.left = 'auto'
+    list.style.right = '0'
+    r = list.getBoundingClientRect()
+  }
+  /* Still too wide for where it is: slid back in. */
+  const shift = r.right > box.right - 4 ? box.right - 4 - r.right : r.left < box.left + 4 ? box.left + 4 - r.left : 0
+  if (shift) list.style.transform = `translateX(${Math.round(Math.max(box.left + 4 - r.left, shift))}px)`
+  if (button && r.bottom > box.bottom - 4 && button.top - box.top > r.height + 8) {
+    list.style.top = 'auto'
+    list.style.bottom = 'calc(100% + 4px)'
+  }
+}
+
 /*
  * The open list itself, shared by menu buttons and right-click menus.
  * `at`: where the pointer was, for a right-click menu (kept on screen);
@@ -120,6 +155,8 @@ export function MenuList(props: {
   }
   const [pos, setPos] = createSignal(props.at)
   onMount(() => {
+    /* Dropped below its button: kept inside whatever clips it (a column, a chat), flipping across or up when it would spill out. */
+    if (!props.at && list) keepInside(list)
     if (props.at && list) {
       const r = list.getBoundingClientRect()
       setPos({x: Math.max(4, Math.min(props.at.x, innerWidth - r.width - 4)), y: Math.max(4, Math.min(props.at.y, innerHeight - r.height - 4))})
@@ -143,8 +180,9 @@ export function MenuList(props: {
   const onKey = (e: KeyboardEvent) => {
     const all = buttons()
     const at = all.indexOf(document.activeElement as HTMLButtonElement)
-    if (e.key === 'ArrowDown') focusAt(at + 1)
-    else if (e.key === 'ArrowUp') focusAt(at - 1)
+    /* Left and Right too, for a menu laid out in a row. */
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') focusAt(at + 1)
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') focusAt(at - 1)
     else if (e.key === 'Home') focusAt(0)
     else if (e.key === 'End') focusAt(all.length - 1)
     else if (e.key === 'Escape' || e.key === 'Tab') {
