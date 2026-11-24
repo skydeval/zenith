@@ -86,6 +86,9 @@ declare module '#/horizon/switches' {
   export const PRIVATE_READING: boolean
   export const PRIVATE_POSTING: boolean
   export const BACKDROPS: boolean
+  export const SYSTEM_ACCOUNTS: boolean
+  export const ACT_AS_CONTROLS: boolean
+  export const POSTING_AS: boolean
 }
 
 declare module '#/horizon/appearance/model' {
@@ -1117,4 +1120,102 @@ declare module '#/horizon/profile-links/payment-domains' {
   import type {SupportProvider} from '#/features/profileLinks/providers'
   export function isPaymentUrl(url: string | null | undefined): boolean
   export function paymentLogoProvider(url: string | null | undefined): SupportProvider | undefined
+}
+
+/* System accounts. */
+declare module '#/horizon/system-accounts/announce' {
+  export type AnnouncementKind = 'polite' | 'alert'
+  export type AnnouncerState = {polite: [string, string]; alert: [string, string]}
+  export function announce(message: string, kind?: AnnouncementKind): void
+  export function holdAnnouncements(): () => void
+  export function getAnnouncerState(): AnnouncerState
+  export function subscribeAnnouncer(listener: () => void): () => void
+}
+
+declare module '#/horizon/system-accounts/list-store' {
+  export type ListAccount = {did: string; handle?: string; displayName?: string; avatar?: string; addedAt: string}
+  export const MAX_SYSTEM_ACCOUNTS: number
+  export function getList(registrar: string): {accounts: ListAccount[]} | undefined
+  export function getLists(): Record<string, {accounts: ListAccount[]} | undefined>
+  export function subscribeLists(listener: () => void): () => void
+}
+
+declare module '#/horizon/system-accounts/session-store' {
+  export function subscribeEntries(listener: () => void): () => void
+}
+
+declare module '#/horizon/system-accounts/sync' {
+  import type {Client} from '@atproto/lex'
+  export type ListLoadState = 'idle' | 'loading' | 'error' | 'unavailable'
+  export function readList(registrar: string, pdsClient: Client, opts?: {force?: boolean}): Promise<boolean>
+  export function getListLoadState(registrar: string | undefined): ListLoadState
+}
+
+declare module '#/horizon/system-accounts/runtime' {
+  export type RuntimeStore = {
+    getState(): {accounts: never; currentBundleState: {did: string | undefined}}
+    subscribe(listener: () => void): () => void
+  }
+  export function startSystemAccounts(store: RuntimeStore): () => void
+}
+
+declare module '#/horizon/system-accounts/hooks' {
+  import type {ListAccount} from '#/horizon/system-accounts/list-store'
+  export type RowState = 'ready' | 'signIn' | 'signInAgain' | 'adding'
+  export type SystemAccountRow = ListAccount & {state: RowState}
+  export function rowsFor(registrar: string | undefined, switcher: readonly unknown[]): SystemAccountRow[]
+  export function queueHandleLookups(dids: readonly string[]): void
+}
+
+declare module '#/horizon/system-accounts/identity' {
+  export type ResolvedAccount = {did: string; handle: string | undefined; pdsUrl: string | undefined}
+  export class ServerIdentifierError extends Error {}
+  export class UnresolvedIdentifierError extends Error {}
+  export function resolveAccount(identifier: string): Promise<ResolvedAccount>
+}
+
+declare module '#/horizon/system-accounts/installed-app' {
+  export function isInstalledMobileWebApp(): boolean
+}
+
+declare module '#/horizon/system-accounts/prism' {
+  export function systemAccountsStubActive(): boolean
+}
+
+declare module '#/horizon/system-accounts/register' {
+  import type {AnnouncementKind} from '#/horizon/system-accounts/announce'
+  export type RegistrationMode = 'add' | 'reverify'
+  export type RegistrationOutcome = {kind: 'idle' | 'waiting' | 'blocked' | 'timeout' | 'signInFailed' | 'mismatch' | 'switched' | 'adding' | 'added' | 'signedIn' | 'signedInFor' | 'addFailed' | 'needsAuthFactor' | 'mainPassword'}
+  export type Registration = {
+    id: number
+    did: string
+    handle: string | undefined
+    pdsUrl: string | undefined
+    addingFor: string
+    addingForHandle: string | undefined
+    mode: RegistrationMode
+    settled: boolean
+    abandoned: boolean
+    outcome: RegistrationOutcome
+  }
+  type Target = {did: string; handle?: string; pdsUrl?: string}
+  export function getRegistration(): Registration | undefined
+  export function subscribeRegistration(listener: () => void): () => void
+  export function registrationDialogOpened(): () => void
+  export function hasPendingAttempt(reg: Registration | undefined): boolean
+  export function startAgainAt(reg: Registration | undefined): number | undefined
+  export function outcomeMessage(reg: Registration): {text: string; kind: AnnouncementKind} | undefined
+  export function beginRegistration(target: Target, mode: RegistrationMode): Registration | undefined
+  export function clearRegistration(reg: Registration | undefined): void
+  export function pressSignIn(): 'started' | 'focused' | 'blocked' | 'none'
+  export function startAgain(target?: Target & {mode: RegistrationMode}): 'started' | 'blocked' | 'none'
+  export function abandonPendingAttempt(): void
+  export function retryAdd(): Promise<'sent' | 'signIn' | 'none'>
+  export function addSwitcherAccount(reg: Registration): Promise<void>
+  export function isUsableSwitcherAccount(did: string): boolean
+  export function signInWithAppPassword(opts: {password: string; authFactorToken?: string}): Promise<void>
+  export function removeSystemAccount(registrar: string, did: string, handle: string | undefined): Promise<'removed' | 'failed'>
+  export function readRegisteredStatus(): Promise<boolean | undefined>
+  export function leaveEverySystem(): Promise<boolean>
+  export function atCap(registrar: string): boolean
 }

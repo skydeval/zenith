@@ -126,6 +126,13 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
       if (!disposed) stopOutbox = m.startOutbox(did, showMessage)
     })
   }, 1500)
+  /* System accounts (other accounts of your system you post and act as), also after first paint. */
+  let stopSystemAccounts = () => {}
+  setTimeout(() => {
+    void import('./system-accounts').then((m) => {
+      if (!disposed) stopSystemAccounts = m.runSystemAccounts({did, pdsUrl, pdsClient})
+    })
+  }, 1000)
 
   return {
     clients,
@@ -136,6 +143,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     dispose() {
       disposed = true
       stopOutbox()
+      stopSystemAccounts()
       stopModeration()
       stopProbe()
       stopSettingsSync()

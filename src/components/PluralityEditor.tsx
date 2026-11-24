@@ -33,6 +33,7 @@ import {EmojiButton} from './EmojiPicker'
 import {BackIcon, CameraIcon, CloseIcon, TrashIcon} from './Icons'
 import {MemberSwatch, memberImageUrl} from './PostIdentity'
 import {PronounSets} from './PronounSets'
+import {SystemAccountsSection} from './SystemAccounts'
 
 /*
  * Edit profile's Plurality tab, on the page:
@@ -133,6 +134,7 @@ export function PluralityEditor(props: {startAt?: 'front'}) {
           <Show
             when={sys()}
             fallback={
+              <>
               <section class="ep-section ep-setup">
                 <h2>Plural system</h2>
                 <p>
@@ -143,6 +145,9 @@ export function PluralityEditor(props: {startAt?: 'front'}) {
                   Set up a plural system
                 </button>
               </section>
+              {/* System accounts need no plural system (SA-1). */}
+              <SystemAccountsSection />
+              </>
             }
           >
             <Show
@@ -191,6 +196,7 @@ export function PluralityEditor(props: {startAt?: 'front'}) {
                       Add member
                     </button>
                   </section>
+                  <SystemAccountsSection />
                   <RemoveSystem busy={busy()} onRemove={() => run(() => removePluralSystem(writer()))} />
                 </>
               }

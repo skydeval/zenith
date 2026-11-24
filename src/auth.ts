@@ -117,7 +117,8 @@ addOAuthSessionDeletedListener((sub, cause) => {
  * account's OAuth session stays in the browser's store, and this list
  * remembers which accounts there are and which one is open.
  */
-export type KnownAccount = {did: string; handle?: string; avatar?: string}
+/** `pdsUrl`: the account's server, once known (the system accounts read it; it's never guessed). */
+export type KnownAccount = {did: string; handle?: string; avatar?: string; pdsUrl?: string}
 const ACCOUNTS_KEY = 'horizon-solid:accounts'
 const CURRENT_KEY = 'horizon-solid:current'
 
@@ -138,10 +139,27 @@ function saveAccounts(list: KnownAccount[]) {
   }
 }
 
-/** Remember an account (or update its handle and avatar). */
+/** Remember an account (or update its handle and avatar), keeping what's known of it. */
 export function rememberAccount(a: KnownAccount) {
+  const had = knownAccounts().find((x) => x.did === a.did)
   const list = knownAccounts().filter((x) => x.did !== a.did)
-  saveAccounts([a, ...list])
+  saveAccounts([{...had, ...a, pdsUrl: a.pdsUrl ?? had?.pdsUrl}, ...list])
+}
+
+/** Note an account's server, where it's in the switcher, keeping its place in the list. */
+export function notePdsUrl(did: string, pdsUrl: string) {
+  const list = knownAccounts()
+  if (!list.some((a) => a.did === did && a.pdsUrl !== pdsUrl)) return
+  saveAccounts(list.map((a) => (a.did === did ? {...a, pdsUrl} : a)))
+}
+
+/** The open account, as the switcher remembers it. */
+export function currentAccountDid(): string | undefined {
+  try {
+    return localStorage.getItem(CURRENT_KEY) ?? undefined
+  } catch {
+    return undefined
+  }
 }
 
 function setCurrent(did: string | undefined) {

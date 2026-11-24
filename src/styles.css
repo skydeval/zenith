@@ -1781,3 +1781,23 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 /* An audio file has no picture: the docked player keeps no room for one. */
 .music-amp-video.audio-only { display: none; }
 .music-level:disabled { opacity: 0.4; cursor: default; }
+
+/* System accounts (Edit profile, Plurality): the list, each row's state in words, Add an account. */
+.sa-section h2:focus { outline: none; }
+.sa-section h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sa-note { font-size: calc(13px * var(--fs)); }
+.sa-rows { display: grid; }
+.sa-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sa-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.sa-row-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.sa-row-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sa-row-text .muted { font-size: calc(13px * var(--fs)); }
+.sa-row .btn, .sa-add-row .btn { min-height: 36px; }
+.sa-add-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sa-add { display: inline-flex; align-items: center; gap: 6px; }
+.sa-add .icon { width: 16px; height: 16px; }
+.sa-status { display: grid; gap: 8px; justify-items: start; padding-top: 6px; }
+.sa-dialog { display: grid; gap: 12px; }
+.sa-field { display: grid; gap: 6px; font-weight: 600; font-size: calc(14px * var(--fs)); }
+.sa-field .input { padding: 10px 12px; font-weight: 400; }
+.sa-wide { width: 100%; padding: 10px; }

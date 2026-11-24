@@ -24,6 +24,7 @@ import {clearInteractionError, interactionError} from '../state/interactions'
 import {askNotificationsRefresh, startUnreadPolling, unreadCount} from '../state/unread'
 import {tabPage, tabTitle} from '../state/titles'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
+import {SystemAccountsAnnouncer} from '../components/SystemAccountsAnnouncer'
 
 /*
  * Grab the deck itself (an empty column, or the space around and between
@@ -236,6 +237,7 @@ export function Shell(props: {children?: JSX.Element}) {
       </div>
       <Lightbox />
       <LabelInfoHost />
+      <SystemAccountsAnnouncer />
       <div class="toast-region" role="status" aria-live="polite">
         <Show when={interactionError()}>
           {(msg) => (

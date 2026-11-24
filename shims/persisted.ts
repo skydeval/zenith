@@ -1,18 +1,31 @@
 /*
  * `#/state/persisted` for the shared modules. the shared code keeps its whole saved
  * state there (one zod-checked blob); Zenith has its own session and
- * never writes that store. The shared code only reads `session.accounts` to
- * find an account's PDS URL, and falls back to the published current clients
- * when nothing is found, which is what an empty session gives it here.
+ * never writes that store.
+ *
+ * `session.accounts` is the switcher's accounts, each an OAuth sign-in
+ *, listed only once its server is known: the shared
+ * routing sends an account's writes to the `pdsUrl` it finds here, so an
+ * account is never listed with a guessed one (it falls back to the
+ * published current clients instead, as when the list was empty). The
+ * system accounts read it to tell which accounts are the switcher's (never
+ * revoked by their sweep) and to act as one that is both.
  */
-type Session = {accounts: Array<{did: string; pdsUrl?: string; service?: string}>; currentAccount?: unknown}
+import {currentAccountDid, knownAccounts} from '../src/auth'
 
-const defaults: Record<string, unknown> = {
-  session: {accounts: [], currentAccount: undefined} satisfies Session,
+type Account = {did: string; handle: string; service: string; pdsUrl: string; isOauthSession: true}
+type Session = {accounts: Account[]; currentAccount?: {did: string}}
+
+function session(): Session {
+  const accounts = knownAccounts()
+    .filter((a): a is typeof a & {pdsUrl: string} => !!a.pdsUrl)
+    .map((a) => ({did: a.did, handle: a.handle ?? a.did, service: a.pdsUrl, pdsUrl: a.pdsUrl, isOauthSession: true as const}))
+  const current = currentAccountDid()
+  return {accounts, currentAccount: current ? {did: current} : undefined}
 }
 
 export function get<T = unknown>(key: string): T {
-  return defaults[key] as T
+  return (key === 'session' ? session() : undefined) as T
 }
 
 export async function write(_key: string, _value: unknown): Promise<void> {}
