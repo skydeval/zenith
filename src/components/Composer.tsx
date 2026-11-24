@@ -54,6 +54,7 @@ import {Menu, type MenuItem} from './Menu'
 import {closeCompose, composePlace, composer, moveCompose, type ComposeEntry, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {setSettings, settings} from '../state/settings'
 import {Dialog} from './Dialog'
+import {languagesLabel, PostLanguageDialog} from './PostLanguageDialog'
 import {DraftsDialog} from './DraftsDialog'
 import {GifPicker} from './GifPicker'
 import {Embed} from './Embed'
@@ -65,6 +66,9 @@ import {gifPreviewUrl} from '../horizon/gifs'
 import {createVideoState, processVideo, type VideoState, videoReducer} from '#/view/com/composer/state/video'
 import {getVideoMetadata} from '#/view/com/composer/videos/metadata'
 import {i18n} from '../../shims/lingui-core'
+
+/** The language menu's last entry, which opens the full list. */
+const MORE_LANGUAGES = '__more'
 
 /* the shared video telemetry, not sent from this client: every report is a no-op. */
 const NO_TELEMETRY = new Proxy({}, {get: () => () => {}})
@@ -237,6 +241,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const [cw, setCw] = createSignal<string>()
   const [labels, setLabels] = createSignal<string[]>([])
   const [lang, setLang] = createSignal(settings.languages.postLanguage)
+  const [pickingLangs, setPickingLangs] = createSignal(false)
+  /* The post's language(s) first, then recent ones, each once. */
+  const langChoices = () => [...new Set([lang(), ...settings.languages.postLanguageHistory])].filter((c) => c === lang() || (c && c.split(',').every((x) => LANGUAGES_MAP_CODE2[x])))
   const [gate, setGate] = createSignal<ReplyChoice>()
   const [quotes, setQuotes] = createSignal<boolean>()
   const defaultGate = () => {
@@ -1259,14 +1266,31 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 <label class="sr" for={`${uid}-compose-lang`}>
                   Post language
                 </label>
-                <select id={`${uid}-compose-lang`} class="cmp-pill pill-select pill-lang" value={lang().split(',')[0]} onChange={(e) => setLang(e.currentTarget.value)}>
-                  <Show when={!LANGUAGES_MAP_CODE2[lang().split(',')[0] ?? '']}>
-                    <option value={lang()}>{lang() || 'Language'}</option>
-                  </Show>
-                  <For each={[...new Set([lang().split(',')[0]!, ...settings.languages.postLanguageHistory.map((h) => h.split(',')[0]!)])].filter((c) => LANGUAGES_MAP_CODE2[c])}>
-                    {(c) => <option value={c}>{LANGUAGES_MAP_CODE2[c]!.name}</option>}
-                  </For>
+                {/* recent languages (combinations too), then "More languages..." for the rest. */}
+                <select
+                  id={`${uid}-compose-lang`}
+                  class="cmp-pill pill-select pill-lang"
+                  value={lang()}
+                  onChange={(e) => {
+                    const v = e.currentTarget.value
+                    if (v !== MORE_LANGUAGES) return setLang(v)
+                    e.currentTarget.value = lang()
+                    setPickingLangs(true)
+                  }}
+                >
+                  <For each={langChoices()}>{(c) => <option value={c}>{languagesLabel(c) || 'Language'}</option>}</For>
+                  <option value={MORE_LANGUAGES}>More languages…</option>
                 </select>
+                <PostLanguageDialog
+                  open={pickingLangs()}
+                  current={lang().split(',').filter(Boolean)}
+                  onClose={() => setPickingLangs(false)}
+                  onDone={(codes) => {
+                    const v = codes.join(',')
+                    setLang(v)
+                    setSettings('languages', 'postLanguageHistory', (h) => [v, ...h.filter((x) => x !== v)].slice(0, 6))
+                  }}
+                />
                 <span id={`${uid}-compose-count`} class="cmp-count" classList={{over: left() < 0, near: left() >= 0 && left() <= 20}}>
                   <svg viewBox="0 0 36 36" aria-hidden="true">
                     <circle cx="18" cy="18" r="15" class="cmp-count-track" />
