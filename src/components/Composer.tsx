@@ -50,7 +50,7 @@ import {EmojiButton} from './EmojiPicker'
 import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, GlobeIcon, GripIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon} from './Icons'
 import {provideContextMenu} from '../state/context-menu'
 import {openContextMenu} from './ContextMenuHost'
-import {deckSlots, insertComposeColumn, openRoute, startDrag} from '../state/deck'
+import {announceDeck, deckSlots, insertComposeColumn, openRoute, startDrag} from '../state/deck'
 import {Menu, type MenuItem} from './Menu'
 import {closeCompose, composePlace, composer, moveCompose, type ComposeEntry, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {setSettings, settings} from '../state/settings'
@@ -144,6 +144,27 @@ function toolbarKeys(e: KeyboardEvent) {
   items[next]!.focus()
 }
 const STYLE_GLYPH: Record<TextStyle, string> = {bold: 'B', italic: 'I', underline: 'U', strike: 'S'}
+
+/*
+ * The character count, said aloud only at set points as it nears the limit
+ * (20 left, 10 left, none left, over), not on every keystroke (WCAG 4.1.3).
+ */
+const countPoint = (n: number) => (n < 0 ? -1 : n === 0 ? 0 : n <= 10 ? 10 : n <= 20 ? 20 : Infinity)
+/** What to say going from `was` to `n` characters left: only on reaching a nearer point. */
+function countWords(was: number, n: number): string | undefined {
+  const p = countPoint(n)
+  if (p >= countPoint(was)) return undefined
+  return p < 0 ? `${-n} ${-n === 1 ? 'character' : 'characters'} over the limit` : p === 0 ? 'No characters left' : `${n} characters left`
+}
+function speakCount(left: () => number) {
+  let was = untrack(left)
+  createEffect(() => {
+    const n = left()
+    const said = countWords(was, n)
+    was = n
+    if (said) announceDeck(said)
+  })
+}
 
 export function ComposeEditor(props: {entry: ComposeEntry}) {
   const {api, bridge} = useApp()
@@ -314,6 +335,21 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
         return v.error ?? 'The video could not be added.'
     }
   }
+  /* Each step of adding a video, said aloud once as it starts, without the percentages (WCAG 4.1.3). */
+  createEffect(
+    on(
+      () => video()?.status,
+      (status) => {
+        const v = untrack(video)
+        if (!v || !status) return
+        if (status === 'compressing') announceDeck('Compressing video')
+        else if (status === 'uploading') announceDeck('Uploading video')
+        else if (status === 'processing') announceDeck('Processing video')
+        else if (status === 'done') announceDeck('Video ready')
+        else announceDeck(v.error ?? 'The video could not be added.')
+      },
+    ),
+  )
   const [vis, setVis] = createSignal(currentVisibility())
   /* The thread's other posts, its first post's id (keys its content warning), and the choices beyond text. */
   const [firstId, setFirstId] = createSignal(nanoid())
@@ -344,6 +380,15 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* Accessibility setting: "Require alt text before posting". */
   const missingAlt = () =>
     settings.requireAltText && (images().some((i) => !i.alt.trim()) || (!!gif() && !gif()!.alt.trim()) || (!!video() && !video()!.altText.trim()))
+  /* Said once as it starts to apply; the line under the bar stays for sighted readers. */
+  createEffect(
+    on(
+      () => !!missingAlt(),
+      (now, before) => {
+        if (now && before === false) announceDeck('One or more images is missing alt text.')
+      },
+    ),
+  )
   const missingAltAll = () => missingAlt() || (settings.requireAltText && more().some((p) => p.images.some((i) => !i.alt.trim())))
   const moreOk = () => more().every((p) => (p.text.trim() || p.images.length) && MAX_GRAPHEMES - graphemes(p.text) >= 0)
   const canSend = () =>
@@ -376,6 +421,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const canSaveDraft = () => draftPosts().some((p) => p.text.trim()) && draftPosts().every((p) => p.text.length <= DRAFT_MAX)
   const showDraftNote = (note: string) => {
     setDraftNote(note)
+    /* Said through the deck's own live region: one made along with its words often isn't read (WCAG 4.1.3). */
+    announceDeck(note)
     setTimeout(() => setDraftNote(undefined), 3000)
   }
   const doSaveDraft = async () => {
@@ -452,6 +499,20 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const setAlt = (id: string, alt: string) =>
     setImages((prev) => prev.map((i) => (i.source.id === id ? {...i, alt} : i)))
   const left = () => MAX_GRAPHEMES - graphemes(text())
+  speakCount(left)
+  /* The thread's later posts, the same way: one watch over them all, as their rows are redrawn as they change. */
+  {
+    const lefts = createMemo(() => more().map((p, i) => ({id: p.id, n: MAX_GRAPHEMES - graphemes(p.text), at: i + 2})))
+    const byId = new Map<string, number>()
+    createEffect(() => {
+      for (const {id, n, at} of lefts()) {
+        const was = byId.get(id) ?? MAX_GRAPHEMES
+        byId.set(id, n)
+        const said = countWords(was, n)
+        if (said) announceDeck(`${said} in post ${at}`)
+      }
+    })
+  }
   const member = () => canPostKryphocron(bridge)
   const isKryph = () => vis().visibility === 'private'
   const [audiences, {refetch: refetchAudiences}] = createResource(
@@ -810,7 +871,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               <Menu label={`Move ${title()}`} class="hdr-menu cmp-grip" onDragStart={(e) => startDrag(e, {drop: dropAt}, title())} button={<GripIcon />} items={moveMenu()} />
               <span class="cmp-spacer" />
               <Show when={draftNote()}>
-                <span class="cmp-note" role="status">
+                <span class="cmp-note">
                   {draftNote()}
                 </span>
               </Show>
@@ -1173,9 +1234,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                           <CloseIcon />
                         </button>
                       </div>
-                      <p class="muted cmp-video-status" role="status" aria-live="polite">
-                        {videoStatus()}
-                      </p>
+                      {/* Not a live region: each step (not each percent) is said aloud as it starts (videoPhase). */}
+                      <p class="muted cmp-video-status">{videoStatus()}</p>
                       <Show when={v().status === 'compressing' || v().status === 'uploading'}>
                         <progress max="1" value={v().progress} aria-label={videoStatus()} />
                       </Show>
@@ -1447,10 +1507,10 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     <circle cx="18" cy="18" r="15" class="cmp-count-track" />
                     <circle cx="18" cy="18" r="15" class="cmp-count-fill" style={{'stroke-dasharray': `${ring() * 94.25} 94.25`}} />
                   </svg>
-                  <span class="cmp-count-n">
+                  <span class="cmp-count-n" aria-hidden="true">
                     <Show when={left() <= 20}>{left()}</Show>
                   </span>
-                  <span class="sr">{left()} characters left</span>
+                  <span class="sr">{left() < 0 ? `${-left()} characters over the limit` : `${left()} characters left`}</span>
                 </span>
                 <button type="submit" class="btn primary cmp-post-btn" aria-disabled={!canSend()}>
                   {t().replyTo ? 'Reply' : 'Post'}
@@ -1458,7 +1518,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               </div>
             </div>
             <Show when={missingAlt()}>
-              <p class="error" role="status">
+              <p class="error">
                 One or more images is missing alt text.
               </p>
             </Show>

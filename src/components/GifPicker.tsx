@@ -209,7 +209,7 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
         </button>
       </div>
       <p class="sr" role="status">
-        {loading() ? 'Loading GIFs' : `${gifs().length} GIFs`}
+        {loading() ? 'Loading GIFs' : failed() ? 'Failed to load GIFs. Please try again.' : `${gifs().length} GIFs`}
       </p>
       <Show when={peek()}>
         {(p) => (

@@ -1,4 +1,4 @@
-import {createEffect, createSignal, For, onCleanup, Show} from 'solid-js'
+import {createEffect, createSignal, For, on, onCleanup, Show} from 'solid-js'
 
 import {privateRouteNote} from '#/horizon/private/composer/blockers'
 import {
@@ -24,6 +24,7 @@ import {getPendingPost, pendingPhase, subscribePrivateStores} from '#/horizon/pr
 import {sendingText, undecidedText} from '#/horizon/private/outbox/texts'
 
 import {focusAfter, neighbourOf} from '../lib/focus'
+import {announceDeck} from '../state/deck'
 import {openComposer} from '../state/reply'
 import type {PostView} from '../types'
 import {Dialog} from './Dialog'
@@ -120,6 +121,41 @@ export function OutboxActions(props: {view: OutboxView; did: string; inUnsent?: 
     if (now && now !== document.body && now !== from) return
     focusAfter([() => (from?.isConnected ? from : null), next, () => col?.querySelector('.unsent-list button'), () => col?.querySelector('.col-title')])
   }
+  /*
+   * After Retry or Check now, each change of this entry's state is said
+   * aloud, and its leaving Unsent (posted) too (WCAG 4.1.3). Focus, if the
+   * pressed button goes, moves to the row's other buttons or the next row.
+   */
+  let watching = false
+  let root: HTMLDivElement | undefined
+  let pressed: HTMLElement | undefined
+  let pressedNext: Element | null = null
+  let pressedCol: Element | null = null
+  const said = () => [actions().label, actions().detail].filter(Boolean).join('. ')
+  createEffect(
+    on(said, (now, before) => {
+      if (!watching || before === undefined || now === before) return
+      announceDeck(now)
+      /* The pressed button went with the old state: focus to this entry's first button now. */
+      if (pressed && !pressed.isConnected && document.activeElement === document.body) focusAfter([() => root?.querySelector('.row-actions button'), root])
+    }),
+  )
+  onCleanup(() => {
+    if (!watching) return
+    /* Gone from Unsent (not just off screen): it was posted. */
+    const id = props.view.record.id
+    if (listUnsent(props.did, new Set()).some((v) => v.record.id === id)) return
+    announceDeck('Posted. It’s no longer in Unsent.')
+    const now = document.activeElement
+    if (!now || now === document.body || !now.isConnected) focusAfter([pressedNext, () => pressedCol?.querySelector('.unsent-list button'), () => pressedCol?.querySelector('.col-title')])
+  })
+  const act = (e: MouseEvent, run: () => Promise<void>) => {
+    watching = true
+    pressed = e.currentTarget as HTMLElement
+    pressedNext = neighbourOf(pressed.closest('.unsent-row'), 'button')
+    pressedCol = pressed.closest('[data-box-id]')
+    void run()
+  }
   const onEdit = async () => {
     const staged = await beginOutboxEdit(seen())
     if (!staged) return
@@ -140,7 +176,7 @@ export function OutboxActions(props: {view: OutboxView; did: string; inUnsent?: 
     )
   }
   return (
-    <div class="outbox-actions">
+    <div class="outbox-actions" ref={root}>
       <p class="unsent-state">
         <b>{actions().label}</b>
       </p>
@@ -152,13 +188,13 @@ export function OutboxActions(props: {view: OutboxView; did: string; inUnsent?: 
       <div class="row-actions">
         <Show when={actions().retry}>
           {(r) => (
-            <button type="button" class="btn primary" disabled={r().disabled} onClick={() => void retryOutboxEntry(seen())}>
+            <button type="button" class="btn primary" disabled={r().disabled} onClick={(e) => act(e, () => retryOutboxEntry(seen()))}>
               {r().finish ? 'Finish posting' : 'Retry'}
             </button>
           )}
         </Show>
         <Show when={actions().checkNow}>
-          <button type="button" class="btn" onClick={() => void checkOutboxEntry(seen())}>
+          <button type="button" class="btn" onClick={(e) => act(e, () => checkOutboxEntry(seen()))}>
             Check now
           </button>
         </Show>

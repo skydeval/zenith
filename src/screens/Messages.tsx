@@ -674,7 +674,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
                           {/* Shown on hover or focus (always on touch screens). */}
                           <span class="message-actions">
                             <Menu
-                              label="React"
+                              label={mine() ? 'React to your message' : `React to ${nameOf(m.sender.did)}’s message`}
                               class="message-menu react-menu"
                               button={<span aria-hidden="true">☺</span>}
                               items={[
@@ -691,7 +691,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
                               ]}
                             />
                             <Menu
-                              label="Message options"
+                              label={mine() ? 'Options for your message' : `Options for ${nameOf(m.sender.did)}’s message`}
                               class="message-menu"
                               items={[
                                 {label: 'Copy message text', hidden: !m.text, onSelect: () => void navigator.clipboard?.writeText(m.text).then(() => showMessage('Copied to clipboard'))},
