@@ -1,4 +1,4 @@
-import {createUniqueId, For, Index, Show} from 'solid-js'
+import {createSignal, createUniqueId, For, Index, Show} from 'solid-js'
 
 import {editRow, moveRow, newRow, PRONOUN_PRESETS, type PronounLimits, type PronounRow, rowProblem, setsFromRows} from '#/horizon/identity/edit/pronoun-rows'
 
@@ -26,13 +26,34 @@ export function PronounSets(props: {rows: PronounRow[]; onRows: (rows: PronounRo
     if (!text) queueMicrotask(() => document.getElementById(`${id}-p-${kept.length}`)?.focus())
     else focusAfter([next, `#${CSS.escape(`${id}-p-${kept.length}`)}`])
   }
+  /* Spoken from a region that's always there (WCAG 4.1.3). */
+  const [said, setSaid] = createSignal('')
+  const nameOf = (r: PronounRow | undefined, i: number) => r?.text.trim() || `set ${i + 1}`
+  /*
+   * Moving a set: it's said where it went, and focus follows it to its new
+   * row (the same arrow, or the other one once it reaches an end).
+   */
+  const move = (i: number, by: -1 | 1) => {
+    const to = i + by
+    if (to < 0 || to >= props.rows.length) return
+    const name = nameOf(props.rows[i], i)
+    props.onRows(moveRow(props.rows, i, by))
+    setSaid(`Moved ${name} to place ${to + 1} of ${props.rows.length}.`)
+    const atEnd = by < 0 ? to === 0 : to === props.rows.length - 1
+    const dir = atEnd ? (by < 0 ? 'down' : 'up') : by < 0 ? 'up' : 'down'
+    focusAfter(`#${CSS.escape(`${id}-${dir}-${to}`)}`)
+  }
   /* A removed set's button may go with it (the last row): focus the row now in its place, the one before, else the chips. */
   const remove = (i: number) => {
+    setSaid(`Removed ${nameOf(props.rows[i], i)}.`)
     props.onRows(props.rows.filter((_, k) => k !== i))
     focusAfter([`#${CSS.escape(`${id}-rm-${i}`)}`, `#${CSS.escape(`${id}-rm-${i - 1}`)}`, () => chips?.querySelector('.ep-chip')])
   }
   return (
     <>
+      <span class="sr" role="status">
+        {said()}
+      </span>
       <ol class="ep-sets" aria-label={props.label}>
         <Index each={props.rows}>
           {(row, i) => {
@@ -52,13 +73,30 @@ export function PronounSets(props: {rows: PronounRow[]; onRows: (rows: PronounRo
                   aria-describedby={problem() ? `${id}-p-${i}-err` : undefined}
                   onInput={(e) => props.onRows(props.rows.map((r, k) => (k === i ? editRow(r, e.currentTarget.value) : r)))}
                 />
-                <button type="button" class="ep-icon-btn" disabled={i === 0} onClick={() => props.onRows(moveRow(props.rows, i, -1))} aria-label={`Move set ${i + 1} up`} title="Move up">
+                {/* aria-disabled at the ends, so focus can stay on an arrow as its set arrives there. */}
+                <button
+                  type="button"
+                  id={`${id}-up-${i}`}
+                  class="ep-icon-btn"
+                  aria-disabled={i === 0}
+                  onClick={() => move(i, -1)}
+                  aria-label={`Move ${nameOf(row(), i)} up`}
+                  title="Move up"
+                >
                   <ArrowUpIcon />
                 </button>
-                <button type="button" class="ep-icon-btn" disabled={i === props.rows.length - 1} onClick={() => props.onRows(moveRow(props.rows, i, 1))} aria-label={`Move set ${i + 1} down`} title="Move down">
+                <button
+                  type="button"
+                  id={`${id}-down-${i}`}
+                  class="ep-icon-btn"
+                  aria-disabled={i === props.rows.length - 1}
+                  onClick={() => move(i, 1)}
+                  aria-label={`Move ${nameOf(row(), i)} down`}
+                  title="Move down"
+                >
                   <ArrowDownIcon />
                 </button>
-                <button type="button" id={`${id}-rm-${i}`} class="ep-icon-btn" onClick={() => remove(i)} aria-label={`Remove set ${i + 1}`} title="Remove">
+                <button type="button" id={`${id}-rm-${i}`} class="ep-icon-btn" onClick={() => remove(i)} aria-label={`Remove ${nameOf(row(), i)}`} title="Remove">
                   <TrashIcon />
                 </button>
                 <Show when={problem()}>

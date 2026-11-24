@@ -205,6 +205,7 @@ export function Profile(props: {actor?: string}) {
         <EditProfile
           profile={p()}
           start={editing() || 'profile'}
+          guardRoute={!props.actor}
           onClose={() => {
             setEditing(false)
             /* The Plurality tab saves as it goes: the header reads it again. */

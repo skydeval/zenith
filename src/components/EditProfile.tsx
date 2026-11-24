@@ -1,3 +1,4 @@
+import {type BeforeLeaveEventArgs, useBeforeLeave} from '@solidjs/router'
 import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
 
 import {
@@ -49,11 +50,21 @@ type Picked = {src: string; img: HTMLImageElement; frame: Frame}
 
 /* Framing a new image: sliders under the preview, which shows the result as they move. */
 export function FrameControls(props: {slot: Slot; frame: Frame; onFrame: (f: Frame) => void}) {
+  /* The value as it's drawn beside the slider, and said the same way ("50%", "1.5×"). */
+  const shown = (key: keyof Frame) => (key === 'zoom' ? `${props.frame.zoom.toFixed(1)}×` : `${Math.round(props.frame[key] * 100)}%`)
   const slider = (key: keyof Frame, label: string, min: number, max: number, step: number) => (
     <label class="ep-slider">
       <span>{label}</span>
-      <input type="range" min={min} max={max} step={step} value={props.frame[key]} onInput={(e) => props.onFrame({...props.frame, [key]: Number(e.currentTarget.value)})} />
-      <output>{key === 'zoom' ? `${props.frame.zoom.toFixed(1)}×` : `${Math.round(props.frame[key] * 100)}%`}</output>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={props.frame[key]}
+        aria-valuetext={shown(key)}
+        onInput={(e) => props.onFrame({...props.frame, [key]: Number(e.currentTarget.value)})}
+      />
+      <output aria-hidden="true">{shown(key)}</output>
     </label>
   )
   return (
@@ -66,7 +77,8 @@ export function FrameControls(props: {slot: Slot; frame: Frame; onFrame: (f: Fra
   )
 }
 
-export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' | 'plurality' | 'front'; onClose: () => void; onSaved: () => void}) {
+/** `guardRoute`: the page is the route's own (not a column under the app's router), so leaving the route leaves it. */
+export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' | 'plurality' | 'front'; guardRoute?: boolean; onClose: () => void; onSaved: () => void}) {
   const [tab, setTab] = createSignal<'profile' | 'plurality'>(props.start === 'profile' || !props.start ? 'profile' : 'plurality')
   const {bridge} = useApp()
   const c = bridge.clients
@@ -221,6 +233,7 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
         },
       )
       props.onSaved()
+      leaving = true
       props.onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -232,13 +245,53 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
   /* What had focus when leaving was asked, for Keep editing to go back to. */
   let leaveFrom: Element | null = null
   let closeBtn: HTMLButtonElement | undefined
-  const leave = () => {
-    if (dirty() && !saving()) {
-      leaveFrom = document.activeElement
-      setConfirmLeave(true)
-      scroll.scrollTo(0)
-    } else props.onClose()
+  /* Set once the page is going on purpose (saved or discarded): nothing asks again. */
+  let leaving = false
+  /* A navigation held back by the question, to carry on with if the changes are discarded. */
+  let heldLeave: BeforeLeaveEventArgs | undefined
+  const ask = () => {
+    leaveFrom = document.activeElement
+    setConfirmLeave(true)
+    scroll.scrollTo(0)
   }
+  const leave = () => {
+    if (dirty() && !saving()) ask()
+    else {
+      leaving = true
+      props.onClose()
+    }
+  }
+  const keepEditing = () => {
+    heldLeave = undefined
+    setConfirmLeave(false)
+    const back = leaveFrom
+    leaveFrom = null
+    focusAfter([back, () => closeBtn])
+  }
+  const discard = () => {
+    leaving = true
+    const held = heldLeave
+    heldLeave = undefined
+    props.onClose()
+    held?.retry(true)
+  }
+  /* Leaving by a link or Back asks the same question, with changes (WCAG 3.3.4-style care). */
+  if (props.guardRoute) {
+    useBeforeLeave((e) => {
+      if (leaving || e.defaultPrevented || !dirty() || saving()) return
+      e.preventDefault()
+      heldLeave = e
+      ask()
+    })
+  }
+  /* Closing or reloading the tab with changes: the browser's own question. */
+  const onUnload = (e: BeforeUnloadEvent) => {
+    if (leaving || !dirty()) return
+    e.preventDefault()
+    e.returnValue = ''
+  }
+  window.addEventListener('beforeunload', onUnload)
+  onCleanup(() => window.removeEventListener('beforeunload', onUnload))
 
   const slotName = (slot: Slot) => (slot === 'avatar' ? 'profile picture' : 'banner')
   /* The change and remove buttons drawn on an image. */
@@ -314,10 +367,11 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
       role="region"
       aria-labelledby={`${id}-title`}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && !confirmLeave() && !e.defaultPrevented) {
-          e.preventDefault()
-          leave()
-        }
+        if (e.key !== 'Escape' || e.defaultPrevented) return
+        e.preventDefault()
+        /* Escape at the question means Keep editing. */
+        if (confirmLeave()) keepEditing()
+        else leave()
       }}
     >
       <div class="ep-bar">
@@ -371,16 +425,11 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
             type="button"
             class="btn"
             ref={(el) => queueMicrotask(() => el.focus())}
-            onClick={() => {
-              setConfirmLeave(false)
-              const back = leaveFrom
-              leaveFrom = null
-              focusAfter([back, () => closeBtn])
-            }}
+            onClick={keepEditing}
           >
             Keep editing
           </button>
-          <button type="button" class="btn danger" onClick={props.onClose}>
+          <button type="button" class="btn danger" onClick={discard}>
             Discard
           </button>
         </div>

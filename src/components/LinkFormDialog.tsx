@@ -155,6 +155,32 @@ export function LinkFormDialog(props: {
     }
     return reach() === 'unreachable' ? 'We couldn’t reach this link. Check it, or save anyway.' : undefined
   }
+  /*
+   * The title's length, spoken from a region inside the dialog that's always
+   * there: once when it gets close to the limit, and at the limit. A paste
+   * the limit cuts short is said, and noted under the field.
+   */
+  const NEAR_LIMIT = 10
+  const [titleSaid, setTitleSaid] = createSignal('')
+  const [cut, setCut] = createSignal(false)
+  const onTitle = (value: string) => {
+    /* From the title as it was, which a suggestion from the page may have filled in. */
+    const lastLeft = MAX_TITLE_LENGTH - title().length
+    setTitle(value)
+    const left = MAX_TITLE_LENGTH - value.length
+    if (left === 0 && lastLeft > 0 && !cut()) setTitleSaid(`Title limit reached: ${MAX_TITLE_LENGTH} characters.`)
+    else if (!cut() && left <= NEAR_LIMIT && lastLeft > NEAR_LIMIT) setTitleSaid(`${left} ${left === 1 ? 'character' : 'characters'} left in the title.`)
+    if (cut() && left > 0) setCut(false)
+  }
+  const onTitlePaste = (e: ClipboardEvent & {currentTarget: HTMLInputElement}) => {
+    const pasted = e.clipboardData?.getData('text') ?? ''
+    const el = e.currentTarget
+    const kept = el.value.length - ((el.selectionEnd ?? 0) - (el.selectionStart ?? 0))
+    if (kept + pasted.length > MAX_TITLE_LENGTH) {
+      setCut(true)
+      setTitleSaid(`The pasted text was cut to fit the ${MAX_TITLE_LENGTH}-character limit.`)
+    }
+  }
   const saveLabel = () => (reach() === 'unreachable' ? 'Save anyway' : editing ? 'Save changes' : 'Add link')
   const submitOnEnter = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
@@ -221,6 +247,9 @@ export function LinkFormDialog(props: {
         </div>
         <div class="link-form-field">
           <label for={`${id}-title`}>Title (optional)</label>
+          <span class="sr" role="status">
+            {titleSaid()}
+          </span>
           <div class="link-form-input">
             <input
               id={`${id}-title`}
@@ -229,16 +258,27 @@ export function LinkFormDialog(props: {
               maxLength={MAX_TITLE_LENGTH}
               autocapitalize="words"
               value={title()}
-              aria-describedby={title().length >= SHOW_COUNTER_FROM ? `${id}-count` : undefined}
-              onInput={(e) => setTitle(e.currentTarget.value)}
+              aria-describedby={[title().length >= SHOW_COUNTER_FROM && `${id}-count`, cut() && `${id}-cut`].filter(Boolean).join(' ') || undefined}
+              onInput={(e) => onTitle(e.currentTarget.value)}
+              onPaste={onTitlePaste}
               onKeyDown={submitOnEnter}
             />
             <Show when={title().length >= SHOW_COUNTER_FROM}>
-              <span id={`${id}-count`} class="link-form-count" aria-label={`${title().length} out of ${MAX_TITLE_LENGTH} characters`}>
-                {title().length}/{MAX_TITLE_LENGTH}
+              <span id={`${id}-count`} class="link-form-count">
+                <span aria-hidden="true">
+                  {title().length}/{MAX_TITLE_LENGTH}
+                </span>
+                <span class="sr">
+                  {title().length} of {MAX_TITLE_LENGTH} characters
+                </span>
               </span>
             </Show>
           </div>
+          <Show when={cut()}>
+            <p id={`${id}-cut`} class="link-form-note">
+              The pasted text was cut to fit {MAX_TITLE_LENGTH} characters.
+            </p>
+          </Show>
         </div>
         <div class="link-form-btns">
           <button type="button" class="btn primary link-form-save" classList={{support: !!provider()}} aria-disabled={!canSave()} onClick={() => void save()}>

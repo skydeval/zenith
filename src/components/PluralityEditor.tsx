@@ -645,6 +645,10 @@ function FrontEditor(props: {
 function RemoveSystem(props: {busy: boolean; onRemove: () => Promise<boolean>}) {
   const [asking, setAsking] = createSignal(false)
   let askBtn: HTMLButtonElement | undefined
+  const keep = () => {
+    setAsking(false)
+    focusAfter(() => askBtn)
+  }
   return (
     <section class="ep-section ep-danger">
       <h2>Remove plural system</h2>
@@ -659,17 +663,19 @@ function RemoveSystem(props: {busy: boolean; onRemove: () => Promise<boolean>}) 
           </>
         }
       >
-        <div class="ep-confirm" role="alertdialog" aria-label="Remove your plural system?">
+        <div
+          class="ep-confirm"
+          role="alertdialog"
+          aria-label="Remove your plural system?"
+          onKeyDown={(e) => {
+            /* Escape means Keep it (and the page under it doesn't close). */
+            if (e.key !== 'Escape') return
+            e.preventDefault()
+            keep()
+          }}
+        >
           <span>Remove your system, every member and the front? This can’t be undone.</span>
-          <button
-            type="button"
-            class="btn"
-            ref={(el) => queueMicrotask(() => el.focus())}
-            onClick={() => {
-              setAsking(false)
-              focusAfter(() => askBtn)
-            }}
-          >
+          <button type="button" class="btn" ref={(el) => queueMicrotask(() => el.focus())} onClick={keep}>
             Keep it
           </button>
           <button
@@ -697,19 +703,35 @@ function TagField(props: {id: string; label: string; values: string[]; max: numb
   const [draft, setDraft] = createSignal('')
   let input: HTMLInputElement | undefined
   let box: HTMLDivElement | undefined
+  /* Added and removed values are said from a region that's always there (WCAG 4.1.3). */
+  const [said, setSaid] = createSignal('')
+  const full = () => props.values.length >= props.max
   const add = (v: string) => {
     const t = v.trim()
-    if (!t || props.values.includes(t) || props.values.length >= props.max) return
+    if (!t || props.values.includes(t) || full()) return
     props.onValues([...props.values, t])
     setDraft('')
+    setSaid(`Added ${t}, ${props.values.length} of ${props.max}.`)
+  }
+  const removeValue = (v: string) => {
+    props.onValues(props.values.filter((x) => x !== v))
+    setSaid(`Removed ${v}.`)
   }
   const unused = () => props.suggestions.filter((s) => !props.values.includes(s))
   return (
     <div class="ep-field">
       <div class="ep-label-row">
         <label for={props.id}>{props.label}</label>
-        <span class="ep-count">
-          {props.values.length}/{props.max}
+        <span id={`${props.id}-count`} class="ep-count">
+          <span aria-hidden="true">
+            {props.values.length}/{props.max}
+          </span>
+          <span class="sr">
+            {props.values.length} of {props.max}
+          </span>
+        </span>
+        <span class="sr" role="status">
+          {said()}
         </span>
       </div>
       <div class="tag-field" ref={box}>
@@ -724,7 +746,7 @@ function TagField(props: {id: string; label: string; values: string[]; max: numb
                 onClick={(e) => {
                   /* Its tag goes: focus the next tag's ×, else the input. */
                   const next = neighbourOf(e.currentTarget.closest('.tag'), '.tag-x')
-                  props.onValues(props.values.filter((x) => x !== v))
+                  removeValue(v)
                   focusAfter([next, () => input])
                 }}
               >
@@ -733,24 +755,28 @@ function TagField(props: {id: string; label: string; values: string[]; max: numb
             </span>
           )}
         </For>
-        <Show when={props.values.length < props.max}>
-          <input
-            ref={input}
-            id={props.id}
-            class="tag-input"
-            value={draft()}
-            placeholder="Type, then Enter"
-            maxLength={64}
-            onInput={(e) => setDraft(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ',') {
-                e.preventDefault()
-                add(draft())
-              } else if (e.key === 'Backspace' && !draft() && props.values.length) props.onValues(props.values.slice(0, -1))
-            }}
-            onBlur={() => add(draft())}
-          />
-        </Show>
+        {/* Kept when full (read-only, saying why), so its label always has a field. */}
+        <input
+          ref={input}
+          id={props.id}
+          class="tag-input"
+          value={draft()}
+          placeholder={full() ? `Up to ${props.max}` : 'Type, then Enter'}
+          maxLength={64}
+          readOnly={full()}
+          aria-describedby={full() ? `${props.id}-full` : `${props.id}-count`}
+          onInput={(e) => setDraft(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault()
+              add(draft())
+            } else if (e.key === 'Backspace' && !draft() && props.values.length) removeValue(props.values[props.values.length - 1]!)
+          }}
+          onBlur={() => add(draft())}
+        />
+        <span id={`${props.id}-full`} class="sr">
+          {props.max} of {props.max}. Remove one to add another.
+        </span>
       </div>
       <Show when={unused().length && props.values.length < props.max}>
         <div class="ep-chips" role="group" aria-label={`Suggested ${props.label.toLowerCase()}`}>
@@ -763,7 +789,7 @@ function TagField(props: {id: string; label: string; values: string[]; max: numb
                   /* The chip goes once used: focus the next one, else the input. */
                   const next = neighbourOf(e.currentTarget, '.ep-chip')
                   add(s)
-                  focusAfter([next, () => input, () => box?.querySelector('.tag:last-of-type .tag-x')])
+                  focusAfter([next, () => input, () => [...(box?.querySelectorAll('.tag-x') ?? [])].pop()])
                 }}
               >
                 <span aria-hidden="true">+ </span>
@@ -804,6 +830,10 @@ function MemberEditor(props: {
   const inputs: Partial<Record<Slot, HTMLInputElement>> = {}
   let heading: HTMLHeadingElement | undefined
   let deleteBtn: HTMLButtonElement | undefined
+  const keepMember = () => {
+    setAsking(false)
+    focusAfter(() => deleteBtn)
+  }
   const swatches: HTMLButtonElement[] = []
   /* The editor took the list's place: its heading takes focus (WCAG 2.4.3). */
   onMount(() => focusAfter(() => heading))
@@ -1063,17 +1093,19 @@ function MemberEditor(props: {
                 </button>
               }
             >
-              <div class="ep-confirm" role="alertdialog" aria-label={`Delete ${m!.displayName}?`}>
+              <div
+                class="ep-confirm"
+                role="alertdialog"
+                aria-label={`Delete ${m!.displayName}?`}
+                onKeyDown={(e) => {
+                  /* Escape means Keep (and the page under it doesn't close). */
+                  if (e.key !== 'Escape') return
+                  e.preventDefault()
+                  keepMember()
+                }}
+              >
                 <span>Delete {m!.displayName}? They’ll be taken out of the front too.</span>
-                <button
-                  type="button"
-                  class="btn"
-                  ref={(el) => queueMicrotask(() => el.focus())}
-                  onClick={() => {
-                    setAsking(false)
-                    focusAfter(() => deleteBtn)
-                  }}
-                >
+                <button type="button" class="btn" ref={(el) => queueMicrotask(() => el.focus())} onClick={keepMember}>
                   Keep
                 </button>
                 <button
