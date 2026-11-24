@@ -2,7 +2,7 @@ import {A, createMemoryHistory, MemoryRouter, useLocation, useNavigate} from '@s
 import {batch, createEffect, createMemo, createResource, createSignal, createUniqueId, ErrorBoundary, untrack, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
-import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
+import {type Box, type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
 import {displayName, isKryphocron, postUri, profilePath} from '../lib/paths'
 import {inSettings, routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
@@ -285,19 +285,25 @@ export function scrollDeckHome() {
 function GoTo() {
   const {bridge} = useApp()
   const open = () => drawerOpen('nav')
-  const items: Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void}> = [
+  /*
+   * `current`: what the column in use must show for this to be where you
+   * are (the app's own address always goes back to Home, so it can't say).
+   * Home is the whole deck, never one column: it's never marked.
+   */
+  const path = (s: Box) => (s.kind === 'route' ? s.path.split('?')[0]! : undefined)
+  const items: Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void; current?: (s: Box) => boolean}> = [
     /* Home also brings the columns back to the far left. */
     {label: 'Home', icon: HomeIcon, href: '/', onSelect: scrollDeckHome},
-    {label: 'Feeds', icon: HashIcon, href: '/feeds'},
+    {label: 'Feeds', icon: HashIcon, href: '/feeds', current: (s) => path(s) === '/feeds'},
     /* Lists, Saved and your profile are an account's; signed out they aren't shown. */
     ...(isGuest()
       ? []
       : [
-          {label: 'Lists', icon: ListIcon, href: '/lists'},
-          {label: 'Saved', icon: BookmarkIcon, onSelect: () => openInDeck({kind: 'saved'})},
-          {label: 'Profile', icon: PersonIcon, href: profilePath(bridge.clients.handle)},
+          {label: 'Lists', icon: ListIcon, href: '/lists', current: (s: Box) => path(s) === '/lists'},
+          {label: 'Saved', icon: BookmarkIcon, onSelect: () => openInDeck({kind: 'saved'}), current: (s: Box) => s.kind === 'saved'},
+          {label: 'Profile', icon: PersonIcon, href: profilePath(bridge.clients.handle), current: (s: Box) => path(s) === profilePath(bridge.clients.handle)},
         ]),
-    {label: 'Settings', icon: GearIcon, href: '/settings'},
+    {label: 'Settings', icon: GearIcon, href: '/settings', current: (s) => !!path(s) && inSettings(path(s)!)},
   ]
   return (
     <section class="menu-nav" classList={{compact: !open()}} aria-labelledby="menu-nav-head">
@@ -308,26 +314,30 @@ function GoTo() {
       </h2>
       <ul id="menu-nav-list" class="menu-links">
         <For each={items}>
-          {(it) => (
+          {(it) => {
+            const here = () => !!it.current && isActiveColumn(it.current)
+            return (
             <li>
               <Show
                 when={it.href}
                 fallback={
-                  <button type="button" class="menu-link" title={open() ? undefined : it.label} onClick={() => it.onSelect?.()}>
+                  <button type="button" class="menu-link" classList={{active: here()}} aria-current={here() ? 'page' : undefined} title={open() ? undefined : it.label} onClick={() => it.onSelect?.()}>
                     {it.icon()}
                     <span class="menu-link-label">{it.label}</span>
                   </button>
                 }
               >
                 {(href) => (
-                  <A href={href()} class="menu-link" activeClass="active" end={href() === '/'} title={open() ? undefined : it.label} onClick={() => it.onSelect?.()}>
+                  /* A plain link (the router still opens it): the router's own link would mark Home as the page forever. */
+                  <a href={href()} class="menu-link" classList={{active: here()}} aria-current={here() ? 'page' : undefined} title={open() ? undefined : it.label} onClick={() => it.onSelect?.()}>
                     {it.icon()}
                     <span class="menu-link-label">{it.label}</span>
-                  </A>
+                  </a>
                 )}
               </Show>
             </li>
-          )}
+            )
+          }}
         </For>
       </ul>
     </section>
@@ -453,6 +463,19 @@ function Resizer(props: {label: string; name: string; range: {min: number; max: 
 
 const [activeColumn, setActiveColumn] = createSignal<string>()
 
+/** The column in use (last clicked, focused or opened), as an element. */
+export function activeColumnEl(): HTMLElement | null {
+  const id = activeColumn()
+  return id ? document.querySelector<HTMLElement>(`[data-box-id="${CSS.escape(id)}"]`) : null
+}
+
+/** Whether the column in use passes `test` (to mark where you are in the menus). */
+export function isActiveColumn(test: (s: Box) => boolean): boolean {
+  const id = activeColumn()
+  const s = deckSlots().find((x) => x.id === id)
+  return !!s && s.kind !== 'empty' && test(s)
+}
+
 /** The page's own title, as the screens set it ("Thread · Horizon" → "Thread"). */
 function usePageTitle() {
   const read = () => document.title.replace(/\s*·\s*Horizon$/, '') || 'Page'
@@ -526,7 +549,10 @@ export function Columns(props: {page: () => JSX.Element}) {
 
 function EmptyColumn(props: {index: number}) {
   return (
-    <section class="column empty-col" data-slot={props.index} classList={{over: dragOver() === props.index}} aria-label={`Column ${props.index + 2}, empty`} />
+    /* Not a named region (it holds nothing to go to), but still said in reading order. */
+    <section class="column empty-col" data-slot={props.index} classList={{over: dragOver() === props.index}}>
+      <span class="sr">Column {props.index + 2}, empty</span>
+    </section>
   )
 }
 
@@ -842,6 +868,21 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
   }
 
+  /* The column's options: in its right-click menu and its Options button alike. */
+  const columnItems = (): MenuItem[] => [
+    {label: `Back to ${below()}`, hidden: stack().length === 0, onSelect: back},
+    {label: pinned() ? 'Unpin column' : 'Pin column', onSelect: () => togglePin()},
+    {label: 'Move left', hidden: pinned() || props.index() === 0, onSelect: () => moveInDeck(props.index(), props.index() - 1)},
+    {label: 'Move right', hidden: pinned(), onSelect: () => moveInDeck(props.index(), props.index() + 1)},
+    'divider',
+    /* Tidying up: every unpinned column on that side goes, and what's left closes up to the left. */
+    {label: 'Close columns to the left', hidden: props.index() === 0, onSelect: () => closeSideInDeck(props.index(), 'left')},
+    {label: 'Close columns to the right', onSelect: () => closeSideInDeck(props.index(), 'right')},
+    {label: `Close ${baseName()}`, hidden: pinned(), onSelect: close},
+    'divider',
+    ...sizeItems(baseName(), COL, width, setColumnWidth),
+  ]
+
   /* A thread on top: its header gets the thread options (view, sort, and the like). */
   const showsThread = () => {
     const s = stack()
@@ -914,7 +955,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
       classList={{over: dragOver() === props.index() && !held(), held: held(), page: isPage, pinned: pinned()}}
       data-slot={props.index()}
       data-box-id={props.slot.id}
-      aria-labelledby={titleId}
+      aria-label={`${name()}, column ${props.index() + 2}`}
       style={{'--w': `${width()}px`}}
     >
       <header
@@ -928,19 +969,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
                 y,
                 from: titleEl ?? el,
                 label: `${baseName()} options`,
-                items: [
-                  {label: `Back to ${below()}`, hidden: stack().length === 0, onSelect: back},
-                  {label: pinned() ? 'Unpin column' : 'Pin column', onSelect: () => togglePin()},
-                  {label: 'Move left', hidden: pinned() || props.index() === 0, onSelect: () => moveInDeck(props.index(), props.index() - 1)},
-                  {label: 'Move right', hidden: pinned(), onSelect: () => moveInDeck(props.index(), props.index() + 1)},
-                  'divider',
-                  /* Tidying up: every unpinned column on that side goes, and what's left closes up to the left. */
-                  {label: 'Close columns to the left', hidden: props.index() === 0, onSelect: () => closeSideInDeck(props.index(), 'left')},
-                  {label: 'Close columns to the right', onSelect: () => closeSideInDeck(props.index(), 'right')},
-                  {label: `Close ${baseName()}`, hidden: pinned(), onSelect: close},
-                  'divider',
-                  ...sizeItems(baseName(), COL, width, setColumnWidth),
-                ],
+                items: columnItems(),
               }),
             ),
           )
@@ -997,6 +1026,8 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         <Show when={showsThread()}>
           <Menu label="Thread options" class="col-menu" button={<SlidersIcon />} items={threadMenu()} />
         </Show>
+        {/* Everything the right-click menu has, for keyboards and touch too. */}
+        <Menu label={`Options for ${baseName()}`} class="col-menu" items={columnItems()} />
         {/* Pinned: a stickpin (press to unpin) in place of the move and close buttons. */}
         <Show
           when={!pinned()}

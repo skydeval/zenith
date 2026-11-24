@@ -41,6 +41,7 @@ export function Menu(props: {
 }) {
   const id = createUniqueId()
   const [open, setOpen] = createSignal<false | 'below' | {x: number; y: number}>(false)
+  const [fromEnd, setFromEnd] = createSignal(false)
   let wrap: HTMLDivElement | undefined
   let button: HTMLButtonElement | undefined
   const close = (refocus = true) => {
@@ -66,11 +67,14 @@ export function Menu(props: {
         onClick={() => {
           /* The press that ended a drag doesn't also open the menu. */
           if (props.onDragStart && consumeDragClick()) return
+          setFromEnd(false)
           open() ? close() : setOpen('below')
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
+            /* Up opens at the last item, Down at the first. */
+            setFromEnd(e.key === 'ArrowUp')
             setOpen('below')
           }
         }}
@@ -80,7 +84,7 @@ export function Menu(props: {
       <Show when={open()} keyed>
         {(o) =>
           o === 'below' ? (
-            <MenuList id={id} label={props.label} items={props.items} onClose={close} keep={button} />
+            <MenuList id={id} label={props.label} items={props.items} onClose={close} keep={button} fromEnd={fromEnd()} />
           ) : (
             /* At the pointer: out of the column, so nothing clips it. */
             <Portal>
@@ -142,6 +146,8 @@ export function MenuList(props: {
   at?: {x: number; y: number}
   onClose: (refocus: boolean) => void
   keep?: Element
+  /** Opened with Up: focus starts on the last item. */
+  fromEnd?: boolean
 }) {
   let list: HTMLUListElement | undefined
   /* Shown items, with no divider at either end or two together. */
@@ -163,7 +169,7 @@ export function MenuList(props: {
       const r = list.getBoundingClientRect()
       setPos({x: Math.max(4, Math.min(props.at.x, innerWidth - r.width - 4)), y: Math.max(4, Math.min(props.at.y, innerHeight - r.height - 4))})
     }
-    queueMicrotask(() => focusAt(0))
+    queueMicrotask(() => focusAt(props.fromEnd ? -1 : 0))
   })
   const onDoc = (e: Event) => {
     const t = e.target as Node
@@ -187,6 +193,18 @@ export function MenuList(props: {
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') focusAt(at - 1)
     else if (e.key === 'Home') focusAt(0)
     else if (e.key === 'End') focusAt(all.length - 1)
+    else if (e.key.length === 1 && e.key.trim() && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      /* Type-ahead: the next item whose name starts with that letter. */
+      const ch = e.key.toLocaleLowerCase()
+      const name = (b: HTMLElement) => (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/^[\s✓]+/, '').toLocaleLowerCase()
+      for (let k = 1; k <= all.length; k++) {
+        const j = (at + k + all.length) % all.length
+        if (name(all[j]!).startsWith(ch)) {
+          focusAt(j)
+          break
+        }
+      }
+    }
     else if (e.key === 'Escape' || e.key === 'Tab') {
       if (e.key === 'Escape') e.preventDefault()
       /* Tab too: focus goes back to what opened it first, so Tab moves on from there (a menu at the pointer sits at the end of the page). */

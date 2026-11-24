@@ -77,7 +77,7 @@ export function AccessibilitySettings() {
         <Toggle
           id="shortcuts"
           label="Single-key shortcuts"
-          description="N starts a new post and / opens search. Turn these off if you use speech input or they get in the way."
+          description="N starts a new post, / opens search, and J and K move to the next and previous post. Turn these off if you use speech input or they get in the way."
           checked={settings.shortcuts}
           onChange={(v) => setSettings('shortcuts', v)}
         />

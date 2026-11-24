@@ -23,6 +23,25 @@ function parentAuthor(item: FeedItem) {
   return isPostView(p) ? p.author : undefined
 }
 
+const postOf = (row: Element | null | undefined) => (row ? (row.matches('.post') ? row : row.querySelector<HTMLElement>('.post')) : null) as HTMLElement | null
+
+/**
+ * Focus the next (1) or previous (-1) post in a feed list, from the post
+ * `from` is in; from outside any post, the first one. True if it moved.
+ * Page Down and Page Up use it, and the J and K shortcuts.
+ */
+export function stepPost(feed: HTMLElement, from: Element | null, dir: 1 | -1): boolean {
+  let row: Element | null = from
+  while (row && row.parentElement !== feed) row = row.parentElement
+  let next: Element | null = row ? (dir > 0 ? row.nextElementSibling : row.previousElementSibling) : dir > 0 ? feed.firstElementChild : null
+  while (next && !postOf(next)) next = dir > 0 ? next.nextElementSibling : next.previousElementSibling
+  const post = postOf(next)
+  if (!post) return false
+  focusNow(post, {preventScroll: true})
+  post.scrollIntoView({block: 'nearest'})
+  return true
+}
+
 /* How often a live-capable list looks for new posts. */
 const CHECK_EVERY_MS = 30_000
 
@@ -149,7 +168,6 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
    * from post to post.
    */
   let feedEl: HTMLDivElement | undefined
-  const postOf = (row: Element | null | undefined) => (row ? (row.matches('.post') ? row : row.querySelector<HTMLElement>('.post')) : null) as HTMLElement | null
   const number = () => {
     if (!feedEl) return
     let n = 0
@@ -171,16 +189,7 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
     if ((e.key !== 'PageDown' && e.key !== 'PageUp') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !feedEl) return
     const t = e.target as HTMLElement
     if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return
-    let row: Element | null = t
-    while (row && row.parentElement !== feedEl) row = row.parentElement
-    if (!row) return
-    let next = e.key === 'PageDown' ? row.nextElementSibling : row.previousElementSibling
-    while (next && !postOf(next)) next = e.key === 'PageDown' ? next.nextElementSibling : next.previousElementSibling
-    const post = postOf(next)
-    if (!post) return
-    e.preventDefault()
-    focusNow(post, {preventScroll: true})
-    post.scrollIntoView({block: 'nearest'})
+    if (stepPost(feedEl, t, e.key === 'PageDown' ? 1 : -1)) e.preventDefault()
   }
 
   onMount(() => {

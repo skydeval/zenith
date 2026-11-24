@@ -9,7 +9,10 @@ import {signUp} from '../auth'
 import {DISCOVER_FEED, isGuest, setSignInOpen, signInOpen} from '../state/guest'
 import {ContextMenuHost} from '../components/ContextMenuHost'
 import {LinkWarningDialog} from '../components/LinkWarning'
-import {Columns, MenuColumn} from '../components/Deck'
+import {activeColumnEl, Columns, isActiveColumn, MenuColumn} from '../components/Deck'
+import {stepPost} from '../components/FeedList'
+import {inSettings} from '../lib/route-name'
+
 import {Backdrop} from '../components/Backdrop'
 import {keepFocusClearOfFloating} from '../components/PopOut'
 import {Lightbox} from '../components/Lightbox'
@@ -60,6 +63,9 @@ function panDeck(e: PointerEvent) {
   window.addEventListener('pointerup', up)
   window.addEventListener('pointercancel', up)
 }
+
+/* Settings is current while the column in use shows a Settings page (the app's address itself always goes back to Home). */
+const settingsCurrent = () => isActiveColumn((s) => s.kind === 'route' && inSettings(s.path.split('?')[0]!))
 
 export function Shell(props: {children?: JSX.Element}) {
   const {api, bridge} = useApp()
@@ -117,7 +123,7 @@ export function Shell(props: {children?: JSX.Element}) {
     openComposer({})
   })
 
-  /* Hotkeys, as the shared web app: n for a new post, / for search. Not while typing. */
+  /* Hotkeys, as the shared web app: n for a new post, / for search, j and k for the next and previous post. Not while typing. */
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
     /* Accessibility: single-key shortcuts can be turned off (WCAG 2.1.4). */
@@ -132,6 +138,14 @@ export function Shell(props: {children?: JSX.Element}) {
     } else if (e.key === '/') {
       e.preventDefault()
       openInDeck({kind: 'search'}, 'input[type="search"]')
+    } else if (e.key === 'j' || e.key === 'k') {
+      /* The next or previous post in the column in use (the one focus is in, else the last one used). */
+      const active = document.activeElement
+      const col = active?.closest<HTMLElement>('[data-box-id]') ?? activeColumnEl()
+      const layers = col?.querySelectorAll<HTMLElement>('.col-layer:not(.under)')
+      const feed = layers?.[layers.length - 1]?.querySelector<HTMLElement>('[role="feed"]')
+      if (!feed) return
+      if (stepPost(feed, active && feed.contains(active) ? active : null, e.key === 'j' ? 1 : -1)) e.preventDefault()
     }
   }
   document.addEventListener('keydown', onKey)
@@ -187,10 +201,10 @@ export function Shell(props: {children?: JSX.Element}) {
               <SearchIcon />
               <span class="sr">Search</span>
             </button>
-            <A href="/settings" class="navlink" activeClass="active">
+            <a href="/settings" class="navlink" classList={{active: settingsCurrent()}} aria-current={settingsCurrent() ? 'page' : undefined}>
               <GearIcon />
               <span class="sr">Settings</span>
-            </A>
+            </a>
             {/* Opens (or brings into view) the Notifications column, and brings in what's new. */}
             <button
               type="button"
@@ -275,10 +289,10 @@ function GuestNav() {
         <SearchIcon />
         <span class="sr">Search</span>
       </button>
-      <A href="/settings" class="navlink" activeClass="active">
+      <a href="/settings" class="navlink" classList={{active: settingsCurrent()}} aria-current={settingsCurrent() ? 'page' : undefined}>
         <GearIcon />
         <span class="sr">Settings</span>
-      </A>
+      </a>
       <button type="button" class="btn primary" onClick={() => setSignInOpen(true)}>
         Sign in
       </button>
