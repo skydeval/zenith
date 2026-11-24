@@ -13,10 +13,15 @@ describe('page columns', () => {
     expect(routeName('/topic/Cats?x=1')).toBe('Cats')
   })
 
-  it('keeps moves within Settings, Moderation, Help and Chats in one column', () => {
+  it('keeps moves within Settings (and the pages it links to), Moderation, Help and Chats in one column', () => {
     expect(sameSection('/settings', '/settings/appearance')).toBe(true)
     expect(sameSection('/moderation', '/moderation/muted-words')).toBe(true)
-    expect(sameSection('/settings', '/moderation')).toBe(false)
+    expect(sameSection('/settings', '/moderation')).toBe(true)
+    expect(sameSection('/settings', '/about/support')).toBe(true)
+    expect(sameSection('/settings', '/messages/settings')).toBe(true)
+    expect(sameSection('/messages/settings', '/settings')).toBe(true)
+    expect(sameSection('/settings', '/messages')).toBe(false)
+    expect(sameSection('/messages', '/messages/convo')).toBe(true)
     expect(sameSection('/hashtag/a', '/hashtag/b')).toBe(false)
     expect(sameSection('/profile/a', '/profile/a/followers')).toBe(false)
   })

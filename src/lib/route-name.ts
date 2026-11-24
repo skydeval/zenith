@@ -64,12 +64,23 @@ export function routeName(path: string): string {
 
 /*
  * Whether a link from a page column stays in it (with Back): the same part
- * of the app, as moving through Settings, Moderation, Chats or Help is one
- * place. Anything else opens a column of its own.
+ * of the app, as moving through Settings (with Moderation, Help and Chat's
+ * settings), Moderation, Chats or Help is one place. Anything else opens
+ * a column of its own.
  */
 const SECTIONS = ['/settings', '/moderation', '/about/support', '/messages']
+/*
+ * The pages the Settings page links to are all of Settings, wherever they
+ * live: Moderation, Help, and Chat's settings (not the chats themselves).
+ */
+const SETTINGS_FAMILY = ['/settings', '/moderation', '/about/support', '/messages/settings']
+const under = (p: string, s: string) => p === s || p.startsWith(`${s}/`)
+/** Whether a path (no query) is one of Settings' pages, as a Settings column keeps them. */
+export const inSettings = (path: string) => SETTINGS_FAMILY.some((s) => under(path, s))
 export function sameSection(from: string, to: string): boolean {
-  const top = (p: string) => SECTIONS.find((s) => p === s || p.startsWith(`${s}/`))
-  const a = top(new URL(from, 'https://x.invalid').pathname)
-  return !!a && a === top(new URL(to, 'https://x.invalid').pathname)
+  const a = new URL(from, 'https://x.invalid').pathname
+  const b = new URL(to, 'https://x.invalid').pathname
+  if (inSettings(a) && inSettings(b)) return true
+  const top = (p: string) => SECTIONS.find((s) => under(p, s))
+  return !!top(a) && top(a) === top(b)
 }

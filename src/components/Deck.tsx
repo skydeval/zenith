@@ -4,7 +4,7 @@ import {batch, createEffect, createMemo, createResource, createSignal, createUni
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
 import {displayName, isKryphocron, postUri, profilePath} from '../lib/paths'
-import {routeName} from '../lib/route-name'
+import {inSettings, routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
 import {MusicDock, musicPlace} from './MusicPlayer'
 import {Welcome} from '../screens/Home'
@@ -681,8 +681,8 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   const beside = POSTS_BESIDE || props.slot.kind === 'notifications'
   /* A Post column keeps everything it opens inside itself (Back returns); only composing opens a column of its own. */
   const keepIn = props.slot.kind === 'post'
-  /* A Settings column keeps its own pages (each settings page opens on top, with Back); anything else opens beside it. */
-  const settingsHome = props.slot.kind === 'route' && /^\/settings(\/|$)/.test(props.slot.path) ? props.slot.path : undefined
+  /* A Settings column keeps its own pages, Moderation, Help and Chat's settings among them (each opens on top, with Back); anything else opens beside it. */
+  const settingsHome = props.slot.kind === 'route' && inSettings(props.slot.path.split('?')[0]!) ? props.slot.path : undefined
 
   const push = (v: ViewTarget) => {
     setStack((s) => [...s, {...v, id: ++viewIds} as View])
@@ -745,8 +745,8 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     const eng = engagementFromHref(href)
     if (keepIn) return push(eng ? {kind: 'route', path} : (viewFromHref(href) ?? {kind: 'route', path}))
     /* The page column showing Settings moves along its own Settings pages, as an address change (Back returns). */
-    if (isPage && /^\/settings(\/|$)/.test(location.pathname) && /^\/settings(\/|$)/.test(u.pathname)) return navigate(path)
-    if (settingsHome && /^\/settings(\/|$)/.test(u.pathname)) {
+    if (isPage && inSettings(location.pathname) && inSettings(u.pathname)) return navigate(path)
+    if (settingsHome && inSettings(u.pathname)) {
       /* Back to where the column started: the pages on top close instead of stacking another. */
       if (path === settingsHome) return stack().length && setStack([])
       return push({kind: 'route', path})
