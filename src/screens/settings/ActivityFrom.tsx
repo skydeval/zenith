@@ -34,7 +34,10 @@ export function ActivityFromSettings() {
       <Group title="Activity from others" description="Get notified about posts and replies from accounts you choose.">
         <p class="setting-tip">
           Enable notifications for an account by visiting their profile and pressing the bell icon. If you want to restrict who can receive notifications for your
-          account’s activity, you can change this in <A href="/settings/privacy-and-security">Settings → Privacy and Security</A>.
+          account’s activity, you can change this in <A href="/settings/privacy-and-security">
+            Settings <span aria-hidden="true">→</span>
+            <span class="sr">,</span> Privacy and Security
+          </A>.
         </p>
         <PeopleList
           label="Accounts you get notifications for"

@@ -32,6 +32,7 @@ import {
 } from '#/horizon/backdrops/registry'
 
 import {BackdropSwatch} from '../../components/BackdropSwatch'
+import {Dialog} from '../../components/Dialog'
 import {focusAfter} from '../../lib/focus'
 import {Choice, Group, SettingsPage, Toggle} from '../../components/settings'
 import {LabelColours} from './LabelColours'
@@ -195,7 +196,8 @@ function ColorField(props: {id: string; label: string; draft: ColorDraft; onChan
               value={props.draft.rgb[ch.c]}
               onInput={(e) => props.onChange(onSlider(props.draft, ch.c, Number(e.currentTarget.value)))}
             />
-            <output>{props.draft.rgb[ch.c]}</output>
+            {/* Shown, not part of the name: the slider gives its own value. */}
+            <output aria-hidden="true">{props.draft.rgb[ch.c]}</output>
           </label>
         )}
       </For>
@@ -326,6 +328,7 @@ function Presets(props: {onLoad: (custom: typeof settings.appearance.custom) => 
     const p = (settings.appearance.presets ?? []) as Array<{custom: typeof settings.appearance.custom; savedAt: string} | null>
     return Array.from({length: PRESET_SLOT_COUNT}, (_, i) => p[i] ?? null)
   }
+  const [replacing, setReplacing] = createSignal<number>()
   const save = (i: number) => {
     const next = [...slots()]
     next[i] = {custom: {...settings.appearance.custom}, savedAt: new Date().toISOString()}
@@ -356,13 +359,37 @@ function Presets(props: {onLoad: (custom: typeof settings.appearance.custom) => 
               >
                 Load preset {i() + 1}
               </button>
-              <button type="button" class="btn" onClick={() => save(i())}>
+              {/* A filled slot asks first: saving replaces what's there. */}
+              <button type="button" class="btn" onClick={() => (slot ? setReplacing(i()) : save(i()))}>
                 Save to preset {i() + 1}
               </button>
             </li>
           )}
         </For>
       </ol>
+      <Dialog
+        open={replacing() !== undefined}
+        onClose={() => setReplacing(undefined)}
+        title={`Replace preset ${(replacing() ?? 0) + 1}?`}
+        description="Your custom backdrop takes its place. The one saved there now is lost."
+      >
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setReplacing(undefined)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn primary"
+            onClick={() => {
+              const i = replacing()
+              setReplacing(undefined)
+              if (i !== undefined) save(i)
+            }}
+          >
+            Replace
+          </button>
+        </div>
+      </Dialog>
     </fieldset>
   )
 }
@@ -376,9 +403,19 @@ function SoftnessSliders() {
       <For each={['dim', 'dark'] as const}>
         {(t) => (
           <label class="rgb-slider">
-            <span>{t === 'dim' ? 'Dim' : 'Dark'}</span>
-            <input type="range" min="0" max="100" value={settings.softness[t]} onInput={(e) => setSettings('softness', t, Number(e.currentTarget.value))} />
-            <output>{settings.softness[t]}</output>
+            <span>
+              {t === 'dim' ? 'Dim' : 'Dark'}
+              <span class="sr"> softness</span>
+            </span>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={settings.softness[t]}
+              aria-valuetext={settings.softness[t] === 0 ? '0, full colour' : `${settings.softness[t]} of 100`}
+              onInput={(e) => setSettings('softness', t, Number(e.currentTarget.value))}
+            />
+            <output aria-hidden="true">{settings.softness[t]}</output>
           </label>
         )}
       </For>

@@ -6,10 +6,12 @@ import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
 import {isNonConfigurableModerationAuthority} from '#/state/session/additional-moderation-authorities'
 
 import {Avatar} from '../../components/Avatar'
+import {Dialog} from '../../components/Dialog'
 import {GripDotsIcon} from '../../components/Icons'
 import {Choice, Group, LinkRows, type LinkRowDef, PrefsStatus, SettingsPage, Toggle} from '../../components/settings'
 import {bskyModerationLockFor, bskyModerationOn} from '../../horizon/bsky-moderation'
 import {app} from '../../lexicons'
+import {focusAfter} from '../../lib/focus'
 import {profilePath} from '../../lib/paths'
 import {accountPrefs, accountPrefsError, changeAccountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
@@ -129,6 +131,7 @@ function Labelers() {
     const found = new Set((labelers() ?? []).map((l) => l.creator.did))
     return (dids() ?? []).filter((d) => !found.has(d) && !LexClient.appLabelers.includes(d as never) && !isNonConfigurableModerationAuthority(d))
   }
+  const [confirmCleanup, setConfirmCleanup] = createSignal(false)
   const cleanup = () => {
     const gone = unavailable()
     void (async () => {
@@ -244,11 +247,36 @@ function Labelers() {
       <Show when={!labelers.loading && unavailable().length > 0}>
         <div class="setting-tip setting-tip-row">
           <span>Some moderation services in your list are no longer available.</span>
-          <button type="button" class="btn" onClick={cleanup}>
+          <button type="button" class="btn" onClick={() => setConfirmCleanup(true)}>
             Remove
           </button>
         </div>
       </Show>
+      {/* Removing them asks first (Cancel first, so it has focus). */}
+      <Dialog
+        open={confirmCleanup()}
+        onClose={() => setConfirmCleanup(false)}
+        title="Remove unavailable services?"
+        description={`${unavailable().length === 1 ? 'The moderation service that is' : `The ${unavailable().length} moderation services that are`} no longer available will leave your list.`}
+      >
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setConfirmCleanup(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn danger"
+            onClick={() => {
+              setConfirmCleanup(false)
+              /* The notice and its button go: to the first labeler instead. */
+              focusAfter(() => list?.querySelector<HTMLElement>('.labeler-item a, .labeler-item button'))
+              cleanup()
+            }}
+          >
+            Remove
+          </button>
+        </div>
+      </Dialog>
       <Show when={!labelers.error} fallback={<p class="muted">We were unable to load your configured labelers at this time.</p>}>
         <Show when={!labelers.loading} fallback={<p class="muted" role="status">Loading…</p>}>
           <Show when={shown().length > 1}>

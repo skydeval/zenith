@@ -57,6 +57,9 @@ function Parts(props: {parts: Part[]}) {
         ) : (
           <a href={p.to} target={p.to.startsWith('mailto:') ? undefined : '_blank'} rel="noopener noreferrer">
             {p.text}
+            <Show when={!p.to.startsWith('mailto:')}>
+              <span class="sr"> (opens in a new tab)</span>
+            </Show>
           </a>
         )
       }
@@ -104,6 +107,7 @@ export function Support() {
           Your account lives on its own server (your PDS), which handles sign-in, passwords and account moderation. For accounts on bsky.social, see{' '}
           <a href="https://bsky.social/about/support" target="_blank" rel="noopener noreferrer">
             Bluesky’s help
+            <span class="sr"> (opens in a new tab)</span>
           </a>
           .
         </p>

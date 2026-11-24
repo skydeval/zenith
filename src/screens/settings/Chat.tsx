@@ -108,8 +108,9 @@ export function ChatSettings() {
       <Show when={current()} fallback={<p class="muted pad">{profile.error ? 'Couldn’t load your chat settings.' : 'Loading…'}</p>}>
         {(cur) => (
           <>
-            <Group title="Allow direct messages from" description="You can continue ongoing conversations regardless of which setting you choose.">
+            <Group title="Allow direct messages from" titleId="chat-allow-dm-title" description="You can continue ongoing conversations regardless of which setting you choose.">
               <Choice
+                labelledBy="chat-allow-dm-title"
                 legend="Allow direct messages from"
                 name="allow-incoming"
                 stacked
@@ -122,9 +123,11 @@ export function ChatSettings() {
               title="Allow group chat invites from"
               description={minor() ? 'Group chats are only available to users 18 and over.' : 'You can continue ongoing conversations regardless of which setting you choose.'}
               descriptionId="chat-group-invites-desc"
+              titleId="chat-group-invites-title"
             >
               <Choice
                 describedBy="chat-group-invites-desc"
+                labelledBy="chat-group-invites-title"
                 legend="Allow group chat invites from"
                 name="allow-group-invites"
                 stacked

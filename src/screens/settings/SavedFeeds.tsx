@@ -1,6 +1,7 @@
 import {overwriteSavedFeeds} from '@bsky/sdk'
 import {createMemo, createSignal, createUniqueId, For, Show} from 'solid-js'
 
+import {Dialog} from '../../components/Dialog'
 import {Group, PrefsStatus, SettingsPage} from '../../components/settings'
 import {useApp} from '../../state/api-context'
 import {accountPrefs, accountPrefsError, changeAccountPrefs} from '../../state/account-prefs'
@@ -36,6 +37,7 @@ export function SavedFeedsSettings() {
   const button = (root: Element | null | undefined, id: string | undefined, op: string) => () =>
     id ? [...(root?.querySelectorAll<HTMLElement>('li.saved-feed') ?? [])].find((li) => li.dataset.feed === id)?.querySelector<HTMLElement>(`[data-op="${op}"]`) : undefined
 
+  const [removing, setRemoving] = createSignal<{id: string; name: string; from: HTMLElement}>()
   const apply = (id: string, op: Parameters<typeof editSaved>[2], from?: HTMLElement) => {
     const next = editSaved(raw(), id, op)
     if (next === raw()) return
@@ -81,7 +83,7 @@ export function SavedFeedsSettings() {
                   Pin
                 </button>
                 <Show when={props.s.type !== 'timeline'}>
-                  <button type="button" class="btn" data-op="remove" onClick={(e) => apply(props.s.id, 'remove', e.currentTarget)} aria-label={`Remove ${name()}`}>
+                  <button type="button" class="btn" data-op="remove" onClick={(e) => setRemoving({id: props.s.id, name: name(), from: e.currentTarget})} aria-label={`Remove ${name()}`}>
                     Remove
                   </button>
                 </Show>
@@ -176,6 +178,30 @@ export function SavedFeedsSettings() {
           </Show>
         </Group>
       </Show>
+      {/* Removing a saved feed asks first (Cancel first, so it has focus). */}
+      <Dialog
+        open={!!removing()}
+        onClose={() => setRemoving(undefined)}
+        title={`Remove ${removing()?.name ?? 'this feed'}?`}
+        description="It leaves your saved feeds. You can find it and save it again."
+      >
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setRemoving(undefined)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn danger"
+            onClick={() => {
+              const r = removing()
+              setRemoving(undefined)
+              if (r) apply(r.id, 'remove', r.from)
+            }}
+          >
+            Remove
+          </button>
+        </div>
+      </Dialog>
     </SettingsPage>
   )
 }

@@ -37,9 +37,10 @@ export function SettingsPage(props: {title: string; back?: {href: string; label:
   )
 }
 
-/** `descriptionId`: an id for the description, so a control inside can point to it. */
-export function Group(props: {title: string; children: JSX.Element; description?: string; descriptionId?: string}) {
-  const id = createUniqueId()
+/** `descriptionId`, `titleId`: ids for the description and heading, so a control inside can point to them. */
+export function Group(props: {title: string; children: JSX.Element; description?: string; descriptionId?: string; titleId?: string}) {
+  const fallback = createUniqueId()
+  const id = props.titleId ?? fallback
   return (
     <section class="settings-group" aria-labelledby={id}>
       <h2 id={id}>{props.title}</h2>
@@ -65,12 +66,17 @@ export function Choice<T extends string>(props: {
   stacked?: boolean
   /** Ids of more text that explains this choice (a reason it's locked, say). */
   describedBy?: string
+  /**
+   * The id of a heading that already says what the legend says: the group is
+   * named by it, and the legend (still shown) isn't read a second time.
+   */
+  labelledBy?: string
 }) {
   const descId = createUniqueId()
   const described = () => [props.description ? descId : undefined, props.describedBy].filter(Boolean).join(' ') || undefined
   return (
-    <fieldset class="setting-choice" disabled={props.disabled} aria-describedby={described()}>
-      <legend>{props.legend}</legend>
+    <fieldset class="setting-choice" disabled={props.disabled} aria-labelledby={props.labelledBy} aria-describedby={described()}>
+      <legend aria-hidden={props.labelledBy ? 'true' : undefined}>{props.legend}</legend>
       <Show when={props.description}>
         <p id={descId} class="muted setting-desc">
           {props.description}
