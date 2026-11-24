@@ -3,7 +3,7 @@ import {createResource, Match, onCleanup, Switch} from 'solid-js'
 import {render} from 'solid-js/web'
 
 import {makeApi} from './api'
-import {initSession, knownAccounts, signOut, type OAuthSession} from './auth'
+import {initSession, knownAccounts, PopupDone, signOut, type OAuthSession} from './auth'
 import {type Bridge, startBridge, startGuestBridge} from './horizon/bridge'
 import {AppRoutes} from './routes'
 import {Shell} from './screens/Shell'
@@ -72,6 +72,12 @@ function App() {
       <Match when={booted.loading}>
         <p class="muted pad boot" role="status">
           Loading…
+        </p>
+      </Match>
+      {/* A sign-in popup (adding a system account): the window that opened it has the result; this one closes. */}
+      <Match when={booted.error instanceof PopupDone}>
+        <p class="muted pad boot" role="status">
+          Signed in. You can close this window.
         </p>
       </Match>
       <Match when={booted.error}>

@@ -38,6 +38,9 @@ const SWAPS: Record<string, string> = {
   'components/Toast/index': 'shims/toast.ts',
   'state/queries/threadgate': 'shims/threadgate.ts',
   'state/queries/threadgate/index': 'shims/threadgate.ts',
+  'horizon/posting-as/toasts': 'shims/posting-toasts.ts',
+  'horizon/session/oauth-client': 'shims/oauth-client.ts',
+  'horizon/session/session-death': 'shims/session-death.ts',
   'state/queries/post-feed': 'shims/query-keys.ts',
   'state/queries/profile': 'shims/profile-query.ts',
   'state/cache/post-shadow': 'shims/post-shadow.ts',
@@ -114,6 +117,8 @@ export default defineConfig(({mode}) => {
         'psl',
         'tlds',
         'unicode-segmenter',
+        'jwt-decode',
+        '@atproto/oauth-client-browser',
       ],
       /* the shared platform files: the web variant wins, as in its own web build. */
       extensions: EXTS,

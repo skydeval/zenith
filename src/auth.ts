@@ -1,4 +1,11 @@
-import {BrowserOAuthClient, type OAuthSession} from '@atproto/oauth-client-browser'
+import {
+  BrowserOAuthClient,
+  LoginContinuedInParentWindowError,
+  type OAuthSession,
+  TokenInvalidError,
+  TokenRefreshError,
+  TokenRevokedError,
+} from '@atproto/oauth-client-browser'
 import {createRoot, createSignal} from 'solid-js'
 
 /*
@@ -44,22 +51,40 @@ function clientId() {
 
 let client: BrowserOAuthClient | undefined
 
+/*
+ * The library deleting a stored session, here or (broadcast) in another
+ * tab. Several things listen: this app's own "signed out" banner, and the
+ * system accounts (an account linked to yours whose sign-in ended).
+ */
+type DeletedListener = (did: string, cause: unknown) => void
+const deletedListeners = new Set<DeletedListener>()
+export function addOAuthSessionDeletedListener(listener: DeletedListener) {
+  deletedListeners.add(listener)
+  return () => void deletedListeners.delete(listener)
+}
+
+/** A revocation this client asked for (a sign-out, a sign-in replacing an old session). */
+export const isOAuthRevocationCause = (cause: unknown) => cause instanceof TokenRevokedError
+/**
+ * A refresh failure raised in this window. A deletion broadcast from another
+ * tab carries a plain copy of its cause, so it never counts: only this
+ * window's own evidence says a session died (as the shared code, system accounts
+ * design SA-25).
+ */
+export const isOAuthRefreshFailure = (cause: unknown) => cause instanceof TokenRefreshError || cause instanceof TokenInvalidError
+
+/** The page's OAuth client, once loaded (sign-in always runs first, at start). */
+export function loadedOAuthClient(): BrowserOAuthClient {
+  if (!client) throw new Error('The sign-in client is not ready')
+  return client
+}
+
 async function getClient() {
   if (!client) {
     client = await BrowserOAuthClient.load({
       clientId: clientId(),
       handleResolver: HANDLE_RESOLVER,
-      /* A sign-in removed (its renewal refused, signed out in another tab…): the app says so, instead of failing quietly. */
-      onSessionDeleted: (sub: string, cause: unknown) => {
-        /* Signing in replaces an account's old session, which removes it first: only a removal after start-up, with no session left, is an ended sign-in. */
-        if (!started) return
-        setTimeout(() => {
-          void client
-            ?.restore(sub, false)
-            .then(() => lostState.lost()?.did === sub && setLost(undefined))
-            .catch(() => setLost({did: sub, reason: cause instanceof Error ? cause.message : String(cause)}))
-        }, 1500)
-      },
+      onSessionDeleted: (sub: string, cause: unknown) => deletedListeners.forEach((l) => l(sub, cause)),
       /* Renewed or replaced (here or in another tab): signed in after all. */
       onSessionUpdated: (sub: string) => {
         if (lostState.lost()?.did === sub) setLost(undefined)
@@ -68,6 +93,24 @@ async function getClient() {
   }
   return client
 }
+
+/*
+ * The "signed out" banner: a sign-in removed after start-up (its renewal
+ * refused, signed out in another tab…), for an account in the switcher.
+ * Accounts linked as system accounts aren't the switcher's, so their sign-in
+ * ending never shows it. Signing in replaces an account's old session,
+ * which removes it first, so the banner waits to see whether a session is
+ * still there.
+ */
+addOAuthSessionDeletedListener((sub, cause) => {
+  if (!started || !knownAccounts().some((a) => a.did === sub)) return
+  setTimeout(() => {
+    void client
+      ?.restore(sub, false)
+      .then(() => lostState.lost()?.did === sub && setLost(undefined))
+      .catch(() => setLost({did: sub, reason: cause instanceof Error ? cause.message : String(cause)}))
+  }, 1500)
+})
 
 /*
  * Several accounts, as the shared account switcher: every signed-in
@@ -114,24 +157,44 @@ function setCurrent(did: string | undefined) {
  * Restores the open account's session, or finishes a sign-in when the page
  * loads from the OAuth redirect (that account becomes the open one).
  * Resolves to undefined when nobody is signed in.
+ *
+ * Never the library's own `init()`: that restores whichever account it last
+ * restored, which can be a system account (theirs live in the same store),
+ * and would open the app as them. The open account is always this app's
+ * own choice. A sign-in popup (adding a system account) finishes here too:
+ * it hands its result to the window that opened it and closes, and the
+ * app doesn't start in it (`PopupDone`).
  */
+export class PopupDone extends Error {}
+
 export async function initSession(): Promise<OAuthSession | undefined> {
   const c = await getClient()
-  const result = await c.init()
-  const fromRedirect = result && 'state' in result
-  let session = result?.session
-  let wanted: string | null = null
-  try {
-    wanted = localStorage.getItem(CURRENT_KEY)
-  } catch {
-    wanted = null
-  }
-  if (!fromRedirect && wanted && session?.sub !== wanted) {
+  const params = c.readCallbackParams()
+  let session: OAuthSession | undefined
+  if (params) {
     try {
-      session = await c.restore(wanted)
+      session = (await c.initCallback(params)).session
+    } catch (e) {
+      if (e instanceof LoginContinuedInParentWindowError) throw new PopupDone()
+      throw e
+    }
+  } else {
+    let wanted: string | null = null
+    try {
+      wanted = localStorage.getItem(CURRENT_KEY)
     } catch {
-      /* That account's session is gone; forget it and keep what init gave. */
-      saveAccounts(knownAccounts().filter((a) => a.did !== wanted))
+      wanted = null
+    }
+    /* The open account, else the others in the switcher in turn. */
+    const order = [...new Set([...(wanted ? [wanted] : []), ...knownAccounts().map((a) => a.did)])]
+    for (const did of order) {
+      try {
+        session = await c.restore(did)
+        break
+      } catch {
+        /* The open account's session is gone: forget it (as before), and try the next. */
+        if (did === wanted) saveAccounts(knownAccounts().filter((a) => a.did !== did))
+      }
     }
   }
   started = true

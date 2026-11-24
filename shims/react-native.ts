@@ -1,4 +1,4 @@
-/* The two React Native APIs the shared modules touch, as they behave on web. */
+/* The React Native APIs the shared modules touch, as they behave on web. */
 
 type PlatformSelect = {web?: unknown; default?: unknown; [os: string]: unknown}
 
@@ -37,4 +37,9 @@ export const Dimensions = {
     window.addEventListener('resize', listener)
     return {remove: () => window.removeEventListener('resize', listener)}
   },
+}
+
+/* On web, announcements go through live regions in the page (the shared announcer's own), so the system call does nothing, as in React Native Web. */
+export const AccessibilityInfo = {
+  announceForAccessibility(_message: string) {},
 }
