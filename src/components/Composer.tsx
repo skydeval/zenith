@@ -45,6 +45,7 @@ import {fronterChoice, frontAfterPost, holdPostingSession, postingState, toggleM
 import {AuthorPronouns, FronterNames, fronterLabel, memberImageUrl, usePostFronters} from './PostIdentity'
 import {formatSets} from '#/horizon/identity/format'
 import {ComposeField, insertAtCaret} from './ComposeField'
+import {focusAfter, neighbourOf} from '../lib/focus'
 import {EmojiButton} from './EmojiPicker'
 import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, GlobeIcon, GripIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon} from './Icons'
 import {provideContextMenu} from '../state/context-menu'
@@ -242,6 +243,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* A GIF in the first post, in place of images, with its alt text. */
   const [gif, setGif] = createSignal<{gif: Gif; alt: string}>()
   const [pickingGif, setPickingGif] = createSignal(false)
+  /* With autoplay off, the GIF shows still and moves only while pointed at or focused (WCAG 2.2.2). */
+  const gifStill = () => settings.disableAutoplay
+  const [gifLive, setGifLive] = createSignal(false)
   /* A GIF's own description, as the shared code uses it when no alt text is written. */
   /* Pictures as a carousel (swiped through) rather than a grid; more than a grid holds always are. */
   const [carousel, setCarousel] = createSignal(false)
@@ -344,6 +348,29 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const moreOk = () => more().every((p) => (p.text.trim() || p.images.length) && MAX_GRAPHEMES - graphemes(p.text) >= 0)
   const canSend = () =>
     (!!text().trim() || images().length > 0 || !!gif() || videoDone()) && !videoBusy() && video()?.status !== 'error' && left() >= 0 && !missingAltAll() && moreOk()
+  /* Why it can't be posted yet, said when Post is pressed (WCAG 3.3.1): the button stays focusable. */
+  const blockReason = (): string | undefined => {
+    if (!(text().trim() || images().length > 0 || gif() || video())) return 'Write something to post.'
+    if (videoBusy()) return 'Wait for the video to finish before posting.'
+    if (video()?.status === 'error') return 'The video couldn’t be added. Remove it to post.'
+    if (left() < 0) return `This post is ${-left()} ${-left() === 1 ? 'character' : 'characters'} over the limit.`
+    if (missingAltAll()) return 'Add alt text to every image to post.'
+    const bad = more().findIndex((p) => !(p.text.trim() || p.images.length) || MAX_GRAPHEMES - graphemes(p.text) < 0)
+    if (bad >= 0) {
+      const p = more()[bad]!
+      return p.text.trim() || p.images.length ? `Post ${bad + 2} of the thread is over the limit.` : `Post ${bad + 2} of the thread is empty. Write something or remove it.`
+    }
+    return undefined
+  }
+  /* A reason shown from pressing Post goes away once it no longer applies. */
+  const [reasonShown, setReasonShown] = createSignal<string>()
+  createEffect(() => {
+    const shown = reasonShown()
+    if (shown && blockReason() !== shown) {
+      setReasonShown(undefined)
+      if (untrack(error) === shown) setError(undefined)
+    }
+  })
 
   const draftPosts = () => [{text: text(), labels: labels()}, ...more().map((p) => ({text: p.text, labels: p.labels}))]
   const canSaveDraft = () => draftPosts().some((p) => p.text.trim()) && draftPosts().every((p) => p.text.length <= DRAFT_MAX)
@@ -570,7 +597,17 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const send = (e: SubmitEvent) => {
     e.preventDefault()
     const t = target()
-    if (!canSend() || composer.sending()) return
+    if (composer.sending()) return
+    if (!canSend()) {
+      const why = blockReason()
+      if (why) {
+        /* Cleared first, so pressing again says it again. */
+        setError(undefined)
+        setReasonShown(why)
+        queueMicrotask(() => setError(why))
+      }
+      return
+    }
     const attached = images()
     if (isKryph() && vis().audience.kind === 'unpicked') {
       setError('Choose who can see this post.')
@@ -966,7 +1003,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                                 class="cmp-pic-btn"
                                 aria-label={`Remove image ${i() + 1}`}
                                 title="Remove"
-                                onClick={() => {
+                                onClick={(e) => {
+                                  /* Focus goes to the next picture's (or the one before's) alt text button, else the text box. */
+                                  focusAfter([neighbourOf(e.currentTarget.closest('li'), '.cmp-pic-alt'), field])
                                   if (open()) setAltFor(undefined)
                                   removeImage(img.source.id)
                                 }}
@@ -1010,8 +1049,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                           <div class="cmp-alt-main">
                             <div class="cmp-alt-head">
                               <label for={`${uid}-alt-text`}>Alt text for image {n()}</label>
-                              <span class="ep-count" classList={{over: img.alt.length > MAX_ALT}}>
+                              <span id={`${uid}-alt-count`} class="ep-count" classList={{over: img.alt.length > MAX_ALT}}>
                                 {img.alt.length}/{MAX_ALT}
+                                <span class="sr"> characters</span>
                               </span>
                             </div>
                             <textarea
@@ -1021,9 +1061,15 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                               rows={3}
                               value={img.alt}
                               aria-invalid={img.alt.length > MAX_ALT}
+                              aria-describedby={img.alt.length > MAX_ALT ? `${uid}-alt-count ${uid}-alt-over` : `${uid}-alt-count`}
                               placeholder="Describe the image for people who can’t see it"
                               onInput={(e) => setAlt(img.source.id, e.currentTarget.value)}
                             />
+                            <Show when={img.alt.length > MAX_ALT}>
+                              <p id={`${uid}-alt-over`} class="error">
+                                Alt text is too long: {img.alt.length - MAX_ALT} over {MAX_ALT} characters.
+                              </p>
+                            </Show>
                             <div class="cmp-alt-foot">
                               <button type="button" class="btn primary" onClick={close}>
                                 Done
@@ -1047,17 +1093,29 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </Show>
                 <Show when={gif()}>
                   {(g) => (
-                    <div class="gif-card">
-                      <div class="cmp-thumb gif-card-pic">
+                    <div
+                      class="gif-card"
+                      onFocusIn={() => setGifLive(true)}
+                      onFocusOut={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setGifLive(false)}
+                    >
+                      <div class="cmp-thumb gif-card-pic" onPointerEnter={() => setGifLive(true)} onPointerLeave={() => setGifLive(false)}>
                         <img
-                          src={gifPreviewUrl(g().gif.media_formats.tinygif.url)}
+                          src={gifPreviewUrl(gifStill() && !gifLive() ? (g().gif.media_formats.preview?.url ?? g().gif.media_formats.tinygif.url) : g().gif.media_formats.tinygif.url)}
                           alt=""
                           style={{'aspect-ratio': `${g().gif.media_formats.tinygif.dims[0]} / ${g().gif.media_formats.tinygif.dims[1]}`}}
                         />
                         <span class="gif-badge" aria-hidden="true">
                           GIF
                         </span>
-                        <button type="button" class="cmp-thumb-x" aria-label="Remove GIF" onClick={() => setGif(undefined)}>
+                        <button
+                          type="button"
+                          class="cmp-thumb-x"
+                          aria-label="Remove GIF"
+                          onClick={() => {
+                            focusAfter([`#${uid}-add-gif`, field])
+                            setGif(undefined)
+                          }}
+                        >
                           <CloseIcon />
                         </button>
                       </div>
@@ -1103,7 +1161,15 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     <div class="compose-image compose-video">
                       <div class="cmp-thumb">
                         <video src={v().asset?.uri} muted playsinline preload="metadata" aria-hidden="true" />
-                        <button type="button" class="cmp-thumb-x" aria-label="Remove video" onClick={removeVideo}>
+                        <button
+                          type="button"
+                          class="cmp-thumb-x"
+                          aria-label="Remove video"
+                          onClick={() => {
+                            focusAfter(field)
+                            removeVideo()
+                          }}
+                        >
                           <CloseIcon />
                         </button>
                       </div>
@@ -1176,7 +1242,17 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                         {MAX_GRAPHEMES - graphemes(p.text)}
                         <span class="sr"> characters left in post {i() + 2}</span>
                       </span>
-                      <button type="button" class="cmp-link" onClick={() => setMore((all) => all.filter((x) => x.id !== p.id))}>
+                      <button
+                        type="button"
+                        class="cmp-link"
+                        onClick={() => {
+                          /* Focus goes to the post before it in the thread. */
+                          const at = more().findIndex((x) => x.id === p.id)
+                          const before = at > 0 ? more()[at - 1] : undefined
+                          focusAfter([before ? document.getElementById(`compose-more-${before.id}`) : field])
+                          setMore((all) => all.filter((x) => x.id !== p.id))
+                        }}
+                      >
                         Remove post {i() + 2}
                       </button>
                     </div>
@@ -1257,6 +1333,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </Show>
                 <Show when={onlyMedia()}>
                   <button
+                    id={`${uid}-add-gif`}
                     type="button"
                     class="tool tool-text"
                     aria-label="Add GIF"
@@ -1328,7 +1405,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   class="tool cmp-add-post"
                   aria-label="Add another post to the thread"
                   title="Add another post"
-                  onClick={() => setMore((all) => [...all, {id: nanoid(), text: '', images: []}])}
+                  onClick={() => {
+                    const id = nanoid()
+                    setMore((all) => [...all, {id, text: '', images: []}])
+                    /* Straight into the new post (focus moves on purpose here, so it's not left to focusAfter). */
+                    requestAnimationFrame(() => document.getElementById(`compose-more-${id}`)?.focus())
+                  }}
                 >
                   <PlusIcon />
                 </button>
@@ -1370,7 +1452,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   </span>
                   <span class="sr">{left()} characters left</span>
                 </span>
-                <button type="submit" class="btn primary cmp-post-btn" disabled={!canSend()}>
+                <button type="submit" class="btn primary cmp-post-btn" aria-disabled={!canSend()}>
                   {t().replyTo ? 'Reply' : 'Post'}
                 </button>
               </div>

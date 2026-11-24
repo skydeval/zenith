@@ -84,6 +84,8 @@ function SignInCard(props: {error?: string; adding?: boolean; current?: string; 
   onCleanup(() => clearTimeout(timer))
   const onInput = (v: string) => {
     setHandle(v)
+    /* A changed handle isn't the one that failed: the error (and aria-invalid) go. */
+    if (error()) setError(undefined)
     clearTimeout(timer)
     const h = clean(v).toLowerCase()
     if (!looksLikeHandle(h)) return setAsked(undefined)
@@ -226,7 +228,7 @@ function SignInCard(props: {error?: string; adding?: boolean; current?: string; 
               when={props.onCancel}
               fallback={
                 <a class="signin-link" href="/">
-                  ‹ Back to Horizon
+                  <span aria-hidden="true">‹</span> Back to Horizon
                 </a>
               }
             >

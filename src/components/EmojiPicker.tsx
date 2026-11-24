@@ -80,7 +80,11 @@ export function EmojiPopover(props: {anchor: HTMLElement; onPick: (emoji: string
   /* Held once: the anchor can come from a <Show> that's gone by the time this closes. */
   const anchor = props.anchor
   const {onPick, onClose} = props
+  let closed = false
+  let picking = false
   const close = (refocus = true) => {
+    if (closed) return
+    closed = true
     onClose()
     if (refocus && anchor.isConnected) anchor.focus({preventScroll: true})
   }
@@ -105,8 +109,12 @@ export function EmojiPopover(props: {anchor: HTMLElement; onPick: (emoji: string
       const d = (e as CustomEvent<{unicode?: string; name?: string}>).detail
       const text = d.unicode ?? (d.name ? textOf(d.name) : undefined)
       if (text) {
+        /* Picking may move focus on purpose (into the text box): that isn't leaving. */
+        picking = true
         onPick(text)
-        close(false)
+        picking = false
+        /* Focus still in here (a reaction, say): back to the button. */
+        close(!!pop && pop.contains(document.activeElement))
       }
     })
     host.appendChild(picker)
@@ -170,6 +178,17 @@ export function EmojiPopover(props: {anchor: HTMLElement; onPick: (emoji: string
                 e.stopPropagation()
                 close()
               }
+            }}
+            onFocusOut={(e) => {
+              /*
+               * Tabbing out of it closes it, and focus goes back to its button
+               * (it sits at the end of the page, away from that button). Its
+               * own right-click menu doesn't count as leaving.
+               */
+              if (picking) return
+              const to = e.relatedTarget as Node | null
+              if (to &&(pop?.contains(to) || (to instanceof Element && to.closest('.menu-list')))) return
+              close(true)
             }}
           />
         </Portal>

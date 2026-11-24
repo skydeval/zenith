@@ -23,6 +23,7 @@ import {getWriteRoute, subscribeWriteRoutes} from '#/horizon/routing/write-route
 import {getPendingPost, pendingPhase, subscribePrivateStores} from '#/horizon/private/store'
 import {sendingText, undecidedText} from '#/horizon/private/outbox/texts'
 
+import {focusAfter, neighbourOf} from '../lib/focus'
 import {openComposer} from '../state/reply'
 import type {PostView} from '../types'
 import {Dialog} from './Dialog'
@@ -98,6 +99,27 @@ export function OutboxActions(props: {view: OutboxView; did: string; inUnsent?: 
   const actions = () => outboxEntryActions(props.view, route(), {inUnsent: !!props.inUnsent})
   const seen = () => seenOf(props.view)
   const [ask, setAsk] = createSignal<Ask>()
+  /*
+   * The button that asked, and where focus goes if its row is gone once the
+   * action is through: the next entry (or the one before), else its column.
+   */
+  let asker: HTMLElement | undefined
+  let after: Element | null = null
+  const askFrom = (e: MouseEvent, a: Ask) => {
+    asker = e.currentTarget as HTMLElement
+    after = neighbourOf(asker.closest('.unsent-row'), 'button')
+    col = asker.closest('[data-box-id]')
+    setAsk(a)
+  }
+  let col: Element | null = null
+  const refocus = () => {
+    const from = asker
+    const next = after
+    /* Only when focus was left on the button or dropped: not if it has gone somewhere else meanwhile. */
+    const now = document.activeElement
+    if (now && now !== document.body && now !== from) return
+    focusAfter([() => (from?.isConnected ? from : null), next, () => col?.querySelector('.unsent-list button'), () => col?.querySelector('.col-title')])
+  }
   const onEdit = async () => {
     const staged = await beginOutboxEdit(seen())
     if (!staged) return
@@ -149,8 +171,8 @@ export function OutboxActions(props: {view: OutboxView; did: string; inUnsent?: 
           <button
             type="button"
             class="btn danger"
-            onClick={() =>
-              setAsk({
+            onClick={(e) =>
+              askFrom(e, {
                 title: 'Delete what was posted?',
                 body: 'Delete the posts that were posted? The text stays on this device in Unsent.',
                 cta: 'Delete',
@@ -165,8 +187,8 @@ export function OutboxActions(props: {view: OutboxView; did: string; inUnsent?: 
           <button
             type="button"
             class="btn danger"
-            onClick={() =>
-              setAsk({
+            onClick={(e) =>
+              askFrom(e, {
                 title: 'Discard this post?',
                 body: 'Anything of it that was posted will be deleted, and it will be removed from this device.',
                 cta: 'Discard',
@@ -181,8 +203,8 @@ export function OutboxActions(props: {view: OutboxView; did: string; inUnsent?: 
           <button
             type="button"
             class="btn"
-            onClick={() =>
-              setAsk({
+            onClick={(e) =>
+              askFrom(e, {
                 title: 'Remove from this device?',
                 body: 'Remove this post from this device? Nothing on your server is deleted: any parts that were posted stay posted, and any reply or quote settings saved for it stay.',
                 cta: 'Remove',
@@ -205,7 +227,7 @@ export function OutboxActions(props: {view: OutboxView; did: string; inUnsent?: 
             onClick={() => {
               const a = ask()
               setAsk(undefined)
-              if (a) void a.run()
+              if (a) void a.run().finally(refocus)
             }}
           >
             {ask()?.cta}

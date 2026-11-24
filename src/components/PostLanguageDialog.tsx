@@ -26,16 +26,22 @@ export const languagesLabel = (codes: string) =>
 export function PostLanguageDialog(props: {open: boolean; current: string[]; onClose: () => void; onDone: (codes: string[]) => void}) {
   const [picked, setPicked] = createSignal<string[]>([])
   const [filter, setFilter] = createSignal('')
+  /*
+   * The chosen ones first, sorted once as it opens: re-sorting as boxes are
+   * ticked would move the ticked box, and keyboard focus with it (WCAG 2.4.3).
+   */
+  const [order, setOrder] = createSignal(PICKABLE_LANGUAGES)
   createEffect(() => {
     if (!props.open) return
-    setPicked(props.current.filter((c) => LANGUAGES_MAP_CODE2[c]))
+    const now = props.current.filter((c) => LANGUAGES_MAP_CODE2[c])
+    setPicked(now)
+    setOrder([...PICKABLE_LANGUAGES.filter((l) => now.includes(l.code2)), ...PICKABLE_LANGUAGES.filter((l) => !now.includes(l.code2))])
     setFilter('')
   })
   const full = () => picked().length >= MAX_POST_LANGUAGES
   const shown = createMemo(() => {
     const q = filter().trim().toLowerCase()
-    const list = q ? PICKABLE_LANGUAGES.filter((l) => l.name.toLowerCase().includes(q) || l.code2 === q) : PICKABLE_LANGUAGES
-    return [...list.filter((l) => picked().includes(l.code2)), ...list.filter((l) => !picked().includes(l.code2))]
+    return q ? order().filter((l) => l.name.toLowerCase().includes(q) || l.code2 === q) : order()
   })
   const toggle = (code: string, on: boolean) => setPicked((p) => (on ? (p.includes(code) || p.length >= MAX_POST_LANGUAGES ? p : [...p, code]) : p.filter((c) => c !== code)))
   return (

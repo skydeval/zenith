@@ -38,6 +38,9 @@ import {useApp} from '../state/api-context'
 import {showError, showMessage} from '../state/interactions'
 import type {EmbedView, PostView, ProfileBasic} from '../types'
 import {setScreenTitle} from '../state/titles'
+import {announceDeck} from '../state/deck'
+import {focusAfter, neighbourOf} from '../lib/focus'
+import {scrollBehavior} from '../lib/motion'
 import {signIn} from '../auth'
 
 /*
@@ -176,11 +179,12 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
           </button>
         </span>
       </div>
-      <div class="feed-tabs" role="tablist" aria-label="Chats">
-        <button type="button" role="tab" class="feed-tab" classList={{active: tab() === 'accepted'}} aria-selected={tab() === 'accepted'} onClick={() => setTab('accepted')}>
+      {/* Two buttons that show one list or the other (pressed: the one shown). */}
+      <div class="feed-tabs" role="group" aria-label="Show">
+        <button type="button" class="feed-tab" classList={{active: tab() === 'accepted'}} aria-pressed={tab() === 'accepted'} onClick={() => setTab('accepted')}>
           Chats
         </button>
-        <button type="button" role="tab" class="feed-tab" classList={{active: tab() === 'request'}} aria-selected={tab() === 'request'} onClick={() => setTab('request')}>
+        <button type="button" class="feed-tab" classList={{active: tab() === 'request'}} aria-pressed={tab() === 'request'} onClick={() => setTab('request')}>
           Requests
         </button>
       </div>
@@ -257,7 +261,14 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
                   <li class="member">
                     <Avatar profile={p} size={24} />
                     <span class="member-name">{displayName(p)}</span>
-                    <button type="button" class="btn" onClick={() => setPicked((all) => all.filter((x) => x.did !== p.did))}>
+                    <button
+                      type="button"
+                      class="btn"
+                      onClick={(e) => {
+                        focusAfter([neighbourOf(e.currentTarget.closest('li'), 'button'), '#chat-search'])
+                        setPicked((all) => all.filter((x) => x.did !== p.did))
+                      }}
+                    >
                       Remove<span class="sr"> {displayName(p)}</span>
                     </button>
                   </li>
@@ -289,8 +300,8 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
                   <button
                     type="button"
                     class="btn"
-                    disabled={picked().some((x) => x.did === p.did)}
-                    onClick={() => setPicked((all) => [...all, p])}
+                    aria-disabled={picked().some((x) => x.did === p.did)}
+                    onClick={() => !picked().some((x) => x.did === p.did) && setPicked((all) => [...all, p])}
                   >
                     {picked().some((x) => x.did === p.did) ? 'Added' : 'Add'}
                     <span class="sr"> {displayName(p)}</span>
@@ -349,7 +360,7 @@ function GroupDialog(props: {convoId: string; name: string; onClose: () => void;
       </form>
       <h3 class="field-label">Members</h3>
       <Show when={!members.loading} fallback={<p class="muted">Loading…</p>}>
-        <ul class="member-list" aria-label="Members">
+        <ul class="member-list group-members" aria-label="Members">
           <For each={members.error ? [] : (members() ?? [])}>
             {(m) => (
               <li class="member">
@@ -358,7 +369,25 @@ function GroupDialog(props: {convoId: string; name: string; onClose: () => void;
                   {displayName(m)} <span class="muted">@{m.handle}</span>
                 </span>
                 <Show when={m.did !== me}>
-                  <button type="button" class="btn" onClick={() => void removeMembers(bridge, props.convoId, [m.did]).then(() => void refetch(), fail('remove them'))}>
+                  <button
+                    type="button"
+                    class="btn"
+                    onClick={(e) => {
+                      /* Focus goes to the row now in its place (or the one before), else the search for people to add. */
+                      const row = e.currentTarget.closest('li')
+                      const at = row ? [...(row.parentElement?.children ?? [])].indexOf(row) : 0
+                      void removeMembers(bridge, props.convoId, [m.did]).then(async () => {
+                        await refetch()
+                        focusAfter([
+                          () => {
+                            const rows = [...document.querySelectorAll<HTMLElement>('.group-members > li')]
+                            return rows[Math.min(at, rows.length - 1)]?.querySelector('button')
+                          },
+                          '#group-add',
+                        ])
+                      }, fail('remove them'))
+                    }}
+                  >
                     Remove<span class="sr"> {displayName(m)}</span>
                   </button>
                 </Show>
@@ -377,7 +406,15 @@ function GroupDialog(props: {convoId: string; name: string; onClose: () => void;
             <li class="member">
               <Avatar profile={p} size={24} />
               <span class="member-name">{displayName(p)}</span>
-              <button type="button" class="btn" onClick={() => void addMembers(bridge, props.convoId, [p.did]).then(() => (setQ(''), void refetch()), fail('add them'))}>
+              <button type="button" class="btn" onClick={() =>
+                  void addMembers(bridge, props.convoId, [p.did]).then(() => {
+                    /* The results clear, so focus goes back to the search box. */
+                    focusAfter('#group-add')
+                    setQ('')
+                    void refetch()
+                  }, fail('add them'))
+                }
+              >
                 Add<span class="sr"> {displayName(p)}</span>
               </button>
             </li>
@@ -438,8 +475,16 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
       const end = list?.lastElementChild?.getBoundingClientRect()
       const atEnd = !!end && end.top < innerHeight
       const before = messages().length
+      const known = new Set(messages().map((m) => m.id))
       merge(r.messages)
-      if (!first && atEnd && messages().length > before) requestAnimationFrame(() => list?.lastElementChild?.scrollIntoView({block: 'end', behavior: 'smooth'}))
+      if (!first && atEnd && messages().length > before) requestAnimationFrame(() => list?.lastElementChild?.scrollIntoView({block: 'end', behavior: scrollBehavior()}))
+      /* New messages from others are read out; the history on opening, and your own, are not. */
+      if (!first) {
+        const incoming = r.messages
+          .filter((m) => !known.has(m.id) && !/#(deleted|system)MessageView$/.test(m.$type ?? '') && m.sender?.did !== me)
+          .sort((a, b) => a.sentAt.localeCompare(b.sentAt))
+        if (incoming.length) announceDeck(incoming.map((m) => `${nameOf(m.sender.did)}: ${m.text || (m.embed ? 'shared a post' : '')}`).join('. '))
+      }
       if (first) setOlder(r.cursor)
       setLoadError(undefined)
       const newest = r.messages[0]
@@ -571,7 +616,8 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
           Couldn’t load messages: {loadError()}
         </p>
       </Show>
-      <ol ref={list} class="messages" aria-label={`Messages with ${title()}`} aria-live="polite">
+      {/* Not a live region: new messages from others are read out one by one as they arrive (loadLatest). */}
+      <ol ref={list} class="messages" aria-label={`Messages with ${title()}`}>
         <For each={messages()}>
           {(m, i) => {
             const prev = () => messages()[i() - 1]
@@ -611,8 +657,9 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
                       <Show when={!mine() && inGroup() && first()}>
                         <span class="message-sender">{sender(m.sender.did) ? displayName(sender(m.sender.did)!) : 'Someone'}</span>
                       </Show>
-                      <Show when={inGroup() || !first()}>
-                        <span class="sr">{mine() ? 'You' : nameOf(m.sender.did)}: </span>
+                      {/* Who sent it, for screen readers on every message, unless the name is shown above it. */}
+                      <Show when={!(!mine() && inGroup() && first())}>
+                        <span class="sr">{nameOf(m.sender.did)}: </span>
                       </Show>
                       <div class="bubble-row">
                         <div class="bubble" classList={{deleted}} title={fullDate(m.sentAt)}>
@@ -677,7 +724,15 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
                           </For>
                         </div>
                       </Show>
-                      <Show when={lastOfRun()}>
+                      <Show
+                        when={lastOfRun()}
+                        fallback={
+                          /* The time of every message, for screen readers; on screen it shows under the last of a run. */
+                          <span class="sr">
+                            <time datetime={m.sentAt}>{clock(m.sentAt)}</time>
+                          </span>
+                        }
+                      >
                         <time class="message-meta" datetime={m.sentAt} title={fullDate(m.sentAt)}>
                           {clock(m.sentAt)}
                         </time>

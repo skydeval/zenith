@@ -3,7 +3,11 @@ import {Portal} from 'solid-js/web'
 
 import {featuredGifs, type Gif, gifPreviewUrl, searchGifs} from '../horizon/gifs'
 import {placeStripes, stripeStyle} from '../lib/stripes'
+import {settings} from '../state/settings'
 import {CloseIcon} from './Icons'
+
+/* A GIF's name for screen readers: its title, else its own description. */
+const gifName = (g: Gif) => (g.title || '').trim() || (g.content_description || '').trim() || 'no title'
 
 /*
  * the shared GIF picker, inside the composer itself: the composer grows to
@@ -95,6 +99,13 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
    * to click, and screen readers have the GIF's name already).
    */
   const [peek, setPeek] = createSignal<{gif: Gif; x: number; y: number}>()
+  /*
+   * With autoplay off, the GIFs show still; only the one pointed at or
+   * focused moves (WCAG 2.2.2). Its larger view beside the pointer is that
+   * same one, so it may move too.
+   */
+  const still = () => settings.disableAutoplay
+  const [live, setLive] = createSignal<Gif>()
   let peekTimer: number | undefined
   onCleanup(() => window.clearTimeout(peekTimer))
   const PEEK_MAX = 320
@@ -223,21 +234,37 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
                 <button
                   type="button"
                   class="gif-item"
-                  aria-label={`Select GIF "${g.title}"`}
+                  aria-label={`Select GIF: ${gifName(g)}`}
                   onClick={() => {
                     endPeek()
                     props.onPick(g)
                   }}
-                  onPointerEnter={(e) => e.pointerType === 'mouse' && startPeek(g, e.clientX, e.clientY)}
+                  onPointerEnter={(e) => {
+                    setLive(g)
+                    if (e.pointerType === 'mouse') startPeek(g, e.clientX, e.clientY)
+                  }}
                   onPointerMove={(e) => e.pointerType === 'mouse' && movePeek(g, e.clientX, e.clientY)}
-                  onPointerLeave={endPeek}
+                  onPointerLeave={() => {
+                    if (live() === g) setLive(undefined)
+                    endPeek()
+                  }}
                   onFocus={(e) => {
+                    setLive(g)
                     const r = e.currentTarget.getBoundingClientRect()
                     startPeek(g, r.right, r.top)
                   }}
-                  onBlur={endPeek}
+                  onBlur={() => {
+                    if (live() === g) setLive(undefined)
+                    endPeek()
+                  }}
                 >
-                  <img src={gifPreviewUrl(g.media_formats.tinygif.url)} width={g.media_formats.tinygif.dims[0]} height={g.media_formats.tinygif.dims[1]} alt="" loading="lazy" />
+                  <img
+                    src={gifPreviewUrl(still() && live() !== g ? (g.media_formats.preview?.url ?? g.media_formats.tinygif.url) : g.media_formats.tinygif.url)}
+                    width={g.media_formats.tinygif.dims[0]}
+                    height={g.media_formats.tinygif.dims[1]}
+                    alt=""
+                    loading="lazy"
+                  />
                 </button>
               </li>
             )}

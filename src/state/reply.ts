@@ -6,7 +6,8 @@ import {combineVerdicts, readAppviewRelationships} from '#/horizon/private/api/r
 
 import {isKryphocron} from '../lib/paths'
 import type {PostView, StrongRef} from '../types'
-import {composeColumnFor} from './deck'
+import {focusAfter} from '../lib/focus'
+import {announceDeck, composeColumnFor} from './deck'
 import {forgetThread} from './threads'
 import {needAccount} from './guest'
 import {markQuoted} from './quoted'
@@ -161,11 +162,15 @@ export const draftKey = (t: Target) => t.replyTo?.uri ?? (t.quote ? `quote:${t.q
  * its id.
  */
 let composeSeq = 0
-export function openComposer(target: Target, fromColumn?: string, opts: {error?: string} = {}): string {
+/* What had focus when each compose opened (its Reply or Quote button, New post), for focus to go back to when it closes. */
+const openers = new Map<string, Element>()
+export function openComposer(target: Target, fromColumn?: string, opts: {error?: string; opener?: Element} = {}): string {
   if (!needAccount()) return ''
   const from = fromColumn ?? target.from
   const col = composeColumnFor(target.replyTo || target.quote ? from : undefined)
   const id = `compose-${++composeSeq}`
+  const opener = opts.opener ?? (typeof document === 'undefined' ? null : document.activeElement)
+  if (opener && opener !== document.body && !opener.closest('form.cmp')) openers.set(id, opener)
   composer.setComposes((list) => [...list, {id, target: {...target, inColumn: true, from}, col, error: opts.error}])
   return id
 }
@@ -203,7 +208,23 @@ export function openReply(parent: PostView, fromColumn?: string) {
 
 /** Close one compose (sent, cancelled, or its column closed). */
 export function closeCompose(id: string) {
+  const entry = composer.composes().find((c) => c.id === id)
+  const opener = openers.get(id)
+  openers.delete(id)
   composer.setComposes((list) => list.filter((c) => c.id !== id))
+  if (!entry || typeof document === 'undefined') return
+  /*
+   * Focus goes back to what opened it; else the column it came from, else
+   * another editor still open in its column (WCAG 2.4.3). Nothing moves if
+   * focus has already gone somewhere on purpose.
+   */
+  const box = (boxId?: string) => (boxId ? document.querySelector<HTMLElement>(`[data-box-id="${CSS.escape(boxId)}"]`) : null)
+  focusAfter([
+    opener,
+    () => box(entry.target.from)?.querySelector('.col-title'),
+    () => box(entry.col)?.querySelector('form.cmp .cf-input'),
+    () => box(entry.col)?.querySelector('.col-title'),
+  ])
 }
 
 export function localRepliesTo(parentUri: string) {
@@ -236,9 +257,11 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
     )
   }
   composer.drafts.delete(draftKey(target))
+  const opener = openers.get(id)
   closeCompose(id)
   try {
     const uris = await sendCompose(deps, target, text)
+    announceDeck(parent ? 'Reply sent' : 'Posted')
     if (target.quote) markQuoted(deps.clients.did, target.quote.uri)
     if (parent) {
       composer.setLocal((r) => r.key === key, {status: 'sent', uri: uris[0]})
@@ -251,7 +274,7 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
     composer.setLocal((all) => all.filter((r) => r.key !== key))
     composer.drafts.set(draftKey(target), text)
     /* Sending failed: back in the compose column, with what was written, saying why. */
-    openComposer(target, undefined, {error: e instanceof Error ? e.message : String(e)})
+    openComposer(target, undefined, {error: e instanceof Error ? e.message : String(e), opener: opener?.isConnected ? opener : undefined})
     return false
   }
 }

@@ -1,4 +1,6 @@
-import {createSignal, type JSX, Show} from 'solid-js'
+import {createContext, createSignal, createUniqueId, type JSX, Show, useContext} from 'solid-js'
+
+import {focusAfter} from '../lib/focus'
 
 import {NeedsTwoFactor, type OpenSession, openPasswordSession} from '../horizon/password-session'
 
@@ -11,10 +13,14 @@ function message(e: unknown) {
   return e instanceof Error ? e.message : String(e)
 }
 
+/* The step's error, for its fields to point at (aria-invalid, aria-describedby: WCAG 3.3.1). */
+const StepError = createContext<{id: string; error: () => string | undefined}>()
+
 /** One step's form: fields, an error, and a primary action with a pending state. */
 export function StepForm(props: {children: JSX.Element; action: string; onSubmit: () => Promise<void>; onCancel: () => void; danger?: boolean}) {
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string>()
+  const errorId = createUniqueId()
   const submit = async (e: Event) => {
     e.preventDefault()
     if (busy()) return
@@ -30,9 +36,9 @@ export function StepForm(props: {children: JSX.Element; action: string; onSubmit
   }
   return (
     <form class="dialog-form" onSubmit={submit}>
-      {props.children}
+      <StepError.Provider value={{id: errorId, error}}>{props.children}</StepError.Provider>
       <Show when={error()}>
-        <p class="setting-error-inline" role="alert">
+        <p id={errorId} class="setting-error-inline" role="alert">
           {error()}
         </p>
       </Show>
@@ -48,7 +54,24 @@ export function StepForm(props: {children: JSX.Element; action: string; onSubmit
   )
 }
 
-export function Field(props: {id: string; label: string; value: string; onInput: (v: string) => void; type?: string; autocomplete?: string}) {
+/**
+ * A labelled field. In a StepForm it points at the step's error while there
+ * is one; `invalid` and `describedBy` say so for a field of its own.
+ */
+export function Field(props: {
+  id: string
+  label: string
+  value: string
+  onInput: (v: string) => void
+  type?: string
+  autocomplete?: string
+  invalid?: boolean
+  describedBy?: string
+  ref?: (el: HTMLInputElement) => void
+}) {
+  const step = useContext(StepError)
+  const stepError = () => (step?.error() ? step.id : undefined)
+  const describedBy = () => [props.describedBy, stepError()].filter(Boolean).join(' ') || undefined
   return (
     <>
       <label for={props.id} class="field-label">
@@ -60,6 +83,9 @@ export function Field(props: {id: string; label: string; value: string; onInput:
         type={props.type ?? 'text'}
         value={props.value}
         autocomplete={props.autocomplete ?? 'off'}
+        aria-invalid={props.invalid ?? !!stepError()}
+        aria-describedby={describedBy()}
+        ref={(el) => props.ref?.(el)}
         onInput={(e) => props.onInput(e.currentTarget.value)}
       />
     </>
@@ -88,7 +114,11 @@ export function Gate(props: {
             try {
               props.onOpen(await openPasswordSession(props.account, {password: password(), authFactorToken: needsCode() ? code() : undefined}))
             } catch (e) {
-              if (e instanceof NeedsTwoFactor) setNeedsCode(true)
+              if (e instanceof NeedsTwoFactor) {
+                setNeedsCode(true)
+                /* Straight to the code field that just appeared. */
+                focusAfter('#gate-code')
+              }
               throw e
             }
           }}

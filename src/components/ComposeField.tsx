@@ -71,7 +71,7 @@ export function ComposeField(props: {
         aria-invalid={props.invalid}
         aria-autocomplete="list"
         aria-controls={mention.shown() ? mention.listId : undefined}
-        aria-expanded={mention.shown()}
+        /* No aria-expanded: a text box doesn't take it (WCAG 4.1.2); the status below says when suggestions are open. */
         aria-activedescendant={mention.activeId()}
         onInput={(e) => {
           props.onInput(e.currentTarget.value)

@@ -4,6 +4,7 @@ import {deleteDraft, type DraftSummary, listDrafts} from '../horizon/drafts'
 import {ago, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {showError} from '../state/interactions'
+import {focusAfter, neighbourOf} from '../lib/focus'
 import {Dialog} from './Dialog'
 
 /*
@@ -16,7 +17,11 @@ export function DraftsDialog(props: {onOpen: (d: DraftSummary) => void; onClose:
   const [page, {mutate}] = createResource(() => listDrafts(bridge))
   const [deleting, setDeleting] = createSignal<DraftSummary>()
   const drafts = () => (page.error ? [] : (page()?.drafts ?? []))
+  /* Where focus goes once a draft is deleted: the next draft (or the one before), else Close. */
+  let after: Element | null = null
+  let closeBtn: HTMLButtonElement | undefined
   const remove = (d: DraftSummary) => {
+    focusAfter([after, closeBtn])
     setDeleting(undefined)
     const before = page()
     mutate((p) => (p ? {...p, drafts: p.drafts.filter((x) => x.id !== d.id)} : p))
@@ -47,7 +52,11 @@ export function DraftsDialog(props: {onOpen: (d: DraftSummary) => void; onClose:
                         </span>
                       </span>
                     </button>
-                    <button type="button" class="btn" aria-label={`Delete draft: ${first()}`} onClick={() => setDeleting(d)}>
+                    <button type="button" class="btn" aria-label={`Delete draft: ${first()}`} onClick={(e) => {
+                        after = neighbourOf(e.currentTarget.closest('li'), '.pick-row')
+                        setDeleting(d)
+                      }}
+                    >
                       Delete
                     </button>
                   </li>
@@ -58,7 +67,7 @@ export function DraftsDialog(props: {onOpen: (d: DraftSummary) => void; onClose:
         </Show>
       </Show>
       <div class="dialog-actions">
-        <button type="button" class="btn" onClick={props.onClose}>
+        <button ref={closeBtn} type="button" class="btn" onClick={props.onClose}>
           Close
         </button>
       </div>
