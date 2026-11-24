@@ -37,13 +37,16 @@ export function SettingsPage(props: {title: string; back?: {href: string; label:
   )
 }
 
-export function Group(props: {title: string; children: JSX.Element; description?: string}) {
+/** `descriptionId`: an id for the description, so a control inside can point to it. */
+export function Group(props: {title: string; children: JSX.Element; description?: string; descriptionId?: string}) {
   const id = createUniqueId()
   return (
     <section class="settings-group" aria-labelledby={id}>
       <h2 id={id}>{props.title}</h2>
       <Show when={props.description}>
-        <p class="muted setting-desc">{props.description}</p>
+        <p id={props.descriptionId} class="muted setting-desc">
+          {props.description}
+        </p>
       </Show>
       {props.children}
     </section>
@@ -60,10 +63,13 @@ export function Choice<T extends string>(props: {
   disabled?: boolean
   /** One option per line, for longer labels. */
   stacked?: boolean
+  /** Ids of more text that explains this choice (a reason it's locked, say). */
+  describedBy?: string
 }) {
   const descId = createUniqueId()
+  const described = () => [props.description ? descId : undefined, props.describedBy].filter(Boolean).join(' ') || undefined
   return (
-    <fieldset class="setting-choice" disabled={props.disabled} aria-describedby={props.description ? descId : undefined}>
+    <fieldset class="setting-choice" disabled={props.disabled} aria-describedby={described()}>
       <legend>{props.legend}</legend>
       <Show when={props.description}>
         <p id={descId} class="muted setting-desc">
@@ -91,6 +97,10 @@ export function Toggle(props: {
   onChange: (v: boolean) => void
   description?: string
   disabled?: boolean
+  /** Saving: looks unavailable and ignores presses, but keeps focus (aria-disabled, not disabled). */
+  busy?: boolean
+  /** Ids of more text that explains this switch (a reason it's locked, say). */
+  describedBy?: string
 }) {
   const fallback = createUniqueId()
   const id = () => props.id ?? fallback
@@ -104,7 +114,7 @@ export function Toggle(props: {
   return (
     <div
       class="setting-toggle"
-      classList={{disabled: !!props.disabled}}
+      classList={{disabled: !!props.disabled || !!props.busy}}
       onClick={(e) => {
         /* A press anywhere on the row, outside the label and switch themselves. */
         if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('setting-desc')) input?.click()
@@ -121,7 +131,12 @@ export function Toggle(props: {
         class="switch"
         checked={props.checked}
         disabled={props.disabled}
-        aria-describedby={props.description ? descId : undefined}
+        aria-disabled={props.busy ? 'true' : undefined}
+        aria-describedby={[props.description ? descId : undefined, props.describedBy].filter(Boolean).join(' ') || undefined}
+        onClick={(e) => {
+          /* Busy: the press doesn't flip it, so it stays as saved. */
+          if (props.busy) e.preventDefault()
+        }}
         onChange={(e) => props.onChange(e.currentTarget.checked)}
       />
       <Show when={props.description}>

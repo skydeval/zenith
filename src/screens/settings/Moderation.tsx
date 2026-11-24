@@ -93,14 +93,19 @@ function BskyModerationSwitch() {
         label="Use Bluesky’s moderation"
         checked={on()}
         disabled={lock() !== null}
+        describedBy={lock() !== null ? 'bsky-moderation-lock' : undefined}
         onChange={(v) => setSettings('bskyModerationOff', !v)}
         description="Bluesky’s moderation service labels and hides posts and accounts across the network. Turning it off stops its labels in Horizon for this account on this device. Posts Bluesky has taken down, and legal blocks where you live, still apply."
       />
       <Show when={lock() === 'underAge' || lock() === 'ageCheck'}>
-        <p class="muted setting-desc">Only adults can turn it off.</p>
+        <p id="bsky-moderation-lock" class="muted setting-desc">
+          Only adults can turn it off.
+        </p>
       </Show>
       <Show when={lock() === 'noAge'}>
-        <p class="muted setting-desc">Only adults can turn it off. Add your birthdate in account settings to change it.</p>
+        <p id="bsky-moderation-lock" class="muted setting-desc">
+          Only adults can turn it off. Add your birthdate in account settings to change it.
+        </p>
       </Show>
     </div>
   )
@@ -231,7 +236,7 @@ function Labelers() {
         <Show when={!labelers.loading} fallback={<p class="muted" role="status">Loading…</p>}>
           <Show when={shown().length > 1}>
             <p class="muted setting-desc" id="labelers-order-hint">
-              Posts show labels in this order. Drag a labeler by its dots to move it.
+              Posts show labels in this order. Drag the dots, or focus them and use the arrow keys.
             </p>
           </Show>
           <span class="sr" role="status">
@@ -247,7 +252,7 @@ function Labelers() {
                       class="labeler-grip"
                       data-did={l.creator.did}
                       aria-label={`Reorder ${nameOf(l.creator.did)}, place ${i() + 1} of ${shown().length}`}
-                      aria-description="Use the arrow keys to move it"
+                      aria-describedby="labelers-order-hint"
                       title="Drag to reorder"
                       onPointerDown={(e) => gripDown(e, l.creator.did)}
                       onKeyDown={(e) => gripKeys(e, l.creator.did)}

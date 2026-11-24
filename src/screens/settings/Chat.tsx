@@ -77,6 +77,7 @@ export function ChatSettings() {
 
   const [exporting, setExporting] = createSignal<'idle' | 'busy' | 'done' | 'failed'>('idle')
   const exportChat = () => {
+    if (exporting() === 'busy') return
     setExporting('busy')
     void (bridge.chatClient.call(chat.bsky.actor.exportAccountData) as Promise<unknown>).then(
       (data) => {
@@ -115,8 +116,10 @@ export function ChatSettings() {
             <Group
               title="Allow group chat invites from"
               description={minor() ? 'Group chats are only available to users 18 and over.' : 'You can continue ongoing conversations regardless of which setting you choose.'}
+              descriptionId="chat-group-invites-desc"
             >
               <Choice
+                describedBy="chat-group-invites-desc"
                 legend="Allow group chat invites from"
                 name="allow-group-invites"
                 stacked
@@ -149,7 +152,7 @@ export function ChatSettings() {
         </Show>
       </Group>
       <Group title="Your chat data">
-        <button type="button" class="btn" disabled={exporting() === 'busy'} aria-busy={exporting() === 'busy'} onClick={exportChat}>
+        <button type="button" class="btn" aria-disabled={exporting() === 'busy' ? 'true' : undefined} onClick={exportChat}>
           {exporting() === 'busy' ? 'Preparing…' : exporting() === 'done' ? 'Saved' : exporting() === 'failed' ? 'Couldn’t save – try again' : 'Export my chat data'}
         </button>
       </Group>

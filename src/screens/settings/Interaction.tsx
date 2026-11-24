@@ -9,6 +9,7 @@ import {canPostKryphocron} from '../../horizon/posting'
 import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice} from '../../lib/settings-edits'
 import {accountPrefs, accountPrefsError, changeAccountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
+import {announceDeck} from '../../state/deck'
 import {setSettings, settings} from '../../state/settings'
 
 /*
@@ -135,7 +136,13 @@ export function InteractionSettings() {
     }),
   )
   const edited = () => JSON.stringify([reply(), quotes()]) !== JSON.stringify([saved().reply, saved().quotes])
+  const say = (text: string) => {
+    setStatus(text)
+    /* Through the always-there live region: one made with its text isn't always read. */
+    announceDeck(text)
+  }
   const save = () => {
+    if (!edited()) return
     const next = {
       threadgateAllowRules: threadgateAllowUISettingToAllowRecordValue(allowFrom(reply())) as never,
       postgateEmbeddingRules: (quotes() ? [] : [{$type: QUOTES_DISABLED}]) as never,
@@ -145,8 +152,8 @@ export function InteractionSettings() {
       (p) => ({...p, postInteractionSettings: next}),
       (pds) => pds.call(setPostInteractionSettings, next),
     ).then(
-      () => setStatus('Settings saved'),
-      () => setStatus('Failed to save settings. Please try again.'),
+      () => say('Settings saved'),
+      () => say('Failed to save settings. Please try again.'),
     )
   }
   return (
@@ -159,13 +166,12 @@ export function InteractionSettings() {
         <Group title={canPostKryphocron(bridge) ? 'Public posts' : 'New posts'}>
           <InteractionForm reply={reply()} onReply={setReply} quotes={quotes()} onQuotes={setQuotes} />
           <div class="form-actions">
-            <button type="button" class="btn primary" disabled={!edited()} onClick={save}>
+            {/* aria-disabled, not disabled: pressing Save makes it unchanged, and focus stays on it. */}
+            <button type="button" class="btn primary" aria-disabled={edited() ? undefined : 'true'} onClick={save}>
               Save
             </button>
             <Show when={status()}>
-              <span role="status" class="muted">
-                {status()}
-              </span>
+              <span class="muted">{status()}</span>
             </Show>
           </div>
         </Group>

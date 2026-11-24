@@ -25,11 +25,17 @@ const nameOf = (code: string) => LANGUAGES_MAP_CODE2[code]?.name ?? code
 export function LanguageSettings() {
   const [filter, setFilter] = createSignal('')
   const content = () => settings.languages.contentLanguages
+  /*
+   * Chosen languages first, so they're easy to find and remove. The order is
+   * taken when the page opens and when the search changes, not on each tick:
+   * a ticked box jumping to the top would take keyboard focus with it.
+   */
+  const [first, setFirst] = createSignal(new Set(content()))
   const shown = createMemo(() => {
     const q = filter().trim().toLowerCase()
     const list = q ? PICKABLE.filter((l) => l.name.toLowerCase().includes(q) || l.code2 === q) : PICKABLE
-    /* Chosen languages first, so they're easy to find and remove. */
-    return [...list.filter((l) => content().includes(l.code2)), ...list.filter((l) => !content().includes(l.code2))]
+    const top = first()
+    return [...list.filter((l) => top.has(l.code2)), ...list.filter((l) => !top.has(l.code2))]
   })
   const toggleContent = (code: string, on: boolean) =>
     setSettings('languages', 'contentLanguages', (prev) => (on ? [...new Set([...prev, code])] : prev.filter((c) => c !== code)))
@@ -81,7 +87,10 @@ export function LanguageSettings() {
         <label for="lang-filter" class="field-label">
           Find a language
         </label>
-        <input id="lang-filter" class="input" type="search" value={filter()} onInput={(e) => setFilter(e.currentTarget.value)} autocomplete="off" />
+        <input id="lang-filter" class="input" type="search" value={filter()} onInput={(e) => {
+            setFirst(new Set(content()))
+            setFilter(e.currentTarget.value)
+          }} autocomplete="off" />
         <fieldset class="lang-list">
           <legend class="sr">Content languages</legend>
           <For each={shown()}>

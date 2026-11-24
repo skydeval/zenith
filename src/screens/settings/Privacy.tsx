@@ -6,6 +6,7 @@ import {Choice, Group, LinkRows, SettingsPage, Toggle} from '../../components/se
 import {type OpenSession} from '../../horizon/password-session'
 import {setSelfLabel} from '../../horizon/profile-edit'
 import {app, com} from '../../lexicons'
+import {focusAfter, neighbourOf} from '../../lib/focus'
 import {formatCode} from '../../lib/settings-edits'
 import {useApp} from '../../state/api-context'
 
@@ -116,6 +117,7 @@ export function PrivacySettings() {
   const pwiShown = () => pwi() ?? (profile.error ? undefined : profile())
   const [pwiBusy, setPwiBusy] = createSignal(false)
   const savePwi = (on: boolean) => {
+    if (pwiBusy()) return
     const before = pwiShown()
     setPwi(on)
     setPwiBusy(true)
@@ -142,9 +144,21 @@ export function PrivacySettings() {
                 <b>{s().emailAuthFactor ? 'Email 2FA enabled' : 'Email 2FA is off'}</b>
                 <span class="muted account-value">A sign-in code is sent to your email each time you sign in with your password.</span>
               </span>
-              <button type="button" class="btn" disabled={!s().email} onClick={() => open(s().emailAuthFactor ? 'disable2fa' : 'enable2fa')}>
+              <button
+                type="button"
+                class="btn"
+                disabled={!s().email}
+                aria-describedby={s().email ? undefined : 'no-email-2fa'}
+                onClick={() => open(s().emailAuthFactor ? 'disable2fa' : 'enable2fa')}
+              >
                 {s().emailAuthFactor ? 'Turn off' : 'Enable'}
+                <span class="sr"> email 2FA</span>
               </button>
+              <Show when={!s().email}>
+                <span id="no-email-2fa" class="sr">
+                  Needs an email on your account. Add one in Account settings.
+                </span>
+              </Show>
             </div>
           )}
         </Show>
@@ -181,7 +195,8 @@ export function PrivacySettings() {
           id="pwi-optout"
           label="Ask apps and sites not to show my account to logged-out users"
           checked={!!pwiShown()}
-          disabled={pwiShown() === undefined || pwiBusy()}
+          disabled={pwiShown() === undefined}
+          busy={pwiBusy()}
           onChange={savePwi}
           description="Bluesky will not show your account to logged-out users and will ask other apps to do the same. Other apps may not honor this request. It doesn't make your account private."
         />
@@ -260,7 +275,16 @@ export function AppPasswordsSettings() {
   const [created, setCreated] = createSignal<{name: string; password: string}>()
   const [error, setError] = createSignal<string>()
   /* Leaving the page ends the password session. */
-  onCleanup(() => void gate()?.close())
+  let leaving = false
+  onCleanup(() => {
+    leaving = true
+    void gate()?.close()
+  })
+  const leaveGate = () => {
+    if (leaving) return
+    leaving = true
+    history.back()
+  }
   const load = async (s: OpenSession) => {
     const res = (await s.client.call(com.atproto.server.listAppPasswords)) as unknown as {passwords: AppPassword[]}
     setList(res.passwords)
@@ -276,7 +300,7 @@ export function AppPasswordsSettings() {
       <Group title="Your app passwords">
         <Show when={gate()} fallback={<p class="muted">Your app passwords show once you enter your password. The password is used only for this page and isn’t kept.</p>}>
           <div class="form-actions">
-            <button type="button" class="btn primary" onClick={() => (setName(''), setPrivileged(false), setCreated(undefined), setAdding(true))}>
+            <button id="add-app-password" type="button" class="btn primary" onClick={() => (setName(''), setPrivileged(false), setCreated(undefined), setAdding(true))}>
               Add App Password
             </button>
             <button type="button" class="btn" onClick={leave}>
@@ -304,12 +328,17 @@ export function AppPasswordsSettings() {
                       type="button"
                       class="btn danger"
                       aria-label={`Delete app password ${p.name}`}
-                      onClick={() => {
+                      onClick={(e) => {
                         if (!confirm(`Delete app password “${p.name}”? Any app using it will be signed out.`)) return
                         setError(undefined)
+                        const row = e.currentTarget.closest('li')
                         void gate()!
                           .client.call(com.atproto.server.revokeAppPassword, {name: p.name})
-                          .then(() => setList((l) => l?.filter((x) => x.name !== p.name)))
+                          .then(() => {
+                            /* Focus the next row's Delete (or the one before), else Add. */
+                            focusAfter([neighbourOf(row, 'button.danger'), '#add-app-password'])
+                            setList((l) => l?.filter((x) => x.name !== p.name))
+                          })
                           .catch((e) => setError(e instanceof Error ? e.message : String(e)))
                       }}
                     >
@@ -323,14 +352,24 @@ export function AppPasswordsSettings() {
         </Show>
       </Group>
 
-      <Dialog open={!gate()} onClose={() => {}} title="Enter your password">
+      {/*
+        Escape goes back, as Cancel does: there's no way to reopen this on the page.
+        Not when it closes because the password was accepted, or because the page is going.
+      */}
+      <Dialog
+        open={!gate()}
+        onClose={() => {
+          if (!gate() && !leaving) leaveGate()
+        }}
+        title="Enter your password"
+      >
         <Gate
           open={gate}
           onOpen={(s) => {
             setGate(s)
             void load(s).catch((e) => setError(e instanceof Error ? e.message : String(e)))
           }}
-          onCancel={() => history.back()}
+          onCancel={leaveGate}
           account={c}
         >
           <span />
@@ -352,7 +391,22 @@ export function AppPasswordsSettings() {
                 setList((l) => [{name: res.name, createdAt: new Date().toISOString(), privileged: privileged()}, ...(l ?? [])])
               }}
             >
-              <Field id="app-password-name" label="App password name" value={name()} onInput={setName} />
+              {/* The naming rules up front, tied to the field. */}
+              <label for="app-password-name" class="field-label">
+                App password name
+              </label>
+              <input
+                id="app-password-name"
+                class="input"
+                type="text"
+                value={name()}
+                autocomplete="off"
+                aria-describedby="app-password-name-rules"
+                onInput={(e) => setName(e.currentTarget.value)}
+              />
+              <p id="app-password-name-rules" class="muted setting-desc">
+                At least 4 characters: letters, numbers, spaces, dashes and underscores.
+              </p>
               <Toggle id="app-password-dms" label="Allow access to your direct messages" checked={privileged()} onChange={setPrivileged} />
             </StepForm>
           }

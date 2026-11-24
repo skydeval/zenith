@@ -131,7 +131,13 @@ function PublicSettings() {
               when={prefOf(k)}
               fallback={<p class="muted">{(k.chat ? chatPrefs.error : appPrefs.error) ? 'Failed to load notification settings.' : 'Loading…'}</p>}
             >
-              {(p) => <PrefControls id={`notif-${k.name}`} pref={p()} inAppFixed={k.inAppFixed} onChange={(n) => save(k, n)} />}
+              {(p) => (
+                /* A fieldset named for the kind, so each "Push notifications" says which (as Chat's do). */
+                <fieldset class="settings-fieldset">
+                  <legend class="sr">{k.title}</legend>
+                  <PrefControls id={`notif-${k.name}`} pref={p()} inAppFixed={k.inAppFixed} onChange={(n) => save(k, n)} />
+                </fieldset>
+              )}
             </Show>
           </Group>
         )}
@@ -184,7 +190,12 @@ function KryphocronSettings() {
           {(k) => (
             <Group title={k.title} description={k.subtitle}>
               <Show when={prefs()?.[k.name]} fallback={<p class="muted">Loading…</p>}>
-                {(p) => <PrefControls id={`kryph-${k.name}`} pref={p() as Pref} onChange={(n) => save(k.name, n)} />}
+                {(p) => (
+                  <fieldset class="settings-fieldset">
+                    <legend class="sr">Kryphocron {k.title.toLowerCase()}</legend>
+                    <PrefControls id={`kryph-${k.name}`} pref={p() as Pref} onChange={(n) => save(k.name, n)} />
+                  </fieldset>
+                )}
               </Show>
             </Group>
           )}

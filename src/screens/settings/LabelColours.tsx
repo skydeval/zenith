@@ -76,21 +76,28 @@ export function LabelColours() {
                     <b>{name()}</b>
                     <LabelPill name="Example label" src={did} as="span" plain />
                   </div>
-                  <div class="label-colour-pick" role="radiogroup" aria-label={`Colour for ${name()}’s labels`}>
-                    <For each={LABEL_COLORS}>
-                      {(c) => (
-                        <button
-                          type="button"
-                          role="radio"
-                          class="me-swatch"
-                          aria-checked={styleOf(did)?.color.toUpperCase() === c.value}
-                          aria-label={c.name}
-                          title={c.name}
-                          style={{background: c.value}}
-                          onClick={() => setStyle(did, {color: c.value})}
-                        />
-                      )}
-                    </For>
+                  {/*
+                    Native radios, hidden inside their swatches (as Choice does): one Tab stop per
+                    group, arrow keys move. The any-colour input sits after the group, not in it.
+                  */}
+                  <div class="label-colour-pick">
+                    <span role="radiogroup" aria-label={`Colour for ${name()}’s labels`}>
+                      <For each={LABEL_COLORS}>
+                        {(c) => (
+                          <label class="me-swatch me-swatch-radio" title={c.name} style={{background: c.value}}>
+                            <input
+                              type="radio"
+                              class="sr"
+                              name={`label-colour-${did}`}
+                              value={c.value}
+                              checked={styleOf(did)?.color.toUpperCase() === c.value}
+                              onChange={() => setStyle(did, {color: c.value})}
+                            />
+                            <span class="sr">{c.name}</span>
+                          </label>
+                        )}
+                      </For>
+                    </span>
                     <input
                       type="color"
                       class="me-color-pick"
@@ -103,9 +110,17 @@ export function LabelColours() {
                     <div class="ep-seg" role="radiogroup" aria-label={`Look of ${name()}’s labels`}>
                       <For each={LOOKS}>
                         {(o) => (
-                          <button type="button" role="radio" class="ep-seg-opt" aria-checked={(styleOf(did)?.look ?? null) === o.value} onClick={() => setStyle(did, {look: o.value})}>
+                          <label class="ep-seg-opt ep-seg-radio">
+                            <input
+                              type="radio"
+                              class="sr"
+                              name={`label-look-${did}`}
+                              value={o.value}
+                              checked={(styleOf(did)?.look ?? null) === o.value}
+                              onChange={() => setStyle(did, {look: o.value})}
+                            />
                             {o.label}
-                          </button>
+                          </label>
                         )}
                       </For>
                     </div>

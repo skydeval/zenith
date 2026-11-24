@@ -10,6 +10,7 @@ import {app, chat, com} from '../../lexicons'
 import {formatCode} from '../../lib/settings-edits'
 import {accountPrefs, changeAccountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
+import {announceDeck} from '../../state/deck'
 
 /*
  * Account: email (verify, change), password, handle,
@@ -45,6 +46,8 @@ export function AccountSettings() {
   const done = (text: string) => {
     close()
     setNotice(text)
+    /* Through the always-there live region: one made with its text isn't always read. */
+    announceDeck(text)
     void refetch()
   }
 
@@ -115,9 +118,7 @@ export function AccountSettings() {
   return (
     <SettingsPage title="Account">
       <Show when={notice()}>
-        <p class="setting-tip" role="status">
-          {notice()}
-        </p>
+        <p class="setting-tip">{notice()}</p>
       </Show>
       <Group title="Your account">
         <ul class="account-rows">
@@ -290,14 +291,21 @@ export function AccountSettings() {
               </label>
             </div>
           </fieldset>
-          <Field
+          {/* Field, with the DNS steps tied to it as its description (in domain mode). */}
+          <label for="new-handle" class="field-label">
+            {handleMode() === 'provider' && suffix() ? `New handle (ends ${suffix()})` : 'Your domain'}
+          </label>
+          <input
             id="new-handle"
-            label={handleMode() === 'provider' && suffix() ? `New handle (ends ${suffix()})` : 'Your domain'}
+            class="input"
+            type="text"
             value={handle()}
-            onInput={setHandle}
+            autocomplete="off"
+            aria-describedby={handleMode() === 'domain' ? 'new-handle-dns' : undefined}
+            onInput={(e) => setHandle(e.currentTarget.value)}
           />
           <Show when={handleMode() === 'domain'}>
-            <p class="muted setting-desc">
+            <p id="new-handle-dns" class="muted setting-desc">
               Add a DNS TXT record for <code>_atproto.{handle().trim() || 'your-domain.com'}</code> with the value <code>did={bridge.clients.did}</code>, then verify.
             </p>
           </Show>
@@ -425,8 +433,10 @@ function AutomationLabel() {
         id="automation-label"
         label="Show automation label"
         checked={!!shown()}
-        disabled={shown() === undefined || busy()}
+        disabled={shown() === undefined}
+        busy={busy()}
         onChange={(v) => {
+          if (busy()) return
           const before = shown()
           setOn(v)
           setBusy(true)
@@ -454,9 +464,9 @@ function ExportButton(props: {label: string; run: () => Promise<void>}) {
     <button
       type="button"
       class="btn"
-      disabled={state() === 'busy'}
-      aria-busy={state() === 'busy'}
+      aria-disabled={state() === 'busy' ? 'true' : undefined}
       onClick={() => {
+        if (state() === 'busy') return
         setState('busy')
         props.run().then(
           () => setState('done'),

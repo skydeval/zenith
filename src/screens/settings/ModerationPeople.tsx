@@ -10,6 +10,7 @@ import {PeopleList} from '../../components/PeopleList'
 import {Choice, Group, PrefsStatus, SettingsPage, Toggle} from '../../components/settings'
 import {app} from '../../lexicons'
 import {displayName} from '../../lib/paths'
+import {focusAfter, neighbourOf} from '../../lib/focus'
 import {type Duration, expiryFor} from '../../lib/settings-edits'
 import {accountPrefs, accountPrefsError, changeAccountPrefs, loadAccountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
@@ -72,8 +73,10 @@ export function MutedWordsSettings() {
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
   }
 
-  const remove = (w: MutedWord) => {
+  const remove = (w: MutedWord, row: Element | null) => {
     if (!confirm(`This will delete "${w.value}" from your muted words. You can always add it back later.`)) return
+    /* The next word's Remove (or the one before), else the word field. */
+    focusAfter([neighbourOf(row, '.muted-word-remove'), '#muted-word'])
     void changeAccountPrefs(
       (p) => ({...p, moderationPrefs: {...p.moderationPrefs, mutedWords: p.moderationPrefs.mutedWords.filter((m) => m !== (w as never) && (m.id ?? m.value) !== (w.id ?? w.value))}}),
       (pds) => pds.call(removeMutedWord, w as never),
@@ -150,8 +153,10 @@ export function MutedWordsSettings() {
               <For each={words()}>
                 {(w) => {
                   const expiry = () => describeExpiry(w)
+                  const [renewTo, setRenewTo] = createSignal<Duration | ''>('')
+                  const renewId = `renew-${w.id ?? w.value}`
                   return (
-                    <li class="muted-word">
+                    <li class="muted-word" data-word={w.id ?? w.value}>
                       <span class="muted-word-text">
                         <b>{w.value}</b>
                         <span class="muted"> in {w.targets.includes('content') ? 'text & tags' : 'tags'}</span>
@@ -162,25 +167,43 @@ export function MutedWordsSettings() {
                         </Show>
                       </span>
                       <Show when={expiry() === 'Expired'}>
-                        <label class="sr" for={`renew-${w.id ?? w.value}`}>
+                        <label class="sr" for={renewId}>
                           Renew mute word {w.value}
                         </label>
-                        <select
-                          id={`renew-${w.id ?? w.value}`}
-                          class="select"
-                          onChange={(e) => {
-                            const v = e.currentTarget.value as Duration | ''
-                            if (v) renew(w, v)
-                          }}
-                        >
+                        {/* Choosing only picks; Renew applies it, so arrow keys over the list change nothing. */}
+                        <select id={renewId} class="select" value={renewTo()} onChange={(e) => setRenewTo(e.currentTarget.value as Duration | '')}>
                           <option value="">Renew…</option>
                           <option value="24_hours">24 hours</option>
                           <option value="7_days">7 days</option>
                           <option value="30_days">30 days</option>
                           <option value="forever">Forever</option>
                         </select>
+                        <button
+                          type="button"
+                          class="btn"
+                          aria-disabled={renewTo() ? undefined : 'true'}
+                          onClick={(e) => {
+                            const v = renewTo()
+                            if (!v) return
+                            /* The renewed word's row is redrawn without these controls: focus its Remove. */
+                            const list = e.currentTarget.closest('ul')
+                            const key = w.id ?? w.value
+                            focusAfter([
+                              () => [...(list?.querySelectorAll<HTMLElement>('li.muted-word') ?? [])].find((li) => li.dataset.word === key)?.querySelector('.muted-word-remove'),
+                              '#muted-word',
+                            ])
+                            renew(w, v)
+                          }}
+                        >
+                          Renew<span class="sr"> mute word {w.value}</span>
+                        </button>
                       </Show>
-                      <button type="button" class="btn" onClick={() => remove(w)} aria-label={`Remove mute word ${w.value} from your list`}>
+                      <button
+                        type="button"
+                        class="btn muted-word-remove"
+                        onClick={(e) => remove(w, e.currentTarget.closest('li'))}
+                        aria-label={`Remove mute word ${w.value} from your list`}
+                      >
                         Remove
                       </button>
                     </li>
@@ -230,7 +253,7 @@ export function MutedAccounts() {
           return {items: (res as unknown as {mutes: ProfileDetailed[]}).mutes, cursor: (res as {cursor?: string}).cursor}
         }}
         action={(p) => (
-          <button type="button" class="btn" disabled={busy().has(p.did)} aria-pressed={!unmuted().has(p.did)} onClick={() => void toggle(p)}>
+          <button type="button" class="btn" aria-disabled={busy().has(p.did) ? 'true' : undefined} onClick={() => void toggle(p)}>
             {unmuted().has(p.did) ? 'Mute' : 'Unmute'}
             <span class="sr"> {displayName(p)}</span>
           </button>
@@ -280,7 +303,7 @@ export function BlockedAccounts() {
           return {items: (res as unknown as {blocks: ProfileDetailed[]}).blocks, cursor: (res as {cursor?: string}).cursor}
         }}
         action={(p) => (
-          <button type="button" class="btn" disabled={busy().has(p.did)} aria-pressed={!!blockUri(p)} onClick={() => void toggle(p)}>
+          <button type="button" class="btn" aria-disabled={busy().has(p.did) ? 'true' : undefined} onClick={() => void toggle(p)}>
             {blockUri(p) ? 'Unblock' : 'Block'}
             <span class="sr"> {displayName(p)}</span>
           </button>

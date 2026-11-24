@@ -20,6 +20,7 @@ import {Group, SettingsPage} from '../../components/settings'
 import {listAudiences} from '../../horizon/compose'
 import {canPostKryphocron} from '../../horizon/posting'
 import {app} from '../../lexicons'
+import {focusAfter, neighbourOf} from '../../lib/focus'
 import {displayName} from '../../lib/paths'
 import {useApp} from '../../state/api-context'
 import type {ProfileBasic} from '../../types'
@@ -54,16 +55,23 @@ export function AudiencesSettings() {
   const [deleting, setDeleting] = createSignal<AudienceEntry>()
   const [showing, setShowing] = createSignal<AudienceEntry>()
   const [error, setError] = createSignal<string>()
+  /* A delete failure, shown in the delete dialog (the page behind it can't be seen or read). */
+  const [deleteError, setDeleteError] = createSignal<string>()
+  /* The row whose Delete opened the dialog, so focus can go to its neighbour once it's gone. */
+  let deleteRow: Element | null = null
 
   const remove = async (entry: AudienceEntry) => {
     setError(undefined)
+    setDeleteError(undefined)
     try {
       await deleteAudience(c.queryClient as never, clients(), entry.uri)
+      /* The dialog hands focus back to a Delete that's gone: the next row's instead, else New list. */
+      focusAfter([neighbourOf(deleteRow, 'button.danger'), '#new-audience-list', 'section.settings h1'])
       mutate((list) => list?.filter((e) => e.uri !== entry.uri))
       void refetch()
       setDeleting(undefined)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setDeleteError(e instanceof Error ? e.message : String(e))
     }
   }
 
@@ -89,7 +97,15 @@ export function AudiencesSettings() {
           </button>
         </Show>
         <Show when={editable()}>
-          <button type="button" class="btn danger" onClick={() => setDeleting(props.entry)}>
+          <button
+            type="button"
+            class="btn danger"
+            onClick={(e) => {
+              deleteRow = e.currentTarget.closest('li')
+              setDeleteError(undefined)
+              setDeleting(props.entry)
+            }}
+          >
             Delete<span class="sr"> {label(props.entry)}</span>
           </button>
         </Show>
@@ -105,7 +121,7 @@ export function AudiencesSettings() {
       >
         <div class="settings-group">
           <p class="muted setting-desc">Audiences are the people your kryphocron posts can be shown to. Make a list to share posts with just those people.</p>
-          <button type="button" class="btn primary" onClick={() => setEditing('new')}>
+          <button id="new-audience-list" type="button" class="btn primary" onClick={() => setEditing('new')}>
             New list
           </button>
         </div>
@@ -152,6 +168,11 @@ export function AudiencesSettings() {
         title={`Delete ${deleting() ? label(deleting()!) : ''}?`}
         description="Kryphocron posts shared with this audience will be visible only to you. This can’t be undone."
       >
+        <Show when={deleteError()}>
+          <p class="setting-error-inline" role="alert">
+            {deleteError()}
+          </p>
+        </Show>
         <div class="dialog-actions">
           <button type="button" class="btn" onClick={() => setDeleting(undefined)}>
             Cancel
@@ -308,7 +329,17 @@ export function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; 
               <span class="member-name">
                 {displayName(p)} <span class="muted">@{p.handle}</span>
               </span>
-              <button type="button" class="btn" disabled={members().includes(p.did)} onClick={() => add(p)}>
+              <button
+                type="button"
+                class="btn"
+                aria-disabled={members().includes(p.did) ? 'true' : undefined}
+                onClick={() => {
+                  if (members().includes(p.did)) return
+                  /* Adding clears the search, so these results go: back to the search field. */
+                  focusAfter('#audience-search')
+                  add(p)
+                }}
+              >
                 {members().includes(p.did) ? 'Added' : 'Add'}
                 <span class="sr"> {displayName(p)}</span>
               </button>
@@ -327,7 +358,15 @@ export function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; 
               <li class="member">
                 <Show when={p()}>{(pp) => <Avatar profile={pp()} size={28} />}</Show>
                 <span class="member-name">{p() ? `${displayName(p()!)} @${p()!.handle}` : did}</span>
-                <button type="button" class="btn" onClick={() => setMembers((m) => m.filter((x) => x !== did))}>
+                <button
+                  type="button"
+                  class="btn"
+                  onClick={(e) => {
+                    /* The next person's Remove (or the one before), else the search field. */
+                    focusAfter([neighbourOf(e.currentTarget.closest('li'), 'button'), '#audience-search'])
+                    setMembers((m) => m.filter((x) => x !== did))
+                  }}
+                >
                   Remove<span class="sr"> {p() ? displayName(p()!) : did}</span>
                 </button>
               </li>

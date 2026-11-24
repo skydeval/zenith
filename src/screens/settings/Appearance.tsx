@@ -32,6 +32,7 @@ import {
 } from '#/horizon/backdrops/registry'
 
 import {BackdropSwatch} from '../../components/BackdropSwatch'
+import {focusAfter} from '../../lib/focus'
 import {Choice, Group, SettingsPage, Toggle} from '../../components/settings'
 import {LabelColours} from './LabelColours'
 import {setSettings, settings} from '../../state/settings'
@@ -174,10 +175,15 @@ function ColorField(props: {id: string; label: string; draft: ColorDraft; onChan
           class="hex-input"
           value={props.draft.hexDraft}
           aria-invalid={!isDraftValid(props.draft)}
+          aria-describedby={`${props.id}-hex-hint`}
           onInput={(e) => props.onChange(onHexChange(props.draft, e.currentTarget.value))}
           onBlur={() => props.onChange(onHexBlur(props.draft))}
         />
       </div>
+      {/* The format, always tied to the field; it turns into the error when the code isn't valid (not colour alone). */}
+      <p id={`${props.id}-hex-hint`} class="muted setting-desc" classList={{'setting-error-inline': !isDraftValid(props.draft)}}>
+        {isDraftValid(props.draft) ? '6-digit hex, like #1A2B3C' : 'Not a colour yet: use a 6-digit hex, like #1A2B3C'}
+      </p>
       <For each={CHANNELS}>
         {(ch) => (
           <label class="rgb-slider">
@@ -249,18 +255,50 @@ function CustomEditor() {
               <li class="stripe">
                 <ColorField id={`stripe-${i()}`} label={`Stripe ${i() + 1}`} draft={stripe} onChange={(d) => update((s) => setStripe(s, i(), d))} />
                 <div class="stripe-actions">
-                  <button type="button" class="btn" disabled={i() === 0} onClick={() => update((s) => moveStripe(s, i(), -1))}>
+                  {/* aria-disabled, and focus follows the stripe, so it isn't lost as stripes move (WCAG 2.4.3). */}
+                  <button
+                    type="button"
+                    class="btn"
+                    data-op="up"
+                    aria-disabled={i() === 0 ? 'true' : undefined}
+                    onClick={(e) => {
+                      if (i() === 0) return
+                      const list = e.currentTarget.closest('ol')
+                      const to = i() - 1
+                      update((s) => moveStripe(s, i(), -1))
+                      focusAfter(() => list?.children[to]?.querySelector('[data-op="up"]'))
+                    }}
+                  >
                     Move stripe {i() + 1} up
                   </button>
                   <button
                     type="button"
                     class="btn"
-                    disabled={i() === (state().stripes?.length ?? 0) - 1}
-                    onClick={() => update((s) => moveStripe(s, i(), 1))}
+                    data-op="down"
+                    aria-disabled={i() === (state().stripes?.length ?? 0) - 1 ? 'true' : undefined}
+                    onClick={(e) => {
+                      if (i() === (state().stripes?.length ?? 0) - 1) return
+                      const list = e.currentTarget.closest('ol')
+                      const to = i() + 1
+                      update((s) => moveStripe(s, i(), 1))
+                      focusAfter(() => list?.children[to]?.querySelector('[data-op="down"]'))
+                    }}
                   >
                     Move stripe {i() + 1} down
                   </button>
-                  <button type="button" class="btn" disabled={!canRemoveStripe(state())} onClick={() => update((s) => removeStripe(s, i()))}>
+                  <button
+                    type="button"
+                    class="btn"
+                    data-op="remove"
+                    aria-disabled={canRemoveStripe(state()) ? undefined : 'true'}
+                    onClick={(e) => {
+                      if (!canRemoveStripe(state())) return
+                      const list = e.currentTarget.closest('ol')
+                      const at = i()
+                      update((s) => removeStripe(s, at))
+                      focusAfter([() => (list?.children[at] ?? list?.children[at - 1])?.querySelector('[data-op="remove"]'), '#add-stripe'])
+                    }}
+                  >
                     Remove stripe {i() + 1}
                   </button>
                 </div>
@@ -268,7 +306,13 @@ function CustomEditor() {
             )}
           </For>
         </ol>
-        <button type="button" class="btn" disabled={!canAddStripe(state())} onClick={() => update(addStripe)}>
+        <button
+          id="add-stripe"
+          type="button"
+          class="btn"
+          aria-disabled={canAddStripe(state()) ? undefined : 'true'}
+          onClick={() => canAddStripe(state()) && update(addStripe)}
+        >
           Add a stripe ({state().stripes?.length ?? 0} of {STRIPES_MAX})
         </button>
       </Show>
