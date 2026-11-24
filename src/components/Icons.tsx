@@ -170,6 +170,12 @@ export const ChevronDownIcon = () => strokeIcon('M7 10l5 5 5-5')
 export const CloseIcon = () => strokeIcon('M6 6l12 12M18 6L6 18')
 export const InfoIcon = () => strokeIcon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 11v5', 'M12 7.5v.5')
 export const PersonIcon = () => strokeIcon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20c.8-3.6 3.8-6 7.5-6s6.7 2.4 7.5 6')
+export const ChainIcon = () => strokeIcon('M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1', 'M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1')
+export const GripDotsIcon = () => (
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+    {[7, 12, 17].flatMap((y) => [9, 15].map((x) => <circle cx={x} cy={y} r="1.6" fill="currentColor" stroke="none" />))}
+  </svg>
+)
 export const CameraIcon = () => strokeIcon('M4 8h3l2-3h6l2 3h3v11H4z', 'M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z')
 export const TrashIcon = () => strokeIcon('M5 7h14', 'M9 7V4h6v3', 'M7 7l1 13h8l1-13')
 export const ArrowUpIcon = () => strokeIcon('M12 19V5', 'M6 11l6-6 6 6')

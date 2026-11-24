@@ -1094,6 +1094,12 @@ declare module '#/features/profileLinks/providers' {
   export function getSupportProvider(url: string): SupportProvider | undefined
   export function formatLinkUrl(url: string): string
   export function getLinkHost(url: string): string
+  export function normalizeProfileLinkUrl(input: string): string | null
+  export const SUPPORT_PROVIDERS: SupportProvider[]
+}
+
+declare module '#/features/profileLinks/safelink' {
+  export function checkSafelink(url: string): Promise<'block' | 'warn' | 'whitelist' | 'none'>
 }
 
 declare module '#/features/profileLinks/record' {

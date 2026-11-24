@@ -1,212 +1,159 @@
-import {createSignal, createUniqueId, For, Show} from 'solid-js'
+import {createSignal, For, Show} from 'solid-js'
 
-import {getLinkHost, validateLinkInput} from '#/features/profileLinks/providers'
-import {truncateTitle} from '#/features/profileLinks/record'
-import {MAX_PROFILE_LINKS, MAX_TITLE_LENGTH, type ProfileLink} from '#/features/profileLinks/types'
+import {getSupportProvider} from '#/features/profileLinks/providers'
+import {MAX_PROFILE_LINKS, type ProfileLink} from '#/features/profileLinks/types'
 
-import {uploadLinkIcon} from '../horizon/profile-links'
+import {linkLabel} from '../horizon/profile-links'
 import {useApp} from '../state/api-context'
-import {ArrowDownIcon, ArrowUpIcon, TrashIcon} from './Icons'
+import {GripDotsIcon, PlusIcon} from './Icons'
+import {LinkFormDialog} from './LinkFormDialog'
 import {LinkIcon} from './ProfileLinks'
 
 /*
- * Edit profile's links: the list in its order (move up and down, edit,
- * remove) and a form to add one, a URL and an optional name. Changes are
- * kept with the rest of the profile's until Save. Up to ten, https only,
- * no link shorteners, as Bluesky allows.
+ * Edit profile's links: the links as a
+ * wrapping row of pills in their order, and an "Add link" pill at the end.
+ * Pressing a pill opens its form (edit or remove); its grip reorders it, by
+ * dragging or, from the keyboard, with the arrow keys. Changes stay with
+ * the rest of the profile's until Save.
  */
 export function ProfileLinksEditor(props: {links: ProfileLink[]; onChange: (links: ProfileLink[]) => void; loading?: boolean; error?: boolean}) {
   const {bridge} = useApp()
-  const id = createUniqueId()
-  const [url, setUrl] = createSignal('')
-  const [title, setTitle] = createSignal('')
-  /* Which link the form is editing, by its place in the list. */
-  const [editing, setEditing] = createSignal<number>()
-  const [problem, setProblem] = createSignal<string>()
-  const [busy, setBusy] = createSignal(false)
+  /* The form: closed, adding (null), or editing the link at an index. */
+  const [form, setForm] = createSignal<number | null>()
   const [said, setSaid] = createSignal('')
-  let urlInput: HTMLInputElement | undefined
-  let list: HTMLUListElement | undefined
+  const [dragging, setDragging] = createSignal<string>()
+  let row: HTMLUListElement | undefined
+  /* What had focus before the form opened, for when it closes. */
+  let opener: HTMLElement | null = null
 
-  const nameOf = (l: ProfileLink) => l.title || getLinkHost(l.url)
-  const full = () => props.links.length >= MAX_PROFILE_LINKS && editing() === undefined
-  const focusRow = (i: number) =>
-    queueMicrotask(() => {
-      const rows = list?.querySelectorAll<HTMLElement>('.ep-link-row')
-      const row = rows?.[Math.min(i, (rows?.length ?? 1) - 1)]
-      row ? row.querySelector<HTMLElement>('.ep-link-edit')?.focus() : urlInput?.focus()
-    })
-
-  const reset = () => {
-    setUrl('')
-    setTitle('')
-    setEditing(undefined)
-    setProblem(undefined)
+  const open = (i: number | null, from: HTMLElement) => {
+    opener = from
+    setForm(i)
+  }
+  const close = () => {
+    setForm(undefined)
+    const back = opener
+    /* After the dialog has closed (it hands focus back to its opener, which a removed pill no longer is). */
+    setTimeout(() => (back?.isConnected ? back : (row?.querySelector<HTMLElement>('.ep-link-add') ?? row?.querySelector<HTMLElement>('.ep-link-open')))?.focus(), 0)
   }
 
-  const submit = async () => {
-    const v = validateLinkInput(url())
-    if (v.isEmpty) return setProblem('Enter a link.')
-    if (v.isInsecure) return setProblem('Links need to start with https://.')
-    if (!v.url) return setProblem('That doesn’t look like a link.')
-    if (v.isShortener) return setProblem('Use the full link, not a shortened one.')
-    const at = editing()
-    if (props.links.some((l, i) => i !== at && validateLinkInput(l.url).url === v.url)) return setProblem('That link is already on your profile.')
-    const name = truncateTitle(title().trim()) || undefined
-    const was = at === undefined ? undefined : props.links[at]
-    setProblem(undefined)
-    setBusy(true)
-    try {
-      /* A new address gets its site's icon (never for a payment link); the same address keeps its own. */
-      const keep = was && validateLinkInput(was.url).url === v.url
-      const icon = keep ? {icon: was.icon, previewUrl: was.iconUrl} : await uploadLinkIcon(bridge.clients.pdsClient, v.url)
-      const link: ProfileLink = {url: v.url, title: name, icon: icon?.icon, iconUrl: icon?.previewUrl, uri: was?.uri, cid: was?.cid}
-      if (at === undefined) {
-        props.onChange([...props.links, link])
-        setSaid(`Added ${name ?? getLinkHost(v.url)}. Save to keep it.`)
-        reset()
-        focusRow(props.links.length - 1)
-      } else {
-        props.onChange(props.links.map((l, i) => (i === at ? link : l)))
-        setSaid(`Changed ${name ?? getLinkHost(v.url)}.`)
-        reset()
-        focusRow(at)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const move = (i: number, by: -1 | 1) => {
-    const j = i + by
-    if (j < 0 || j >= props.links.length) return
+  const moveTo = (from: number, to: number, announce = true) => {
+    if (to < 0 || to >= props.links.length || to === from) return
     const next = [...props.links]
-    ;[next[i], next[j]] = [next[j]!, next[i]!]
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved!)
     props.onChange(next)
-    setSaid(`Moved ${nameOf(next[j]!)} to place ${j + 1} of ${next.length}.`)
-    /* Focus stays on the same move button, or the other one once that end is reached (a disabled button can't hold focus). */
-    queueMicrotask(() => {
-      const row = list?.querySelectorAll<HTMLElement>('.ep-link-row')[j]
-      const same = row?.querySelector<HTMLButtonElement>(by < 0 ? '.ep-link-up' : '.ep-link-down')
-      ;(same && !same.disabled ? same : row?.querySelector<HTMLElement>(by < 0 ? '.ep-link-down' : '.ep-link-up'))?.focus()
-    })
+    if (announce) setSaid(`Moved ${linkLabel(moved!)} to place ${to + 1} of ${next.length}.`)
   }
 
-  const remove = (i: number) => {
-    const gone = props.links[i]!
-    props.onChange(props.links.filter((_, k) => k !== i))
-    if (editing() === i) reset()
-    setSaid(`Removed ${nameOf(gone)}.`)
-    focusRow(i)
+  const gripKeys = (e: KeyboardEvent, i: number) => {
+    const to = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? i + 1 : e.key === 'Home' ? 0 : e.key === 'End' ? props.links.length - 1 : undefined
+    if (to === undefined) return
+    e.preventDefault()
+    moveTo(i, to)
+    /* The grip keeps focus as its pill moves. */
+    queueMicrotask(() => row?.querySelectorAll<HTMLElement>('.ep-link-grip')[Math.max(0, Math.min(to, props.links.length - 1))]?.focus())
   }
 
-  const edit = (i: number) => {
-    const l = props.links[i]!
-    setEditing(i)
-    setUrl(l.url)
-    setTitle(l.title ?? '')
-    setProblem(undefined)
-    queueMicrotask(() => urlInput?.focus())
+  /* Dragging by the grip: the pill moves to wherever the pointer is over another pill. */
+  const gripDown = (e: PointerEvent, url: string) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    const grip = e.currentTarget as HTMLElement
+    grip.setPointerCapture(e.pointerId)
+    setDragging(url)
+    const move = (ev: PointerEvent) => {
+      const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('.ep-link-item')
+      const to = over ? Number(over.dataset.i) : -1
+      const from = props.links.findIndex((l) => l.url === url)
+      if (to >= 0 && from >= 0 && to !== from) moveTo(from, to, false)
+    }
+    const up = () => {
+      grip.removeEventListener('pointermove', move)
+      grip.removeEventListener('pointerup', up)
+      grip.removeEventListener('pointercancel', up)
+      setDragging(undefined)
+      const at = props.links.findIndex((l) => l.url === url)
+      if (at >= 0) setSaid(`${linkLabel(props.links[at]!)} is at place ${at + 1} of ${props.links.length}.`)
+    }
+    grip.addEventListener('pointermove', move)
+    grip.addEventListener('pointerup', up)
+    grip.addEventListener('pointercancel', up)
+  }
+
+  const editing = () => {
+    const f = form()
+    return f === null || f === undefined ? null : (props.links[f] ?? null)
   }
 
   return (
-    <fieldset class="ep-section ep-links">
-      <legend>Links</legend>
-      <p class="muted ep-hint">Up to ten links on your profile: where to support you, your site, anywhere else you are.</p>
+    <div class="ep-links">
+      <span class="ep-links-label" id="ep-links-label">
+        Links
+      </span>
       <span class="sr" role="status">
         {said()}
       </span>
       <Show when={!props.loading} fallback={<p class="muted">Loading your links…</p>}>
         <Show when={!props.error} fallback={<p class="ep-warn">Your links couldn’t be loaded, so they can’t be changed right now.</p>}>
-          <Show when={props.links.length}>
-            <ul ref={list} class="ep-link-list" aria-label="Your links, in order">
-              <For each={props.links}>
-                {(l, i) => (
-                  <li class="ep-link-row" classList={{editing: editing() === i()}}>
-                    <LinkIcon link={l} did={bridge.clients.did} />
-                    <span class="ep-link-text">
-                      <b>{nameOf(l)}</b>
-                      <span class="muted">{l.url.replace(/^https:\/\/(www\.)?/, '')}</span>
-                    </span>
-                    <span class="ep-link-btns">
-                      <button type="button" class="btn icon-btn ep-link-up" aria-label={`Move ${nameOf(l)} up`} title="Move up" disabled={i() === 0} onClick={() => move(i(), -1)}>
-                        <ArrowUpIcon />
-                      </button>
-                      <button
-                        type="button"
-                        class="btn icon-btn ep-link-down"
-                        aria-label={`Move ${nameOf(l)} down`}
-                        title="Move down"
-                        disabled={i() === props.links.length - 1}
-                        onClick={() => move(i(), 1)}
-                      >
-                        <ArrowDownIcon />
-                      </button>
-                      <button type="button" class="btn ep-link-edit" aria-label={`Edit ${nameOf(l)}`} onClick={() => edit(i())}>
-                        Edit
-                      </button>
-                      <button type="button" class="btn icon-btn" aria-label={`Remove ${nameOf(l)}`} title="Remove" onClick={() => remove(i())}>
-                        <TrashIcon />
-                      </button>
-                    </span>
-                  </li>
-                )}
-              </For>
-            </ul>
-          </Show>
-          <Show when={!full()} fallback={<p class="muted">That’s ten, the most a profile can have. Remove one to add another.</p>}>
-            {/* Not a form of its own: it sits inside Edit profile's form, so Enter adds the link instead of saving. */}
-            <div
-              class="ep-link-form"
-              role="group"
-              aria-label={editing() === undefined ? 'Add a link' : `Edit ${nameOf(props.links[editing()!]!)}`}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
-                  e.preventDefault()
-                  void submit()
-                }
-              }}
-            >
-              <label for={`${id}-url`}>Link</label>
-              <input
-                ref={urlInput}
-                id={`${id}-url`}
-                class="input"
-                type="url"
-                inputmode="url"
-                placeholder="https://"
-                autocomplete="url"
-                value={url()}
-                aria-invalid={!!problem()}
-                aria-describedby={problem() ? `${id}-problem` : undefined}
-                onInput={(e) => {
-                  setUrl(e.currentTarget.value)
-                  setProblem(undefined)
-                }}
-              />
-              <label for={`${id}-title`}>
-                Name <span class="muted">(optional; the site’s address shows if empty)</span>
-              </label>
-              <input id={`${id}-title`} class="input" type="text" maxLength={MAX_TITLE_LENGTH * 2} value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
-              <Show when={problem()}>
-                <p id={`${id}-problem`} class="ep-warn" role="alert">
-                  {problem()}
-                </p>
-              </Show>
-              <div class="ep-link-form-btns">
-                <button type="button" class="btn primary" disabled={busy()} onClick={() => void submit()}>
-                  {busy() ? 'Adding…' : editing() === undefined ? 'Add link' : 'Update link'}
+          <ul ref={row} class="ep-link-row" aria-labelledby="ep-links-label">
+            <For each={props.links}>
+              {(l, i) => (
+                <li class="ep-link-item" data-i={i()} classList={{dragging: dragging() === l.url}}>
+                  <span class="profile-link ep-link-pill" classList={{support: !!getSupportProvider(l.url)}}>
+                    <button
+                      type="button"
+                      class="ep-link-grip"
+                      aria-label={`Reorder ${linkLabel(l)}, place ${i() + 1} of ${props.links.length}`}
+                      aria-description="Use the arrow keys to move it"
+                      title="Drag to reorder"
+                      onPointerDown={(e) => gripDown(e, l.url)}
+                      onKeyDown={(e) => gripKeys(e, i())}
+                    >
+                      <GripDotsIcon />
+                    </button>
+                    <button type="button" class="ep-link-open" aria-label={`Edit ${linkLabel(l)}`} aria-haspopup="dialog" onClick={(e) => open(i(), e.currentTarget)}>
+                      <LinkIcon link={l} did={bridge.clients.did} />
+                      <span class="profile-link-name">{linkLabel(l)}</span>
+                    </button>
+                  </span>
+                </li>
+              )}
+            </For>
+            <Show when={props.links.length < MAX_PROFILE_LINKS}>
+              <li>
+                <button type="button" class="ep-link-add" aria-label="Add a link" aria-haspopup="dialog" onClick={(e) => open(null, e.currentTarget)}>
+                  <PlusIcon />
+                  Add link
                 </button>
-                <Show when={editing() !== undefined}>
-                  <button type="button" class="btn" onClick={() => (focusRow(editing()!), reset())}>
-                    Cancel
-                  </button>
-                </Show>
-              </div>
-            </div>
-          </Show>
+              </li>
+            </Show>
+          </ul>
         </Show>
       </Show>
-    </fieldset>
+      <Show when={form() !== undefined}>
+        <LinkFormDialog
+          link={editing()}
+          existingUrls={props.links.filter((_, i) => i !== form()).map((l) => l.url)}
+          onSave={(saved) => {
+            const at = form()
+            props.onChange(at === null || at === undefined ? [...props.links, saved] : props.links.map((l, i) => (i === at ? saved : l)))
+            setSaid(`${at === null ? 'Added' : 'Changed'} ${linkLabel(saved)}. Save your profile to keep it.`)
+          }}
+          onRemove={
+            form() === null
+              ? undefined
+              : () => {
+                  const gone = props.links[form()!]!
+                  props.onChange(props.links.filter((_, i) => i !== form()))
+                  setSaid(`Removed ${linkLabel(gone)}.`)
+                  /* Its pill is gone; focus goes to Add link. */
+                  opener = null
+                }
+          }
+          onClose={close}
+        />
+      </Show>
+    </div>
   )
 }
