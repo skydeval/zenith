@@ -196,8 +196,9 @@ export function PluralityEditor(props: {startAt?: 'front'}) {
                       Add member
                     </button>
                   </section>
-                  <SystemAccountsSection />
                   <RemoveSystem busy={busy()} onRemove={() => run(() => removePluralSystem(writer()))} />
+                  {/* Separate from the plural system above: Remove belongs to it, system accounts don't. */}
+                  <SystemAccountsSection />
                 </>
               }
             >
