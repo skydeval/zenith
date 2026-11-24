@@ -12,6 +12,7 @@ import {ApiContext} from './state/api-context'
 import {setGuest} from './state/guest'
 import {loadSettings} from './state/settings'
 import {startSynced} from './state/synced'
+import {watchForUpdates} from './lib/stale'
 import './styles.css'
 /* Level AA colour fixes, on top of styles.css (remove to undo them all). */
 import './a11y-colours.css'
@@ -36,6 +37,9 @@ async function boot(): Promise<{session?: OAuthSession; bridge: Bridge}> {
 }
 
 /* Where a signed-out visitor's settings and columns are kept on this device. */
+/* A page opened before an update reloads when it reaches for the old version's pieces. */
+watchForUpdates()
+
 const GUEST = 'guest'
 
 function errorText(e: unknown) {

@@ -8,6 +8,7 @@ import {inSettings, routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
 import {MusicDock, musicPlace} from './MusicPlayer'
 import {phone} from '../lib/phone'
+import {isStaleBuild, reloadForUpdate} from '../lib/stale'
 import {showPhonePage} from '../lib/phone-pager'
 import {Welcome} from '../screens/Home'
 import {Profile} from '../screens/Profile'
@@ -1228,6 +1229,18 @@ function ComposeHost(props: {index: () => number; boxId: string}) {
 function ColumnError(props: {error: unknown; reset: () => void}) {
   console.error('column failed', props.error)
   const text = () => (props.error instanceof Error ? props.error.message : String(props.error))
+  /* A piece of an older version of Horizon, gone since an update: loading the page again fixes it. */
+  if (isStaleBuild(props.error)) {
+    reloadForUpdate()
+    return (
+      <div class="notice column-error" role="alert">
+        <span>Horizon has been updated. Reload to finish loading this column.</span>
+        <button type="button" class="btn primary" onClick={() => location.reload()}>
+          Reload
+        </button>
+      </div>
+    )
+  }
   return (
     <div class="notice column-error" role="alert">
       <span>This column ran into a problem: {text()}</span>

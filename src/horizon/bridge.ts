@@ -25,6 +25,7 @@ import {CHAT_SCOPE, type OAuthSession} from '../auth'
 import {showMessage} from '../state/interactions'
 import {loadPosting} from './posting'
 import {startGuestModeration, startModeration} from './moderation'
+import {countryKnown} from './country'
 import {startSettingsSync} from './settings-sync'
 import {startMusicSync} from './music-sync'
 
@@ -114,6 +115,8 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   const stopMusicSync = startMusicSync(did, prismClient)
 
   /* Labeler headers go on before the first read; options fill in as they load. */
+  /* Only your own country's legal labelers (all of them while it's unknown). */
+  await countryKnown()
   const stopModeration = await startModeration({did, handle, pdsClient, appviewClient})
   /*
    * Kryphocron composes waiting in the outbox are picked up.
@@ -173,6 +176,7 @@ export async function startGuestBridge(): Promise<Bridge> {
     queryClient: new QueryClient(),
   }
   publishCurrentClients(clients)
+  await countryKnown()
   const stopModeration = await startGuestModeration(publicClient)
   return {
     clients,

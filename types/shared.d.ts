@@ -620,6 +620,7 @@ declare module '#/horizon/bsky-moderation/apply' {
   export const BSKY_MODERATION_DID: string
   export function bskyModerationApplied(): boolean
   export function applyBskyModeration(on: boolean): boolean
+  export function refreshCountryLabelers(countryCode: string | undefined): boolean
 }
 
 declare module '#/state/session/additional-moderation-authorities' {
