@@ -133,16 +133,52 @@ function replaceText(ta: HTMLTextAreaElement, r: {value: string; start: number; 
 }
 
 /* Arrow keys move along a toolbar, as the toolbar pattern has it. */
+/* A toolbar's own tools: not the items of a menu open inside it. */
+const TOOL_SELECTOR = 'button:not(:disabled):not([role^="menuitem"]), input[type="file"]'
 function toolbarKeys(e: KeyboardEvent) {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
+  /* An open menu's own keys stay its own. */
+  if ((e.target as Element).closest?.('.menu-list')) return
   const bar = e.currentTarget as HTMLElement
-  const items = [...bar.querySelectorAll<HTMLElement>('button:not(:disabled), input[type="file"]')]
+  const items = [...bar.querySelectorAll<HTMLElement>(TOOL_SELECTOR)]
   const at = items.indexOf(document.activeElement as HTMLElement)
   if (at < 0) return
   e.preventDefault()
   const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length
   items[next]!.focus()
 }
+/*
+ * The toolbar is one Tab stop (roving tabindex): the tool last used keeps
+ * it, the others are reached with the arrow keys (toolbarKeys). Tools come
+ * and go (images, GIF), so it's set again whenever they change.
+ */
+function rovingToolbar(bar: HTMLElement) {
+  const tools = () => [...bar.querySelectorAll<HTMLElement>(TOOL_SELECTOR)]
+  let current: HTMLElement | undefined
+  const apply = () => {
+    const all = tools()
+    const stop = current && all.includes(current) ? current : all[0]
+    for (const t of all) {
+      const want = t === stop ? '0' : '-1'
+      if (t.getAttribute('tabindex') !== want) t.setAttribute('tabindex', want)
+    }
+  }
+  const onFocus = (e: FocusEvent) => {
+    const t = e.target as HTMLElement
+    if (!tools().includes(t)) return
+    current = t
+    apply()
+  }
+  bar.addEventListener('focusin', onFocus)
+  const mo = new MutationObserver(apply)
+  mo.observe(bar, {childList: true, subtree: true, attributes: true, attributeFilter: ['disabled']})
+  queueMicrotask(apply)
+  onCleanup(() => {
+    bar.removeEventListener('focusin', onFocus)
+    mo.disconnect()
+  })
+}
+
 const STYLE_GLYPH: Record<TextStyle, string> = {bold: 'B', italic: 'I', underline: 'U', strike: 'S'}
 
 /*
@@ -467,12 +503,15 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     else setDraftsOpen(true)
   }
 
+  /* Each picture's file name, to tell them apart by ear until they have alt text. */
+  const fileNames = new Map<string, string>()
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return
     const room = MAX_IMAGES - images().length
     const picked = [...files].filter((f) => f.type.startsWith('image/')).slice(0, room)
     try {
       const read = await Promise.all(picked.map(imageFromFile))
+      read.forEach((im, i) => picked[i]?.name && fileNames.set(im.source.id, picked[i]!.name))
       setImages((prev) => [...prev, ...read])
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -1029,6 +1068,11 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     <For each={images()}>
                       {(img, i) => {
                         const hasAlt = () => !!img.alt.trim()
+                        /* "image 1, beach.jpg" until it has alt text, so pictures can be told apart. */
+                        const named = () => {
+                          const file = fileNames.get(img.source.id)
+                          return !hasAlt() && file ? `image ${i() + 1}, ${file}` : `image ${i() + 1}`
+                        }
                         const open = () => altFor() === img.source.id
                         const ratio = () => (img.source.width && img.source.height ? `${img.source.width} / ${img.source.height}` : '4 / 3')
                         return (
@@ -1041,7 +1085,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                               id={`${uid}-alt-btn-${img.source.id}`}
                               aria-expanded={open()}
                               aria-controls={`${uid}-alt-panel`}
-                              aria-label={hasAlt() ? `Edit alt text for image ${i() + 1}` : `Add alt text to image ${i() + 1}`}
+                              aria-label={hasAlt() ? `Edit alt text for ${named()}` : `Add alt text to ${named()}`}
                               onClick={() => setAltFor(open() ? undefined : img.source.id)}
                             >
                               <Show when={hasAlt()} fallback={<><PlusIcon /> ALT</>}>
@@ -1053,7 +1097,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                                 type="button"
                                 class="cmp-pic-btn"
                                 aria-pressed={spoilered().has(img.source.id)}
-                                aria-label={`Spoiler: image ${i() + 1}`}
+                                aria-label={`Spoiler: ${named()}`}
                                 title={spoilered().has(img.source.id) ? 'Spoiler (on)' : 'Mark as spoiler'}
                                 onClick={() => setSpoilered((s) => (s.has(img.source.id) ? s.delete(img.source.id) : s.add(img.source.id), s))}
                               >
@@ -1062,7 +1106,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                               <button
                                 type="button"
                                 class="cmp-pic-btn"
-                                aria-label={`Remove image ${i() + 1}`}
+                                aria-label={`Remove ${named()}`}
                                 title="Remove"
                                 onClick={(e) => {
                                   /* Focus goes to the next picture's (or the one before's) alt text button, else the text box. */
@@ -1373,7 +1417,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               />
             </Show>
             <div class="cmp-bar">
-              <div class="cmp-tools" role="toolbar" aria-label="Add to your post" onKeyDown={toolbarKeys}>
+              <div class="cmp-tools" role="toolbar" aria-label="Add to your post" onKeyDown={toolbarKeys} ref={rovingToolbar}>
                 <div class="tool-group">
                 <Show when={images().length < MAX_IMAGES && !gif() && !video()}>
                   <label class="tool" title={images().length ? 'Add images' : 'Add images or a video'}>
@@ -1413,7 +1457,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   aria-label="Content warning"
                   title="Content warning"
                   aria-pressed={cw() !== undefined}
-                  onClick={() => setCw(cw() === undefined ? '' : undefined)}
+                  onClick={() => {
+                    const opening = cw() === undefined
+                    setCw(opening ? '' : undefined)
+                    /* Turned on: straight into its field. */
+                    if (opening) requestAnimationFrame(() => document.getElementById(`${uid}-compose-cw`)?.focus())
+                  }}
                 >
                   <AlertIcon />
                 </button>

@@ -18,6 +18,22 @@ export function FeedbackDialog(props: {onClose: () => void}) {
   const [details, setDetails] = createSignal(true)
   const [sending, setSending] = createSignal(false)
   const textId = createUniqueId()
+  /* What's said aloud: the count only at set points near the limit (500, 100, none left), and a cut paste. */
+  const [spoken, setSpoken] = createSignal('')
+  const say = (t: string) => {
+    setSpoken('')
+    queueMicrotask(() => setSpoken(t))
+  }
+  const [cut, setCut] = createSignal(false)
+  const point = (left: number) => (left <= 0 ? 0 : left <= 100 ? 100 : left <= 500 ? 500 : Infinity)
+  const onText = (v: string) => {
+    const was = point(FEEDBACK_TEXT_MAX - text().length)
+    setText(v)
+    const left = FEEDBACK_TEXT_MAX - v.length
+    const now = point(left)
+    if (now < was && !cut()) say(left <= 0 ? 'No characters left' : `${left} characters left`)
+    if (cut() && v.length < FEEDBACK_TEXT_MAX) setCut(false)
+  }
   const kinds: Array<{key: FeedbackKind; label: string; glyph: string}> = [
     {key: 'bug', label: 'Bug', glyph: '🐞'},
     {key: 'idea', label: 'Idea', glyph: '💡'},
@@ -99,11 +115,40 @@ export function FeedbackDialog(props: {onClose: () => void}) {
               <label class="fb-label" for={textId}>
                 {prompt()}
               </label>
-              <span class="fb-count muted" aria-hidden="true">
+              <span id={`${textId}-count`} class="fb-count muted">
                 {text().length} / {FEEDBACK_TEXT_MAX}
+                <span class="sr"> characters</span>
               </span>
             </div>
-            <textarea id={textId} class="fb-text" rows={7} maxLength={FEEDBACK_TEXT_MAX} placeholder={placeholder()} value={text()} onInput={(e) => setText(e.currentTarget.value)} />
+            <textarea
+              id={textId}
+              class="fb-text"
+              rows={7}
+              maxLength={FEEDBACK_TEXT_MAX}
+              placeholder={placeholder()}
+              value={text()}
+              aria-describedby={cut() ? `${textId}-count ${textId}-cut` : `${textId}-count`}
+              onInput={(e) => onText(e.currentTarget.value)}
+              onPaste={(e) => {
+                /* Pasting more than fits: the box keeps what fits; say so. */
+                const el = e.currentTarget
+                const pasted = e.clipboardData?.getData('text') ?? ''
+                const room = FEEDBACK_TEXT_MAX - (el.value.length - (el.selectionEnd - el.selectionStart))
+                if (pasted.length > room) {
+                  setCut(true)
+                  say(`The pasted text was cut to fit ${FEEDBACK_TEXT_MAX.toLocaleString()} characters.`)
+                }
+              }}
+            />
+            <Show when={cut()}>
+              <p id={`${textId}-cut`} class="muted fb-cut">
+                The pasted text was cut to fit {FEEDBACK_TEXT_MAX.toLocaleString()} characters.
+              </p>
+            </Show>
+            {/* Inside the dialog: the page's own live region is behind it, out of reach while it's open. */}
+            <span class="sr" role="status">
+              {spoken()}
+            </span>
           </div>
           <label class="fb-details">
             <input type="checkbox" checked={details()} onChange={(e) => setDetails(e.currentTarget.checked)} aria-describedby={`${textId}-details`} />

@@ -56,7 +56,7 @@ export function PostLanguageDialog(props: {open: boolean; current: string[]; onC
       <input id="post-lang-filter" class="input" type="search" value={filter()} onInput={(e) => setFilter(e.currentTarget.value)} autocomplete="off" />
       <fieldset class="lang-list">
         <legend class="sr">Post languages</legend>
-        <For each={shown()}>
+        <For each={shown()} fallback={<p class="muted" role="status">No languages match</p>}>
           {(l) => (
             <label class="lang-opt" classList={{off: full() && !picked().includes(l.code2)}}>
               <input

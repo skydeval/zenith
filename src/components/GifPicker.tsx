@@ -35,8 +35,10 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
   const [loading, setLoading] = createSignal(true)
   const [failed, setFailed] = createSignal(false)
   let asked = 0
+  /* Retry after a failed load asks again for the same GIFs. */
+  const [tries, setTries] = createSignal(0)
   createEffect(
-    on(query, async (q) => {
+    on([query, tries], async ([q]) => {
       const mine = ++asked
       setLoading(true)
       try {
@@ -65,14 +67,27 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
   const COLS = 3
   const GAP = 6
   const [colWidth, setColWidth] = createSignal(0)
-  onMount(() => {
-    if (!grid) return
-    const measure = () => grid && setColWidth((grid.clientWidth - GAP * (COLS - 1)) / COLS)
-    measure()
+  /*
+   * The grid's width, and the next page as its end comes near. Set up each
+   * time the grid is made (again after a failed load is retried).
+   */
+  const watchGrid = (el: HTMLUListElement) => {
+    grid = el
+    const measure = () => setColWidth((el.clientWidth - GAP * (COLS - 1)) / COLS)
     const ro = new ResizeObserver(measure)
-    ro.observe(grid)
-    onCleanup(() => ro.disconnect())
-  })
+    ro.observe(el)
+    let io: IntersectionObserver | undefined
+    queueMicrotask(() => {
+      measure()
+      if (!end) return
+      io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void more(), {root: el, rootMargin: '0px 0px 300px 0px'})
+      io.observe(end)
+    })
+    onCleanup(() => {
+      ro.disconnect()
+      io?.disconnect()
+    })
+  }
   const placed = createMemo(() => {
     const list = gifs()
     const {spots, end} = placeStripes(
@@ -159,12 +174,51 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
   }
   onMount(() => {
     requestAnimationFrame(() => search?.focus())
-    /* The end of the grid coming near: the next page. */
-    if (!grid || !end) return
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void more(), {root: grid, rootMargin: '0px 0px 300px 0px'})
-    io.observe(end)
-    onCleanup(() => io.disconnect())
   })
+
+  /*
+   * The grid is one Tab stop (WCAG 2.1.1): arrow keys move between GIFs as
+   * they sit on screen (up and down a column, across to the next one), Home
+   * and End to the first and last, Enter or Space picks. The one last moved
+   * to keeps the Tab stop; new pages loading in leave focus where it is.
+   */
+  const [current, setCurrent] = createSignal<Gif>()
+  const tabStop = () => {
+    const c = current()
+    const list = gifs()
+    return c && list.includes(c) ? c : list[0]
+  }
+  const gridKeys = (e: KeyboardEvent) => {
+    const items = [...(grid?.querySelectorAll<HTMLButtonElement>('.gif-item') ?? [])]
+    const at = items.indexOf(document.activeElement as HTMLButtonElement)
+    if (at < 0) return
+    let to: number | undefined
+    if (e.key === 'Home') to = 0
+    else if (e.key === 'End') to = items.length - 1
+    else if (/^Arrow(Up|Down|Left|Right)$/.test(e.key)) {
+      const r = items[at]!.getBoundingClientRect()
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      let best = Infinity
+      items.forEach((b, i) => {
+        if (i === at) return
+        const q = b.getBoundingClientRect()
+        const dx = q.left + q.width / 2 - cx
+        const dy = q.top + q.height / 2 - cy
+        /* Only those that way; the nearest, keeping to the same column or line first. */
+        const [main, side] = e.key === 'ArrowDown' ? [dy, dx] : e.key === 'ArrowUp' ? [-dy, dx] : e.key === 'ArrowRight' ? [dx, dy] : [-dx, dy]
+        if (main <= 1) return
+        const score = main + Math.abs(side) * 3
+        if (score < best) {
+          best = score
+          to = i
+        }
+      })
+    } else return
+    e.preventDefault()
+    if (to === undefined) return
+    items[to]!.focus()
+  }
   return (
     <section
       id={props.id}
@@ -209,7 +263,7 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
         </button>
       </div>
       <p class="sr" role="status">
-        {loading() ? 'Loading GIFs' : failed() ? 'Failed to load GIFs. Please try again.' : `${gifs().length} GIFs`}
+        {loading() ? 'Loading GIFs' : failed() ? 'Couldn’t load GIFs' : `${gifs().length} GIFs`}
       </p>
       <Show when={peek()}>
         {(p) => (
@@ -226,14 +280,43 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
           </Portal>
         )}
       </Show>
-      <Show when={!failed()} fallback={<p class="muted">Failed to load GIFs. Please try again.</p>}>
-        <ul ref={grid} onScroll={endPeek} class="gif-grid" classList={{'gif-stripes': colWidth() > 0 && gifs().length > 0}} aria-label={query() ? `GIFs for ${query()}` : 'Trending GIFs'} aria-busy={loading() || loadingMore()}>
+      <Show
+        when={!failed()}
+        fallback={
+          <p class="muted gif-failed">
+            Couldn’t load GIFs.{' '}
+            <button
+              type="button"
+              class="linklike"
+              aria-disabled={loading()}
+              onClick={() => {
+                if (loading()) return
+                /* The button goes once GIFs come: focus waits in the search box, and the count is said. */
+                search?.focus()
+                setTries((n) => n + 1)
+              }}
+            >
+              Retry
+            </button>
+          </p>
+        }
+      >
+        <ul
+          ref={watchGrid}
+          onScroll={endPeek}
+          onKeyDown={gridKeys}
+          class="gif-grid"
+          classList={{'gif-stripes': colWidth() > 0 && gifs().length > 0}}
+          aria-label={`${query() ? `GIFs for ${query()}` : 'Trending GIFs'}, arrow keys to move`}
+          aria-busy={loading() || loadingMore()}
+        >
           <For each={gifs()} fallback={<li class="muted gif-note">{loading() ? 'Loading…' : 'No GIFs found.'}</li>}>
             {(g) => (
               <li style={spot(g)}>
                 <button
                   type="button"
                   class="gif-item"
+                  tabindex={tabStop() === g ? 0 : -1}
                   aria-label={`Select GIF: ${gifName(g)}`}
                   onClick={() => {
                     endPeek()
@@ -249,6 +332,7 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
                     endPeek()
                   }}
                   onFocus={(e) => {
+                    setCurrent(g)
                     setLive(g)
                     const r = e.currentTarget.getBoundingClientRect()
                     startPeek(g, r.right, r.top)

@@ -1,5 +1,5 @@
 import {A, useNavigate, useParams, useSearchParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {Dialog} from '../components/Dialog'
@@ -444,6 +444,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
   const [loadError, setLoadError] = createSignal<string>()
   const [text, setText] = createSignal('')
   const [sending, setSending] = createSignal(false)
+  const sendHint = createUniqueId()
   let list: HTMLOListElement | undefined
   /* A post shared from its Share menu (Send via chat), attached until sent or removed. */
   /* In a column the address belongs to the page, so a shared post only comes with an address-opened chat. */
@@ -673,7 +674,8 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
             return (
               <>
                 <Show when={newDay()}>
-                  <li class="day-sep">
+                  {/* A separator, not a list item, so the message count isn't inflated; its name is the day. */}
+                  <li class="day-sep" role="separator" aria-label={dayLabel(m.sentAt)}>
                     <span>{dayLabel(m.sentAt)}</span>
                   </li>
                 </Show>
@@ -846,8 +848,12 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
           <label for="message-text" class="sr">
             Write a message
           </label>
+          <span id={sendHint} class="sr">
+            Enter sends. Shift+Enter starts a new line.
+          </span>
           <textarea
             id="message-text"
+            aria-describedby={sendHint}
             rows={1}
             ref={(el) => {
               /* Grows with what's written, up to a few lines, then scrolls. */
