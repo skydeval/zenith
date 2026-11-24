@@ -1,6 +1,9 @@
-import {For, onCleanup, onMount, Show, useContext} from 'solid-js'
+import {createEffect, createSignal, For, on, onCleanup, onMount, Show, useContext} from 'solid-js'
 
-import type {Feed} from '../state/feed'
+import {AT_TOP_PX} from '../lib/notif-new'
+import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
+
+import type {Feed, FeedPage} from '../state/feed'
 import {ColumnRefresh, useScrollRoot} from '../state/scroll-root'
 import {isPostView, type FeedItem} from '../types'
 import {PostCard} from './PostCard'
@@ -17,9 +20,76 @@ function parentAuthor(item: FeedItem) {
   return isPostView(p) ? p.author : undefined
 }
 
-export function FeedList(props: {feed: Feed; label: string; empty?: string}) {
+/* How often a live-capable list looks for new posts. */
+const CHECK_EVERY_MS = 30_000
+
+/**
+ * `live`: the column's Live switch. Given it, the list looks for new posts
+ * now and then: Live on and at the top, they slide in above; otherwise a
+ * "Show N new posts" button waits at the top. Scrolling down while live
+ * turns Live off (`pauseLive`), so nothing moves under you.
+ */
+export function FeedList(props: {feed: Feed; label: string; empty?: string; live?: () => boolean; pauseLive?: () => void}) {
   let sentinel: HTMLDivElement | undefined
   const scroll = useScrollRoot()
+  const watching = !!props.live
+  const live = () => props.live?.() ?? false
+  const [fresh, setFresh] = createSignal<FeedPage>()
+  const pending = () => {
+    const f = fresh()
+    return f ? props.feed.countNew(f) : 0
+  }
+  createEffect(on(() => pending() > 0, (shown, was) => shown && !was && nextShowNewColour(), {defer: true}))
+  const showNewStyle = () => {
+    const c = showNewColour()
+    return c ? {'--sn-bg': c[0], '--sn-ink': c[1], ...(c[2] ? {'--sn-edge': c[2]} : {})} : undefined
+  }
+  const apply = (page: FeedPage) => {
+    setFresh(undefined)
+    if (scroll.top() > 0) scroll.scrollTo(0)
+    props.feed.putOnTop(page)
+  }
+  let checking = false
+  const check = async () => {
+    if (!watching || checking || props.feed.loading() || !props.feed.items().length || document.visibilityState !== 'visible') return
+    checking = true
+    try {
+      const page = await props.feed.peek()
+      if (!props.feed.countNew(page)) return
+      if (live() && scroll.top() < AT_TOP_PX) apply(page)
+      else {
+        setFresh(page)
+        if (live()) props.pauseLive?.()
+      }
+    } catch {
+      /* Try again at the next check. */
+    } finally {
+      checking = false
+    }
+  }
+  if (watching) {
+    const timer = setInterval(() => void check(), CHECK_EVERY_MS)
+    onCleanup(() => clearInterval(timer))
+    const onVisible = () => document.visibilityState === 'visible' && void check()
+    document.addEventListener('visibilitychange', onVisible)
+    onCleanup(() => document.removeEventListener('visibilitychange', onVisible))
+    /* Turned on: what's waiting goes in now, or look for new ones. */
+    createEffect(
+      on(
+        live,
+        (next) => {
+          if (!next) return
+          const f = fresh()
+          if (f) apply(f)
+          else {
+            if (scroll.top() > 0) scroll.scrollTo(0)
+            void check()
+          }
+        },
+        {defer: true},
+      ),
+    )
+  }
 
   /* The column's refresh button: back to the top, and the newest posts. */
   const register = useContext(ColumnRefresh)
@@ -28,6 +98,7 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string}) {
       const el = scroll.root()
       if (el) el.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})
       else scroll.scrollTo(0)
+      setFresh(undefined)
       void props.feed.refresh()
     },
     busy: () => props.feed.loading(),
@@ -54,17 +125,38 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string}) {
 
   return (
     <>
+      <Show when={watching}>
+        <div class="notif-new" role="status">
+          <Show when={pending() > 0}>
+            <button type="button" class="btn primary notif-new-btn" style={showNewStyle()} onClick={() => fresh() && apply(fresh()!)}>
+              <span>
+                Show {pending()} new {pending() === 1 ? 'post' : 'posts'}
+              </span>
+            </button>
+          </Show>
+        </div>
+      </Show>
       <div class="feed" role="feed" aria-label={props.label} aria-busy={props.feed.loading()}>
         <For each={props.feed.items()}>
-          {(item) => (
-            <PostCard
-              post={item.post}
-              repostedBy={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? item.reason.by : undefined}
-              replyTo={parentAuthor(item)}
-              feedContext={(item as {feedContext?: string}).feedContext}
-              reqId={(item as {reqId?: string}).reqId}
-            />
-          )}
+          {(item) => {
+            const card = () => (
+              <PostCard
+                post={item.post}
+                repostedBy={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? item.reason.by : undefined}
+                replyTo={parentAuthor(item)}
+                feedContext={(item as {feedContext?: string}).feedContext}
+                reqId={(item as {reqId?: string}).reqId}
+              />
+            )
+            /* Came in on top while the list was shown: it slides in. */
+            return props.feed.takeArrived(item) ? (
+              <div class="arrived">
+                <div class="row-in">{card()}</div>
+              </div>
+            ) : (
+              card()
+            )
+          }}
         </For>
       </div>
       <div ref={sentinel} class="feed-end">

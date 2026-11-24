@@ -12,7 +12,8 @@ const MAX_PAGES_PER_LOAD = 4
  * A paged feed that survives leaving its screen, so coming back from a thread
  * shows the same posts at the same scroll position without refetching.
  */
-export function createFeed(fetchPage: (cursor?: string) => Promise<FeedPage>) {
+/** `peek`: the newest page read only to see what's new, without starting the feed over. */
+export function createFeed(fetchPage: (cursor?: string, opts?: {peek?: boolean}) => Promise<FeedPage>) {
   const [items, setItems] = createSignal<FeedItem[]>([])
   const [loading, setLoading] = createSignal(false)
   const [error, setError] = createSignal<string>()
@@ -87,8 +88,58 @@ export function createFeed(fetchPage: (cursor?: string) => Promise<FeedPage>) {
     if (g === gen && !done() && items().length < MIN_ITEMS_PER_LOAD) await more()
   }
 
+  const keyOf = (it: FeedItem) => `${it.post.uri}|${it.reason?.by?.did ?? ''}`
+  /* Items that arrived on top since they were last asked about: they slide in. */
+  const arrived = new Set<FeedItem>()
+
+  /** The newest page, read without changing what's shown. */
+  const peek = () => fetchPage(undefined, {peek: true})
+
+  /** How many of a peeked page's posts aren't shown yet. */
+  const countNew = (page: FeedPage) => page.feed.filter((it) => !seen.has(keyOf(it))).length
+
+  /*
+   * A peeked page on top of the list: its new posts go in above the ones
+   * shown, which stay as they are (nothing is redrawn). If none of it
+   * meets what's shown there may be a gap, so it replaces the list.
+   */
+  function putOnTop(page: FeedPage) {
+    const fresh: FeedItem[] = []
+    const keys = new Set<string>()
+    for (const it of page.feed) {
+      const k = keyOf(it)
+      if (keys.has(k)) continue
+      keys.add(k)
+      if (!seen.has(k)) fresh.push(it)
+    }
+    if (!fresh.length) return
+    const shown = items().length > 0
+    if (fresh.length === keys.size) {
+      gen++
+      seen.clear()
+      for (const k of keys) seen.add(k)
+      cursor = page.cursor
+      setItems(fresh)
+      setDone(!cursor || (page.fetched ?? page.feed.length) === 0)
+      setLoading(false)
+      return
+    }
+    for (const it of fresh) {
+      seen.add(keyOf(it))
+      if (shown) arrived.add(it)
+    }
+    setItems((prev) => [...fresh, ...prev])
+  }
+
   return {
     items,
+    peek,
+    countNew,
+    putOnTop,
+    /** Whether this item came in on top while the list was shown (asked once). */
+    takeArrived(it: FeedItem) {
+      return arrived.delete(it)
+    },
     loading,
     error,
     done,

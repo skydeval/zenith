@@ -35,11 +35,13 @@ export function homeFeed(bridge: Bridge) {
     const api = bridge.followingApi()
     /* Threads already shown on earlier pages; starts again with the first page. */
     const seenRoots = new Set<string>()
-    return createFeed(async (cursor) => {
-      if (!cursor) seenRoots.clear()
+    return createFeed(async (cursor, opts) => {
+      /* A peek for new posts has its own threads seen, so the pages further down keep theirs. */
+      const roots = opts?.peek ? new Set<string>() : seenRoots
+      if (!cursor) roots.clear()
       const page = await api.fetch({cursor, limit: 30})
       const prefs = accountPrefs()?.feedViewPrefs.home ?? {}
-      const feed = tuneFollowing(page.feed as unknown as FeedItem[], prefs, bridge.clients.did, seenRoots)
+      const feed = tuneFollowing(page.feed as unknown as FeedItem[], prefs, bridge.clients.did, roots)
       return {feed, cursor: page.cursor, fetched: page.feed.length}
     })
   })

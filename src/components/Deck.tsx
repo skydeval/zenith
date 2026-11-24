@@ -943,12 +943,12 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
             <span aria-hidden="true">ⓘ</span>
           </button>
         </Show>
-        <Show when={props.slot.kind === 'notifications'}>
-          <label class="col-live" title="Load new notifications as they come">
+        <Show when={props.slot.kind === 'notifications' || props.slot.kind === 'following'}>
+          <label class="col-live" title={props.slot.kind === 'following' ? 'Load new posts as they come' : 'Load new notifications as they come'}>
             <input
               type="checkbox"
               checked={live()}
-              aria-label="Live: load new notifications as they come"
+              aria-label={props.slot.kind === 'following' ? 'Live: load new posts as they come' : 'Live: load new notifications as they come'}
               onChange={(e) => {
                 setLive(e.currentTarget.checked)
                 setBoxLive(props.slot, e.currentTarget.checked)
@@ -1004,7 +1004,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
             <Switch>
               <Match when={isPage}>{props.page()}</Match>
               <Match when={props.slot.kind === 'following'}>
-                <FollowingBody />
+                <FollowingBody live={live} pauseLive={() => setLive(false)} />
               </Match>
               <Match when={props.slot.kind === 'notifications'}>
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>
@@ -1168,7 +1168,7 @@ function ColumnError(props: {error: unknown; reset: () => void}) {
   )
 }
 
-function FollowingBody() {
+function FollowingBody(props: {live: () => boolean; pauseLive: () => void}) {
   const {bridge} = useApp()
   /* Swaps to the merged feed when kryphocron membership is confirmed. */
   const feed = createMemo(() => homeFeed(bridge))
@@ -1176,7 +1176,7 @@ function FollowingBody() {
     <>
       <Welcome />
       <Show when={feed()} keyed>
-        {(f) => <FeedList feed={f} label="Following feed" empty="Follow some accounts to fill your feed." />}
+        {(f) => <FeedList feed={f} label="Following feed" empty="Follow some accounts to fill your feed." live={props.live} pauseLive={props.pauseLive} />}
       </Show>
     </>
   )
