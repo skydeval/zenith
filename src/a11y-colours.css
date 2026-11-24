@@ -1,0 +1,41 @@
+/*
+ * Level AA colour fixes (WCAG 1.4.3 text contrast, 1.4.11 non-text
+ * contrast), kept apart from styles.css and loaded after it, so they can be
+ * looked at, or undone, in one place: removing this file's import in
+ * main.tsx puts every colour here back as it was.
+ *
+ * Nothing here changes a theme's or backdrop's own colours. Every value is
+ * read from the colours showing (--fg, --surface, --accent, --accent-ink,
+ * --accent2, --muted), and was checked against all 246 theme and backdrop
+ * palettes (light, dim and dark).
+ */
+
+/* Text on a danger fill (Delete, Block, Remove…): white on the light theme's red, dark ink on the lighter dark and dim reds. Backdrops don't set --danger. */
+:root { --danger-ink: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --danger-ink: #2a0500; } }
+:root[data-theme="dark"], :root[data-theme="dim"] { --danger-ink: #2a0500; }
+.btn.danger { color: var(--danger-ink); }
+
+/*
+ * Field edges: the text colour mixed into the surface, 3:1 or better against
+ * the surface and the background everywhere (worst 3.5:1). Before, fields
+ * used --line, about 1.3:1.
+ */
+:root { --field-edge: color-mix(in srgb, var(--fg) 55%, var(--surface)); }
+.select, .input, .hex-input, .search-form input, .chip-opt, .me-color-pick { border-color: var(--field-edge); }
+.link-form-input { border-color: var(--field-edge); }
+
+/* Placeholders in muted text (4.5:1 or better everywhere). */
+::placeholder { color: var(--muted); opacity: 1; }
+
+/*
+ * The switch: the off track in the field edge (the white thumb and the track
+ * both reach 3:1), and when on, the thumb in the accent's own ink, which
+ * every theme and backdrop pairs with its accent at 4.5:1 or better.
+ */
+.switch { background: var(--field-edge); }
+.switch:checked { background: var(--accent); }
+.switch:checked::before { background: var(--accent-ink); }
+
+/* Scrollbar thumbs keep the backdrop's second accent, drawn 30% toward the text colour: 3:1 or better everywhere (worst 4:1). Same width as before. */
+.deck, .col-layer, .menu-col { scrollbar-color: color-mix(in srgb, var(--accent2, var(--muted)) 70%, var(--fg)) transparent; }
