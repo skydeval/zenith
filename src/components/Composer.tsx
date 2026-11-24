@@ -1472,7 +1472,7 @@ function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
       </Show>
       {/* Its pictures, GIF, video or link card, as the post shows them (with its labels' blurring). */}
       <Show when={props.post.embed}>
-        {(e) => <Embed embed={e()} record={props.post.record} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} depth={1} />}
+        {(e) => <Embed embed={e()} record={props.post.record} author={props.post.author.handle} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} depth={1} />}
       </Show>
     </figure>
   )

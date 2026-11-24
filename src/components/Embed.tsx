@@ -14,6 +14,7 @@ import {ExternalEmbed} from './ExternalEmbed'
 import {Images} from './Images'
 import {RichText} from './RichText'
 import {Video} from './Video'
+import {mediaFileName} from '../lib/file-name'
 
 type Of<T extends EmbedView['$type']> = Extract<EmbedView, {$type: T}>
 type GalleryView = {
@@ -57,8 +58,10 @@ export function MediaGate(props: {blur: boolean; reasons?: string[]; noOverride?
 
 export function Embed(props: {
   embed: EmbedView
-  /** The post's record, for Horizon's media spoiler flags. */
+  /** The post's record, for Horizon's media spoiler flags (and a saved video's name). */
   record?: unknown
+  /** Who posted it, for a saved video's name. */
+  author?: string
   blurMedia: boolean
   mediaReasons?: string[]
   mediaNoOverride?: boolean
@@ -118,6 +121,7 @@ export function Embed(props: {
               playlist={e().playlist}
               thumbnail={e().thumbnail}
               alt={e().alt}
+              saveName={mediaFileName({handle: props.author, text: (props.record as {text?: string} | undefined)?.text, alt: e().alt})}
               aspectRatio={e().aspectRatio}
               gif={(e() as {presentation?: string}).presentation === 'gif'}
               spoiler={mediaSpoilerState(props.record, e() as never).flags[0] ? (mediaSpoilerState(props.record, e() as never).contentWarning ? 'Content warning' : 'Spoiler') : undefined}
@@ -136,7 +140,7 @@ export function Embed(props: {
       >
         {(e) => (
           <>
-            <Embed embed={e().media} record={props.record} blurMedia={props.blurMedia} depth={depth()} />
+            <Embed embed={e().media} record={props.record} author={props.author} blurMedia={props.blurMedia} depth={depth()} />
             <Quote record={e().record.record} depth={depth()} />
           </>
         )}
@@ -285,6 +289,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
               <Embed
                 embed={inner()}
                 record={r().value}
+                author={r().author.handle}
                 blurMedia={!!mod()?.blurMedia}
                 mediaReasons={mod()?.reasons}
                 mediaNoOverride={mod()?.noOverride}

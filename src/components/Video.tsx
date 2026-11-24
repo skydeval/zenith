@@ -29,18 +29,19 @@ type HlsLike = {
 }
 
 /** `gif`: a GIF uploaded as video (Bluesky's presentation "gif"): it plays as a GIF does, looping and silent, without the controls; a click pauses it. */
-async function saveUploadedVideo(ref: {did: string; cid: string}) {
+async function saveUploadedVideo(ref: {did: string; cid: string}, name: string) {
   const identity = await resolvePdsForIdentifier(ref.did).catch(() => null)
   if (!identity?.pdsUrl) return showMessage('Couldn’t find where that video is kept')
   const url = `${identity.pdsUrl.replace(/\/$/, '')}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(ref.did)}&cid=${encodeURIComponent(ref.cid)}`
   showMessage('Saving the video…')
-  await saveFile(url, 'video.*')
+  await saveFile(url, `${name}.*`)
 }
 
 /* The video that popped out on scrolling away, put back (and paused) when another one does. */
 let poppedOne: (() => void) | undefined
 
-export function Video(props: {playlist: string; thumbnail?: string; alt?: string; aspectRatio?: {width: number; height: number}; spoiler?: string; gif?: boolean}) {
+/** `saveName`: what a saved copy is called (no extension), from the post. */
+export function Video(props: {playlist: string; thumbnail?: string; alt?: string; saveName?: string; aspectRatio?: {width: number; height: number}; spoiler?: string; gif?: boolean}) {
   const [uncovered, setUncovered] = createSignal(false)
   const covered = () => !!props.spoiler && !uncovered()
   let el: HTMLVideoElement | undefined
@@ -245,10 +246,10 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     if (playsAsDirectSource(props.playlist))
       return [
         {label: 'Copy video link', onSelect: () => copyText(directSourceUrl(props.playlist))},
-        {label: 'Save Video', icon: () => <DownloadIcon />, onSelect: () => void saveFile(directSourceUrl(props.playlist), 'video.mp4')},
+        {label: 'Save Video', icon: () => <DownloadIcon />, onSelect: () => void saveFile(directSourceUrl(props.playlist), `${props.saveName || 'video'}.mp4`)},
       ]
     const ref = uploadedVideoRef(props.playlist)
-    return ref ? [{label: 'Save Video', icon: () => <DownloadIcon />, onSelect: () => void saveUploadedVideo(ref)}] : []
+    return ref ? [{label: 'Save Video', icon: () => <DownloadIcon />, onSelect: () => void saveUploadedVideo(ref, props.saveName || 'video')}] : []
   }
   let frame: HTMLDivElement | undefined
 

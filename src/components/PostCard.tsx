@@ -298,7 +298,7 @@ export function PostCard(props: {
               </Show>
             </Show>
             <Show when={shownEmbed()}>
-              {(e) => <Embed embed={e()} record={props.post.record} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} />}
+              {(e) => <Embed embed={e()} record={props.post.record} author={props.post.author.handle} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} />}
             </Show>
             <Show when={variant() === 'focus'}>
               <p class="post-fulltime">
