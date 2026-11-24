@@ -25,6 +25,8 @@ export type AppSettings = {
   softness: SoftnessValues
   grain: boolean
   southern: boolean
+  /** Buttons, tabs, badges and the player take the preset backdrop's own colours. */
+  matchBackdrop: boolean
   /** Kryphocron posting defaults: "New posts start as" and the default audience. */
   postingDefaults: PrivateDefaults
   /** the shared languagePrefs: codes are BCP-47 without region; post languages are comma-joined. */
@@ -97,6 +99,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   softness: DEFAULT_SOFTNESS,
   grain: false,
   southern: false,
+  matchBackdrop: true,
   postingDefaults: DEFAULT_PRIVATE_DEFAULTS,
   languages: defaultLanguages(),
   requireAltText: false,

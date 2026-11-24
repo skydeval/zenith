@@ -133,7 +133,7 @@ main:focus { outline: none; }
 .navlink { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: var(--muted); }
 .navlink:hover { color: var(--fg); text-decoration: none; }
 .navlink.active { color: var(--accent); }
-.badge { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--like); color: #fff; font-size: calc(10px * var(--fs)); font-weight: 700; line-height: 16px; text-align: center; }
+.badge { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent2, var(--like)); color: var(--accent2-ink, #fff); font-size: calc(10px * var(--fs)); font-weight: 700; line-height: 16px; text-align: center; }
 /* No room to centre: the buttons first, then Horizon at the end, and on a phone just its mark. */
 @media (max-width: 900px) {
   .topbar { grid-template-columns: 1fr auto; }
@@ -142,7 +142,8 @@ main:focus { outline: none; }
 @media (max-width: 560px) {
   .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
-.topnav .btn.primary { white-space: nowrap; }
+/* New post: soft on the bright many-color backdrops' light theme (their palettes set these). */
+.topnav .btn.primary { white-space: nowrap; background: var(--primary-bg, var(--accent)); border-color: var(--primary-edge, var(--primary-bg, var(--accent))); color: var(--primary-ink, var(--accent-ink)); }
 @media (max-width: 520px) { .topnav { gap: 4px; } }
 
 .act.save[aria-pressed="true"] { color: var(--accent); }
@@ -529,7 +530,9 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
   border-bottom: 3px solid transparent; white-space: nowrap;
 }
 .feed-tab:hover { color: var(--fg); text-decoration: none; }
+/* A backdrop may run its colors along the underline (--tab-line); otherwise it's the accent. */
 .feed-tab.active { color: var(--fg); border-bottom-color: var(--accent); }
+:root[style*="--tab-line"] .feed-tab.active { border-bottom-color: transparent; background: var(--tab-line) bottom / 100% 3px no-repeat; }
 .feed-tab.more { margin-left: auto; font-weight: 500; }
 
 .group-title { font-size: calc(13px * var(--fs)); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; padding: 16px 16px 6px; }
@@ -575,7 +578,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .post-text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .post-focus .post-text { font-size: calc(17px * var(--fs)); }
 .post-fulltime { margin: 10px 0 0; color: var(--muted); font-size: calc(14px * var(--fs)); }
-.tag { color: var(--accent); }
+a.tag { color: var(--accent2-text, var(--accent)); }
 
 .post-counts { list-style: none; display: flex; gap: 28px; margin: 8px 0 0; padding: 0; color: var(--muted); font-size: calc(13px * var(--fs)); font-variant-numeric: tabular-nums; }
 .post-counts li { display: inline-flex; align-items: center; gap: 6px; min-width: 48px; }
@@ -888,6 +891,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .col-live:has(input:checked) { color: var(--accent); }
 .notif-new { position: sticky; top: 0; z-index: 3; height: 0; display: flex; justify-content: center; overflow: visible; }
 .notif-new-btn { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
+/* The backdrop's second accent, or (--sn-*) the color it steps to each time it appears. */
+.btn.primary.notif-new-btn { background: var(--sn-bg, var(--accent2, var(--accent))); border-color: var(--sn-edge, var(--sn-bg, var(--accent2, var(--accent)))); color: var(--sn-ink, var(--accent2-ink, var(--accent-ink))); }
 .btn-plain { border: 0; background: transparent; padding: 0; font: inherit; cursor: pointer; }
 .menu-feeds, .menu-trends { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .menu-feed {
@@ -932,7 +937,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .resizer:hover, .resizer:focus-visible, html.resizing .resizer:active { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 html.resizing, html.resizing * { cursor: col-resize !important; user-select: none; }
 /* Scrollbars: full width, a solid thumb on a clear track, so the backdrop shows through. */
-.deck, .col-layer, .menu-col { scrollbar-color: color-mix(in srgb, var(--fg) 45%, transparent) transparent; }
+.deck, .col-layer, .menu-col { scrollbar-color: color-mix(in srgb, var(--accent2, var(--fg)) 50%, transparent) transparent; }
 .drag-ghost {
   position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; max-width: 260px; padding: 6px 12px; border-radius: 8px;
   background: var(--accent); color: var(--accent-ink); font-weight: 600; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
@@ -1496,8 +1501,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .music-level::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4px; border-radius: 50%; background: var(--fg); border: 2px solid var(--bg); }
 .music-level::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--fg); border: 2px solid var(--bg); }
 .music-level:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.music-main { background: var(--accent); color: var(--accent-ink); border-radius: 50%; }
-.music-main:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+.music-main { background: var(--player, var(--accent)); color: var(--player-ink, var(--accent-ink)); border-radius: 50%; box-shadow: inset 0 0 0 1px var(--play-edge, transparent); }
+.music-main:hover:not(:disabled) { background: var(--player, var(--accent)); filter: brightness(1.08); }
 .music-one { position: absolute; right: 2px; bottom: 1px; font-size: 9px; font-weight: 800; }
 .music-title { width: 170px; overflow: hidden; white-space: nowrap; margin: 0 6px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: calc(12px * var(--fs)); background: color-mix(in srgb, #0c0f14 86%, var(--accent)); color: color-mix(in srgb, var(--accent) 35%, #f2f5f8); padding: 4px 8px; border-radius: 6px; box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.5); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
 .music-title-text { display: inline-block; }
@@ -1524,7 +1529,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .music-empty, .music-hint { margin: 0; font-size: calc(13px * var(--fs)); color: var(--muted); }
 /* The video: its own window (header), or drawn over the all-in-one player's slot */
 .music-stage { position: fixed; z-index: 1000; display: flex; flex-direction: column; background: #000; }
-.music-stage-window { border: 2px solid var(--accent); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--bg), 0 16px 48px rgb(0 0 0 / 0.5); }
+/* The window's outline: the player color, or the backdrop's own (white, or its colors run round it), ringed on light where it's pale. */
+.music-stage-window { border: 2px solid transparent; background: linear-gradient(#000, #000) padding-box, var(--player-edge-img, linear-gradient(var(--player-edge, var(--player, var(--accent))), var(--player-edge, var(--player, var(--accent))))) border-box; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--player-ring, var(--bg)), 0 16px 48px rgb(0 0 0 / 0.5); }
 .music-stage-slot { border-radius: 8px; overflow: hidden; }
 .music-stage.resting { visibility: hidden; pointer-events: none; }
 .music-stage-bar { flex: none; display: flex; align-items: center; height: 30px; padding: 0 10px; border: 0; background: var(--surface); color: var(--fg); font: inherit; font-size: calc(13px * var(--fs)); font-weight: 600; cursor: grab; text-align: start; min-width: 0; }

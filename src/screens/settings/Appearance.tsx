@@ -366,6 +366,13 @@ export function AppearanceSettings() {
           ]}
           onChange={(v) => setSettings('appearance', 'darkTheme', v)}
         />
+        <Toggle
+          id="match-backdrop"
+          label="Match colors to backdrop"
+          checked={settings.matchBackdrop}
+          onChange={(v) => setSettings('matchBackdrop', v)}
+          description="Buttons, tabs, badges and the music player take your backdrop's colors, in light, dim and dark. Off, they stay Horizon's own. Custom backdrops keep Horizon's own for now."
+        />
       </Group>
       <Group title="Text">
         <Choice

@@ -2,10 +2,11 @@ import {createEffect, createMemo, createSignal, onCleanup, Show} from 'solid-js'
 
 import {compileBackdrop} from '#/horizon/backdrops/compile'
 import {cssLayers} from '#/horizon/backdrops/css'
-import {resolveBackdrop} from '#/horizon/backdrops/registry'
+import {BACKDROP_CUSTOM, resolveBackdrop} from '#/horizon/backdrops/registry'
 import {softnessAmount} from '#/horizon/backdrops/softness'
 import {BACKDROPS} from '#/horizon/switches'
 
+import {applyPalette, paletteFor, setActiveBackdropColours} from '../state/backdrop-colours'
 import {settings} from '../state/settings'
 import {theme} from '../state/theme'
 
@@ -52,6 +53,30 @@ export function Backdrop() {
     delete root.dataset.theme
     delete root.dataset.font
     delete root.dataset.fontSize
+  })
+
+  /*
+   * The backdrop's own colours on buttons, tabs, badges and the player,
+   * unless turned off; never a custom backdrop's (that gets its own
+   * treatment later). "Time of day" and "Follow the season" take the sky's
+   * or season's colours as they change.
+   */
+  const colourId = createMemo(() => {
+    void tick()
+    const a = settings.appearance
+    if (settings.matchBackdrop === false || a.backdrop === BACKDROP_CUSTOM) return undefined
+    return resolveBackdrop(a, undefined, {month: new Date().getMonth(), southern: settings.southern})?.id
+  })
+  createEffect(() => {
+    const id = colourId()
+    const mode = theme()
+    const palette = paletteFor(id, mode)
+    applyPalette(document.documentElement, palette)
+    setActiveBackdropColours(palette && id ? {id, mode} : undefined)
+  })
+  onCleanup(() => {
+    applyPalette(document.documentElement, undefined)
+    setActiveBackdropColours(undefined)
   })
 
   const style = createMemo(() => {

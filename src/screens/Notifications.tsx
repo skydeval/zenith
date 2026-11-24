@@ -26,6 +26,7 @@ import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
 import {useScrollRoot} from '../state/scroll-root'
 import {notificationsRefreshAsked, refreshUnread, unreadCount} from '../state/unread'
+import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
 import {setScreenTitle} from '../state/titles'
@@ -190,6 +191,10 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     const f = fresh()
     return f ? countNew(f.notifications, items()) : 0
   }
+  const showNewStyle = () => {
+    const c = showNewColour()
+    return c ? {'--sn-bg': c[0], '--sn-ink': c[1], ...(c[2] ? {'--sn-edge': c[2]} : {})} : undefined
+  }
   const [mode, setMode] = createSignal<NotificationsMode>('public')
   /* the shared pills within each view; a view starts on All. */
   const [filter, setFilter] = createSignal<NotificationsFilter>('all')
@@ -197,6 +202,8 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const activityShown = () => (features(), servesFeature(ACTIVITY_FEATURE, bridge.clients.did))
   const filters = (): Array<{key: NotificationsFilter; label: string}> => (mode() === 'public' ? PUBLIC_FILTERS : kryphocronFilters(activityShown()))
   const [items, setItems] = createSignal<NotificationView[]>([])
+  /* On backdrops that step through their colors, each new "Show N new" takes the next one. */
+  createEffect(on(() => pending() > 0, (shown, was) => shown && !was && nextShowNewColour(), {defer: true}))
   const [cursor, setCursor] = createSignal<string>()
   const [loading, setLoading] = createSignal(false)
   const [done, setDone] = createSignal(false)
@@ -398,7 +405,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       </div>
       <div class="notif-new" role="status">
         <Show when={pending() > 0}>
-          <button type="button" class="btn primary notif-new-btn" onClick={() => fresh() && apply(fresh()!)}>
+          <button type="button" class="btn primary notif-new-btn" style={showNewStyle()} onClick={() => fresh() && apply(fresh()!)}>
             <BellIcon />
             <span>
               Show {pending()} new
