@@ -18,6 +18,7 @@ import {loadEditStart, saveProfileEdit, type NewImage} from '../horizon/profile-
 import {useApp} from '../state/api-context'
 import type {ProfileDetailed} from '../types'
 import {setScreenTitle} from '../state/titles'
+import {focusAfter} from '../lib/focus'
 import {useScrollRoot} from '../state/scroll-root'
 import {Avatar} from './Avatar'
 import {CameraIcon, CloseIcon, TrashIcon} from './Icons'
@@ -71,9 +72,12 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
   const c = bridge.clients
   const id = createUniqueId()
   const scroll = useScrollRoot()
+  let heading: HTMLHeadingElement | undefined
   onMount(() => {
     scroll.scrollTo(0)
     setScreenTitle('Edit profile')
+    /* The page took the place of the button that opened it: focus its heading (WCAG 2.4.3). */
+    focusAfter(() => heading)
   })
   const [start, {refetch: refetchStart}] = createResource(() => loadEditStart({did: c.did, pdsClient: c.pdsClient, appviewClient: c.appviewClient, queryClient: c.queryClient}))
   const st = () => (start.error ? undefined : start())
@@ -135,10 +139,27 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
   const pronounsBad = () => !rowsValid(shownRows(), ACCOUNT_PRONOUN_LIMITS)
   const altLong = () => (['avatar', 'banner'] as Slot[]).some((s) => altText(s).length > MAX_ALT)
   const canSave = () => dirty() && !nameLong() && !bioLong() && !pronounsBad() && !altLong() && !saving()
+  /* Why Save can't be pressed, said with it (WCAG 3.3.1). */
+  const saveBlocked = () =>
+    saving()
+      ? 'Saving.'
+      : nameLong()
+        ? 'The display name is too long.'
+        : bioLong()
+          ? 'The description is too long.'
+          : altLong()
+            ? 'An image description is too long.'
+            : pronounsBad()
+              ? 'Check your pronoun sets.'
+              : !dirty()
+                ? 'No changes to save yet.'
+                : ''
 
   const urls: string[] = []
   onCleanup(() => urls.forEach((u) => URL.revokeObjectURL(u)))
   const inputs: Partial<Record<Slot, HTMLInputElement>> = {}
+  /* Each image's Change button: where focus goes once Remove or Undo is gone. */
+  const changeBtns: Partial<Record<Slot, HTMLButtonElement>> = {}
   const pick = async (slot: Slot, file: File | undefined) => {
     if (!file) return
     if (!file.type.startsWith('image/')) {
@@ -208,8 +229,12 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
     }
   }
 
+  /* What had focus when leaving was asked, for Keep editing to go back to. */
+  let leaveFrom: Element | null = null
+  let closeBtn: HTMLButtonElement | undefined
   const leave = () => {
     if (dirty() && !saving()) {
+      leaveFrom = document.activeElement
       setConfirmLeave(true)
       scroll.scrollTo(0)
     } else props.onClose()
@@ -231,11 +256,14 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
           e.currentTarget.value = ''
         }}
       />
-      <button type="button" class="ep-img-btn" aria-label={`${previews()[slot] ? 'Change' : 'Add'} ${slotName(slot)}`} title={`${previews()[slot] ? 'Change' : 'Add'} ${slotName(slot)}`} onClick={() => inputs[slot]?.click()}>
+      <button ref={(el) => (changeBtns[slot] = el)} type="button" class="ep-img-btn" aria-label={`${previews()[slot] ? 'Change' : 'Add'} ${slotName(slot)}`} title={`${previews()[slot] ? 'Change' : 'Add'} ${slotName(slot)}`} onClick={() => inputs[slot]?.click()}>
         <CameraIcon />
       </button>
       <Show when={previews()[slot]}>
-        <button type="button" class="ep-img-btn" aria-label={`Remove ${slotName(slot)}`} title={`Remove ${slotName(slot)}`} onClick={() => setPicked((p) => ({...p, [slot]: null}))}>
+        <button type="button" class="ep-img-btn" aria-label={`Remove ${slotName(slot)}`} title={`Remove ${slotName(slot)}`} onClick={() => {
+            setPicked((p) => ({...p, [slot]: null}))
+            focusAfter(() => changeBtns[slot])
+          }}>
           <TrashIcon />
         </button>
       </Show>
@@ -245,13 +273,14 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
           class="ep-img-btn"
           aria-label={`Undo the ${slotName(slot)} change`}
           title="Undo"
-          onClick={() =>
+          onClick={() => {
             setPicked((p) => {
               const next = {...p}
               delete next[slot]
               return next
             })
-          }
+            focusAfter(() => changeBtns[slot])
+          }}
         >
           <span aria-hidden="true">↺</span>
         </button>
@@ -259,9 +288,15 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
     </span>
   )
 
+  /* Drawn as "70/64"; said as "70 of 64 characters, 6 over" (WCAG 3.3.1). */
   const counter = (n: number, max: number, cid: string) => (
     <span id={cid} class="ep-count" classList={{over: n > max}}>
-      {n}/{max}
+      <span aria-hidden="true">
+        {n}/{max}
+      </span>
+      <span class="sr">
+        {n} of {max} characters{n > max ? `, ${n - max} over` : ''}
+      </span>
     </span>
   )
 
@@ -286,15 +321,27 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
       }}
     >
       <div class="ep-bar">
-        <button type="button" class="ep-bar-btn" aria-label={tab() === 'profile' ? 'Cancel editing' : 'Done'} title={tab() === 'profile' ? 'Cancel' : 'Done'} onClick={leave}>
+        <button ref={closeBtn} type="button" class="ep-bar-btn" aria-label={tab() === 'profile' ? 'Cancel editing' : 'Done'} title={tab() === 'profile' ? 'Cancel' : 'Done'} onClick={leave}>
           <CloseIcon />
         </button>
-        <h1 id={`${id}-title`}>Edit profile</h1>
+        <h1 id={`${id}-title`} ref={heading} tabIndex={-1}>
+          Edit profile
+        </h1>
         {/* The profile's own Save; the Plurality tab's parts save on their own. */}
         <Show when={tab() === 'profile'}>
-          <button type="submit" form={`${id}-form`} class="btn primary" disabled={!canSave()} aria-busy={saving()}>
+          <button
+            type="submit"
+            form={`${id}-panel-profile`}
+            class="btn primary"
+            aria-disabled={!canSave()}
+            aria-busy={saving()}
+            aria-describedby={saveBlocked() ? `${id}-save-why` : undefined}
+          >
             {saving() ? 'Saving…' : 'Save'}
           </button>
+          <span id={`${id}-save-why`} class="sr">
+            {saveBlocked()}
+          </span>
         </Show>
       </div>
       <div class="ep-tabs" role="tablist" aria-label="Edit profile sections">
@@ -320,7 +367,17 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
       <Show when={confirmLeave()}>
         <div class="ep-confirm" role="alertdialog" aria-labelledby={`${id}-leave`}>
           <span id={`${id}-leave`}>Discard your changes?</span>
-          <button type="button" class="btn" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => setConfirmLeave(false)}>
+          <button
+            type="button"
+            class="btn"
+            ref={(el) => queueMicrotask(() => el.focus())}
+            onClick={() => {
+              setConfirmLeave(false)
+              const back = leaveFrom
+              leaveFrom = null
+              focusAfter([back, () => closeBtn])
+            }}
+          >
             Keep editing
           </button>
           <button type="button" class="btn danger" onClick={props.onClose}>
@@ -336,7 +393,7 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
       </Show>
       {/* Kept while the Plurality tab shows, so nothing typed here is lost. */}
       <form
-        id={`${id}-form`}
+        id={`${id}-panel-profile`}
         hidden={tab() !== 'profile'}
         role="tabpanel"
         aria-labelledby={`${id}-tab-profile`}
@@ -386,6 +443,7 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
                     value={altText(slot)}
                     placeholder={`Describe the ${slotName(slot)}`}
                     aria-invalid={altText(slot).length > MAX_ALT}
+                    aria-describedby={altText(slot).length > MAX_ALT * 0.8 ? `${id}-${slot}-alt-count` : undefined}
                     onInput={(e) => setAltEdit((a) => ({...a, [slot]: e.currentTarget.value}))}
                   />
                 </div>
@@ -448,13 +506,8 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
                       Your Bluesky profile shows: <b>{shortField()}</b>
                     </Show>
                   </span>
-                  <button
-                    type="button"
-                    class="btn"
-                    aria-pressed={showNone()}
-                    aria-label={showNone() ? 'Show your Bluesky pronouns' : 'Show no pronouns'}
-                    onClick={() => setShowNone(!showNone())}
-                  >
+                  {/* The name starts with the words shown (WCAG 2.5.3); no pressed state, as the words already change. */}
+                  <button type="button" class="btn" aria-label={showNone() ? 'Undo: show your Bluesky pronouns' : undefined} onClick={() => setShowNone(!showNone())}>
                     {showNone() ? 'Undo' : 'Show no pronouns'}
                   </button>
                 </div>
@@ -472,9 +525,11 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
                     /* Arrow keys move between the two choices, as radio buttons do. */
                     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
                     e.preventDefault()
+                    /* Taken now: by the time the microtask runs, the delegated event's currentTarget is the document. */
+                    const group = e.currentTarget
                     const next: DisplayMode = shownMode() === 'all' ? 'firstOnly' : 'all'
                     setMode(next)
-                    queueMicrotask(() => e.currentTarget.querySelector<HTMLElement>('[aria-checked="true"]')?.focus())
+                    queueMicrotask(() => group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus())
                   }}
                 >
                   <span class="ep-seg-label" aria-hidden="true">

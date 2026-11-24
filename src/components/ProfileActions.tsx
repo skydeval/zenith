@@ -71,8 +71,8 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
           type="button"
           class="btn round-btn"
           classList={{active: ringing()}}
-          aria-label={`Get notified when ${displayName(props.profile)} posts`}
-          aria-pressed={ringing()}
+          aria-label={`Notifications for ${displayName(props.profile)}’s activity: ${ringing() ? 'on' : 'off'}`}
+          aria-haspopup="dialog"
           onClick={() => needAccount() && setBell(true)}
         >
           <BellIcon />

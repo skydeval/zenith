@@ -31,6 +31,9 @@ export function LinkFormDialog(props: {
   onSave: (link: ProfileLink) => void
   onRemove?: () => void
   onClose: () => void
+  /** Editing: where the link is among the profile's links, and moving it one place (without dragging). */
+  position?: {at: number; of: number}
+  onMove?: (by: -1 | 1) => void
 }) {
   const {bridge} = useApp()
   const id = createUniqueId()
@@ -87,14 +90,20 @@ export function LinkFormDialog(props: {
   const nextTitle = () => title().trim() || undefined
   const unchanged = () => editing && targetUrl() === link!.url && nextTitle() === link!.title
   const canSave = () => !validation().isEmpty && !validation().isInsecure && !unchanged() && reach() !== 'checking'
+  let urlInput: HTMLInputElement | undefined
 
   const save = async () => {
     if (!canSave()) return
+    /* An error sends focus back to the link, which it's about (WCAG 2.4.3). */
+    const fail = (kind: 'invalid' | 'blocked' | 'shortener' | 'duplicate') => {
+      setError(kind)
+      urlInput?.focus()
+    }
     const url = targetUrl()
-    if (!url) return setError('invalid')
-    if (validation().isShortener) return setError('shortener')
+    if (!url) return fail('invalid')
+    if (validation().isShortener) return fail('shortener')
     const normalized = normalizeProfileLinkUrl(url)
-    if (props.existingUrls.some((u) => normalizeProfileLinkUrl(u) === normalized)) return setError('duplicate')
+    if (props.existingUrls.some((u) => normalizeProfileLinkUrl(u) === normalized)) return fail('duplicate')
     const isNew = url !== link?.url
     const needsCheck = isNew && reach() === 'unchecked' && !isPayment()
     /* The icon is fetched on every save, so an edit picks up a changed favicon; support and payment links use logos. */
@@ -111,7 +120,7 @@ export function LinkFormDialog(props: {
       ])
       if (safelink === 'block') {
         setReach('unchecked')
-        return setError('blocked')
+        return fail('blocked')
       }
       if (meta && !meta.ok) return setReach('unreachable')
       setReach('reachable')
@@ -176,7 +185,10 @@ export function LinkFormDialog(props: {
               autocapitalize="none"
               spellcheck={false}
               value={input()}
-              ref={(el) => queueMicrotask(() => el.focus())}
+              ref={(el) => {
+                urlInput = el
+                queueMicrotask(() => el.focus())
+              }}
               aria-invalid={!!errorText()}
               aria-describedby={errorText() || (touched() && provider()) ? `${id}-note` : undefined}
               onInput={(e) => {
@@ -229,13 +241,25 @@ export function LinkFormDialog(props: {
           </div>
         </div>
         <div class="link-form-btns">
-          <button type="button" class="btn primary link-form-save" classList={{support: !!provider()}} disabled={!canSave()} onClick={() => void save()}>
+          <button type="button" class="btn primary link-form-save" classList={{support: !!provider()}} aria-disabled={!canSave()} onClick={() => void save()}>
             {saveLabel()}
             <Show when={reach() === 'checking'}>
               <span class="spinner" aria-hidden="true" />
               <span class="sr"> (checking the link)</span>
             </Show>
           </button>
+          <Show when={editing && props.onMove && props.position && props.position.of > 1 && props.position}>
+            {(pos) => (
+              <div class="link-form-move" role="group" aria-label={`Place ${pos().at + 1} of ${pos().of}`}>
+                <button type="button" class="btn" aria-disabled={pos().at === 0} onClick={() => pos().at > 0 && props.onMove!(-1)}>
+                  Move earlier
+                </button>
+                <button type="button" class="btn" aria-disabled={pos().at === pos().of - 1} onClick={() => pos().at < pos().of - 1 && props.onMove!(1)}>
+                  Move later
+                </button>
+              </div>
+            )}
+          </Show>
           <Show when={props.onRemove}>
             <button
               type="button"

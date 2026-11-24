@@ -2,6 +2,7 @@ import {createUniqueId, For, Index, Show} from 'solid-js'
 
 import {editRow, moveRow, newRow, PRONOUN_PRESETS, type PronounLimits, type PronounRow, rowProblem, setsFromRows} from '#/horizon/identity/edit/pronoun-rows'
 
+import {focusAfter, neighbourOf} from '../lib/focus'
 import {ArrowDownIcon, ArrowUpIcon, TrashIcon} from './Icons'
 
 /*
@@ -16,10 +17,19 @@ export function PronounSets(props: {rows: PronounRow[]; onRows: (rows: PronounRo
     return PRONOUN_PRESETS.filter((p) => !used.has(p))
   }
   const room = () => setsFromRows(props.rows).length < props.limits.sets
-  const add = (text = '') => {
+  let chips: HTMLDivElement | undefined
+  const add = (text = '', from?: HTMLElement) => {
     const kept = props.rows.filter((r) => r.text.trim())
+    /* A used preset's chip goes: focus the next chip, else the new set's field (WCAG 2.4.3). */
+    const next = from ? neighbourOf(from, '.ep-chip') : null
     props.onRows([...kept, newRow(text)])
     if (!text) queueMicrotask(() => document.getElementById(`${id}-p-${kept.length}`)?.focus())
+    else focusAfter([next, `#${CSS.escape(`${id}-p-${kept.length}`)}`])
+  }
+  /* A removed set's button may go with it (the last row): focus the row now in its place, the one before, else the chips. */
+  const remove = (i: number) => {
+    props.onRows(props.rows.filter((_, k) => k !== i))
+    focusAfter([`#${CSS.escape(`${id}-rm-${i}`)}`, `#${CSS.escape(`${id}-rm-${i - 1}`)}`, () => chips?.querySelector('.ep-chip')])
   }
   return (
     <>
@@ -48,7 +58,7 @@ export function PronounSets(props: {rows: PronounRow[]; onRows: (rows: PronounRo
                 <button type="button" class="ep-icon-btn" disabled={i === props.rows.length - 1} onClick={() => props.onRows(moveRow(props.rows, i, 1))} aria-label={`Move set ${i + 1} down`} title="Move down">
                   <ArrowDownIcon />
                 </button>
-                <button type="button" class="ep-icon-btn" onClick={() => props.onRows(props.rows.filter((_, k) => k !== i))} aria-label={`Remove set ${i + 1}`} title="Remove">
+                <button type="button" id={`${id}-rm-${i}`} class="ep-icon-btn" onClick={() => remove(i)} aria-label={`Remove set ${i + 1}`} title="Remove">
                   <TrashIcon />
                 </button>
                 <Show when={problem()}>
@@ -67,10 +77,10 @@ export function PronounSets(props: {rows: PronounRow[]; onRows: (rows: PronounRo
         <For each={PRONOUN_PRESETS}>{(p) => <option value={p} />}</For>
       </datalist>
       <Show when={room()} fallback={<p class="ep-help">You can have up to {props.limits.sets} sets.</p>}>
-        <div class="ep-chips" role="group" aria-label="Add a common set">
+        <div ref={chips} class="ep-chips" role="group" aria-label="Add a common set">
           <For each={unused()}>
             {(p) => (
-              <button type="button" class="ep-chip" onClick={() => add(p)}>
+              <button type="button" class="ep-chip" onClick={(e) => add(p, e.currentTarget)}>
                 <span aria-hidden="true">+ </span>
                 {p}
               </button>

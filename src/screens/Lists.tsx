@@ -1,7 +1,7 @@
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {blockActorList, muteActorList, unblockActorList, unmuteActorList} from '@bsky/sdk'
 import {A, useNavigate, useParams} from '@solidjs/router'
-import {createMemo, createResource, createSignal, For, onMount, Show} from 'solid-js'
+import {createMemo, createResource, createSignal, createUniqueId, For, onMount, Show} from 'solid-js'
 
 import {forgetBlockList} from '#/horizon/blocks/state'
 import {withListMuteNoted} from '#/horizon/mutes/track'
@@ -70,9 +70,20 @@ export function ListEditor(props: {list?: ListView; purpose: string; lockPurpose
   const [purpose, setPurpose] = createSignal(props.list?.purpose ?? props.purpose)
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string>()
+  /* The name field is the one a missing name points at (WCAG 3.3.1). */
+  const [nameMissing, setNameMissing] = createSignal(false)
+  const fid = createUniqueId()
+  let nameInput: HTMLInputElement | undefined
   const save = async (e: Event) => {
     e.preventDefault()
-    if (!name().trim()) return setError('Please give your list a name.')
+    if (busy()) return
+    if (!name().trim()) {
+      setNameMissing(true)
+      setError('Please give your list a name.')
+      nameInput?.focus()
+      return
+    }
+    setNameMissing(false)
     setBusy(true)
     setError(undefined)
     try {
@@ -113,16 +124,31 @@ export function ListEditor(props: {list?: ListView; purpose: string; lockPurpose
             onChange={setPurpose}
           />
         </Show>
-        <label for="list-name" class="field-label">
+        <label for={`${fid}-name`} class="field-label">
           List name
         </label>
-        <input id="list-name" class="input" maxLength={64} value={name()} onInput={(e) => setName(e.currentTarget.value)} />
-        <label for="list-description" class="field-label">
+        <input
+          ref={nameInput}
+          id={`${fid}-name`}
+          class="input"
+          maxLength={64}
+          value={name()}
+          aria-invalid={nameMissing()}
+          aria-describedby={nameMissing() && error() ? `${fid}-error` : undefined}
+          onInput={(e) => {
+            setName(e.currentTarget.value)
+            if (nameMissing() && e.currentTarget.value.trim()) {
+              setNameMissing(false)
+              setError(undefined)
+            }
+          }}
+        />
+        <label for={`${fid}-description`} class="field-label">
           Description
         </label>
-        <textarea id="list-description" class="input" rows={3} maxLength={300} value={description()} onInput={(e) => setDescription(e.currentTarget.value)} />
+        <textarea id={`${fid}-description`} class="input" rows={3} maxLength={300} value={description()} onInput={(e) => setDescription(e.currentTarget.value)} />
         <Show when={error()}>
-          <p class="setting-error-inline" role="alert">
+          <p id={`${fid}-error`} class="setting-error-inline" role="alert">
             {error()}
           </p>
         </Show>
@@ -130,7 +156,7 @@ export function ListEditor(props: {list?: ListView; purpose: string; lockPurpose
           <button type="button" class="btn" onClick={props.onClose}>
             Cancel
           </button>
-          <button type="submit" class="btn primary" disabled={busy()} aria-busy={busy()}>
+          <button type="submit" class="btn primary" aria-disabled={busy()} aria-busy={busy()}>
             {busy() ? 'Saving…' : 'Save'}
           </button>
         </div>
@@ -160,13 +186,14 @@ export function MyLists(props: {kind: 'all' | 'mod'}) {
   })
   const shown = () => (lists.error ? [] : (lists() ?? []).filter((l) => (props.kind === 'mod' ? l.purpose === MOD : l.purpose === CURATE)))
   const title = () => (props.kind === 'mod' ? 'Moderation lists' : 'Lists')
+  const titleId = createUniqueId()
   onMount(() => {
     setScreenTitle(title())
   })
   return (
-    <section aria-labelledby="lists-title">
+    <section aria-labelledby={titleId}>
       <div class="screen-head">
-        <h1 id="lists-title">{title()}</h1>
+        <h1 id={titleId}>{title()}</h1>
         <button type="button" class="btn primary" onClick={() => setCreating(true)}>
           New
         </button>
@@ -212,6 +239,21 @@ export function ListScreen() {
   const l = () => (list.error ? undefined : list())
   const owner = () => l()?.creator.did === c.did
   const [tab, setTab] = createSignal<'posts' | 'people'>('posts')
+  const uid = createUniqueId()
+  const titleId = `${uid}-title`
+  const panelId = `${uid}-panel`
+  const tabId = (t: 'posts' | 'people') => `${uid}-tab-${t}`
+  const LIST_TABS = ['posts', 'people'] as const
+  const tabRefs: HTMLButtonElement[] = []
+  /* The tablist pattern: arrow keys, Home and End move between the tabs. */
+  const onTabKey = (e: KeyboardEvent, i: number) => {
+    const n = LIST_TABS.length
+    const next = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    if (next < 0) return
+    e.preventDefault()
+    setTab(LIST_TABS[next]!)
+    tabRefs[next]?.focus()
+  }
   const effectiveTab = () => (l()?.purpose === MOD ? 'people' : tab())
   const feed = createMemo(() => listFeed(api, bridge, uri()))
   const [editing, setEditing] = createSignal(false)
@@ -284,7 +326,7 @@ export function ListScreen() {
   }
   const removePerson = async (p: ProfileDetailed) => {
     const item = items.get(p.did)
-    if (!item) return
+    if (!item || removed().has(p.did)) return
     try {
       await c.pdsClient.call(com.atproto.repo.deleteRecord, {repo: c.did as DidString, collection: 'app.bsky.graph.listitem' as never, rkey: item.split('/').pop()!})
       setRemoved((s) => (s.add(p.did), s))
@@ -294,7 +336,7 @@ export function ListScreen() {
   }
 
   return (
-    <section aria-labelledby="list-title">
+    <section aria-labelledby={titleId}>
       <Show when={list.error}>
         <div class="notice" role="alert">
           <span>Couldn't load this list.</span>
@@ -306,7 +348,7 @@ export function ListScreen() {
             <header class="list-head">
               <Avatar profile={{did: lv().uri, handle: lv().name, avatar: lv().avatar}} size={64} />
               <div>
-                <h1 id="list-title">{lv().name}</h1>
+                <h1 id={titleId}>{lv().name}</h1>
                 <p class="muted">
                   {lv().purpose === MOD ? 'Moderation list' : 'User list'} by <A href={profilePath(lv().creator.handle)}>{owner() ? 'you' : displayName(lv().creator)}</A>
                 </p>
@@ -321,10 +363,10 @@ export function ListScreen() {
                   </button>
                 </Show>
                 <Show when={lv().purpose === MOD}>
-                  <button type="button" class="btn" aria-pressed={!!v().muted} onClick={() => void mute(!v().muted)}>
+                  <button type="button" class="btn" onClick={() => void mute(!v().muted)}>
                     {v().muted ? 'Unmute list' : 'Mute list'}
                   </button>
-                  <button type="button" class="btn danger" aria-pressed={!!v().blocked} onClick={() => void block(!v().blocked)}>
+                  <button type="button" class="btn danger" onClick={() => void block(!v().blocked)}>
                     {v().blocked ? 'Unblock list' : 'Block list'}
                   </button>
                 </Show>
@@ -340,14 +382,29 @@ export function ListScreen() {
             </header>
             <Show when={lv().purpose === CURATE}>
               <div class="feed-tabs" role="tablist" aria-label="List sections">
-                <button type="button" role="tab" class="feed-tab" classList={{active: effectiveTab() === 'posts'}} aria-selected={effectiveTab() === 'posts'} onClick={() => setTab('posts')}>
-                  Posts
-                </button>
-                <button type="button" role="tab" class="feed-tab" classList={{active: effectiveTab() === 'people'}} aria-selected={effectiveTab() === 'people'} onClick={() => setTab('people')}>
-                  People
-                </button>
+                <For each={LIST_TABS}>
+                  {(t, i) => (
+                    <button
+                      ref={(el) => (tabRefs[i()] = el)}
+                      type="button"
+                      role="tab"
+                      id={tabId(t)}
+                      class="feed-tab"
+                      classList={{active: effectiveTab() === t}}
+                      aria-selected={effectiveTab() === t}
+                      aria-controls={panelId}
+                      tabIndex={effectiveTab() === t ? 0 : -1}
+                      onClick={() => setTab(t)}
+                      onKeyDown={(e) => onTabKey(e, i())}
+                    >
+                      {t === 'posts' ? 'Posts' : 'People'}
+                    </button>
+                  )}
+                </For>
               </div>
             </Show>
+            {/* A tab panel only where there are tabs (a moderation list shows its people alone). */}
+            <div id={panelId} role={lv().purpose === CURATE ? 'tabpanel' : undefined} aria-labelledby={lv().purpose === CURATE ? tabId(effectiveTab()) : undefined}>
             <Show when={effectiveTab() === 'posts'}>
               <Show when={feed()} keyed>
                 {(f) => <FeedList feed={f} label={`Posts from ${lv().name}`} empty="This feed is empty. You may need to add people to this list." />}
@@ -377,7 +434,7 @@ export function ListScreen() {
                     action={
                       owner()
                         ? (p) => (
-                            <button type="button" class="btn" disabled={removed().has(p.did)} onClick={() => void removePerson(p)}>
+                            <button type="button" class="btn" aria-disabled={removed().has(p.did)} onClick={() => void removePerson(p)}>
                               {removed().has(p.did) ? 'Removed' : 'Remove'}
                               <span class="sr"> {displayName(p)}</span>
                             </button>
@@ -388,6 +445,7 @@ export function ListScreen() {
                 )}
               </Show>
             </Show>
+            </div>
             <Show when={editing()}>
               <ListEditor
                 list={lv()}
@@ -436,6 +494,7 @@ function AddPeople(props: {list: ListView; onClose: () => void}) {
       ((await c.appviewClient.call(app.bsky.actor.searchActorsTypeahead, {q: term, limit: 8} as never)) as unknown as {actors: ProfileBasic[]}).actors,
   )
   const add = async (p: ProfileBasic) => {
+    if (added().has(p.did)) return
     try {
       await c.pdsClient.call(com.atproto.repo.createRecord, {
         repo: c.did as never,
@@ -461,7 +520,7 @@ function AddPeople(props: {list: ListView; onClose: () => void}) {
               <span class="member-name">
                 {displayName(p)} <span class="muted">@{p.handle}</span>
               </span>
-              <button type="button" class="btn" disabled={added().has(p.did)} onClick={() => void add(p)}>
+              <button type="button" class="btn" aria-disabled={added().has(p.did)} onClick={() => void add(p)}>
                 {added().has(p.did) ? 'Added' : 'Add'}
                 <span class="sr"> {displayName(p)}</span>
               </button>

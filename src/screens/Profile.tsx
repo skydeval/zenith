@@ -1,5 +1,5 @@
 import {A, useParams, useSearchParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, For, on, Show} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, on, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {MediaGrid} from '../components/MediaGrid'
@@ -30,6 +30,7 @@ import {useApp} from '../state/api-context'
 import {followerCount} from '../state/follows'
 import {profileFeed} from '../state/home'
 import {setScreenTitle} from '../state/titles'
+import {focusAfter} from '../lib/focus'
 import {requestSystemAccountsFocus, SYSTEM_ACCOUNTS_EDIT} from '../state/system-accounts-store'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
@@ -62,7 +63,24 @@ export function Profile(props: {actor?: string}) {
   const actor = () => props.actor ?? decodeURIComponent(params.actor)
   const [profile, {refetch}] = createResource(actor, (a) => api.profile(a))
   /* Editing in place: which part it opens on. */
-  const [editing, setEditing] = createSignal<false | 'profile' | 'plurality' | 'front'>(false)
+  const [editing, setEditingNow] = createSignal<false | 'profile' | 'plurality' | 'front'>(false)
+  /* Ids unique to this profile (a deck can show several). */
+  const uid = createUniqueId()
+  const nameId = `${uid}-name`
+  const panelId = `${uid}-panel`
+  const tabId = (t: Tab) => `${uid}-tab-${t}`
+  let section: HTMLElement | undefined
+  /* What opened the editor or the front page, to hand focus back to when it closes (WCAG 2.4.3). */
+  let opener: Element | null = null
+  const setEditing = (next: false | 'profile' | 'plurality' | 'front') => {
+    if (next && !editing()) opener = document.activeElement
+    if (!next && editing()) {
+      const back = opener
+      opener = null
+      focusAfter([() => (back && section?.contains(back) && !back.closest('dialog:not([open])') ? back : null), () => section?.querySelector('.identity-badge, .front-indicator-btn, .front-trigger'), () => document.getElementById(nameId)])
+    }
+    setEditingNow(next)
+  }
   const loaded = () => (profile.error ? undefined : profile())
   /*
    * The account's plural identity, read once for the whole header: with one
@@ -123,6 +141,8 @@ export function Profile(props: {actor?: string}) {
     openLightbox([{src, alt: altOf(p, slot, src), kind: slot}])
   }
   const [tab, setTab] = createSignal<Tab>('posts')
+  /* The tab shown: the chosen one while it's still offered, else Posts (so one tab always takes focus). */
+  const selected = () => (tabs().includes(tab()) ? tab() : 'posts')
 
   /* the shared order; Feeds, Starter Packs and Lists only when the account has some. */
   const tabs = createMemo<Tab[]>(() => {
@@ -150,7 +170,7 @@ export function Profile(props: {actor?: string}) {
 
   const feed = createMemo(() => {
     const p = loaded()
-    const t = tabs().includes(tab()) ? tab() : 'posts'
+    const t = selected()
     return p && !isCollection(t) ? profileFeed(api, bridge, p.did, t) : undefined
   })
 
@@ -198,7 +218,7 @@ export function Profile(props: {actor?: string}) {
         />
       )}
     </Show>
-    <section aria-labelledby="profile-name" hidden={!!editing()}>
+    <section ref={section} aria-labelledby={nameId} hidden={!!editing()}>
       <Show when={profile.error}>
         <div class="notice" role="alert">
           <span>Couldn't load this profile.</span>
@@ -250,7 +270,7 @@ export function Profile(props: {actor?: string}) {
                 )}
               </Show>
               <div class="profile-names">
-                <h1 id="profile-name">
+                <h1 id={nameId}>
                   <bdi>{shownName(p())}</bdi>
                   <Show when={headerFronters()}>
                     <span class="sr"> of {displayName(p())}</span>
@@ -313,12 +333,12 @@ export function Profile(props: {actor?: string}) {
                 ref={(el) => (tabRefs[i()] = el)}
                 type="button"
                 role="tab"
-                id={`ptab-${t}`}
+                id={tabId(t)}
                 class="feed-tab"
-                classList={{active: tab() === t}}
-                aria-selected={tab() === t}
-                aria-controls="ptab-panel"
-                tabIndex={tab() === t ? 0 : -1}
+                classList={{active: selected() === t}}
+                aria-selected={selected() === t}
+                aria-controls={panelId}
+                tabIndex={selected() === t ? 0 : -1}
                 onClick={() => setTab(t)}
                 onKeyDown={(e) => onTabKey(e, i())}
               >
@@ -327,26 +347,26 @@ export function Profile(props: {actor?: string}) {
             )}
           </For>
         </div>
-        <div id="ptab-panel" role="tabpanel" aria-labelledby={`ptab-${tab()}`}>
-          <Show when={isCollection(tab()) && loaded()}>
-            {(p) => <ProfileCollection kind={tab() as CollectionTab} did={p().did} />}
+        <div id={panelId} role="tabpanel" aria-labelledby={tabId(selected())}>
+          <Show when={isCollection(selected()) && loaded()}>
+            {(p) => <ProfileCollection kind={selected() as CollectionTab} did={p().did} />}
           </Show>
-          <Show when={feed() && (tab() === 'media' || tab() === 'videos') && feed()} keyed>
+          <Show when={feed() && (selected() === 'media' || selected() === 'videos') && feed()} keyed>
             {(f) => (
               <MediaGrid
                 feed={f}
-                kind={tab() === 'videos' ? 'videos' : 'images'}
-                label={`${TAB_LABEL[tab()]} by ${loaded() ? displayName(loaded()!) : actor()}`}
-                empty={tab() === 'videos' ? 'No videos yet.' : 'No images yet.'}
+                kind={selected() === 'videos' ? 'videos' : 'images'}
+                label={`${TAB_LABEL[selected()]} by ${loaded() ? displayName(loaded()!) : actor()}`}
+                empty={selected() === 'videos' ? 'No videos yet.' : 'No images yet.'}
               />
             )}
           </Show>
-          <Show when={feed() && tab() !== 'media' && tab() !== 'videos' && feed()} keyed>
+          <Show when={feed() && selected() !== 'media' && selected() !== 'videos' && feed()} keyed>
             {(f) => (
               <FeedList
                 feed={f}
-                label={`${TAB_LABEL[tab()]} by ${loaded() ? displayName(loaded()!) : actor()}`}
-                empty={tab() === 'kryphocron' ? 'No kryphocron posts you can see.' : 'Nothing here yet.'}
+                label={`${TAB_LABEL[selected()]} by ${loaded() ? displayName(loaded()!) : actor()}`}
+                empty={selected() === 'kryphocron' ? 'No kryphocron posts you can see.' : 'Nothing here yet.'}
               />
             )}
           </Show>

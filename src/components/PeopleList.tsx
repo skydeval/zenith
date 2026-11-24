@@ -68,7 +68,6 @@ export function PeopleList(props: {
                   type="button"
                   class="btn follow-btn"
                   classList={{primary: !isFollowing(p)}}
-                  aria-pressed={isFollowing(p)}
                   onClick={() => toggleFollow(bridge.clients.pdsClient, p)}
                 >
                   {isFollowing(p) ? 'Following' : 'Follow'}

@@ -1,4 +1,4 @@
-import {createEffect, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {servesFeature} from '#/horizon/routing/features'
 import {SYSTEM_ACCOUNTS} from '#/horizon/switches'
@@ -34,6 +34,7 @@ import {knownAccounts} from '../auth'
 import {bumpSystemAccounts, systemAccountsVersion} from '../horizon/system-accounts'
 import {takeSystemAccountsFocus} from '../state/system-accounts-store'
 import {useApp} from '../state/api-context'
+import {focusAfter} from '../lib/focus'
 import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
 import {PlusIcon} from './Icons'
@@ -127,6 +128,10 @@ function Section() {
   })
 
   const retry = () => void readList(did, c.pdsClient, {force: true}).finally(bumpSystemAccounts)
+  /* Ids unique to this section (a deck can show it more than once). */
+  const uid = createUniqueId()
+  const headId = `${uid}-head`
+  const opensId = `${uid}-opens`
 
   const onRemove = async (row: SystemAccountRow) => {
     const all = rows()
@@ -140,10 +145,13 @@ function Section() {
   }
 
   return (
-    <section class="ep-section sa-section" aria-labelledby="sa-head">
-      <h2 id="sa-head" tabIndex={-1} ref={heading}>
+    <section class="ep-section sa-section" aria-labelledby={headId}>
+      <h2 id={headId} tabIndex={-1} ref={heading}>
         System accounts
       </h2>
+      <span id={opensId} class="sr">
+        Opens your server’s sign-in
+      </span>
       <p>
         Other accounts that belong to your system. You can post, like, repost and follow as them from {current} without switching. Nobody else can see this list.
       </p>
@@ -183,7 +191,7 @@ function Section() {
                     type="button"
                     class="btn primary"
                     aria-label={row.state === 'signInAgain' ? `Sign in again as ${name()}` : `Sign in as ${name()} on this device`}
-                    aria-description="Opens your server’s sign-in"
+                    aria-describedby={opensId}
                     aria-haspopup="dialog"
                     onClick={() => setReverify(row)}
                   >
@@ -375,6 +383,9 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
   const [busy, setBusy] = createSignal(false)
   const [startedAgain, setStartedAgain] = createSignal(false)
   let closing = false
+  const uid = createUniqueId()
+  let box: HTMLDivElement | undefined
+  let identifyInput: HTMLInputElement | undefined
 
   /* While open, outcomes are shown and read here (4.6). */
   const closed = registrationDialogOpened()
@@ -445,6 +456,18 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
   const failure = () => (message()?.kind === 'alert' ? message()!.text : undefined)
   /* A step with no registration behind it must never show blank. */
   const lost = () => step() !== 'identify' && !mine() && !otherPending()
+  /*
+   * Each step replaces the last, and the control that had focus with it:
+   * focus goes to the new step's opening line (WCAG 2.4.3). The handle and
+   * app password steps focus their own fields.
+   */
+  const view = () => (otherPending() ? 'other' : lost() ? 'lost' : step())
+  createEffect(
+    on(view, (v) => {
+      if (v === 'identify' || v === 'password') return
+      focusAfter(() => box?.querySelector('[data-lead]'))
+    }),
+  )
 
   const restart = () => {
     setError('')
@@ -458,25 +481,30 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
   const onNext = async () => {
     if (busy()) return
     setError('')
+    /* An error keeps focus on the handle, which it's about. */
+    const fail = (text: string) => {
+      setError(text)
+      focusAfter(() => identifyInput)
+    }
     const value = identifier().trim()
-    if (!value) return setError('Enter the account’s handle')
+    if (!value) return fail('Enter the account’s handle')
     setBusy(true)
     try {
       const found = await resolveAccount(value)
       const name = accountName(found.handle, found.did)
-      if (found.did === props.registrar) return setError('That’s the account you’re signed in as.')
-      if (getList(props.registrar)?.accounts.some((x) => x.did === found.did)) return setError(`${name} is already one of your system accounts`)
-      if (atCap(props.registrar)) return setError('Up to 31 system accounts')
+      if (found.did === props.registrar) return fail('That’s the account you’re signed in as.')
+      if (getList(props.registrar)?.accounts.some((x) => x.did === found.did)) return fail(`${name} is already one of your system accounts`)
+      if (atCap(props.registrar)) return fail('Up to 31 system accounts')
       const next: Target = {did: found.did, handle: found.handle, pdsUrl: found.pdsUrl}
       setTarget(next)
       beginRegistration(next, 'add')
       if (isUsableSwitcherAccount(found.did)) setStep('confirm')
       else setStep(popupAvailable() ? 'signIn' : 'password')
     } catch (e) {
-      if (e instanceof ServerIdentifierError) setError('Enter the account’s handle')
-      else if (e instanceof UnresolvedIdentifierError) setError('That account couldn’t be found. Check the handle.')
-      else if (e instanceof TypeError) setError('Couldn’t look up that account. Check your connection and try again.')
-      else setError('That account couldn’t be found. Check the handle.')
+      if (e instanceof ServerIdentifierError) fail('Enter the account’s handle')
+      else if (e instanceof UnresolvedIdentifierError) fail('That account couldn’t be found. Check the handle.')
+      else if (e instanceof TypeError) fail('Couldn’t look up that account. Check your connection and try again.')
+      else fail('That account couldn’t be found. Check the handle.')
     } finally {
       setBusy(false)
     }
@@ -486,7 +514,10 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
 
   return (
     <Dialog open onClose={props.onClose} title={title()} closeX>
-      <div class="sa-dialog">
+      <div class="sa-dialog" ref={box}>
+        <span id={`${uid}-opens`} class="sr">
+          Opens your server’s sign-in
+        </span>
         <Show when={step() === 'identify'}>
           <p>Enter the handle of another account in your system. You’ll sign in as it to show it’s yours.</p>
           <label class="sa-field">
@@ -497,10 +528,15 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
               autocapitalize="none"
               autocomplete="off"
               spellcheck={false}
-              disabled={busy()}
+              readOnly={busy()}
+              aria-disabled={busy()}
               value={identifier()}
               aria-invalid={!!error()}
-              ref={(el) => queueMicrotask(() => el.focus())}
+              aria-describedby={error() ? `${uid}-error` : undefined}
+              ref={(el) => {
+                identifyInput = el
+                queueMicrotask(() => el.focus())
+              }}
               onInput={(e) => {
                 setIdentifier(e.currentTarget.value)
                 if (error()) setError('')
@@ -514,11 +550,11 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
             />
           </label>
           <Show when={error()}>
-            <p class="ep-error" role="alert">
+            <p id={`${uid}-error`} class="ep-error" role="alert">
               {error()}
             </p>
           </Show>
-          <button type="button" class="btn primary sa-wide" disabled={busy()} onClick={() => void onNext()}>
+          <button type="button" class="btn primary sa-wide" aria-disabled={busy()} onClick={() => void onNext()}>
             {busy() ? 'Looking up…' : 'Next'}
           </button>
         </Show>
@@ -526,7 +562,7 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
         <Show when={otherPending() && reg()}>
           {(r) => (
             <>
-              <p class="muted" role="status">
+              <p class="muted" role="status" tabIndex={-1} data-lead>
                 Finish signing in to {accountName(r().handle, r().did)} first, or start again.
               </p>
               <button type="button" class="btn" onClick={() => void pressSignIn()}>
@@ -551,7 +587,9 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
         <Show when={!otherPending() && step() === 'confirm' && mine()}>
           {(m) => (
             <>
-              <p>{lala()} is signed in on this device. Add it to your system accounts?</p>
+              <p tabIndex={-1} data-lead>
+                {lala()} is signed in on this device. Add it to your system accounts?
+              </p>
               <Show when={failure()}>
                 <p class="ep-error" role="alert">
                   {failure()}
@@ -565,9 +603,13 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
               <button
                 type="button"
                 class="btn primary sa-wide"
-                aria-label={`Add ${lala()} to your system accounts`}
-                disabled={m().outcome.kind === 'adding'}
-                onClick={() => (m().outcome.kind === 'addFailed' ? void retryAdd() : void addSwitcherAccount(m()))}
+                aria-label={m().outcome.kind === 'addFailed' ? `Try again to add ${lala()}` : `Add ${lala()} to your system accounts`}
+                aria-disabled={m().outcome.kind === 'adding'}
+                onClick={() => {
+                  if (m().outcome.kind === 'adding') return
+                  if (m().outcome.kind === 'addFailed') void retryAdd()
+                  else void addSwitcherAccount(m())
+                }}
               >
                 {m().outcome.kind === 'addFailed' ? 'Try again' : 'Add'}
               </button>
@@ -578,7 +620,7 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
         <Show when={!otherPending() && step() === 'signIn' && mine()}>
           {(m) => (
             <>
-              <p>
+              <p tabIndex={-1} data-lead>
                 <b>{lala()}</b>
               </p>
               <p class="muted">Your server’s page will ask to allow email and chat. Horizon asks for the same access as a normal sign-in, and doesn’t use email or chat for Posting as.</p>
@@ -604,9 +646,10 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
                   <button
                     type="button"
                     class="btn primary sa-wide"
-                    aria-description="Opens your server’s sign-in"
-                    disabled={m().outcome.kind === 'adding'}
+                    aria-describedby={`${uid}-opens`}
+                    aria-disabled={m().outcome.kind === 'adding'}
                     onClick={() => {
+                      if (m().outcome.kind === 'adding') return
                       setStartedAgain(false)
                       pressSignIn()
                     }}
@@ -615,7 +658,7 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
                   </button>
                 }
               >
-                <button type="button" class="btn primary sa-wide" aria-label={`Try adding ${lala()} again`} onClick={() => void retryAdd()}>
+                <button type="button" class="btn primary sa-wide" aria-label={`Try again to add ${lala()}`} onClick={() => void retryAdd()}>
                   Try again
                 </button>
               </Show>
@@ -652,7 +695,7 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
         </Show>
 
         <Show when={lost()}>
-          <p class="ep-error" role="alert">
+          <p class="ep-error" role="alert" tabIndex={-1} data-lead>
             Something went wrong. Start again.
           </p>
           <button type="button" class="btn" onClick={restart}>
@@ -670,9 +713,20 @@ function AppPasswordStep(props: {kind: string; lala: string; failure: string | u
   const [password, setPassword] = createSignal('')
   const [code, setCode] = createSignal('')
   const [busy, setBusy] = createSignal(false)
+  let passwordInput: HTMLInputElement | undefined
+  /* A failed sign-in sends focus back to the password (WCAG 2.4.3). */
+  createEffect(
+    on(
+      () => props.failure,
+      (f) => {
+        if (f) focusAfter(() => passwordInput)
+      },
+      {defer: true},
+    ),
+  )
   const needsCode = () => props.kind === 'needsAuthFactor' || !!code()
   const submit = async () => {
-    if (busy() || !password()) return
+    if (busy() || !password() || props.kind === 'adding') return
     setBusy(true)
     try {
       if (props.kind === 'addFailed') await retryAdd()
@@ -704,9 +758,13 @@ function AppPasswordStep(props: {kind: string; lala: string; failure: string | u
           autocomplete="current-password"
           aria-label={`App password for ${props.lala}`}
           aria-invalid={!!props.failure}
-          disabled={busy()}
+          readOnly={busy()}
+          aria-disabled={busy()}
           value={password()}
-          ref={(el) => queueMicrotask(() => el.focus())}
+          ref={(el) => {
+            passwordInput = el
+            queueMicrotask(() => el.focus())
+          }}
           onInput={(e) => setPassword(e.currentTarget.value)}
           onKeyDown={onEnter}
         />
@@ -719,7 +777,8 @@ function AppPasswordStep(props: {kind: string; lala: string; failure: string | u
             type="text"
             autocomplete="one-time-code"
             aria-label="Sign-in code from your email"
-            disabled={busy()}
+            readOnly={busy()}
+            aria-disabled={busy()}
             value={code()}
             onInput={(e) => setCode(e.currentTarget.value)}
             onKeyDown={onEnter}
@@ -744,8 +803,8 @@ function AppPasswordStep(props: {kind: string; lala: string; failure: string | u
       <button
         type="button"
         class="btn primary sa-wide"
-        aria-label={props.kind === 'addFailed' ? `Try adding ${props.lala} again` : `Sign in as ${props.lala}`}
-        disabled={busy() || !password() || props.kind === 'adding'}
+        aria-label={props.kind === 'addFailed' ? `Try again to add ${props.lala}` : `Sign in as ${props.lala}`}
+        aria-disabled={busy() || !password() || props.kind === 'adding'}
         onClick={() => void submit()}
       >
         {props.kind === 'addFailed' ? 'Try again' : busy() ? 'Signing in…' : 'Sign in'}

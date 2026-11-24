@@ -79,7 +79,14 @@ export function ProfileIdentity(props: {
   }
   return (
     <div class="profile-identity">
-      <Show when={pronouns()}>{(p) => <span class="pronouns">{p()}</span>}</Show>
+      <Show when={pronouns()}>
+        {(p) => (
+          <span class="pronouns">
+            <span class="sr">Pronouns: </span>
+            {p()}
+          </span>
+        )}
+      </Show>
       <Show when={id()?.system}>
         {(sys) => (
           <>
@@ -199,7 +206,9 @@ function FrontIndicator(props: {identity: Identity; onPress?: () => void}) {
       when={props.onPress}
       fallback={
         <Show when={front() && !empty()}>
-          <p class="front-indicator" aria-label={words()}>
+          <p class="front-indicator">
+            {/* Said before the drawn state and names (an aria-label on a paragraph isn't read). */}
+            <span class="sr">Front: </span>
             {content()}
           </p>
         </Show>
@@ -209,7 +218,7 @@ function FrontIndicator(props: {identity: Identity; onPress?: () => void}) {
         <Show
           when={front() && !empty()}
           fallback={
-            <button type="button" class="btn front-trigger" onClick={press()} aria-label={front() === null ? 'Set front. Change who’s fronting' : 'Change who’s fronting'}>
+            <button type="button" class="btn front-trigger" onClick={press()} aria-label={front() === null ? 'Set front: choose who’s fronting' : 'Change front: choose who’s fronting'}>
               {front() === null ? 'Set front' : 'Change front'}
             </button>
           }

@@ -1,5 +1,5 @@
 import {A, useParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, For, Show} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, Show} from 'solid-js'
 
 import {toShareUrl} from '#/lib/strings/url-helpers'
 import {bulkWriteFollows} from '#/screens/Onboarding/util'
@@ -87,7 +87,26 @@ export function StarterPack() {
     if (sp.list) out.push({key: 'posts', label: 'Posts'})
     return out
   }
-  const current = () => tab() ?? tabs()[0]?.key
+  /* The chosen tab while the pack offers it, else its first. */
+  const current = () => {
+    const t = tab()
+    return t && tabs().some((x) => x.key === t) ? t : tabs()[0]?.key
+  }
+  const uid = createUniqueId()
+  const titleId = `${uid}-title`
+  const panelId = `${uid}-panel`
+  const tabId = (t: Tab) => `${uid}-tab-${t}`
+  const tabRefs: HTMLButtonElement[] = []
+  /* The tablist pattern: arrow keys, Home and End move between the tabs. */
+  const onTabKey = (e: KeyboardEvent, i: number) => {
+    const list = tabs()
+    const n = list.length
+    const next = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    if (next < 0 || !n) return
+    e.preventDefault()
+    setTab(list[next]!.key)
+    tabRefs[next]?.focus()
+  }
   const isOwn = () => p()?.creator.did === c.did
   const posts = createMemo(() => {
     const list = p()?.list?.uri
@@ -96,7 +115,7 @@ export function StarterPack() {
 
   const followAll = async () => {
     const sp = p()
-    if (!sp?.list) return
+    if (!sp?.list || following()) return
     setFollowing(true)
     try {
       const items = await allMembers(av, sp.list.uri)
@@ -126,14 +145,14 @@ export function StarterPack() {
   ]
 
   return (
-    <section aria-labelledby="sp-title">
+    <section aria-labelledby={titleId}>
       <Show when={!pack.loading} fallback={<p class="muted pad">Loading…</p>}>
         <Show when={p()} fallback={<p class="muted pad">That Starter Pack could not be found.</p>}>
           {(sp) => (
             <>
               <div class="screen-head sp-head">
                 <div>
-                  <h1 id="sp-title">{sp().record.name ?? 'Starter Pack'}</h1>
+                  <h1 id={titleId}>{sp().record.name ?? 'Starter Pack'}</h1>
                   <p class="muted">
                     Starter pack by{' '}
                     <A href={profilePath(sp().creator.handle)}>{isOwn() ? 'you' : displayName(sp().creator)}</A>
@@ -141,7 +160,7 @@ export function StarterPack() {
                 </div>
                 <div class="row-actions">
                   <Show when={!isOwn() && sp().list}>
-                    <button type="button" class="btn primary" disabled={following()} aria-busy={following()} onClick={() => void followAll()}>
+                    <button type="button" class="btn primary" aria-disabled={following()} aria-busy={following()} onClick={() => void followAll()}>
                       {following() ? 'Following…' : 'Follow all'}
                     </button>
                   </Show>
@@ -158,16 +177,30 @@ export function StarterPack() {
                   </Show>
                 </div>
               </Show>
-              <div class="feed-tabs" role="tablist" aria-label="Starter pack">
-                <For each={tabs()}>
-                  {(t) => (
-                    <button type="button" role="tab" class="feed-tab" classList={{active: current() === t.key}} aria-selected={current() === t.key} onClick={() => setTab(t.key)}>
-                      {t.label}
-                    </button>
-                  )}
-                </For>
-              </div>
-              <div role="tabpanel">
+              <Show when={tabs().length}>
+                <div class="feed-tabs" role="tablist" aria-label="Starter pack">
+                  <For each={tabs()}>
+                    {(t, i) => (
+                      <button
+                        ref={(el) => (tabRefs[i()] = el)}
+                        type="button"
+                        role="tab"
+                        id={tabId(t.key)}
+                        class="feed-tab"
+                        classList={{active: current() === t.key}}
+                        aria-selected={current() === t.key}
+                        aria-controls={panelId}
+                        tabIndex={current() === t.key ? 0 : -1}
+                        onClick={() => setTab(t.key)}
+                        onKeyDown={(e) => onTabKey(e, i())}
+                      >
+                        {t.label}
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </Show>
+              <div id={panelId} role={current() ? 'tabpanel' : undefined} aria-labelledby={current() ? tabId(current()!) : undefined}>
                 <Show when={current() === 'people' && sp().list}>
                   {(list) => (
                     <PeopleList

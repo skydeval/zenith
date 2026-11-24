@@ -1,4 +1,4 @@
-import {createSignal, For, Show} from 'solid-js'
+import {createSignal, createUniqueId, For, Show} from 'solid-js'
 
 import {getSupportProvider} from '#/features/profileLinks/providers'
 import {MAX_PROFILE_LINKS, type ProfileLink} from '#/features/profileLinks/types'
@@ -22,6 +22,9 @@ export function ProfileLinksEditor(props: {links: ProfileLink[]; onChange: (link
   const [form, setForm] = createSignal<number | null>()
   const [said, setSaid] = createSignal('')
   const [dragging, setDragging] = createSignal<string>()
+  const uid = createUniqueId()
+  const labelId = `${uid}-label`
+  const hintId = `${uid}-hint`
   let row: HTMLUListElement | undefined
   /* What had focus before the form opened, for when it closes. */
   let opener: HTMLElement | null = null
@@ -90,15 +93,19 @@ export function ProfileLinksEditor(props: {links: ProfileLink[]; onChange: (link
 
   return (
     <div class="ep-links">
-      <span class="ep-links-label" id="ep-links-label">
+      <span class="ep-links-label" id={labelId}>
         Links
+      </span>
+      {/* How the grips work from the keyboard, said with each grip (WCAG 3.3.2). */}
+      <span class="sr" id={hintId}>
+        Use the arrow keys to move it, or open the link to move it earlier or later.
       </span>
       <span class="sr" role="status">
         {said()}
       </span>
       <Show when={!props.loading} fallback={<p class="muted">Loading your links…</p>}>
         <Show when={!props.error} fallback={<p class="ep-warn">Your links couldn’t be loaded, so they can’t be changed right now.</p>}>
-          <ul ref={row} class="ep-link-row" aria-labelledby="ep-links-label">
+          <ul ref={row} class="ep-link-row" aria-labelledby={labelId}>
             <For each={props.links}>
               {(l, i) => (
                 <li class="ep-link-item" data-i={i()} classList={{dragging: dragging() === l.url}}>
@@ -107,8 +114,8 @@ export function ProfileLinksEditor(props: {links: ProfileLink[]; onChange: (link
                       type="button"
                       class="ep-link-grip"
                       aria-label={`Reorder ${linkLabel(l)}, place ${i() + 1} of ${props.links.length}`}
-                      aria-description="Use the arrow keys to move it"
-                      title="Drag to reorder"
+                      aria-describedby={hintId}
+                      title="Drag, or use the arrow keys, to reorder"
                       onPointerDown={(e) => gripDown(e, l.url)}
                       onKeyDown={(e) => gripKeys(e, i())}
                     >
@@ -137,6 +144,16 @@ export function ProfileLinksEditor(props: {links: ProfileLink[]; onChange: (link
         <LinkFormDialog
           link={editing()}
           existingUrls={props.links.filter((_, i) => i !== form()).map((l) => l.url)}
+          position={form() === null || form() === undefined ? undefined : {at: form()!, of: props.links.length}}
+          onMove={(by) => {
+            /* Moving without dragging (WCAG 2.5.7): the form follows its link. */
+            const at = form()
+            if (at === null || at === undefined) return
+            const to = at + by
+            if (to < 0 || to >= props.links.length) return
+            moveTo(at, to)
+            setForm(to)
+          }}
           onSave={(saved) => {
             const at = form()
             props.onChange(at === null || at === undefined ? [...props.links, saved] : props.links.map((l, i) => (i === at ? saved : l)))
