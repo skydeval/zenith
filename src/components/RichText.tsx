@@ -40,7 +40,7 @@ export function RichText(props: {text: string; facets?: Facet[]; class?: string;
             <Match when={s.kind === 'mention' && s}>
               {(m) => (
                 <HoverCard actor={(m() as {did: string}).did}>
-                  <A href={profilePath((m() as {did: string}).did)}>{s.text}</A>
+                  <A class="mention" href={profilePath((m() as {did: string}).did)}>{s.text}</A>
                 </HoverCard>
               )}
             </Match>
