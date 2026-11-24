@@ -1,6 +1,6 @@
 import {type JSX} from 'solid-js'
 
-import {openLabelInfo} from './LabelInfo'
+import {openLabelInfo, warmLabeler} from './LabelInfo'
 
 import {type LabelStyle, settings} from '../state/settings'
 
@@ -42,6 +42,8 @@ export function LabelPill(props: {name: string; src?: string; desc?: string; acc
         class={`${cls()} label-btn`}
         style={labelLookStyle(style())}
         aria-haspopup="dialog"
+        onPointerEnter={() => warmLabeler(props.subject === props.src ? undefined : props.src)}
+        onFocus={() => warmLabeler(props.subject === props.src ? undefined : props.src)}
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()

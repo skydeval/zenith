@@ -59,6 +59,15 @@ export const setModerationOptsForTests = (o: ModerationOpts | undefined) => stat
 
 type Clients = {did: string; handle: string; pdsClient: Client; appviewClient: Client}
 
+/*
+ * Labelers' handles, by DID: the subscribed ones from reading their label
+ * definitions, others once looked up. So a label's box can name its source
+ * at once instead of flashing the DID first.
+ */
+const labelerHandles = new Map<string, string>()
+export const knownLabelerHandle = (did: string) => labelerHandles.get(did)
+export const rememberLabelerHandle = (did: string, handle: string) => void labelerHandles.set(did, handle)
+
 async function readLabelDefs(c: Clients, dids: string[]): Promise<ModerationOpts['labelDefs']> {
   const labelDefs: ModerationOpts['labelDefs'] = {}
   if (!dids.length) return labelDefs
@@ -66,6 +75,7 @@ async function readLabelDefs(c: Clients, dids: string[]): Promise<ModerationOpts
     const res = await c.appviewClient.call(app.bsky.labeler.getServices, {dids: dids as `did:${string}:${string}`[], detailed: true})
     for (const view of res.views as Parameters<typeof interpretLabelValueDefinitions>[0][]) {
       labelDefs[view.creator.did] = interpretLabelValueDefinitions(view)
+      rememberLabelerHandle(view.creator.did, view.creator.handle)
     }
   } catch {
     /* Labels still apply with each value's defaults. */

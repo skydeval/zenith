@@ -1,7 +1,7 @@
 import {A} from '@solidjs/router'
 import {createSignal, Show} from 'solid-js'
 
-import {quietLoad} from '../lib/quiet-load'
+import {knownLabelerHandle, rememberLabelerHandle} from '../horizon/moderation'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {Dialog} from './Dialog'
@@ -18,7 +18,34 @@ export type LabelInfoSubject = {name: string; src: string; desc?: string; accoun
 
 const [shown, setShown] = createSignal<LabelInfoSubject>()
 
+/* Bumped when a looked-up handle lands, so an open box shows it. */
+const [found, setFound] = createSignal(0)
+const asking = new Map<string, Promise<void>>()
+let lookUp: ((did: string) => Promise<{handle?: string} | undefined>) | undefined
+
+/**
+ * Find a labeler's handle ahead of time (a label hovered or focused), so its
+ * box opens already naming it. Subscribed labelers are known from sign-in;
+ * others are asked once and remembered.
+ */
+export function warmLabeler(did: string | undefined) {
+  if (!did || knownLabelerHandle(did) || asking.has(did) || !lookUp) return
+  asking.set(
+    did,
+    lookUp(did)
+      .then((p) => {
+        if (p?.handle) {
+          rememberLabelerHandle(did, p.handle)
+          setFound((n) => n + 1)
+        }
+      })
+      .catch(() => {})
+      .finally(() => asking.delete(did)),
+  )
+}
+
 export function openLabelInfo(l: LabelInfoSubject) {
+  warmLabeler(l.subject === l.src ? undefined : l.src)
   setShown(l)
 }
 
@@ -37,18 +64,12 @@ export function LabelInfoHost() {
     const l = shown()
     return !!l && !!l.subject && l.subject === l.src
   }
-  const labeler = quietLoad(
-    () => {
-      const l = shown()
-      return l && !self() ? l.src : undefined
-    },
-    (did) => api.profile(did).catch(() => undefined),
-  )
-  /* The labeler's handle once known; its DID until then. */
+  lookUp = (did) => api.profile(did)
+  /* The labeler's handle; until a first look-up lands, nothing (never the DID). */
   const source = () => {
+    found()
     const l = shown()
-    const p = labeler()
-    return l && p?.did === l.src ? p.handle : l?.src
+    return l ? knownLabelerHandle(l.src) : undefined
   }
   const footer = () => {
     const l = shown()
@@ -61,9 +82,13 @@ export function LabelInfoHost() {
         >
           <span class="label-info-source">
             Source:{' '}
-            <A href={profilePath(source()!)} onClick={close}>
-              {source()!.startsWith('did:') ? source() : `@${source()}`}
-            </A>
+            <Show when={source()} fallback={<span class="sr">loading</span>}>
+              {(h) => (
+                <A href={profilePath(h())} onClick={close}>
+                  @{h()}
+                </A>
+              )}
+            </Show>
           </span>
         </Show>
         <Show when={expiresText(l.exp)}>{(t) => <span class="label-info-exp">{t()}</span>}</Show>
