@@ -122,7 +122,8 @@ function keepInside(list: HTMLElement) {
   /* Still too wide for where it is: slid back in. */
   const shift = r.right > box.right - 4 ? box.right - 4 - r.right : r.left < box.left + 4 ? box.left + 4 - r.left : 0
   if (shift) list.style.transform = `translateX(${Math.round(Math.max(box.left + 4 - r.left, shift))}px)`
-  if (button && r.bottom > box.bottom - 4 && button.top - box.top > r.height + 8) {
+  /* Up only when the browser window would cut it off below, and there's room above. */
+  if (button && r.bottom > innerHeight - 4 && button.top > r.height + 8) {
     list.style.top = 'auto'
     list.style.bottom = 'calc(100% + 4px)'
   }
@@ -156,7 +157,7 @@ export function MenuList(props: {
   }
   const [pos, setPos] = createSignal(props.at)
   onMount(() => {
-    /* Dropped below its button: kept inside whatever clips it (a column, a chat), flipping across or up when it would spill out. */
+    /* Dropped below its button: kept across inside whatever clips it (a column, a chat); up only at the bottom of the window. */
     if (!props.at && list) keepInside(list)
     if (props.at && list) {
       const r = list.getBoundingClientRect()
