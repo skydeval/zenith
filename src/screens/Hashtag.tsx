@@ -55,7 +55,7 @@ export function Hashtag() {
       </div>
       <div>
         <Show when={feed()} keyed>
-          {(f) => <FeedList feed={f} label={`Posts tagged #${tag()}`} empty="No posts with this tag yet." />}
+          {(f) => <FeedList feed={f} announce label={`Posts tagged #${tag()}`} empty="No posts with this tag yet." />}
         </Show>
       </div>
     </section>

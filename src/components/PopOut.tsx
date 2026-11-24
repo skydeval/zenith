@@ -1,5 +1,7 @@
 import {createSignal, For, type JSX, onCleanup, Show} from 'solid-js'
 
+import {Menu, type MenuItem} from './Menu'
+
 /*
  * Popping a player out: it floats over the page in a small window you can
  * move (by its bar) and resize (by any edge or corner), from the mouse or the
@@ -108,6 +110,30 @@ export function PopOutFrame(props: {ctl: PopOut; title: string; class?: string; 
     e.stopPropagation()
     props.ctl.set(change(b, d[0], d[1]))
   }
+  /*
+   * Moving and sizing without dragging (WCAG 2.5.7): to a corner of the
+   * window, or a size bigger or smaller (the shape is kept).
+   */
+  const toCorner = (top: boolean, left: boolean) => {
+    const b = props.ctl.box()
+    if (b) props.ctl.set({...b, x: left ? 8 : innerWidth - b.w - 8, y: top ? 8 : innerHeight - b.h - 8})
+  }
+  const resize = (by: number) => {
+    const b = props.ctl.box()
+    if (!b) return
+    /* Grown or shrunk about its centre, then kept inside the window. */
+    const next = sizeBy(b, by, 0)
+    props.ctl.set({...next, x: b.x - (next.w - b.w) / 2, y: b.y - (next.w - b.w) / (2 * (b.w / (b.h - BAR)))})
+  }
+  const windowItems = (): MenuItem[] => [
+    ...(props.fixed
+      ? []
+      : ([{label: 'Bigger', onSelect: () => resize(80)}, {label: 'Smaller', onSelect: () => resize(-80)}, 'divider'] as MenuItem[])),
+    {label: 'Move to the top left', onSelect: () => toCorner(true, true)},
+    {label: 'Move to the top right', onSelect: () => toCorner(true, false)},
+    {label: 'Move to the bottom left', onSelect: () => toCorner(false, true)},
+    {label: 'Move to the bottom right', onSelect: () => toCorner(false, false)},
+  ]
   return (
     <>
       <Show when={props.ctl.active()}>
@@ -144,6 +170,7 @@ export function PopOutFrame(props: {ctl: PopOut; title: string; class?: string; 
             >
               <span class="yt-bar-title">{props.title}</span>
             </button>
+            <Menu label="Pop-out player: size and place" class="yt-bar-menu" items={windowItems()} />
             {/* Closing the window puts the player back in its post. */}
             <Show when={!props.fixed}>
               <button type="button" class="yt-bar-btn" aria-label="Close the pop-out (back into the post)" title="Close the pop-out" onClick={() => props.ctl.close()}>
@@ -169,4 +196,44 @@ export function PopOutFrame(props: {ctl: PopOut; title: string; class?: string; 
       </div>
     </>
   )
+}
+
+/*
+ * The floating windows (a popped-out player, the music player's own
+ * window and its video) sit over the page. When keyboard focus lands on
+ * something one of them hides completely, the list it's in scrolls it clear
+ * (WCAG 2.4.11). Mounted once, by the Shell; returns its cleanup.
+ */
+const FLOATING = '.popframe.floating, .music-stage.music-stage-window:not(.resting), .music-stage.music-stage-slot:not(.resting), .music-amp-float'
+
+const covers = (w: DOMRect, r: DOMRect) => w.left <= r.left && w.right >= r.right && w.top <= r.top && w.bottom >= r.bottom
+
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p)
+    if (/(auto|scroll)/.test(s.overflowY) && p.scrollHeight > p.clientHeight) return p
+  }
+  return null
+}
+
+export function keepFocusClearOfFloating(): () => void {
+  const onFocus = (e: FocusEvent) => {
+    const el = e.target as HTMLElement | null
+    if (!el || !(el instanceof HTMLElement) || el.closest(FLOATING)) return
+    const r = el.getBoundingClientRect()
+    if (!r.width && !r.height) return
+    const win = [...document.querySelectorAll<HTMLElement>(FLOATING)].map((w) => w.getBoundingClientRect()).find((w) => covers(w, r))
+    if (!win) return
+    const box = scrollerOf(el)
+    if (!box) return
+    /* Above the window if there's room to scroll that way, else below it. */
+    const before = box.scrollTop
+    box.scrollTop += r.bottom - win.top + 8
+    if (covers(win, el.getBoundingClientRect())) {
+      box.scrollTop = before
+      box.scrollTop -= win.bottom - r.top + 8
+    }
+  }
+  document.addEventListener('focusin', onFocus)
+  return () => document.removeEventListener('focusin', onFocus)
 }

@@ -1,7 +1,8 @@
 import {A} from '@solidjs/router'
-import {For, onMount, Show} from 'solid-js'
+import {createEffect, For, on, onMount, Show} from 'solid-js'
 
 import {useApp} from '../state/api-context'
+import {announceDeck} from '../state/deck'
 import {savedFeeds, type ResolvedFeed} from '../state/saved-feeds'
 import {setScreenTitle} from '../state/titles'
 
@@ -33,6 +34,17 @@ function Row(props: {feed: ResolvedFeed}) {
 export function Feeds() {
   const {api} = useApp()
   const feeds = savedFeeds(api)
+  /* Once loaded, how many: said politely, without reading the list (WCAG 4.1.3). */
+  createEffect(
+    on(
+      () => feeds.loading,
+      (loading, was) => {
+        if (loading || !was) return
+        const n = feeds.error ? -1 : feeds().length
+        if (n >= 0) announceDeck(`${n} ${n === 1 ? 'feed' : 'feeds'}`)
+      },
+    ),
+  )
   const pinned = () => feeds().filter((f) => f.pinned)
   const other = () => feeds().filter((f) => !f.pinned)
   onMount(() => {

@@ -2,7 +2,7 @@ import {A, useSearchParams} from '@solidjs/router'
 import {focusAfter, neighbourOf} from '../lib/focus'
 import {announceDeck} from '../state/deck'
 import {createStore} from 'solid-js/store'
-import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {FeedList} from '../components/FeedList'
@@ -32,8 +32,19 @@ type FeedView = {uri: string; displayName: string; avatar?: string; description?
  * `hidePinned`: leave out the ones already pinned, where they're listed
  * just above.
  */
-export function FeedResults(props: {load: () => Promise<FeedView[]>; label: string; empty: string; hidePinned?: boolean}) {
+export function FeedResults(props: {load: () => Promise<FeedView[]>; label: string; empty: string; hidePinned?: boolean; announce?: boolean}) {
   const [feeds] = createResource(props.load)
+  /* Search results: how many came, said once they're in (WCAG 4.1.3). */
+  createEffect(
+    on(
+      () => feeds.loading,
+      (loading, was) => {
+        if (!props.announce || loading || !was) return
+        const n = feeds.error ? -1 : (feeds() ?? []).length
+        announceDeck(n < 0 ? 'Couldn’t load feeds.' : n ? `${n} ${n === 1 ? 'feed' : 'feeds'} found` : props.empty)
+      },
+    ),
+  )
   const saved = () => (accountPrefs()?.savedFeeds ?? []) as SavedFeed[]
   const [justSaved, setJustSaved] = createSignal(new Set<string>(), {equals: false})
   const isPinned = (uri: string) => justSaved().has(uri) || saved().some((s) => s.value === uri && s.pinned)
@@ -269,6 +280,7 @@ export function Search(props: {inColumn?: boolean}) {
           <Show when={q()} keyed>
             {(query) => (
               <FeedResults
+                announce
                 label={`Feeds matching ${query}`}
                 empty="No feeds found."
                 load={async () =>
@@ -287,7 +299,7 @@ export function Search(props: {inColumn?: boolean}) {
           }
         >
           <Show when={feed()} keyed>
-            {(f) => <FeedList feed={f} label={`${LABEL[tab()]} results for ${q()}`} empty="No posts found." />}
+            {(f) => <FeedList feed={f} announce label={`${LABEL[tab()]} results for ${q()}`} empty="No posts found." />}
           </Show>
         </Show>
       </Show>

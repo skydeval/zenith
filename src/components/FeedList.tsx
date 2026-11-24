@@ -6,7 +6,8 @@ import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 import type {Feed, FeedPage} from '../state/feed'
 import {ColumnRefresh, useScrollRoot} from '../state/scroll-root'
 import {isPostView, type FeedItem} from '../types'
-import {focusNow} from '../lib/focus'
+import {focusAfter, focusNow} from '../lib/focus'
+import {announceDeck} from '../state/deck'
 import {scrollBehavior} from '../lib/motion'
 import {PostCard} from './PostCard'
 
@@ -31,7 +32,11 @@ const CHECK_EVERY_MS = 30_000
  * "Show N new posts" button waits at the top. Scrolling down while live
  * turns Live off (`pauseLive`), so nothing moves under you.
  */
-export function FeedList(props: {feed: Feed; label: string; empty?: string; live?: () => boolean; pauseLive?: () => void}) {
+/**
+ * `announce`: say how many came when the list first loads (search results),
+ * or that there are none. Every list says when you've reached its end.
+ */
+export function FeedList(props: {feed: Feed; label: string; empty?: string; live?: () => boolean; pauseLive?: () => void; announce?: boolean}) {
   let sentinel: HTMLDivElement | undefined
   const scroll = useScrollRoot()
   const watching = !!props.live
@@ -46,11 +51,42 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
     const c = showNewColour()
     return c ? {'--sn-bg': c[0], '--sn-ink': c[1], ...(c[2] ? {'--sn-edge': c[2]} : {})} : undefined
   }
-  const apply = (page: FeedPage) => {
+  const posts = (n: number) => `${n} new ${n === 1 ? 'post' : 'posts'}`
+  /* New posts in on top; said aloud (WCAG 4.1.3), since they arrive by themselves or replace the button that showed them. */
+  const apply = (page: FeedPage, from?: HTMLElement) => {
+    const n = props.feed.countNew(page)
     setFresh(undefined)
     if (scroll.top() > 0) scroll.scrollTo(0)
     props.feed.putOnTop(page)
+    if (n) announceDeck(from ? `Showing ${posts(n)}` : `${posts(n)} in ${props.label}`)
+    /* The button that was pressed is gone: focus goes to the first post. */
+    if (from) focusAfter(() => feedEl?.querySelector('.post'))
   }
+
+  /* The first load (when asked) and the end of the list, said politely without reading the list. */
+  let settled = false
+  let endSaid = false
+  createEffect(
+    on(
+      () => [props.feed.loading(), props.feed.done(), props.feed.items().length] as const,
+      ([loading, done, n]) => {
+        if (loading) return
+        if (!settled) {
+          if (!n && !done) return
+          settled = true
+          /* A list that ends on its first page doesn't also say it's caught up. */
+          endSaid = done
+          if (props.announce) announceDeck(n ? `${n} ${n === 1 ? 'post' : 'posts'}${done ? '' : ', more as you scroll'}` : (props.empty ?? 'Nothing here yet.'))
+          return
+        }
+        if (done && n && !endSaid) {
+          endSaid = true
+          announceDeck('You’re all caught up.')
+        } else if (!done) endSaid = false
+      },
+      {defer: true},
+    ),
+  )
   let checking = false
   const check = async () => {
     if (!watching || checking || props.feed.loading() || !props.feed.items().length || document.visibilityState !== 'visible') return
@@ -176,7 +212,7 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
       <Show when={watching}>
         <div class="notif-new" role="status">
           <Show when={pending() > 0}>
-            <button type="button" class="btn primary notif-new-btn" style={showNewStyle()} onClick={() => fresh() && apply(fresh()!)}>
+            <button type="button" class="btn primary notif-new-btn" style={showNewStyle()} onClick={(e) => fresh() && apply(fresh()!, e.currentTarget)}>
               <span>
                 Show {pending()} new {pending() === 1 ? 'post' : 'posts'}
               </span>

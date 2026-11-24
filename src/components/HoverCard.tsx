@@ -1,5 +1,5 @@
 import {A} from '@solidjs/router'
-import {createResource, createSignal, type JSX, onCleanup, Show, Suspense} from 'solid-js'
+import {createEffect, createResource, createSignal, type JSX, onCleanup, Show, Suspense} from 'solid-js'
 import {Portal} from 'solid-js/web'
 
 import {displayName, profilePath} from '../lib/paths'
@@ -58,6 +58,17 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
   onCleanup(() => {
     clear()
     document.removeEventListener('scroll', onScroll, {capture: true})
+  })
+  /* Escape puts it away without moving the pointer (WCAG 1.4.13); it comes back on the next hover. */
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return
+    clear()
+    setOpen(false)
+  }
+  createEffect(() => {
+    if (!open()) return
+    document.addEventListener('keydown', onKey, true)
+    onCleanup(() => document.removeEventListener('keydown', onKey, true))
   })
   const p = () => (profile.error ? undefined : profile())
   return (

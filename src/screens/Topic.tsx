@@ -52,7 +52,7 @@ export function Topic() {
       </div>
       <div>
         <Show when={feed()} keyed>
-          {(f) => <FeedList feed={f} label={`Posts about ${topic()}`} empty="No results found" />}
+          {(f) => <FeedList feed={f} announce label={`Posts about ${topic()}`} empty="No results found" />}
         </Show>
       </div>
     </section>

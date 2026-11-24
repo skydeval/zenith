@@ -266,7 +266,7 @@ export function MenuColumn() {
         </Show>
         </div>
       </nav>
-      <Resizer label="Resize the menu" range={menuRange()} width={shownMenuWidth} onWidth={setMenuWidth} />
+      <Resizer label="Resize the menu" name="The menu" range={menuRange()} width={shownMenuWidth} onWidth={setMenuWidth} />
     </div>
   )
 }
@@ -376,7 +376,24 @@ const DOCKED_MENU_MIN = 242
 const menuRange = () => (musicPlace() === 'nav' ? {...MENU, min: DOCKED_MENU_MIN} : MENU)
 const shownMenuWidth = () => Math.max(menuWidth(), menuRange().min)
 
-function Resizer(props: {label: string; range: {min: number; max: number}; width: () => number; onWidth: (w: number) => void}) {
+/*
+ * Sizes without dragging (WCAG 2.5.7): Wider, Narrower and the usual width,
+ * in the right-click menu of the edge and of a column's title bar.
+ */
+const SIZE_STEP = 80
+function sizeItems(what: string, range: {min: number; max: number; initial: number}, width: () => number, onWidth: (w: number) => void): MenuItem[] {
+  const to = (w: number) => {
+    onWidth(w)
+    announceDeck(`${what} is ${width()} pixels wide`)
+  }
+  return [
+    {label: 'Wider', hidden: width() >= range.max, onSelect: () => to(width() + SIZE_STEP)},
+    {label: 'Narrower', hidden: width() <= range.min, onSelect: () => to(width() - SIZE_STEP)},
+    {label: 'Usual width', hidden: width() === range.initial, onSelect: () => to(range.initial)},
+  ]
+}
+
+function Resizer(props: {label: string; name: string; range: {min: number; max: number; initial: number}; width: () => number; onWidth: (w: number) => void}) {
   const down = (e: PointerEvent) => {
     if (e.button !== 0) return
     e.preventDefault()
@@ -420,6 +437,14 @@ function Resizer(props: {label: string; range: {min: number; max: number}; width
       aria-valuenow={props.width()}
       aria-valuetext={`${props.width()} pixels wide`}
       tabIndex={0}
+      title="Drag to resize, or right-click for sizes"
+      ref={(el) =>
+        onCleanup(
+          provideContextMenu(el, (x, y) =>
+            openContextMenu({x, y, from: el, label: `${props.name} size`, items: sizeItems(props.name, props.range, props.width, props.onWidth)}),
+          ),
+        )
+      }
       onPointerDown={down}
       onKeyDown={key}
     />
@@ -672,6 +697,10 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   let titleEl: HTMLHeadingElement | undefined
   const [info, setInfo] = createSignal(false)
   const [width, setWidth] = createSignal(props.slot.width ?? COL.initial)
+  const setColumnWidth = (w: number) => {
+    setBoxWidth(props.slot, w)
+    setWidth(props.slot.width!)
+  }
   const [live, setLive] = createSignal(!!props.slot.live)
   const [stack, setStack] = createSignal<View[]>([])
   /* What the column's refresh button does, when the column shows a feed. */
@@ -909,6 +938,8 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
                   {label: 'Close columns to the left', hidden: props.index() === 0, onSelect: () => closeSideInDeck(props.index(), 'left')},
                   {label: 'Close columns to the right', onSelect: () => closeSideInDeck(props.index(), 'right')},
                   {label: `Close ${baseName()}`, hidden: pinned(), onSelect: close},
+                  'divider',
+                  ...sizeItems(baseName(), COL, width, setColumnWidth),
                 ],
               }),
             ),
@@ -1083,12 +1114,10 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
       </div>
       <Resizer
         label={`Resize ${baseName()}`}
+        name={baseName()}
         range={COL}
         width={width}
-        onWidth={(w) => {
-          setBoxWidth(props.slot, w)
-          setWidth(props.slot.width!)
-        }}
+        onWidth={setColumnWidth}
       />
     </section>
   )

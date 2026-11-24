@@ -34,7 +34,7 @@ import {ArrowDownIcon, ArrowUpIcon, TrashIcon} from './Icons'
 import {focusAfter, neighbourOf} from '../lib/focus'
 import {createPopOut} from './PopOut'
 import {Menu, type MenuItem} from './Menu'
-import {suppressNextClick} from '../state/deck'
+import {announceDeck, suppressNextClick} from '../state/deck'
 import {registerSynced, touchSynced} from '../state/synced'
 import {loadScApi, type ScWidget} from '../state/soundcloud'
 import {lookUpShape, noteShape, songShape} from '../state/music-shape'
@@ -368,7 +368,7 @@ function Volume() {
 function Display(props: {roll?: number}) {
   const song = currentSong
   return (
-    <div class="music-title" aria-live="polite" title={song() ? songName(song()!) : undefined}>
+    <div class="music-title" title={song() ? songName(song()!) : undefined}>
       <span class="music-title-text" classList={{rolling: !!song() && songName(song()!).length > (props.roll ?? 22)}}>
         {song() ? songName(song()!) : 'No song playing'}
       </span>
@@ -713,6 +713,27 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
 export function MusicStage() {
   const song = currentSong
   /*
+   * A new song is said aloud at every width, where the title isn't shown
+   * too (WCAG 4.1.3). A moment after it starts, so the name its player
+   * reports is said once, not the stand-in name first.
+   */
+  let sayTimer = 0
+  createEffect(
+    on(
+      () => song()?.id,
+      (id) => {
+        clearTimeout(sayTimer)
+        if (!id) return
+        sayTimer = window.setTimeout(() => {
+          const s = song()
+          if (s && s.id === id) announceDeck(`Now playing: ${songName(s)}`)
+        }, 1500)
+      },
+      {defer: true},
+    ),
+  )
+  onCleanup(() => clearTimeout(sayTimer))
+  /*
    * In the header the video has a small window of its own: moved by its
    * bar, never smaller than YouTube allows its player to be (200 high,
    * inside its 2px border), in sight whenever a song plays and out of the
@@ -794,6 +815,16 @@ export function MusicStage() {
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
   }
+  const toCorner = (top: boolean, left: boolean) => {
+    const b = ctl.box()
+    if (b) ctl.set({...b, x: left ? 8 : innerWidth - b.w - 8, y: top ? 8 : innerHeight - b.h - 8})
+  }
+  const stageCorners = (): MenuItem[] => [
+    {label: 'Move to the top left', onSelect: () => toCorner(true, true)},
+    {label: 'Move to the top right', onSelect: () => toCorner(true, false)},
+    {label: 'Move to the bottom left', onSelect: () => toCorner(false, true)},
+    {label: 'Move to the bottom right', onSelect: () => toCorner(false, false)},
+  ]
   const keyMove = (e: KeyboardEvent) => {
     const b = ctl.box()
     const step = e.shiftKey ? 60 : 20
@@ -815,9 +846,13 @@ export function MusicStage() {
           inert={resting()}
         >
           <Show when={inHeader()}>
-            <button type="button" class="music-stage-bar" aria-label="Move the video window (arrow keys)" title="Drag to move" onPointerDown={dragBar} onKeyDown={keyMove}>
-              <span class="music-stage-title">♫ {songName(s)}</span>
-            </button>
+            <div class="music-stage-head">
+              <button type="button" class="music-stage-bar" aria-label="Move the video window (arrow keys)" title="Drag to move" onPointerDown={dragBar} onKeyDown={keyMove}>
+                <span class="music-stage-title">♫ {songName(s)}</span>
+              </button>
+              {/* Moving it without dragging (WCAG 2.5.7): to a corner. */}
+              <Menu label="Move the video window" class="yt-bar-menu" items={stageCorners()} />
+            </div>
           </Show>
           <div class="music-stage-video">
             <Switch>

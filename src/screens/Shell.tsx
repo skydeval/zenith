@@ -11,6 +11,7 @@ import {ContextMenuHost} from '../components/ContextMenuHost'
 import {LinkWarningDialog} from '../components/LinkWarning'
 import {Columns, MenuColumn, scrollDeckHome} from '../components/Deck'
 import {Backdrop} from '../components/Backdrop'
+import {keepFocusClearOfFloating} from '../components/PopOut'
 import {Lightbox} from '../components/Lightbox'
 import {LabelInfoHost} from '../components/LabelInfo'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
@@ -134,6 +135,8 @@ export function Shell(props: {children?: JSX.Element}) {
     }
   }
   document.addEventListener('keydown', onKey)
+  /* Focus never hides under a floating player window (WCAG 2.4.11). */
+  onCleanup(keepFocusClearOfFloating())
   onCleanup(() => document.removeEventListener('keydown', onKey))
 
   return (
