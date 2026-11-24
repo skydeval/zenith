@@ -468,16 +468,37 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
     for (const m of incoming) byId.set(m.id, m)
     setMessages((prev) => keepSame(prev, [...byId.values()].sort((a, b) => a.sentAt.localeCompare(b.sentAt))))
   }
+  /*
+   * The column (or page) the chat scrolls in. The message box is sticky at
+   * its bottom, over the end of the list, so "the end" means scrolled all
+   * the way down, not the last message's own edge (scrolling that into view
+   * left it under the box).
+   */
+  const scroller = (): HTMLElement => {
+    for (let el = list?.parentElement; el && el !== document.body; el = el.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(el).overflowY)) return el
+    }
+    return (document.scrollingElement as HTMLElement) ?? document.documentElement
+  }
+  /* Within a message or so of the end. */
+  const nearEnd = () => {
+    const el = scroller()
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 120
+  }
+  const toEnd = (smooth = false) =>
+    requestAnimationFrame(() => {
+      const el = scroller()
+      el.scrollTo({top: el.scrollHeight, behavior: smooth ? scrollBehavior() : 'auto'})
+    })
   const loadLatest = async (first = false) => {
     try {
       const r = await getMessages(bridge, convoId())
       /* Reading at the end: a new message scrolls into view. Reading further up: you stay where you are. */
-      const end = list?.lastElementChild?.getBoundingClientRect()
-      const atEnd = !!end && end.top < innerHeight
+      const atEnd = pinned || nearEnd()
       const before = messages().length
       const known = new Set(messages().map((m) => m.id))
       merge(r.messages)
-      if (!first && atEnd && messages().length > before) requestAnimationFrame(() => list?.lastElementChild?.scrollIntoView({block: 'end', behavior: scrollBehavior()}))
+      if (!first && atEnd && messages().length > before) toEnd(true)
       /* New messages from others are read out; the history on opening, and your own, are not. */
       if (!first) {
         const incoming = r.messages
@@ -489,7 +510,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
       setLoadError(undefined)
       const newest = r.messages[0]
       if (newest) void markRead(bridge, convoId(), newest.id).then(() => refreshChatUnread(bridge))
-      if (first) requestAnimationFrame(() => list?.lastElementChild?.scrollIntoView({block: 'end'}))
+      if (first) toEnd()
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e))
     }
@@ -502,6 +523,23 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
     setOlder(r.cursor)
   }
   onMount(() => void loadLatest(true))
+  /*
+   * Pinned to the end while you read there: when the list grows (a message
+   * arrives, a picture or post preview finishes loading), it stays at the
+   * end. Scrolling up unpins it; scrolling back down pins it again.
+   */
+  let pinned = true
+  onMount(() => {
+    const el = scroller()
+    const onScroll = () => (pinned = nearEnd())
+    el.addEventListener('scroll', onScroll, {passive: true})
+    const ro = new ResizeObserver(() => pinned && toEnd())
+    if (list) ro.observe(list)
+    onCleanup(() => {
+      el.removeEventListener('scroll', onScroll)
+      ro.disconnect()
+    })
+  })
   /* Kept current while open. */
   const poll = setInterval(() => document.visibilityState === 'visible' && void loadLatest(), 4_000)
   onCleanup(() => clearInterval(poll))
@@ -521,7 +559,8 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
       setText('')
       if (post) setSearch({embed: undefined})
       merge([sent])
-      requestAnimationFrame(() => list?.lastElementChild?.scrollIntoView({block: 'end'}))
+      /* Your own message always shows, wherever you were reading. */
+      toEnd()
     } catch (err) {
       showError(`Couldn’t send: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
