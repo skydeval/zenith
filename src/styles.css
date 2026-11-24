@@ -154,6 +154,11 @@ main:focus { outline: none; }
 /* New post: soft on the bright many-color backdrops' light theme (their palettes set these). */
 .topnav .btn.primary { white-space: nowrap; background: var(--primary-bg, var(--accent)); border-color: var(--primary-edge, var(--primary-bg, var(--accent))); color: var(--primary-ink, var(--accent-ink)); }
 @media (max-width: 520px) { .topnav { gap: 4px; } }
+/* Narrower still (a phone, or zoomed in): the buttons wrap onto a second line instead of running under Horizon's mark (WCAG 1.4.10). */
+@media (max-width: 520px) {
+  .topbar { height: auto; min-height: 52px; }
+  .topnav { flex-wrap: wrap; min-width: 0; }
+}
 
 .act.save[aria-pressed="true"] { color: var(--accent); }
 .act.save[aria-pressed="true"] .icon { fill: currentColor; }
@@ -310,6 +315,9 @@ main:focus { outline: none; }
 .labeler-item > .labeler { flex: 1; min-width: 0; }
 .labeler-item.dragging { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .labeler-grip { border: 0; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 44px; padding: 0; cursor: grab; touch-action: none; opacity: 0.7; border-radius: 8px; }
+/* Move up / Move down beside each labeler: a single press, for anyone who can't drag. */
+.labeler-moves { display: flex; flex: none; gap: 4px; }
+.labeler-moves .btn { font-size: calc(0.75rem * var(--fs)); padding: 4px 8px; }
 .labeler-grip:hover { opacity: 1; }
 .labeler-grip:active { cursor: grabbing; }
 .labeler-grip .icon { width: 18px; height: 18px; }
@@ -341,7 +349,9 @@ main:focus { outline: none; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
 .account-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.account-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.account-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 0; }
+/* The name side takes the room and breaks long names, so at 320px the buttons wrap under it, not off the edge. */
+.account-row > span:first-child { flex: 1 1 12ch; min-width: 0; overflow-wrap: anywhere; }
 .account-value { display: block; font-size: calc(0.8125rem * var(--fs)); overflow-wrap: anywhere; }
 .account-danger { display: flex; flex-wrap: wrap; gap: 8px; }
 .app-password-value { font-size: calc(1.125rem * var(--fs)); padding: 10px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; user-select: all; }
@@ -359,6 +369,8 @@ main:focus { outline: none; }
 .menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 25; list-style: none; margin: 0; padding: 4px; min-width: 200px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.2); }
 .menu-item { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .menu-item:hover, .menu-item:focus-visible { background: color-mix(in srgb, var(--fg) 7%, transparent); outline: none; }
+/* Keyboard focus: a clear ring inside the item, unlike the hover tint (WCAG 2.4.7, 1.4.11). */
+.menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .menu-item.danger { color: var(--danger); }
 .menu-item.choice { display: flex; align-items: center; gap: 6px; }
 .menu-tick { flex: none; width: 1.1em; text-align: center; color: var(--accent); font-weight: 700; }
@@ -421,7 +433,10 @@ main:focus { outline: none; }
 .ep-seg-opt[aria-checked="true"] { background: var(--bg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); font-weight: 600; }
 /* The same option as a label round a hidden native radio (label colours). */
 .ep-seg-radio { position: relative; display: inline-block; }
-.ep-seg-radio:has(input:checked) { background: var(--bg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); font-weight: 600; }
+/* The chosen look: filled and ticked, as Choice's are (a clear mark, never a faint tint alone). */
+.ep-seg-radio:has(input:checked) { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.ep-seg-radio:has(input:checked)::before { content: '✓'; margin-right: 6px; }
+@media (forced-colors: active) { .ep-seg-radio:has(input:checked) { outline: 2px solid Highlight; } }
 .ep-seg-radio:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .known-followers { display: block; margin: 6px 0; font-size: calc(0.875rem * var(--fs)); color: var(--muted); }
 .profile-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0 0; font-size: calc(0.875rem * var(--fs)); color: var(--muted); }
@@ -594,7 +609,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .saved-feed-pic { width: 32px; height: 32px; border-radius: 8px; background: var(--line); flex: none; object-fit: cover; }
 .saved-feed-text { display: grid; flex: 1; min-width: 10ch; font-size: calc(0.875rem * var(--fs)); }
 .saved-feed-text .muted { font-size: calc(0.75rem * var(--fs)); }
-.saved-feed-actions { display: flex; gap: 6px; }
+.saved-feed-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .saved-feed-actions .btn { font-size: calc(0.75rem * var(--fs)); padding: 4px 8px; }
 .lang-opt input { width: 18px; height: 18px; accent-color: var(--accent); }
 
@@ -641,8 +656,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 /* Labels (Follows you, labeler labels, List, Fronting…): easy to read, with slightly rounded corners rather than a pill. */
 .pill { display: inline-block; font-size: calc(0.8125rem * var(--fs)); line-height: 1.45; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; }
 /* Labels in their labeler's colour: outline, soft tint, or filled (text picked to read). */
-.label-pill.label-outline { border-color: var(--lc); color: color-mix(in srgb, var(--lc) 70%, var(--fg)); }
-.label-pill.label-soft { border-color: color-mix(in srgb, var(--lc) 45%, transparent); background: color-mix(in srgb, var(--lc) 16%, transparent); color: color-mix(in srgb, var(--lc) 55%, var(--fg)); }
+.label-pill.label-outline { border-color: var(--lc); color: var(--lc-text, color-mix(in srgb, var(--lc) 70%, var(--fg))); }
+.label-pill.label-soft { border-color: color-mix(in srgb, var(--lc) 45%, transparent); background: color-mix(in srgb, var(--lc) 16%, transparent); color: var(--lc-text, color-mix(in srgb, var(--lc) 55%, var(--fg))); }
 .label-pill.label-solid { border-color: var(--lc); background: var(--lc); color: var(--lc-ink); }
 
 .avatar { display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; background: var(--line); flex: none; }
@@ -680,7 +695,7 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .ep-link-item.dragging { opacity: 0.6; }
 .ep-link-pill { padding: 0; gap: 0; overflow: hidden; }
 .ep-link-grip, .ep-link-open { border: 0; background: transparent; color: inherit; font: inherit; display: inline-flex; align-items: center; min-height: 36px; }
-.ep-link-grip { padding: 0 2px 0 6px; cursor: grab; touch-action: none; opacity: 0.7; }
+.ep-link-grip { padding: 0 2px 0 6px; cursor: grab; touch-action: none; }
 .ep-link-grip:active { cursor: grabbing; }
 .ep-link-grip .icon { width: 16px; height: 16px; }
 .ep-link-open { gap: 8px; min-width: 0; max-width: 230px; padding: 6px 12px 6px 4px; cursor: pointer; }
@@ -700,7 +715,7 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .link-form-field { display: grid; gap: 6px; }
 .link-form-field label { font-size: calc(0.875rem * var(--fs)); color: var(--muted); font-weight: 600; }
 .link-form-input { display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid transparent; border-radius: 12px; background: color-mix(in srgb, var(--fg) 7%, transparent); }
-.link-form-input:focus-within { border-color: var(--accent); }
+.link-form-input:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
 .link-form-input.invalid { border-color: var(--danger); }
 .link-form-input .icon { flex: none; width: 20px; height: 20px; color: var(--muted); }
 .link-form-input input { flex: 1; min-width: 0; padding: 12px 0; border: 0; background: transparent; color: var(--fg); font: inherit; outline: none; }
@@ -792,7 +807,8 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .composer-parent-name { font-weight: 600; }
 .composer-parent-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .composer-form textarea { font: inherit; font-size: calc(1rem * var(--fs)); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: vertical; min-height: 110px; }
-.composer-form textarea:focus-visible { outline: none; border-color: var(--accent); }
+/* Alt text, GIF and video descriptions: a ring when focused (WCAG 2.4.7). The post's own text box has its line under it (.cf). */
+.composer-form textarea:not(.cf-input):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 .composer-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .composer-row .chars { margin-right: auto; }
 .chars { font-size: calc(0.75rem * var(--fs)); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -835,6 +851,8 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .alt-badge { position: absolute; left: 6px; bottom: 6px; font-size: calc(0.6875rem * var(--fs)); font-weight: 700; background: rgb(0 0 0 / 0.6); color: #fff; border-radius: 4px; padding: 1px 5px; }
 .alt-badge.large { font-size: calc(0.9375rem * var(--fs)); padding: 3px 8px; border-radius: 6px; }
 .alt-btn { border: 0; font-family: inherit; line-height: inherit; cursor: pointer; z-index: 2; }
+/* The badge stays small; the area that takes a press reaches past it to at least 24px (WCAG 2.5.8). */
+.alt-btn::after { content: ''; position: absolute; inset: -4px -2px; }
 .alt-btn:hover, .alt-btn[aria-expanded="true"] { background: rgb(0 0 0 / 0.85); }
 .alt-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 4px var(--accent); }
 /* A GIF's alt text, dropped down over the GIF from its ALT badge. */
@@ -1219,6 +1237,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .typeahead-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; list-style: none; margin: 0; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.2); max-height: min(60vh, 420px); overflow-y: auto; }
 .typeahead-option { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; color: var(--fg); }
 .typeahead-option:hover, .typeahead-option.active { background: color-mix(in srgb, var(--fg) 7%, transparent); text-decoration: none; }
+/* The option the arrow keys are on, while typing: a clear ring (WCAG 2.4.7, 1.4.11). */
+.typeahead:focus-within .typeahead-option.active { outline: 2px solid var(--accent); outline-offset: -2px; }
 .typeahead-names { display: grid; min-width: 0; }
 .typeahead-names b, .typeahead-names .handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -1374,6 +1394,10 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 }
 .cf.small > .cf-mirror, .cf.small > .cf-input { font-size: calc(1rem * var(--fs)); min-height: calc(1.45em * 2 + 12px); }
 .cf-mirror { color: var(--fg); pointer-events: none; }
+/* The post's text box has no border, so focus shows as an accent line under it (WCAG 2.4.7). */
+.cmp .cf:focus-within { box-shadow: inset 0 -2px 0 var(--accent); }
+/* The account the arrow keys are on in the @ suggestions: a ring, not just a tint (WCAG 1.4.11). */
+.cf .mention-list .typeahead-option.active { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cmp .cf-input { color: transparent; caret-color: var(--fg); background: transparent; resize: none; overflow: hidden; border-radius: 0; outline: none; min-height: 0; }
 .cf-input::placeholder { color: var(--muted); opacity: 1; }
 .cf-input::selection { color: transparent; background: color-mix(in srgb, var(--accent) 35%, transparent); }
@@ -1510,6 +1534,12 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .yt-bar-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yt-bar-btn { flex: none; width: 30px; height: 30px; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
 .yt-bar-btn:hover { color: var(--fg); }
+/* The bar's size-and-place menu (moving without dragging), drawn as its other buttons. */
+.yt-bar-menu { flex: none; }
+.yt-bar-menu .menu-btn { width: 30px; min-width: 0; height: 30px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 18px; }
+.yt-bar-menu .menu-btn:hover { color: var(--fg); }
+.yt-bar-menu .menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.yt-bar-menu .menu-list { color: var(--fg); font-size: calc(0.875rem * var(--fs)); font-weight: 400; }
 .yt-grab:focus-visible, .yt-bar-btn:focus-visible, .yt-size:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .yt-size { position: absolute; right: 0; bottom: 0; z-index: 2; width: 18px; height: 18px; padding: 0; border: 0; cursor: nwse-resize; touch-action: none;
   background: linear-gradient(135deg, transparent 50%, rgb(255 255 255 / 0.55) 50% 60%, transparent 60% 70%, rgb(255 255 255 / 0.55) 70% 80%, transparent 80%); }
@@ -1629,6 +1659,12 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .me-swatch-radio { position: relative; display: inline-block; }
 .me-swatch-radio:has(input:checked) { box-shadow: 0 0 0 2px var(--fg); }
 .me-swatch-radio:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Forced colours: keep each swatch's own colour, and outline the chosen one in Highlight. */
+@media (forced-colors: active) {
+  .me-swatch, .me-swatch-radio { forced-color-adjust: none; }
+  .me-swatch[aria-checked="true"], .me-swatch-radio:has(input:checked) { outline: 3px solid Highlight; outline-offset: 2px; }
+  .me-swatch:focus-visible, .me-swatch-radio:has(input:focus-visible) { outline: 3px solid Highlight; outline-offset: 4px; }
+}
 /* Profile: front indicator and member list */
 .front-indicator { margin: 0; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font: inherit; font-size: calc(0.875rem * var(--fs)); color: var(--fg); }
 .front-indicator-btn { padding: 2px 8px; margin-left: -8px; border: 0; border-radius: 8px; background: none; cursor: pointer; text-align: start; }
@@ -1709,6 +1745,17 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 :root[data-song-scroll="off"] .music-title { text-overflow: ellipsis; }
 @media (max-width: 1100px) { .music-title { width: 110px; } }
 @media (max-width: 900px) { .music-title { display: none; } }
+/*
+ * Without room beside the top bar's buttons (narrow windows, zoomed in), the
+ * strip takes a row of its own under them rather than covering them
+ * (WCAG 1.4.10, 2.4.11); its buttons wrap when even that is too narrow.
+ */
+@media (max-width: 1040px) {
+  .topbar:has(> .music) { height: auto; min-height: 52px; }
+  .topbar > .music { position: relative; top: auto; left: auto !important; transform: none; grid-column: 1 / -1; grid-row: 2; justify-self: start; max-width: 100%; }
+  .topbar > .music .music-strip { flex-wrap: wrap; }
+  .topbar > .music .music-panel { right: auto; left: 0; }
+}
 /* The playlist panel */
 .music-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(380px, calc(100vw - 24px)); max-height: min(70vh, 560px); overflow-y: auto; overflow-x: hidden; padding: 10px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 12px 36px rgb(0 0 0 / 0.25); visibility: hidden; opacity: 0; transform: translateY(-4px); transition: opacity 0.12s, transform 0.12s, visibility 0s 0.12s; }
 .music-panel.open { visibility: visible; opacity: 1; transform: none; transition: opacity 0.12s, transform 0.12s; }
@@ -1731,6 +1778,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .music-stage-window { border: 2px solid transparent; background: linear-gradient(#000, #000) padding-box, var(--player-edge-img, linear-gradient(var(--player-edge, var(--player, var(--accent))), var(--player-edge, var(--player, var(--accent))))) border-box; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--player-ring, var(--bg)), 0 16px 48px rgb(0 0 0 / 0.5); }
 .music-stage-slot { border-radius: 8px; overflow: hidden; }
 .music-stage.resting { visibility: hidden; pointer-events: none; }
+.music-stage-head { flex: none; display: flex; align-items: center; min-width: 0; background: var(--surface); }
+.music-stage-head .music-stage-bar { flex: 1; }
 .music-stage-bar { flex: none; display: flex; align-items: center; height: 30px; padding: 0 10px; border: 0; background: var(--surface); color: var(--fg); font: inherit; font-size: calc(0.8125rem * var(--fs)); font-weight: 600; cursor: grab; text-align: start; min-width: 0; }
 .music-stage-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music-stage-video { flex: 1; min-height: 0; }
