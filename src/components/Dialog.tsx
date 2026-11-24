@@ -1,11 +1,25 @@
 import {createEffect, createUniqueId, type JSX, onCleanup} from 'solid-js'
 
+import {CloseIcon} from './Icons'
+
 /*
  * A modal dialog on the native <dialog>: focus moves in and is trapped,
  * Escape closes it, and focus returns to what opened it.
  */
-/** `wide`: room for a form (the feedback form). */
-export function Dialog(props: {open: boolean; onClose: () => void; title: string; children: JSX.Element; description?: string; wide?: boolean}) {
+/**
+ * `wide`: room for a form (the feedback form). `closeX`: a × in the top
+ * corner in place of a Close button. `footer`: a band along the bottom.
+ */
+export function Dialog(props: {
+  open: boolean
+  onClose: () => void
+  title: string
+  children: JSX.Element
+  description?: string
+  wide?: boolean
+  closeX?: boolean
+  footer?: JSX.Element
+}) {
   let el: HTMLDialogElement | undefined
   const titleId = createUniqueId()
   const descId = createUniqueId()
@@ -29,7 +43,14 @@ export function Dialog(props: {open: boolean; onClose: () => void; title: string
       }}
     >
       <div class="dialog-body">
-        <h2 id={titleId}>{props.title}</h2>
+        <h2 id={titleId} classList={{'dialog-title-x': !!props.closeX}}>
+          {props.title}
+        </h2>
+        {props.closeX ? (
+          <button type="button" class="btn icon-btn dialog-x" aria-label="Close" onClick={() => props.onClose()}>
+            <CloseIcon />
+          </button>
+        ) : null}
         {props.description ? (
           <p id={descId} class="muted">
             {props.description}
@@ -37,6 +58,7 @@ export function Dialog(props: {open: boolean; onClose: () => void; title: string
         ) : null}
         {props.children}
       </div>
+      {props.footer ? <div class="dialog-footer">{props.footer}</div> : null}
     </dialog>
   )
 }

@@ -2,23 +2,32 @@ import {A} from '@solidjs/router'
 import {createSignal, Show} from 'solid-js'
 
 import {quietLoad} from '../lib/quiet-load'
-import {displayName, profilePath} from '../lib/paths'
+import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
-import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
+import {InfoIcon} from './Icons'
 
 /*
- * What a label means and who gave it, as the shared code shows on pressing one:
- * the label, its labeler's own explanation, and the labeler (a link to its
- * profile, where its other labels and subscribing are), or "the author"
- * for a label an account put on itself. One box for the whole app.
+ * What a label means and who gave it, laid out: the label's
+ * name, its labeler's own explanation, a note when it's on the whole
+ * account, and along the bottom its source (a link to the labeler's
+ * profile) or "applied by the author" for a label an account gave itself.
+ * One box for the whole app.
  */
-export type LabelInfoSubject = {name: string; src: string; desc?: string; subject?: string}
+export type LabelInfoSubject = {name: string; src: string; desc?: string; account?: boolean; exp?: string; subject?: string}
 
 const [shown, setShown] = createSignal<LabelInfoSubject>()
 
 export function openLabelInfo(l: LabelInfoSubject) {
   setShown(l)
+}
+
+/* "Expires 3 Dec 2026", or undefined for a date that won't read. */
+export function expiresText(exp: string | undefined): string | undefined {
+  if (!exp) return undefined
+  const d = new Date(exp)
+  if (Number.isNaN(d.getTime())) return undefined
+  return `Expires ${d.toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'})}`
 }
 
 export function LabelInfoHost() {
@@ -35,41 +44,44 @@ export function LabelInfoHost() {
     },
     (did) => api.profile(did).catch(() => undefined),
   )
+  /* The labeler's handle once known; its DID until then. */
+  const source = () => {
+    const l = shown()
+    const p = labeler()
+    return l && p?.did === l.src ? p.handle : l?.src
+  }
+  const footer = () => {
+    const l = shown()
+    if (!l) return undefined
+    return (
+      <div class="label-info-foot">
+        <Show
+          when={!self()}
+          fallback={<span>This label was applied by the author.</span>}
+        >
+          <span class="label-info-source">
+            Source:{' '}
+            <A href={profilePath(source()!)} onClick={close}>
+              {source()!.startsWith('did:') ? source() : `@${source()}`}
+            </A>
+          </span>
+        </Show>
+        <Show when={expiresText(l.exp)}>{(t) => <span class="label-info-exp">{t()}</span>}</Show>
+      </div>
+    )
+  }
   return (
-    <Dialog open={!!shown()} onClose={close} title={shown() ? `Label: ${shown()!.name}` : 'Label'}>
+    <Dialog open={!!shown()} onClose={close} title={shown()?.name ?? 'Label'} closeX footer={footer()}>
       <Show when={shown()}>
         {(l) => (
           <>
             <Show when={l().desc}>{(d) => <p class="label-info-desc">{d()}</p>}</Show>
-            <Show
-              when={!self()}
-              fallback={<p class="muted">This label was applied by the account itself.</p>}
-            >
-              <p class="muted label-info-by-title">Applied by</p>
-              <Show
-                when={labeler()?.did === l().src && labeler()}
-                fallback={
-                  <p class="label-info-by">
-                    <span class="handle">{l().src}</span>
-                  </p>
-                }
-              >
-                {(p) => (
-                  <A href={profilePath(p().handle)} class="label-info-by" onClick={close}>
-                    <Avatar profile={p()} size={36} noCard />
-                    <span class="label-info-who">
-                      <b>{displayName(p())}</b>
-                      <span class="handle">@{p().handle}</span>
-                    </span>
-                  </A>
-                )}
-              </Show>
+            <Show when={l().account}>
+              <p class="label-info-note">
+                <InfoIcon />
+                <span>This label was applied to the entire user account and will appear on all posts.</span>
+              </p>
             </Show>
-            <div class="dialog-actions">
-              <button type="button" class="btn primary" onClick={close}>
-                Close
-              </button>
-            </div>
           </>
         )}
       </Show>

@@ -27,8 +27,12 @@ export type Decision = {
   labels: LabelNote[]
 }
 
-/** A label shown on a post or profile: its name, what it means, and the labeler that gave it. */
-export type LabelNote = {name: string; src?: string; desc?: string}
+/**
+ * A label shown on a post or profile: its name, what it means, and the
+ * labeler that gave it. `account`: given to the whole account (so it shows
+ * on all its posts). `exp`: when it ends.
+ */
+export type LabelNote = {name: string; src?: string; desc?: string; account?: boolean; exp?: string}
 
 /** The viewer's options with the posts they hid on this device. */
 function moderationOpts() {
@@ -89,11 +93,12 @@ function withSources(cs: ModerationCause[]): LabelNote[] {
   const out: LabelNote[] = []
   for (const c of cs) {
     const name = causeName(c)
-    const src = c.type === 'label' ? (c.label as {src?: string}).src : undefined
+    const label = c.type === 'label' ? (c.label as {src?: string; uri?: string; exp?: string}) : undefined
+    const src = label?.src
     const key = `${name}|${src ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
-    out.push({name, src, desc: causeDesc(c)})
+    out.push({name, src, desc: causeDesc(c), account: label?.uri?.startsWith('did:'), exp: label?.exp})
   }
   return out
 }

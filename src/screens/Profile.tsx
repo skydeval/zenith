@@ -292,7 +292,7 @@ export function Profile(props: {actor?: string}) {
               {(labels) => (
                 <Show when={labels().length}>
                   <ul class="label-notes profile-labels" aria-label="Labels on this account">
-                    <For each={labels()}>{(l) => <LabelPill name={l.name} src={l.src} desc={l.desc} subject={p().did} />}</For>
+                    <For each={labels()}>{(l) => <LabelPill {...l} subject={p().did} />}</For>
                   </ul>
                 </Show>
               )}

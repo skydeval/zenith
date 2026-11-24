@@ -168,6 +168,7 @@ export const LockIcon = () => strokeIcon('M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0
 export const PeopleIcon = () => strokeIcon('M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5', 'M16 4.5a3.2 3.2 0 0 1 0 6.2M18 14.8c2 .7 3.2 2.5 3.5 5.2')
 export const ChevronDownIcon = () => strokeIcon('M7 10l5 5 5-5')
 export const CloseIcon = () => strokeIcon('M6 6l12 12M18 6L6 18')
+export const InfoIcon = () => strokeIcon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 11v5', 'M12 7.5v.5')
 export const CameraIcon = () => strokeIcon('M4 8h3l2-3h6l2 3h3v11H4z', 'M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z')
 export const TrashIcon = () => strokeIcon('M5 7h14', 'M9 7V4h6v3', 'M7 7l1 13h8l1-13')
 export const ArrowUpIcon = () => strokeIcon('M12 19V5', 'M6 11l6-6 6 6')
