@@ -128,6 +128,20 @@ function Section() {
   })
 
   const retry = () => void readList(did, c.pdsClient, {force: true}).finally(bumpSystemAccounts)
+  /*
+   * The section's notes are drawn as they apply; a load failure is also
+   * spoken, through the announcer (a live region made with its text isn't
+   * reliably read, WCAG 4.1.3).
+   */
+  createEffect(
+    on(
+      () => served() && load() === 'error' && !hasCache(),
+      (failed) => {
+        if (failed) announce('Couldn’t load your system accounts.')
+      },
+      {defer: true},
+    ),
+  )
   /* Ids unique to this section (a deck can show it more than once). */
   const uid = createUniqueId()
   const headId = `${uid}-head`
@@ -159,12 +173,12 @@ function Section() {
         <p class="muted sa-note">Each device signs in to them separately.</p>
       </Show>
       <Show when={!served() && !hasCache()}>
-        <p class="muted" role="status">
+        <p class="muted">
           System accounts aren’t available right now.
         </p>
       </Show>
       <Show when={served() && load() === 'error' && !hasCache()}>
-        <p class="muted" role="status">
+        <p class="muted">
           Couldn’t load your system accounts.
         </p>
         <button type="button" class="btn" aria-label="Try loading your system accounts again" onClick={retry}>
@@ -462,6 +476,19 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
    * app password steps focus their own fields.
    */
   const view = () => (otherPending() ? 'other' : lost() ? 'lost' : step())
+  /*
+   * The dialog's progress, spoken from a region inside it that is always
+   * there (the page's announcer is behind the modal; a region made with its
+   * text isn't reliably read, WCAG 4.1.3). The same words show in the steps.
+   */
+  const progress = () => {
+    if (otherPending()) return ''
+    const kind = mine()?.outcome.kind
+    if (kind === 'adding') return 'Adding…'
+    if (step() === 'signIn' && pending()) return startedAgain() ? 'If the old sign-in window is still open, close it.' : 'Waiting for the sign-in window at your server.'
+    if (step() === 'password' && kind === 'needsAuthFactor') return 'Enter the code your server sent you to finish signing in.'
+    return ''
+  }
   createEffect(
     on(view, (v) => {
       if (v === 'identify' || v === 'password') return
@@ -515,6 +542,9 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
   return (
     <Dialog open onClose={props.onClose} title={title()} closeX>
       <div class="sa-dialog" ref={box}>
+        <div class="sr" role="status" aria-live="polite">
+          {progress()}
+        </div>
         <span id={`${uid}-opens`} class="sr">
           Opens your server’s sign-in
         </span>
@@ -562,7 +592,7 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
         <Show when={otherPending() && reg()}>
           {(r) => (
             <>
-              <p class="muted" role="status" tabIndex={-1} data-lead>
+              <p class="muted" tabIndex={-1} data-lead>
                 Finish signing in to {accountName(r().handle, r().did)} first, or start again.
               </p>
               <button type="button" class="btn" onClick={() => void pressSignIn()}>
@@ -596,7 +626,7 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
                 </p>
               </Show>
               <Show when={m().outcome.kind === 'adding'}>
-                <p class="muted" role="status">
+                <p class="muted">
                   Adding…
                 </p>
               </Show>
@@ -626,12 +656,12 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
               <p class="muted">Your server’s page will ask to allow email and chat. Horizon asks for the same access as a normal sign-in, and doesn’t use email or chat for Posting as.</p>
               <p class="muted">You’ll have 5 minutes at your server. If you need longer, use an app password.</p>
               <Show when={pending()}>
-                <p class="muted" role="status">
+                <p class="muted">
                   Waiting for the sign-in window at your server.
                 </p>
               </Show>
               <Show when={m().outcome.kind === 'adding'}>
-                <p class="muted" role="status">
+                <p class="muted">
                   Adding…
                 </p>
               </Show>
@@ -676,7 +706,7 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
                 </button>
               </Show>
               <Show when={startedAgain() && pending()}>
-                <p class="muted" role="status">
+                <p class="muted">
                   If the old sign-in window is still open, close it.
                 </p>
               </Show>
@@ -786,12 +816,12 @@ function AppPasswordStep(props: {kind: string; lala: string; failure: string | u
         </label>
       </Show>
       <Show when={props.kind === 'needsAuthFactor'}>
-        <p class="muted" role="status">
+        <p class="muted">
           Enter the code your server sent you to finish signing in.
         </p>
       </Show>
       <Show when={props.kind === 'adding'}>
-        <p class="muted" role="status">
+        <p class="muted">
           Adding…
         </p>
       </Show>

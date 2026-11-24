@@ -35,6 +35,7 @@ import {BackIcon, CameraIcon, CloseIcon, TrashIcon} from './Icons'
 import {MemberSwatch, memberImageUrl} from './PostIdentity'
 import {PronounSets} from './PronounSets'
 import {SystemAccountsSection} from './SystemAccounts'
+import {announceDeck} from '../state/deck'
 
 /*
  * Edit profile's Plurality tab, on the page:
@@ -116,15 +117,22 @@ export function PluralityEditor(props: {startAt?: 'front'}) {
     }
   }
 
-  const run = async (what: () => Promise<unknown>) => {
+  /*
+   * Every save says how it went (WCAG 4.1.3), through the always-there live
+   * region: `done` once it's saved, the error if it isn't (also shown above).
+   */
+  const run = async (what: () => Promise<unknown>, done: string) => {
     setBusy(true)
     setError(undefined)
     try {
       await what()
       await refetch()
+      announceDeck(done)
       return true
     } catch (e) {
-      setError(e instanceof PluralRemovalIncompleteError ? 'Some members couldn’t be removed. Try again to finish.' : conflictText(e))
+      const text = e instanceof PluralRemovalIncompleteError ? 'Some members couldn’t be removed. Try again to finish.' : conflictText(e)
+      setError(text)
+      announceDeck(`Not saved. ${text}`)
       void refetch()
       return false
     } finally {
@@ -135,7 +143,7 @@ export function PluralityEditor(props: {startAt?: 'front'}) {
   return (
     <div class="plurality" ref={root}>
       <Show when={error()}>
-        <p class="ep-error" role="alert">
+        <p class="ep-error">
           {error()}
         </p>
       </Show>
@@ -167,7 +175,7 @@ export function PluralityEditor(props: {startAt?: 'front'}) {
                   aria-disabled={busy()}
                   onClick={() => {
                     if (busy()) return
-                    void run(() => setUpSystem(writer())).then((ok) => {
+                    void run(() => setUpSystem(writer()), 'Plural system set up').then((ok) => {
                       /* The set-up section is replaced by the system's own: focus its first heading. */
                       if (ok) focusAfter(() => root?.querySelector('h2'))
                     })
@@ -185,8 +193,8 @@ export function PluralityEditor(props: {startAt?: 'front'}) {
               when={editing()}
               fallback={
                 <>
-                  <SystemFields system={sys()!} busy={busy()} onSave={(input) => run(() => saveSystem(writer(), r()!.system, input))} />
-                  <FrontEditor members={r()!.members} front={r()!.front} focus={props.startAt === 'front'} busy={busy()} onSave={(input) => run(() => saveFront(writer(), r()!.front, input))} />
+                  <SystemFields system={sys()!} busy={busy()} onSave={(input) => run(() => saveSystem(writer(), r()!.system, input), 'System saved')} />
+                  <FrontEditor members={r()!.members} front={r()!.front} focus={props.startAt === 'front'} busy={busy()} onSave={(input) => run(() => saveFront(writer(), r()!.front, input), 'Front saved')} />
                   <section class="ep-section" aria-labelledby={membersId}>
                     <h2 id={membersId}>Members</h2>
                     <Show when={r()!.members} fallback={<p class="muted">Members couldn’t be loaded right now.</p>}>
@@ -227,7 +235,7 @@ export function PluralityEditor(props: {startAt?: 'front'}) {
                       Add member
                     </button>
                   </section>
-                  <RemoveSystem busy={busy()} onRemove={() => run(() => removePluralSystem(writer()))} />
+                  <RemoveSystem busy={busy()} onRemove={() => run(() => removePluralSystem(writer()), 'Plural system removed')} />
                   {/* Separate from the plural system above: Remove belongs to it, system accounts don't. */}
                   <SystemAccountsSection />
                 </>
@@ -242,11 +250,11 @@ export function PluralityEditor(props: {startAt?: 'front'}) {
                   onBack={() => setEditing(undefined)}
                   onSave={async (input, images) => {
                     const listed = key() === 'new' ? undefined : r()!.members?.members.find((m) => m.rkey === key())
-                    const ok = await run(() => (listed ? updateMember(writer(), listed.rkey, listed, input, images) : createMember(writer(), input, images)))
+                    const ok = await run(() => (listed ? updateMember(writer(), listed.rkey, listed, input, images) : createMember(writer(), input, images)), 'Member saved')
                     if (ok) setEditing(undefined)
                   }}
                   onDelete={async () => {
-                    const ok = await run(() => deleteMember(writer(), key(), r()!.front))
+                    const ok = await run(() => deleteMember(writer(), key(), r()!.front), 'Member deleted')
                     if (ok) setEditing(undefined)
                   }}
                 />
@@ -402,7 +410,7 @@ export function FrontSwitcher(props: {onDone: (saved: boolean) => void}) {
       }}
     >
       <Show when={error()}>
-        <p class="ep-error" role="alert">
+        <p class="ep-error">
           {error()}
         </p>
       </Show>
@@ -419,10 +427,12 @@ export function FrontSwitcher(props: {onDone: (saved: boolean) => void}) {
               setError(undefined)
               try {
                 await saveFront({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient as never}, r().front, input)
+                announceDeck('Front saved')
                 props.onDone(true)
                 return true
               } catch (e) {
                 setError(conflictText(e))
+                announceDeck(`Front not saved. ${conflictText(e)}`)
                 void refetch()
                 return false
               } finally {

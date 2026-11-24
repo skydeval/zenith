@@ -194,7 +194,7 @@ export function MyLists(props: {kind: 'all' | 'mod'}) {
     <section aria-labelledby={titleId}>
       <div class="screen-head">
         <h1 id={titleId}>{title()}</h1>
-        <button type="button" class="btn primary" onClick={() => setCreating(true)}>
+        <button type="button" class="btn primary" aria-label={props.kind === 'mod' ? 'New moderation list' : 'New list'} aria-haspopup="dialog" onClick={() => setCreating(true)}>
           New
         </button>
       </div>
@@ -502,17 +502,42 @@ function AddPeople(props: {list: ListView; onClose: () => void}) {
         record: {$type: 'app.bsky.graph.listitem', subject: p.did, list: props.list.uri, createdAt: new Date().toISOString()} as never,
       })
       setAdded((s) => (s.add(p.did), s))
+      setSaid(`Added ${displayName(p)}.`)
     } catch (e) {
-      showError(`Couldn’t add: ${e instanceof Error ? e.message : String(e)}`)
+      const why = `Couldn’t add: ${e instanceof Error ? e.message : String(e)}`
+      showError(why)
+      /* The page's messages are behind the modal: said here too. */
+      setSaid(why)
     }
+  }
+  /* What the search found, said in one line rather than the whole list being re-read (WCAG 4.1.3). */
+  const [said, setSaid] = createSignal('')
+  const found = () => {
+    if (!q().trim() || results.loading) return ''
+    if (results.error) return 'Couldn’t search right now.'
+    const n = results()?.length ?? 0
+    return n ? `${n} ${n === 1 ? 'person' : 'people'} found` : 'No one found'
   }
   return (
     <Dialog open onClose={props.onClose} title={`Add people to ${props.list.name}`}>
       <label for="add-people" class="field-label">
         Search for people
       </label>
-      <input id="add-people" class="input" type="search" autocomplete="off" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
-      <ul class="member-list" aria-live="polite">
+      <input
+        id="add-people"
+        class="input"
+        type="search"
+        autocomplete="off"
+        value={q()}
+        onInput={(e) => {
+          setSaid('')
+          setQ(e.currentTarget.value)
+        }}
+      />
+      <div class="sr" role="status" aria-live="polite">
+        {said() || found()}
+      </div>
+      <ul class="member-list">
         <For each={results.error ? [] : (results() ?? [])}>
           {(p) => (
             <li class="member">
