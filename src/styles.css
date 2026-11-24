@@ -659,6 +659,12 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .image img { width: 100%; height: 100%; object-fit: cover; }
 .alt-badge { position: absolute; left: 6px; bottom: 6px; font-size: calc(11px * var(--fs)); font-weight: 700; background: rgb(0 0 0 / 0.6); color: #fff; border-radius: 4px; padding: 1px 5px; }
 .alt-badge.large { font-size: calc(15px * var(--fs)); padding: 3px 8px; border-radius: 6px; }
+.alt-btn { border: 0; font-family: inherit; line-height: inherit; cursor: pointer; z-index: 2; }
+.alt-btn:hover, .alt-btn[aria-expanded="true"] { background: rgb(0 0 0 / 0.85); }
+.alt-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 4px var(--accent); }
+/* A GIF's alt text, dropped down over the GIF from its ALT badge. */
+.gif-alt-pop { position: absolute; left: 6px; right: 6px; bottom: 34px; z-index: 2; max-height: calc(100% - 46px); overflow-y: auto; overscroll-behavior: contain; padding: 8px 10px; border-radius: 8px; background: rgb(0 0 0 / 0.85); color: #fff; font-size: calc(14px * var(--fs)); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: text; }
+.alt-btn.large ~ .gif-alt-pop { bottom: 42px; }
 
 /* The image viewer: a strip of images, the current one centred and its neighbours showing at the sides. */
 .lightbox { border: 0; padding: 0; background: transparent; width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: hidden; }

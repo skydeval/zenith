@@ -1,4 +1,4 @@
-import {createMemo, createSignal, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, Show} from 'solid-js'
 
 import {embedPlayerSources, exemptExternalEmbedSources, externalEmbedLabels, getPlayerAspect, parseEmbedPlayerFromUrl} from '#/lib/strings/embed-player'
 
@@ -85,6 +85,25 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
   )
 
   const gifAlt = createMemo(() => parseAltFromGIFDescription(props.external.description ?? ''))
+  const [altOpen, setAltOpen] = createSignal(false)
+  const altId = createUniqueId()
+  let altBtn: HTMLButtonElement | undefined
+  let altPop: HTMLDivElement | undefined
+  /* Open, it closes on Escape or a press anywhere else. */
+  createEffect(() => {
+    if (!altOpen()) return
+    const away = (e: PointerEvent) => {
+      const t = e.target as Node
+      if (!altPop?.contains(t) && !altBtn?.contains(t)) setAltOpen(false)
+    }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAltOpen(false)
+    document.addEventListener('pointerdown', away, true)
+    document.addEventListener('keydown', esc)
+    onCleanup(() => {
+      document.removeEventListener('pointerdown', away, true)
+      document.removeEventListener('keydown', esc)
+    })
+  })
   return (
     <div class="external-wrap">
       <Show when={params() && !blocked() && !props.blurMedia}>
@@ -147,11 +166,44 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
                 else v.pause()
               }}
             />
-            {/* the badge marks alt text the poster gave (or kept), not the GIF site's own. */}
+            {/*
+             * the badge marks alt text the poster gave (or kept), not the GIF site's own.
+             * Pressing it drops the alt text down over the GIF (pressing the GIF itself plays or pauses it).
+             */}
             <Show when={gifAlt().isPreferred && gifAlt().alt}>
-              <span class="alt-badge" classList={{large: settings.largeAltBadge}} aria-hidden="true">
+              <button
+                ref={altBtn}
+                type="button"
+                class="alt-badge alt-btn"
+                classList={{large: settings.largeAltBadge}}
+                aria-expanded={altOpen()}
+                aria-controls={altId}
+                aria-label={altOpen() ? 'Hide alt text' : 'Show alt text'}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setAltOpen(!altOpen())
+                }}
+              >
                 ALT
-              </span>
+              </button>
+              <Show when={altOpen()}>
+                <div
+                  id={altId}
+                  ref={altPop}
+                  class="gif-alt-pop"
+                  role="note"
+                  aria-label="Alt text"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Escape') return
+                    e.stopPropagation()
+                    setAltOpen(false)
+                    altBtn?.focus()
+                  }}
+                >
+                  {gifAlt().alt}
+                </div>
+              </Show>
             </Show>
           </div>
         </Show>
