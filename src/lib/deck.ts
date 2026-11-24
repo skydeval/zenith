@@ -1,8 +1,9 @@
 /*
  * The column deck's layout, as plain data so it can be tested: a row of
- * slots after the fixed menu column, each holding one box or nothing. There
- * are always at least MIN_SLOTS, and always one empty slot at the end, so
- * there's somewhere to open or drop the next thing.
+ * slots after the fixed menu column, each holding one box or nothing. With
+ * nothing open there are two empty columns; once something is, one empty
+ * column at the end, so there's always somewhere to
+ * open or drop the next thing and no wall of blank columns.
  */
 export type Engagement = 'liked-by' | 'reposted-by' | 'quotes'
 export const ENGAGEMENTS: readonly Engagement[] = ['liked-by', 'reposted-by', 'quotes']
@@ -33,7 +34,8 @@ const isPinned = (s: Slot | undefined) => !!s && s.kind !== 'empty' && !!s.pinne
 export type Empty = {kind: 'empty'; id: string}
 export type Slot = Box | Empty
 
-export const MIN_SLOTS = 4
+/** Empty columns when nothing is open. */
+export const EMPTY_DECK_SLOTS = 2
 
 /* Widths in pixels. A column is never so narrow that posts need a sideways scroll. */
 export const COL = {min: 440, initial: 470, max: 960}
@@ -55,16 +57,18 @@ export function contentKey(c: BoxContent | Slot): string {
   return c.kind
 }
 
-/** Trailing empties trimmed to one, padded to the minimum. Gaps between boxes stay. */
+/*
+ * One empty column at the end (two when nothing's open). Gaps between
+ * columns close up, except to the left of a pinned column, which never
+ * moves. Existing empties are reused so their columns aren't re-created.
+ */
 export function normalize(slots: Slot[]): Slot[] {
-  let last = slots.length - 1
-  while (last >= 0 && slots[last]!.kind === 'empty') last--
-  const kept = slots.slice(0, last + 1)
-  const want = Math.max(MIN_SLOTS, kept.length + 1)
-  const out = [...kept]
-  /* Reuse the existing empties so their columns aren't re-created. */
-  let reuse = last + 1
-  while (out.length < want) out.push(slots[reuse] ?? empty()), reuse++
+  let lastPinned = -1
+  slots.forEach((s, i) => isPinned(s) && (lastPinned = i))
+  const out = slots.filter((s, i) => s.kind !== 'empty' || i < lastPinned)
+  const want = out.some((s) => s.kind !== 'empty') ? out.length + 1 : EMPTY_DECK_SLOTS
+  const spare = slots.filter((s) => s.kind === 'empty' && !out.includes(s))
+  while (out.length < want) out.push(spare.shift() ?? empty())
   return out
 }
 

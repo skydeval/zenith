@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {closeSide, composeSlot, reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, MIN_SLOTS, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
+import {closeSide, composeSlot, reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
 
 const feed = (name: string) => ({kind: 'feed' as const, uri: `at://did:plc:x/app.bsky.feed.generator/${name}`, name})
 const kinds = (s: Slot[]) => s.map((x) => (x.kind === 'feed' ? x.name : x.kind))
@@ -8,21 +8,27 @@ const kinds = (s: Slot[]) => s.map((x) => (x.kind === 'feed' ? x.name : x.kind))
 describe('column deck', () => {
   it('starts with Following and empty columns after it', () => {
     const s = fromSaved(undefined)
-    expect(kinds(s)).toEqual(['following', 'empty', 'empty', 'empty'])
-    expect(s.length).toBe(MIN_SLOTS)
+    expect(kinds(s)).toEqual(['following', 'empty'])
   })
 
   it('opens a feed in the first empty column, keeping one empty at the end', () => {
     let s = fromSaved(undefined)
     s = openBox(s, feed('a')).slots
-    expect(kinds(s)).toEqual(['following', 'a', 'empty', 'empty'])
+    expect(kinds(s)).toEqual(['following', 'a', 'empty'])
     s = openBox(s, feed('b')).slots
     s = openBox(s, feed('c')).slots
     expect(kinds(s)).toEqual(['following', 'a', 'b', 'c', 'empty'])
   })
 
-  it('fills a gap before the end', () => {
-    const s = normalize([makeBox({kind: 'following'}), empty(), makeBox(feed('a'))])
+  it('closes up gaps, leaving one empty column at the end', () => {
+    expect(kinds(normalize([makeBox({kind: 'following'}), empty(), makeBox(feed('a')), empty(), empty()]))).toEqual(['following', 'a', 'empty'])
+    expect(kinds(normalize([empty(), empty(), empty()]))).toEqual(['empty', 'empty'])
+  })
+
+  it('keeps a gap to the left of a pinned column, and fills it first', () => {
+    const pinned = {...makeBox(feed('a')), pinned: true}
+    const s = normalize([makeBox({kind: 'following'}), empty(), pinned])
+    expect(kinds(s)).toEqual(['following', 'empty', 'a', 'empty'])
     const r = openBox(s, feed('b'))
     expect(r.index).toBe(1)
     expect(kinds(r.slots)).toEqual(['following', 'b', 'a', 'empty'])
@@ -38,9 +44,10 @@ describe('column deck', () => {
   it('swaps a dragged column with the one it lands on', () => {
     let s = openBox(fromSaved(undefined), feed('a')).slots
     s = moveBox(s, 0, 1)
-    expect(kinds(s)).toEqual(['a', 'following', 'empty', 'empty'])
+    expect(kinds(s)).toEqual(['a', 'following', 'empty'])
+    /* Dropped past the end, it goes to the end: no gap is left behind. */
     s = moveBox(s, 0, 3)
-    expect(kinds(s)).toEqual(['empty', 'following', 'empty', 'a', 'empty'])
+    expect(kinds(s)).toEqual(['following', 'a', 'empty'])
   })
 
   it('keeps the same box objects when moving, so columns move instead of reloading', () => {
@@ -60,7 +67,7 @@ describe('column deck', () => {
   it('moves an open feed rather than doubling it when dropped from the menu', () => {
     const s = openBox(fromSaved(undefined), feed('a')).slots
     const r = placeBox(s, feed('a'), 3)
-    expect(kinds(r.slots)).toEqual(['following', 'empty', 'empty', 'a', 'empty'])
+    expect(kinds(r.slots)).toEqual(['following', 'a', 'empty'])
     expect(r.replaced).toBeUndefined()
   })
 
@@ -88,21 +95,16 @@ describe('column deck', () => {
     expect(kinds(s)).toEqual(['page', 'following', 'a', 'empty'])
     const saved = toSaved(s)
     expect(saved.slots).toEqual([{kind: 'following'}, feed('a'), null])
-    expect(kinds(fromSaved(saved))).toEqual(['following', 'a', 'empty', 'empty'])
-    expect(kinds(fromSaved({v: 1, slots: [{kind: 'feed', uri: 'javascript:x', name: 'x'}, feed('a'), feed('a'), {kind: 'page'}]}))).toEqual([
-      'empty',
-      'a',
-      'empty',
-      'empty',
-    ])
+    expect(kinds(fromSaved(saved))).toEqual(['following', 'a', 'empty'])
+    expect(kinds(fromSaved({v: 1, slots: [{kind: 'feed', uri: 'javascript:x', name: 'x'}, feed('a'), feed('a'), {kind: 'page'}]}))).toEqual(['a', 'empty'])
   })
 
   it('puts the page at the left end, ahead of your columns, and takes it away again', () => {
     let s = withPage(fromSaved(undefined), true)
-    expect(kinds(s)).toEqual(['page', 'following', 'empty', 'empty'])
+    expect(kinds(s)).toEqual(['page', 'following', 'empty'])
     expect(withPage(s, true)).toBe(s)
     s = withPage(s, false)
-    expect(kinds(s)).toEqual(['following', 'empty', 'empty', 'empty'])
+    expect(kinds(s)).toEqual(['following', 'empty'])
   })
 
   it('lines system boxes up left to right in the order they open', () => {
@@ -230,9 +232,9 @@ describe('column deck', () => {
     expect(moveBox(s, 2, 1)).toBe(s)
     expect(closeBox(s, 1)).toBe(s)
     /* Close to the left of c: Following goes, pinned a stays, the rest closes up. */
-    expect(kinds(closeSide(s, 3, 'left'))).toEqual(['a', 'c', 'empty', 'empty'])
+    expect(kinds(closeSide(s, 3, 'left'))).toEqual(['a', 'c', 'empty'])
     /* Close to the right of Following: b and c go, pinned a stays. */
-    expect(kinds(closeSide(s, 0, 'right'))).toEqual(['following', 'a', 'empty', 'empty'])
+    expect(kinds(closeSide(s, 0, 'right'))).toEqual(['following', 'a', 'empty'])
     /* Pinned is kept. */
     expect((fromSaved(toSaved(s))[1] as {pinned?: boolean}).pinned).toBe(true)
   })
