@@ -1,4 +1,4 @@
-import {createEffect, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
 import {Portal} from 'solid-js/web'
 
 import {featuredGifs, type Gif, gifPreviewUrl, searchGifs} from '../horizon/gifs'
@@ -50,6 +50,41 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
     }),
   )
   const gifs = () => [...(failed() ? [] : results()), ...extra()]
+
+  /*
+   * Stripes, not rows: three columns, each GIF going under the shortest
+   * one so far, so no gap is left under a short GIF. The list stays in its
+   * own order for Tab and screen readers; only where each one sits changes.
+   * Rows are 1px, so a GIF spans as many as it is tall.
+   */
+  const COLS = 3
+  const GAP = 6
+  const [colWidth, setColWidth] = createSignal(0)
+  onMount(() => {
+    if (!grid) return
+    const measure = () => grid && setColWidth((grid.clientWidth - GAP * (COLS - 1)) / COLS)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(grid)
+    onCleanup(() => ro.disconnect())
+  })
+  const placed = createMemo(() => {
+    const w = colWidth()
+    const heights = Array<number>(COLS).fill(1)
+    const spots = new Map<Gif, {col: number; row: number; span: number}>()
+    for (const g of gifs()) {
+      const [dw, dh] = g.media_formats.tinygif.dims
+      const span = Math.max(1, Math.round(w * (dh && dw ? dh / dw : 1) + 4 + GAP))
+      const col = heights.indexOf(Math.min(...heights))
+      spots.set(g, {col, row: heights[col], span})
+      heights[col] += span
+    }
+    return {spots, end: Math.max(...heights)}
+  })
+  const spot = (g: Gif) => {
+    const s = placed().spots.get(g)
+    return s && colWidth() ? {'grid-column': `${s.col + 1}`, 'grid-row': `${s.row} / span ${s.span}`} : undefined
+  }
 
   /*
    * Resting on a GIF (or tabbing to it) shows it full size beside the
@@ -174,10 +209,10 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
         )}
       </Show>
       <Show when={!failed()} fallback={<p class="muted">Failed to load GIFs. Please try again.</p>}>
-        <ul ref={grid} onScroll={endPeek} class="gif-grid" aria-label={query() ? `GIFs for ${query()}` : 'Trending GIFs'} aria-busy={loading() || loadingMore()}>
+        <ul ref={grid} onScroll={endPeek} class="gif-grid" classList={{'gif-stripes': colWidth() > 0 && gifs().length > 0}} aria-label={query() ? `GIFs for ${query()}` : 'Trending GIFs'} aria-busy={loading() || loadingMore()}>
           <For each={gifs()} fallback={<li class="muted gif-note">{loading() ? 'Loading…' : 'No GIFs found.'}</li>}>
             {(g) => (
-              <li>
+              <li style={spot(g)}>
                 <button
                   type="button"
                   class="gif-item"
@@ -200,7 +235,7 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
               </li>
             )}
           </For>
-          <li ref={end} class="gif-end" aria-hidden="true">
+          <li ref={end} class="gif-end" aria-hidden="true" style={colWidth() ? {'grid-row': `${placed().end} / span 24`} : undefined}>
             <Show when={loadingMore()}>Loading…</Show>
           </li>
         </ul>
