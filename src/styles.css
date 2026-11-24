@@ -173,17 +173,60 @@ main:focus { outline: none; }
 
 .settings-profile { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); color: inherit; }
 .settings-profile:hover { text-decoration: none; background: color-mix(in srgb, var(--fg) 2.5%, transparent); }
+/*
+ * Settings, as a modern client lays them out: each group a rounded card;
+ * links to other pages as rows with an arrow; on/off settings as rows with
+ * a switch on the right; choices as a segmented control.
+ */
+.settings { padding-bottom: 16px; }
 .settings-rows { list-style: none; margin: 0; padding: 0; }
-.settings-row { display: grid; gap: 2px; padding: 12px 16px; border-bottom: 1px solid var(--line); color: inherit; }
-.settings-row:hover { text-decoration: none; background: color-mix(in srgb, var(--fg) 2.5%, transparent); }
+.settings > .settings-rows, .settings > nav > .settings-rows {
+  margin: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden;
+}
+.settings-group .settings-rows { margin: 8px -16px -14px; }
+.settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 12px 16px; color: inherit; }
+.settings-rows > li + li > .settings-row, .settings-group .settings-rows > li:first-child > .settings-row { border-top: 1px solid var(--line); }
+.settings-group .settings-rows > li:last-child > .settings-row { border-radius: 0 0 13px 13px; }
+.settings-row > * { grid-column: 1; }
+/* The arrow: a page opens from here. */
+.settings-row::after {
+  content: ''; grid-column: 2; grid-row: 1 / span 2; width: 7px; height: 7px; margin-right: 4px;
+  border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg);
+}
+.settings-row:hover { text-decoration: none; background: color-mix(in srgb, var(--fg) 5%, transparent); }
+.settings-row:hover::after { border-color: var(--fg); }
+.settings-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .settings-row-label { font-weight: 600; }
 .settings-row-detail { font-size: calc(13px * var(--fs)); color: var(--muted); }
 .setting-choice, .backdrop-picker, .color-field, .presets { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 .setting-choice legend, .backdrop-picker legend, .color-field legend, .presets legend { font-weight: 600; font-size: calc(14px * var(--fs)); padding: 0; margin-bottom: 6px; }
 .setting-desc { font-size: calc(13px * var(--fs)); margin: 0 0 8px; }
-.setting-toggle { margin: 10px 0; }
-.setting-toggle label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
-.setting-toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+/* An on/off setting: its name and what it does on the left, the switch on the right; the whole row toggles. */
+.setting-toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 10px 0; cursor: pointer; }
+.setting-toggle-label { grid-column: 1; font-weight: 600; cursor: pointer; }
+.setting-toggle .switch { grid-column: 2; grid-row: 1 / span 2; }
+.setting-toggle .setting-desc { grid-column: 1; margin: 3px 0 0; }
+.setting-toggle.disabled, .setting-toggle.disabled .setting-toggle-label { cursor: default; }
+.setting-toggle.disabled .setting-toggle-label { opacity: 0.6; }
+:is(.setting-toggle, .setting-choice) + :is(.setting-toggle, .setting-choice) { border-top: 1px solid var(--line); }
+.switch {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; margin: 0; width: 42px; height: 26px; border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 24%, transparent); cursor: pointer; transition: background-color 0.15s;
+}
+.switch::before {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: transform 0.15s;
+}
+.switch:checked { background: var(--accent); }
+.switch:checked::before { transform: translateX(16px); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch:disabled { opacity: 0.5; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .switch, .switch::before { transition: none; } }
+@media (forced-colors: active) {
+  .switch { border: 1px solid CanvasText; }
+  .switch::before { background: CanvasText; forced-color-adjust: none; }
+  .switch:checked { background: Highlight; }
+}
 .backdrop-section { margin-bottom: 10px; }
 .backdrop-section-title { font-size: calc(12px * var(--fs)); font-weight: 600; color: var(--muted); margin: 0 0 6px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -209,8 +252,28 @@ main:focus { outline: none; }
 .preset { display: flex; align-items: center; gap: 8px; }
 .preset-empty { width: 28px; height: 28px; border-radius: 12px; border: 1px dashed var(--line); }
 .softness { display: grid; gap: 6px; }
-.settings-group { padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.settings-group h2 { font-size: calc(15px * var(--fs)); margin: 0 0 6px; }
+.settings-group { margin: 12px 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.settings-group h2 { font-family: var(--display); font-size: calc(16px * var(--fs)); margin: 0 0 4px; }
+.settings-group > h2 + .setting-desc { margin-bottom: 4px; }
+/* Choices in settings: a segmented control, the chosen one filled and ticked (so it's never colour alone). */
+.settings .setting-choice { margin: 0; padding: 10px 0; }
+.settings .setting-choice legend { float: left; width: 100%; margin-bottom: 8px; }
+.settings .setting-choice legend + * { clear: left; }
+.settings .seg { border: 0; padding: 3px; gap: 2px; flex-wrap: wrap; border-radius: 11px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.settings .seg-opt { position: relative; border-radius: 8px; padding: 6px 14px; }
+.settings .seg-opt + .seg-opt { border: 0; }
+.settings .seg-opt:hover:not(:has(input:checked)) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.settings .seg-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.settings .seg-opt:has(input:checked) > span::before { content: '✓'; margin-right: 6px; }
+.settings .seg-opt:has(input:focus-visible) { outline-offset: 1px; }
+.settings .seg-stacked { display: grid; width: 100%; }
+.settings .seg-stacked .seg-opt + .seg-opt { border: 0; }
+.settings .select {
+  appearance: none; -webkit-appearance: none; padding: 8px 36px 8px 12px; border-radius: 10px; background-color: var(--bg);
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 19px) 50%, calc(100% - 14px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+}
+.settings .select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .settings-group p { margin: 4px 0; max-width: 62ch; }
 .settings .screen-head { flex-direction: column; align-items: flex-start; gap: 2px; }
 .back-link { font-size: calc(13px * var(--fs)); color: var(--muted); }

@@ -95,19 +95,35 @@ export function Toggle(props: {
   const fallback = createUniqueId()
   const id = () => props.id ?? fallback
   const descId = createUniqueId()
+  /*
+   * A row: the name (and what it does, under it) on the left, a switch on
+   * the right. The switch is a native checkbox with the switch role, so it
+   * keys and reads as one; the whole row toggles it.
+   */
+  let input: HTMLInputElement | undefined
   return (
-    <div class="setting-toggle">
-      <label for={id()}>
-        <input
-          id={id()}
-          type="checkbox"
-          checked={props.checked}
-          disabled={props.disabled}
-          aria-describedby={props.description ? descId : undefined}
-          onChange={(e) => props.onChange(e.currentTarget.checked)}
-        />
-        <span>{props.label}</span>
+    <div
+      class="setting-toggle"
+      classList={{disabled: !!props.disabled}}
+      onClick={(e) => {
+        /* A press anywhere on the row, outside the label and switch themselves. */
+        if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('setting-desc')) input?.click()
+      }}
+    >
+      <label for={id()} class="setting-toggle-label">
+        {props.label}
       </label>
+      <input
+        ref={input}
+        id={id()}
+        type="checkbox"
+        role="switch"
+        class="switch"
+        checked={props.checked}
+        disabled={props.disabled}
+        aria-describedby={props.description ? descId : undefined}
+        onChange={(e) => props.onChange(e.currentTarget.checked)}
+      />
       <Show when={props.description}>
         <p id={descId} class="muted setting-desc">
           {props.description}
