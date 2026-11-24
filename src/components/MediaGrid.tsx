@@ -8,6 +8,7 @@ import {displayName, postPath} from '../lib/paths'
 import type {Feed} from '../state/feed'
 import {ColumnRefresh, useScrollRoot} from '../state/scroll-root'
 import type {EmbedView, PostView} from '../types'
+import {placeStripes, stripeStyle} from '../lib/stripes'
 
 /*
  * A profile's Media and Videos tabs as a grid of square tiles
@@ -15,7 +16,7 @@ import type {EmbedView, PostView} from '../types'
  * Videos is posts with a video. A tile opens its post. Media a label covers
  * stays covered here, with its reason. More load as you scroll, as in a feed.
  */
-type Tile = {post: PostView; thumb?: string; count: number; alts: string[]; video: boolean; playlist?: string}
+type Tile = {post: PostView; thumb?: string; count: number; alts: string[]; video: boolean; playlist?: string; ratio?: number}
 
 function mediaOf(embed: EmbedView | undefined): EmbedView | undefined {
   if (!embed) return undefined
@@ -28,7 +29,8 @@ export function tileOf(post: PostView, kind: 'images' | 'videos'): Tile | undefi
     return {post, thumb: m.images[0]!.thumb, count: m.images.length, alts: m.images.map((i) => i.alt).filter(Boolean), video: false}
   }
   if (kind === 'videos' && m?.$type === 'app.bsky.embed.video#view') {
-    return {post, thumb: m.thumbnail, count: 1, alts: m.alt ? [m.alt] : [], video: true, playlist: m.playlist}
+    const ar = m.aspectRatio
+    return {post, thumb: m.thumbnail, count: 1, alts: m.alt ? [m.alt] : [], video: true, playlist: m.playlist, ratio: ar?.width && ar.height ? ar.height / ar.width : undefined}
   }
   return undefined
 }
@@ -82,6 +84,25 @@ export function MediaGrid(props: {feed: Feed; kind: 'images' | 'videos'; label: 
     }),
   )
 
+  /*
+   * Videos in stripes: three columns, each video its own shape (tall ones
+   * tall), stacked with no gaps. Images stay square tiles.
+   */
+  const COLS = 3
+  const GAP = 4
+  let list: HTMLUListElement | undefined
+  const [colWidth, setColWidth] = createSignal(0)
+  onMount(() => {
+    if (props.kind !== 'videos' || !list) return
+    const measure = () => list && setColWidth((list.clientWidth - 8 - GAP * (COLS - 1)) / COLS)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(list)
+    onCleanup(() => ro.disconnect())
+  })
+  const striped = () => props.kind === 'videos' && colWidth() > 0
+  const spots = createMemo(() => (striped() ? placeStripes(tiles().map((t) => t.ratio ?? 16 / 9), colWidth(), COLS, GAP).spots : []))
+
   const name = (t: Tile) => {
     const who = displayName(t.post.author)
     const what = t.video ? 'Video' : t.count > 1 ? `${t.count} images` : 'Image'
@@ -91,13 +112,13 @@ export function MediaGrid(props: {feed: Feed; kind: 'images' | 'videos'; label: 
 
   return (
     <>
-      <ul class="media-grid" aria-label={props.label} aria-busy={props.feed.loading()}>
+      <ul ref={list} class="media-grid" classList={{'media-stripes': striped()}} aria-label={props.label} aria-busy={props.feed.loading()}>
         <For each={tiles()}>
-          {(t) => {
+          {(t, i) => {
             const mod = moderatePostView(t.post, 'list')
             const covered = mod.blurMedia || mod.blur
             return (
-              <li class="media-tile">
+              <li class="media-tile" style={striped() && spots()[i()] ? stripeStyle(spots()[i()]!) : undefined}>
                 <A href={postPath(t.post.uri)} aria-label={covered ? `${name(t)} (covered: ${mod.reasons.join(', ') || 'content warning'})` : name(t)}>
                   <Show
                     when={t.thumb}

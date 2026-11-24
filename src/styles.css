@@ -1352,6 +1352,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .media-grid { list-style: none; margin: 0; padding: 4px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; container-type: inline-size; }
 @media (max-width: 480px) { .media-grid { grid-template-columns: repeat(3, 1fr); } }
 @container (max-width: 380px) { .media-grid { grid-template-columns: repeat(3, 1fr); } }
+/* Videos: three columns of stripes, each video its own shape (placed by lib/stripes.ts). */
+.media-grid.media-stripes { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1px; row-gap: 0; }
+.media-stripes .media-tile a { aspect-ratio: auto; height: calc(100% - 4px); }
 .media-tile a { position: relative; display: block; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--fg) 8%, transparent); }
 .media-tile img, .media-tile-frame { width: 100%; height: 100%; object-fit: cover; display: block; }
 .media-tile-frame.covered { filter: blur(24px); transform: scale(1.15); }

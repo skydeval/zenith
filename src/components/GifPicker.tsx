@@ -2,6 +2,7 @@ import {createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sho
 import {Portal} from 'solid-js/web'
 
 import {featuredGifs, type Gif, gifPreviewUrl, searchGifs} from '../horizon/gifs'
+import {placeStripes, stripeStyle} from '../lib/stripes'
 import {CloseIcon} from './Icons'
 
 /*
@@ -69,21 +70,22 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
     onCleanup(() => ro.disconnect())
   })
   const placed = createMemo(() => {
-    const w = colWidth()
-    const heights = Array<number>(COLS).fill(1)
-    const spots = new Map<Gif, {col: number; row: number; span: number}>()
-    for (const g of gifs()) {
-      const [dw, dh] = g.media_formats.tinygif.dims
-      const span = Math.max(1, Math.round(w * (dh && dw ? dh / dw : 1) + 4 + GAP))
-      const col = heights.indexOf(Math.min(...heights))
-      spots.set(g, {col, row: heights[col], span})
-      heights[col] += span
-    }
-    return {spots, end: Math.max(...heights)}
+    const list = gifs()
+    const {spots, end} = placeStripes(
+      list.map((g) => {
+        const [w, h] = g.media_formats.tinygif.dims
+        return h / w
+      }),
+      colWidth(),
+      COLS,
+      GAP,
+      4,
+    )
+    return {spots: new Map(list.map((g, i) => [g, spots[i]!])), end}
   })
   const spot = (g: Gif) => {
     const s = placed().spots.get(g)
-    return s && colWidth() ? {'grid-column': `${s.col + 1}`, 'grid-row': `${s.row} / span ${s.span}`} : undefined
+    return s && colWidth() ? stripeStyle(s) : undefined
   }
 
   /*
