@@ -14,7 +14,7 @@ import {useApp} from '../state/api-context'
 import {showMessage} from '../state/interactions'
 import {addSavedFeed, feedPath, writeSavedFeeds} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
-import {exactActor, withExactFirst} from '../lib/handle-query'
+import {suggestActors} from '../lib/handle-query'
 import {displayName, profilePath} from '../lib/paths'
 import {createFeed} from '../state/feed'
 import {setScreenTitle} from '../state/titles'
@@ -111,15 +111,9 @@ export function Search(props: {inColumn?: boolean}) {
     debounce = window.setTimeout(() => setTyped(v.trim()), 150)
   }
   onCleanup(() => clearTimeout(debounce))
-  const [suggestions] = createResource(typed, async (term) => {
-    if (!term) return [] as ProfileBasic[]
-    const exact = exactActor(term)
-    const [found, list] = await Promise.all([
-      exact ? (av.call(app.bsky.actor.getProfile, {actor: exact} as never) as Promise<unknown>).catch(() => undefined) : Promise.resolve(undefined),
-      (av.call(app.bsky.actor.searchActorsTypeahead, {q: term.replace(/^@/, ''), limit: 8} as never) as Promise<unknown>).catch(() => ({actors: []})),
-    ])
-    return withExactFirst(found as ProfileBasic | undefined, (list as {actors: ProfileBasic[]}).actors).slice(0, 8)
-  })
+  const [suggestions] = createResource(typed, (term) =>
+    suggestActors<ProfileBasic>((n, p) => av.call(n as never, p as never) as Promise<unknown>, {getProfile: app.bsky.actor.getProfile, typeahead: app.bsky.actor.searchActorsTypeahead}, term),
+  )
   const shown = () => (suggestions.error ? [] : (suggestions.latest ?? []))
   const [open, setOpen] = createSignal(false)
   const [active, setActive] = createSignal(-1)

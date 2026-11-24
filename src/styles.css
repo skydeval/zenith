@@ -1202,6 +1202,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cf-link, .cf-mention, .cf-tag { color: var(--accent); }
 .cf-marker { color: var(--muted); font-weight: 700; }
 .cf-over { background: color-mix(in srgb, var(--danger) 28%, transparent); border-radius: 3px; }
+.mention-list { right: auto; width: min(280px, 100%); max-height: 360px; cursor: pointer; }
 /* High-contrast modes draw text in their own colours: the box's own text shows, and the copy behind only keeps the size. */
 @media (forced-colors: active) {
   .cf-mirror { visibility: hidden; }
