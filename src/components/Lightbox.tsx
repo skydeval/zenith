@@ -228,7 +228,9 @@ export function Lightbox() {
 /*
  * The image's alt text, its own line breaks kept: two lines at first, and
  * if there's more, a button opens it into a taller box that scrolls on its
- * own. A new image starts closed again.
+ * own. Clicking the text itself opens and closes it too (not when the
+ * click ends a text selection); the button stays for the keyboard and
+ * screen readers. A new image starts closed again.
  */
 function AltText(props: {text: string}) {
   const [open, setOpen] = createSignal(false)
@@ -238,7 +240,18 @@ function AltText(props: {text: string}) {
   onMount(() => requestAnimationFrame(() => box && setMore(box.scrollHeight > box.clientHeight + 1)))
   return (
     <div class="lightbox-alt" classList={{open: open()}}>
-      <div ref={box} id={id} class="lightbox-alt-text" tabIndex={open() ? 0 : undefined} aria-label={open() ? 'Alt text' : undefined}>
+      <div
+        ref={box}
+        id={id}
+        class="lightbox-alt-text"
+        classList={{toggles: more() || open()}}
+        tabIndex={open() ? 0 : undefined}
+        aria-label={open() ? 'Alt text' : undefined}
+        onClick={() => {
+          if (!(more() || open()) || String(getSelection() ?? '')) return
+          setOpen((v) => !v)
+        }}
+      >
         {props.text}
       </div>
       <Show when={more() || open()}>

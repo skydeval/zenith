@@ -693,6 +693,7 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .lightbox-alt.open { background: rgb(0 0 0 / 0.9); }
 .lightbox-alt.open .lightbox-alt-text { display: block; max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: rgb(255 255 255 / 0.45) transparent; }
 .lightbox-alt-more { justify-self: end; color: #c9d4ff; font-size: calc(13px * var(--fs)); }
+.lightbox-alt-text.toggles { cursor: pointer; }
 .lightbox-count { color: #e6e9f0; text-align: center; margin: 0; font-size: calc(13px * var(--fs)); }
 .lightbox-controls { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
 .banner-btn, .avatar-btn { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; }
