@@ -890,9 +890,9 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .menu-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; overflow: hidden; }
 .menu-drawer { flex: none; display: flex; flex-direction: column; min-height: 0; }
 .menu-drawer.open { flex: 0 1 auto; }
-/* Feeds takes the room; Trending keeps to about a third of it. */
+/* Feeds takes the room; Trending shows in full, and keeps to about a third of it only with the player docked under it. */
 .menu-drawer-feeds.open { flex: 1 1 auto; }
-.menu-drawer-trending.open { flex: 0 0 auto; max-height: 35%; }
+.menu-drawer-trending.open:has(~ .music-amp-bottom) { flex: 0 0 auto; max-height: 35%; }
 .menu-drawer-head { flex: none; display: flex; align-items: center; gap: 4px; }
 .menu-drawer-head .menu-head-row { flex: 1; min-width: 0; }
 .menu-drawer-body { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
