@@ -9,7 +9,7 @@ import {signUp} from '../auth'
 import {DISCOVER_FEED, isGuest, setSignInOpen, signInOpen} from '../state/guest'
 import {ContextMenuHost} from '../components/ContextMenuHost'
 import {LinkWarningDialog} from '../components/LinkWarning'
-import {Columns, MenuColumn, scrollDeckHome} from '../components/Deck'
+import {Columns, MenuColumn} from '../components/Deck'
 import {Backdrop} from '../components/Backdrop'
 import {keepFocusClearOfFloating} from '../components/PopOut'
 import {Lightbox} from '../components/Lightbox'
@@ -218,10 +218,10 @@ export function Shell(props: {children?: JSX.Element}) {
         <Show when={musicPlace() === 'header'}>
           <MusicStrip />
         </Show>
-        <A href="/" class="brand" end onClick={scrollDeckHome}>
+        {/* The logo only: not a link, so the music strip in the header can sit over it without hiding anything focusable (WCAG 2.4.11). The page's name is the hidden h1 and the tab title. */}
+        <span class="brand" aria-hidden="true">
           <HorizonLogo />
-          <span>Horizon</span>
-        </A>
+        </span>
       </header>
       {/* This account's sign-in ended while the app was open. */}
       <Show when={!guest && lostSession()?.did === api.did}>
