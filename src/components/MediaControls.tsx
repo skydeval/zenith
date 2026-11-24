@@ -53,12 +53,14 @@ const EXT: Record<string, string> = {'video/mp4': 'mp4', 'video/quicktime': 'mov
 /**
  * Save a file, from this site or another: fetched, then handed to the browser to save (a plain download link is ignored across sites).
  * A `name` ending in ".*" takes its extension from the file's type.
+ * `type`: the only kind of file to save (say image/gif); anything else is refused.
  */
-export async function saveFile(src: string, name: string) {
+export async function saveFile(src: string, name: string, type?: string) {
   try {
     const res = await fetch(src)
     if (!res.ok) throw new Error(String(res.status))
     const blob = await res.blob()
+    if (type && blob.type.split(';')[0] !== type) throw new Error(`not ${type}`)
     if (name.endsWith('.*')) name = `${name.slice(0, -2)}.${EXT[blob.type.split(';')[0]!] ?? 'mp4'}`
     const href = URL.createObjectURL(blob)
     const a = document.createElement('a')

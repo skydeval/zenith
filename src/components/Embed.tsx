@@ -15,6 +15,7 @@ import {Images} from './Images'
 import {RichText} from './RichText'
 import {Video} from './Video'
 import {mediaFileName} from '../lib/file-name'
+import {parseAltFromGIFDescription} from '#/lib/gif-alt-text'
 
 type Of<T extends EmbedView['$type']> = Extract<EmbedView, {$type: T}>
 type GalleryView = {
@@ -130,7 +131,7 @@ export function Embed(props: {
         )}
       </Match>
       <Match when={props.embed.$type === 'app.bsky.embed.external#view' && (props.embed as Of<'app.bsky.embed.external#view'>)}>
-        {(e) => <ExternalEmbed external={e().external} blurMedia={props.blurMedia} />}
+        {(e) => <ExternalEmbed external={e().external} blurMedia={props.blurMedia} saveName={mediaFileName({handle: props.author, text: (props.record as {text?: string} | undefined)?.text, alt: parseAltFromGIFDescription(e().external.description ?? '').alt}, 'gif')} />}
       </Match>
       <Match when={props.embed.$type === 'app.bsky.embed.record#view' && (props.embed as Of<'app.bsky.embed.record#view'>)}>
         {(e) => <Quote record={e().record} depth={depth()} />}

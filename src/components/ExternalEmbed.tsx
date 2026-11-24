@@ -12,6 +12,7 @@ import {setSettings, settings} from '../state/settings'
 import {Dialog} from './Dialog'
 import {PlayIcon} from './Icons'
 import {parseAltFromGIFDescription} from '#/lib/gif-alt-text'
+import {gifFileUrl} from '../lib/file-name'
 
 /*
  * A link card, with the shared media players: YouTube, Twitch, Spotify and
@@ -23,7 +24,8 @@ import {parseAltFromGIFDescription} from '#/lib/gif-alt-text'
  */
 type External = {uri: string; title?: string; description?: string; thumb?: string}
 
-export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
+/** `saveName`: what a saved GIF is called (no extension), from its post. */
+export function ExternalEmbed(props: {external: External; blurMedia: boolean; saveName?: string}) {
   const params = createMemo(() => parseEmbedPlayerFromUrl(props.external.uri))
   const [playing, setPlaying] = createSignal(false)
   const [asking, setAsking] = createSignal(false)
@@ -141,7 +143,7 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
         >
           <div class="gif-box">
             <video
-              ref={(el) => onMount(() => onCleanup(provideContextMenu(el, (x, y) => openContextMenu({x, y, from: el, label: 'GIF options', items: gifMenu(el, params()!.playerUri)}))))}
+              ref={(el) => onMount(() => onCleanup(provideContextMenu(el, (x, y) => openContextMenu({x, y, from: el, label: 'GIF options', items: gifMenu(el, params()!.playerUri, props.external.uri, props.saveName || 'gif')}))))}
               class="gif"
               src={params()!.playerUri}
               poster={props.external.thumb}
@@ -233,12 +235,17 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean}) {
   )
 }
 
-function gifMenu(v: HTMLVideoElement, src: string): MenuItem[] {
+/*
+ * A GIF's menu. Save only when there's a real .gif to save (not the video
+ * copy it plays as), named for its post; the link copied is the .gif's too.
+ */
+function gifMenu(v: HTMLVideoElement, src: string, uri: string, name: string): MenuItem[] {
+  const gif = gifFileUrl(uri)
   return [
     {label: v.paused ? 'Play' : 'Pause', onSelect: () => (v.paused ? void v.play() : v.pause())},
     'divider',
-    {label: 'Copy GIF link', onSelect: () => copyText(src)},
-    {label: 'Save GIF as…', onSelect: () => void saveFile(src, 'gif.mp4')},
+    {label: 'Copy GIF link', onSelect: () => copyText(gif ?? src)},
+    ...(gif ? [{label: 'Save GIF as…', onSelect: () => void saveFile(gif, `${name}.gif`, 'image/gif')} as MenuItem] : []),
   ]
 }
 
