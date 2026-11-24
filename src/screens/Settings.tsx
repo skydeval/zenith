@@ -16,17 +16,17 @@ import {setScreenTitle} from '../state/titles'
 /** `device`: kept on this device, so shown signed out too. */
 type Row = {href: string; label: string; detail?: string; device?: boolean}
 
-/* the shared order (screens/Settings/Settings.tsx), with its Horizon rows. */
+/* In this order. */
 const ROWS: Row[] = [
   {href: '/settings/account', label: 'Account', detail: 'Email, password, handle, birthday, your data'},
-  {href: '/settings/privacy-and-security', label: 'Privacy and security', detail: 'Two-factor, app passwords, visibility'},
-  {href: '/moderation', label: 'Moderation tools', detail: 'Content filters, muted words, blocks, moderation services'},
-  {href: '/moderation/interaction-settings', label: 'Interaction settings', detail: 'Who can reply and quote, kryphocron defaults'},
-  {href: '/settings/notifications', label: 'Notifications', detail: 'Which activity notifies you, and from whom'},
+  {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text, motion, text size, contrast', device: true},
+  {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops', device: true},
   {href: '/messages/settings', label: 'Chat', detail: 'Who can message you, chat notifications'},
   {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
-  {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops', device: true},
-  {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text, motion, text size, contrast', device: true},
+  {href: '/moderation/interaction-settings', label: 'Interaction settings', detail: 'Who can reply and quote, kryphocron defaults'},
+  {href: '/settings/notifications', label: 'Notifications', detail: 'Which activity notifies you, and from whom'},
+  {href: '/moderation', label: 'Moderation tools', detail: 'Content filters, muted words, blocks, moderation services'},
+  {href: '/settings/privacy-and-security', label: 'Privacy and security', detail: 'Two-factor, app passwords, visibility'},
   {href: '/settings/language', label: 'Languages', detail: 'App, translation, posts, feeds', device: true},
   {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
   {href: '/about/support', label: 'Help', device: true},
@@ -72,9 +72,6 @@ export function Settings() {
         <Avatar profile={{did: api.did, handle: bridge.clients.handle}} size={48} />
         <span>
           <b>@{bridge.clients.handle}</b>
-          <Show when={bridge.source()}>
-            <span class="muted"> · Kryphocron on</span>
-          </Show>
         </span>
       </A>
       <section class="settings-group" aria-labelledby="accounts-title">
