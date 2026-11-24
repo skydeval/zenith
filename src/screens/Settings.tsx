@@ -16,19 +16,19 @@ import {setScreenTitle} from '../state/titles'
 /** `device`: kept on this device, so shown signed out too. */
 type Row = {href: string; label: string; detail?: string; device?: boolean}
 
-/* In this order. */
+/* Alphabetical, with Help and About last. */
 const ROWS: Row[] = [
-  {href: '/settings/account', label: 'Account', detail: 'Email, password, handle, birthday, your data'},
   {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text, motion, text size, contrast', device: true},
+  {href: '/settings/account', label: 'Account', detail: 'Email, password, handle, birthday, your data'},
   {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops', device: true},
+  {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
   {href: '/messages/settings', label: 'Chat', detail: 'Who can message you, chat notifications'},
   {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
   {href: '/moderation/interaction-settings', label: 'Interaction settings', detail: 'Who can reply and quote, kryphocron defaults'},
-  {href: '/settings/notifications', label: 'Notifications', detail: 'Which activity notifies you, and from whom'},
-  {href: '/moderation', label: 'Moderation tools', detail: 'Content filters, muted words, blocks, moderation services'},
-  {href: '/settings/privacy-and-security', label: 'Privacy and security', detail: 'Two-factor, app passwords, visibility'},
   {href: '/settings/language', label: 'Languages', detail: 'App, translation, posts, feeds', device: true},
-  {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
+  {href: '/moderation', label: 'Moderation tools', detail: 'Content filters, muted words, blocks, moderation services'},
+  {href: '/settings/notifications', label: 'Notifications', detail: 'Which activity notifies you, and from whom'},
+  {href: '/settings/privacy-and-security', label: 'Privacy and security', detail: 'Two-factor, app passwords, visibility'},
   {href: '/about/support', label: 'Help', device: true},
   {href: '/settings/about', label: 'About', detail: 'Terms, privacy, version', device: true},
 ]
