@@ -142,6 +142,8 @@ export function Shell(props: {children?: JSX.Element}) {
       <a class="skip" href="#main">
         Skip to content
       </a>
+      {/* The page's one top heading; each column's title is a heading under it. */}
+      <h1 class="sr">Horizon</h1>
       <header class="topbar">
         <Show when={!guest} fallback={<GuestNav />}>
         <nav class="topnav" aria-label="Main">

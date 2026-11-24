@@ -6,6 +6,7 @@ import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 import type {Feed, FeedPage} from '../state/feed'
 import {ColumnRefresh, useScrollRoot} from '../state/scroll-root'
 import {isPostView, type FeedItem} from '../types'
+import {focusNow} from '../lib/focus'
 import {PostCard} from './PostCard'
 
 /*
@@ -105,7 +106,53 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
   })
   onCleanup(() => register?.(undefined))
 
+  /*
+   * The feed pattern: each post says its place (aria-posinset; the length
+   * is unknown, as the list loads more), and Page Down and Page Up move
+   * from post to post.
+   */
+  let feedEl: HTMLDivElement | undefined
+  const postOf = (row: Element | null | undefined) => (row ? (row.matches('.post') ? row : row.querySelector<HTMLElement>('.post')) : null) as HTMLElement | null
+  const number = () => {
+    if (!feedEl) return
+    let n = 0
+    for (const row of feedEl.children) {
+      const post = postOf(row)
+      if (!post || post.tagName !== 'ARTICLE') continue
+      n++
+      if (post.getAttribute('aria-posinset') !== String(n)) post.setAttribute('aria-posinset', String(n))
+      if (post.getAttribute('aria-setsize') !== '-1') post.setAttribute('aria-setsize', '-1')
+    }
+  }
+  let numbering = 0
+  const renumber = () => {
+    cancelAnimationFrame(numbering)
+    numbering = requestAnimationFrame(number)
+  }
+  onCleanup(() => cancelAnimationFrame(numbering))
+  const onFeedKey = (e: KeyboardEvent) => {
+    if ((e.key !== 'PageDown' && e.key !== 'PageUp') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !feedEl) return
+    const t = e.target as HTMLElement
+    if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return
+    let row: Element | null = t
+    while (row && row.parentElement !== feedEl) row = row.parentElement
+    if (!row) return
+    let next = e.key === 'PageDown' ? row.nextElementSibling : row.previousElementSibling
+    while (next && !postOf(next)) next = e.key === 'PageDown' ? next.nextElementSibling : next.previousElementSibling
+    const post = postOf(next)
+    if (!post) return
+    e.preventDefault()
+    focusNow(post, {preventScroll: true})
+    post.scrollIntoView({block: 'nearest'})
+  }
+
   onMount(() => {
+    if (feedEl) {
+      const mo = new MutationObserver(renumber)
+      mo.observe(feedEl, {childList: true, subtree: true})
+      onCleanup(() => mo.disconnect())
+      renumber()
+    }
     props.feed.start()
     const y = props.feed.savedScroll()
     if (y > 0) requestAnimationFrame(() => scroll.scrollTo(y))
@@ -136,7 +183,7 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
           </Show>
         </div>
       </Show>
-      <div class="feed" role="feed" aria-label={props.label} aria-busy={props.feed.loading()}>
+      <div class="feed" role="feed" ref={feedEl} aria-label={props.label} aria-busy={props.feed.loading()} onKeyDown={onFeedKey}>
         <For each={props.feed.items()}>
           {(item) => {
             const card = () => (

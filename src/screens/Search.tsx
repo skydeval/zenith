@@ -1,4 +1,6 @@
 import {A, useSearchParams} from '@solidjs/router'
+import {focusAfter, neighbourOf} from '../lib/focus'
+import {announceDeck} from '../state/deck'
 import {createStore} from 'solid-js/store'
 import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
 
@@ -65,7 +67,19 @@ export function FeedResults(props: {load: () => Promise<FeedView[]>; label: stri
                   </span>
                 </A>
                 <Show when={!isPinned(f.uri)} fallback={<span class="muted pill">Pinned</span>}>
-                  <button type="button" class="btn follow-btn" onClick={() => save(f)}>
+                  <button
+                    type="button"
+                    class="btn follow-btn"
+                    onClick={(e) => {
+                      /* The button becomes the Pinned tag (or the row goes): focus moves to the feed's link, else the next row's. */
+                      const row = e.currentTarget.closest('li')
+                      const link = row?.querySelector('.person-link')
+                      const near = neighbourOf(row, '.person-link')
+                      save(f)
+                      announceDeck(`Pinned ${f.displayName}`)
+                      focusAfter([link, near])
+                    }}
+                  >
                     Pin<span class="sr"> {f.displayName}</span>
                   </button>
                 </Show>
@@ -163,11 +177,13 @@ export function Search(props: {inColumn?: boolean}) {
     )
   })
 
+  /* Under the column's own title heading. */
+  const titleId = createUniqueId()
   return (
-    <section aria-labelledby={props.inColumn ? undefined : 'search-title'} aria-label={props.inColumn ? 'Search' : undefined}>
+    <section aria-labelledby={props.inColumn ? undefined : titleId} aria-label={props.inColumn ? 'Search' : undefined}>
       <Show when={!props.inColumn}>
         <div class="screen-head">
-          <h1 id="search-title">Search</h1>
+          <h3 id={titleId}>Search</h3>
         </div>
       </Show>
       <form
@@ -276,7 +292,7 @@ export function Search(props: {inColumn?: boolean}) {
         </Show>
       </Show>
       <Show when={!q()}>
-        <h2 class="explore-head">Suggested accounts</h2>
+        <h3 class="explore-head">Suggested accounts</h3>
         <PeopleList
           label="Suggested accounts"
           empty="No suggestions right now."
@@ -285,7 +301,7 @@ export function Search(props: {inColumn?: boolean}) {
             return {items: r.actors, cursor: undefined}
           }}
         />
-        <h2 class="explore-head">Discover new feeds</h2>
+        <h3 class="explore-head">Discover new feeds</h3>
         <FeedResults
           label="Suggested feeds"
           empty="No suggestions right now."

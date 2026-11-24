@@ -31,6 +31,7 @@ import {
   toggle,
 } from '../state/music'
 import {ArrowDownIcon, ArrowUpIcon, TrashIcon} from './Icons'
+import {focusAfter, neighbourOf} from '../lib/focus'
 import {createPopOut} from './PopOut'
 import {Menu, type MenuItem} from './Menu'
 import {suppressNextClick} from '../state/deck'
@@ -267,6 +268,9 @@ function Grip(props: {wrap: () => HTMLElement | undefined}) {
 
 function Controls() {
   const song = currentSong
+  const whyId = createUniqueId()
+  /* A player Horizon Amp can't start or stop: the button stays (and keeps focus), saying why. */
+  const theirPlay = () => (song() && uncontrolled(song()!.kind) ? KIND_NAME[song()!.kind] : undefined)
   return (
     <>
       <button type="button" class="music-btn" aria-label="Previous song" title="Previous" onClick={previous} disabled={!song()}>
@@ -276,21 +280,26 @@ function Controls() {
         type="button"
         class="music-btn music-main"
         aria-label={playing() ? 'Pause' : 'Play'}
-        title={song() && uncontrolled(song()!.kind) ? `Use ${KIND_NAME[song()!.kind]}’s own play button` : playing() ? 'Pause' : 'Play'}
-        disabled={!!song() && uncontrolled(song()!.kind)}
-        onClick={toggle}
+        title={theirPlay() ? `Use ${theirPlay()}’s own play button` : playing() ? 'Pause' : 'Play'}
+        aria-disabled={theirPlay() ? 'true' : undefined}
+        aria-describedby={theirPlay() ? whyId : undefined}
+        onClick={() => !theirPlay() && toggle()}
       >
         <Show when={playing()} fallback={<PlayG />}>
           <PauseG />
         </Show>
       </button>
+      <span id={whyId} class="sr">
+        {theirPlay() ? `Use ${theirPlay()}’s own play button` : ''}
+      </span>
       <button type="button" class="music-btn" aria-label="Stop" title="Stop" onClick={() => stop()} disabled={!song()}>
         <StopG />
       </button>
       <button type="button" class="music-btn" aria-label="Next song" title="Next" onClick={next} disabled={!song()}>
         <NextG />
       </button>
-      <button type="button" class="music-btn music-repeat" aria-label={repeatLabel()} title={repeatLabel()} aria-pressed={musicState.repeat !== 'off'} onClick={cycleRepeat}>
+      {/* Its name says the setting (off, all, this song); lit while on. */}
+      <button type="button" class="music-btn music-repeat" classList={{on: musicState.repeat !== 'off'}} aria-label={repeatLabel()} title={repeatLabel()} onClick={cycleRepeat}>
         <RepeatG />
         <Show when={musicState.repeat === 'one'}>
           <span class="music-one" aria-hidden="true">
@@ -308,6 +317,8 @@ function Controls() {
 const NO_VOLUME = new Set<SongKind>(['mixcloud', 'bandcamp'])
 
 function Volume() {
+  const whyId = createUniqueId()
+  /* Silent (muted, or turned right down): the button unmutes, and its name says so. */
   const silent = () => heardVolume() === 0
   const theirs = () => {
     const k = currentSong()?.kind
@@ -320,9 +331,9 @@ function Volume() {
         class="music-btn"
         aria-label={silent() ? 'Unmute' : 'Mute'}
         title={theirs() ? `Use ${theirs()}’s own volume` : silent() ? 'Unmute' : 'Mute'}
-        aria-pressed={volume().muted}
-        disabled={!!theirs()}
-        onClick={toggleMute}
+        aria-disabled={theirs() ? 'true' : undefined}
+        aria-describedby={theirs() ? whyId : undefined}
+        onClick={() => !theirs() && toggleMute()}
       >
         <VolumeG level={heardVolume()} />
       </button>
@@ -336,11 +347,19 @@ function Volume() {
         aria-label="Volume"
         aria-valuetext={silent() ? 'Muted' : `${heardVolume()}%`}
         title={theirs() ? `Use ${theirs()}’s own volume` : silent() ? 'Muted' : `Volume ${heardVolume()}%`}
-        disabled={!!theirs()}
+        aria-disabled={theirs() ? 'true' : undefined}
+        aria-describedby={theirs() ? whyId : undefined}
         style={{'--level': `${heardVolume()}%`}}
-        onInput={(e) => setVolume(Number(e.currentTarget.value))}
+        onInput={(e) => {
+          /* Not this player's to set: the slider stays where it was. */
+          if (theirs()) e.currentTarget.value = String(heardVolume())
+          else setVolume(Number(e.currentTarget.value))
+        }}
         onPointerDown={(e) => e.stopPropagation()}
       />
+      <span id={whyId} class="sr">
+        {theirs() ? `Use ${theirs()}’s own volume` : ''}
+      </span>
     </span>
   )
 }
@@ -430,12 +449,21 @@ const [videoSlot, setVideoSlot] = createSignal<HTMLElement>()
 function AllInOne(props: {nav?: boolean}) {
   const id = createUniqueId()
   let wrap: HTMLElement | undefined
+  let listBtn: HTMLButtonElement | undefined
   return (
     <section
       ref={(el) => (wrap = el)}
       class="music-amp"
       classList={{'music-amp-nav': !!props.nav, 'music-amp-float': !props.nav, 'music-amp-bottom': !!props.nav && navAt() === 'bottom'}}
       aria-label="Music player"
+      onKeyDown={(e) => {
+        /* Escape folds the playlist away, as in the header's. */
+        if (e.key === 'Escape' && listOpen()) {
+          e.preventDefault()
+          setListOpen(false)
+          listBtn?.focus()
+        }
+      }}
       style={props.nav ? undefined : {left: `${floatAt().x}px`, top: `${floatAt().y}px`}}
     >
       <div class="music-amp-bar">
@@ -443,7 +471,7 @@ function AllInOne(props: {nav?: boolean}) {
         <span class="music-amp-name" aria-hidden="true">
           ♫ Horizon Amp
         </span>
-        <ListToggle controls={`${id}-list`} />
+        <ListToggle controls={`${id}-list`} ref={(el) => (listBtn = el)} />
       </div>
       <Display roll={props.nav ? 18 : 30} />
       <div class="music-amp-controls">
@@ -536,7 +564,11 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
           <span aria-hidden="true">+</span>
         </button>
         <Show when={list() && musicState.lists.length > 1}>
-          <button type="button" class="music-btn" aria-label={`Delete the list ${list()!.name}`} title="Delete this list" onClick={() => removeList(list()!.id)}>
+          <button type="button" class="music-btn" aria-label={`Delete the list ${list()!.name}`} title="Delete this list" onClick={() => {
+            /* The list goes: focus moves to the list picker. */
+            removeList(list()!.id)
+            focusAfter(`#${CSS.escape(`${id}-list`)}`)
+          }}>
             <TrashIcon />
           </button>
         </Show>
@@ -569,8 +601,16 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
                 <For each={l().songs}>
                   {(s, i) => {
                     const isCurrent = () => musicState.current?.songId === s.id
+                    /* Moved: focus stays on its arrow, or the other one once it reaches the end. */
+                    const move = (by: -1 | 1) => {
+                      moveSong(l().id, s.id, by)
+                      const row = () => document.querySelector(`[data-song-id="${CSS.escape(s.id)}"]`)
+                      const same = by < 0 ? 'up' : 'down'
+                      const other = by < 0 ? 'down' : 'up'
+                      focusAfter([() => row()?.querySelector(`[data-dir="${same}"]`), () => row()?.querySelector(`[data-dir="${other}"]`), () => row()?.querySelector('.music-song-play')])
+                    }
                     return (
-                      <li class="music-song" classList={{current: isCurrent()}}>
+                      <li class="music-song" classList={{current: isCurrent()}} data-song-id={s.id}>
                         <button
                           type="button"
                           class="music-song-play"
@@ -591,13 +631,20 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
                               <span class="sr">Plays for others too: {songName(s)}</span>
                             </label>
                           </Show>
-                          <button type="button" class="ep-icon-btn" disabled={i() === 0} aria-label={`Move ${songName(s)} up`} onClick={() => moveSong(l().id, s.id, -1)}>
+                          <button type="button" class="ep-icon-btn" data-dir="up" disabled={i() === 0} aria-label={`Move ${songName(s)} up`} onClick={() => move(-1)}>
                             <ArrowUpIcon />
                           </button>
-                          <button type="button" class="ep-icon-btn" disabled={i() === l().songs.length - 1} aria-label={`Move ${songName(s)} down`} onClick={() => moveSong(l().id, s.id, 1)}>
+                          <button type="button" class="ep-icon-btn" data-dir="down" disabled={i() === l().songs.length - 1} aria-label={`Move ${songName(s)} down`} onClick={() => move(1)}>
                             <ArrowDownIcon />
                           </button>
-                          <button type="button" class="ep-icon-btn" aria-label={`Remove ${songName(s)}`} onClick={() => removeSong(l().id, s.id)}>
+                          <button type="button" class="ep-icon-btn" aria-label={`Remove ${songName(s)}`}
+                            onClick={(e) => {
+                              /* The row goes: focus moves to the next song (or the one before), else the list picker. */
+                              const near = neighbourOf(e.currentTarget.closest('li'), '.music-song-play')
+                              removeSong(l().id, s.id)
+                              focusAfter([near, `#${CSS.escape(`${id}-list`)}`])
+                            }}
+                          >
                             <TrashIcon />
                           </button>
                         </Show>
@@ -634,7 +681,8 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
                     setNote(undefined)
                   }}
                 />
-                <button type="submit" class="btn" disabled={!url().trim() || adding()} aria-busy={adding()}>
+                {/* Unavailable (nothing pasted, or adding): it keeps focus and does nothing. */}
+                <button type="submit" class="btn" aria-disabled={!url().trim() || adding() ? 'true' : undefined} aria-busy={adding()}>
                   {adding() ? 'Adding…' : 'Add'}
                 </button>
               </form>

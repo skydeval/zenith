@@ -1,5 +1,5 @@
 import {useParams, useSearchParams} from '@solidjs/router'
-import {createEffect, createMemo, For, Show} from 'solid-js'
+import {createEffect, createMemo, createUniqueId, For, Show} from 'solid-js'
 
 import {FeedList} from '../components/FeedList'
 import {searchPosts} from '../horizon/extras'
@@ -32,23 +32,25 @@ export function Topic() {
     {key: 'top', label: 'Top'},
     {key: 'latest', label: 'Latest'},
   ]
+  /* The column above has the title as its heading; this one sits under it. */
+  const titleId = createUniqueId()
   return (
-    <section aria-labelledby="topic-title">
+    <section aria-labelledby={titleId}>
       <div class="screen-head">
-        <h1 id="topic-title" title={topic()}>
+        <h3 id={titleId} title={topic()}>
           {shortTopic(topic())}
-        </h1>
+        </h3>
       </div>
-      <div class="feed-tabs" role="tablist" aria-label="Sort">
+      <div class="feed-tabs" role="group" aria-label="Sort">
         <For each={tabs}>
           {(t) => (
-            <button type="button" role="tab" class="feed-tab" classList={{active: sort() === t.key}} aria-selected={sort() === t.key} onClick={() => setSearch({sort: t.key})}>
+            <button type="button" class="feed-tab" classList={{active: sort() === t.key}} aria-pressed={sort() === t.key} onClick={() => setSearch({sort: t.key})}>
               {t.label}
             </button>
           )}
         </For>
       </div>
-      <div role="tabpanel">
+      <div>
         <Show when={feed()} keyed>
           {(f) => <FeedList feed={f} label={`Posts about ${topic()}`} empty="No results found" />}
         </Show>

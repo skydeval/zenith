@@ -1,7 +1,8 @@
 import {A} from '@solidjs/router'
-import {createMemo, createResource, onMount, Show} from 'solid-js'
+import {createMemo, createResource, createUniqueId, onMount, Show} from 'solid-js'
 
 import {FeedList} from '../components/FeedList'
+import {focusAfter} from '../lib/focus'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {setSettings, settings} from '../state/settings'
@@ -20,10 +21,11 @@ export function Welcome() {
     const p = me.error ? undefined : me()
     return !!p && !settings.welcomeDismissed && (p.followsCount ?? 0) === 0 && (p.postsCount ?? 0) === 0
   }
+  const titleId = createUniqueId()
   return (
     <Show when={fresh()}>
-      <aside class="welcome" aria-labelledby="welcome-title">
-        <h2 id="welcome-title">Welcome to Horizon</h2>
+      <aside class="welcome" aria-labelledby={titleId}>
+        <h3 id={titleId}>Welcome to Horizon</h3>
         <p class="muted">A few things to get you started:</p>
         <ul>
           <li>
@@ -39,7 +41,16 @@ export function Welcome() {
             <A href="/feeds">Pick some feeds</A>.
           </li>
         </ul>
-        <button type="button" class="btn" onClick={() => setSettings('welcomeDismissed', true)}>
+        <button
+          type="button"
+          class="btn"
+          onClick={(e) => {
+            /* The box goes: focus moves to its column's title rather than the top of the page. */
+            const col = e.currentTarget.closest('[data-box-id]')
+            setSettings('welcomeDismissed', true)
+            focusAfter([() => col?.querySelector('.col-title'), '#main'])
+          }}
+        >
           Dismiss
         </button>
       </aside>

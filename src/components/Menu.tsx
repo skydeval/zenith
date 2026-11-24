@@ -189,11 +189,59 @@ export function MenuList(props: {
     else if (e.key === 'End') focusAt(all.length - 1)
     else if (e.key === 'Escape' || e.key === 'Tab') {
       if (e.key === 'Escape') e.preventDefault()
-      props.onClose(e.key === 'Escape')
+      /* Tab too: focus goes back to what opened it first, so Tab moves on from there (a menu at the pointer sits at the end of the page). */
+      props.onClose(true)
       return
     } else return
     e.preventDefault()
   }
+  type Choice = Exclude<MenuItem, 'divider' | {section: string}>
+  /* Items after a section heading, up to the next divider or heading, are its group. */
+  const grouped = () => {
+    const out: Array<'divider' | Choice | {group: string; items: Choice[]}> = []
+    let open: {group: string; items: Choice[]} | undefined
+    for (const i of items()) {
+      if (i === 'divider') {
+        open = undefined
+        out.push(i)
+      } else if ('section' in i) {
+        open = {group: i.section, items: []}
+        out.push(open)
+      } else if (open) open.items.push(i)
+      else out.push(i)
+    }
+    return out
+  }
+  const itemRow = (item: Choice) => (
+    <li role="none">
+      <button
+        type="button"
+        role={item.checked === undefined ? 'menuitem' : item.radio ? 'menuitemradio' : 'menuitemcheckbox'}
+        aria-checked={item.checked === undefined ? undefined : item.checked}
+        aria-label={item.ariaLabel}
+        tabindex="-1"
+        class="menu-item"
+        classList={{danger: !!item.danger, choice: item.checked !== undefined && !item.tickAfter}}
+        onClick={() => {
+          if (!item.keepOpen) props.onClose(true)
+          item.onSelect()
+        }}
+      >
+        <Show when={item.icon}>{(ic) => <span class="menu-icon">{ic()()}</span>}</Show>
+        <Show when={item.checked !== undefined && !item.tickAfter}>
+          <span class="menu-tick" aria-hidden="true">
+            {item.checked ? '✓' : ''}
+          </span>
+        </Show>
+        {item.label}
+        <Show when={item.checked && item.tickAfter}>
+          <span class="menu-tick-after" aria-hidden="true">
+            ✓
+          </span>
+        </Show>
+      </button>
+    </li>
+  )
   return (
     <ul
       ref={list}
@@ -206,43 +254,22 @@ export function MenuList(props: {
       onKeyDown={onKey}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <For each={items()}>
-        {(item) =>
-          item === 'divider' ? (
+      <For each={grouped()}>
+        {(entry) =>
+          entry === 'divider' ? (
             <li role="separator" class="menu-divider" />
-          ) : 'section' in item ? (
-            <li role="presentation" class="menu-heading">
-              {item.section}
+          ) : 'group' in entry ? (
+            /* A section: its heading names the group of items under it. */
+            <li role="none">
+              <ul role="group" aria-label={entry.group} class="menu-group">
+                <li role="none" class="menu-heading" aria-hidden="true">
+                  {entry.group}
+                </li>
+                <For each={entry.items}>{(item) => itemRow(item)}</For>
+              </ul>
             </li>
           ) : (
-            <li role="none">
-              <button
-                type="button"
-                role={item.checked === undefined ? 'menuitem' : item.radio ? 'menuitemradio' : 'menuitemcheckbox'}
-                aria-checked={item.checked === undefined ? undefined : item.checked}
-                aria-label={item.ariaLabel}
-                tabindex="-1"
-                class="menu-item"
-                classList={{danger: !!item.danger, choice: item.checked !== undefined && !item.tickAfter}}
-                onClick={() => {
-                  if (!item.keepOpen) props.onClose(true)
-                  item.onSelect()
-                }}
-              >
-                <Show when={item.icon}>{(ic) => <span class="menu-icon">{ic()()}</span>}</Show>
-                <Show when={item.checked !== undefined && !item.tickAfter}>
-                  <span class="menu-tick" aria-hidden="true">
-                    {item.checked ? '✓' : ''}
-                  </span>
-                </Show>
-                {item.label}
-                <Show when={item.checked && item.tickAfter}>
-                  <span class="menu-tick-after" aria-hidden="true">
-                    ✓
-                  </span>
-                </Show>
-              </button>
-            </li>
+            itemRow(entry)
           )
         }
       </For>

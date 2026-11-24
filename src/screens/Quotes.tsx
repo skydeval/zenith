@@ -1,5 +1,5 @@
 import {useParams} from '@solidjs/router'
-import {createMemo, onMount, Show} from 'solid-js'
+import {createMemo, createUniqueId, onMount, Show} from 'solid-js'
 
 import {FeedList} from '../components/FeedList'
 import {quotes} from '../horizon/extras'
@@ -21,11 +21,13 @@ export function Quotes(props: {kryphocron?: boolean; uri?: string; inColumn?: bo
     const u = uri()
     return createFeed((cursor) => quotes(bridge, u, cursor))
   })
+  /* Under the column's own title heading. */
+  const titleId = createUniqueId()
   return (
-    <section aria-labelledby={props.inColumn ? undefined : 'quotes-title'} aria-label={props.inColumn ? 'Quotes' : undefined}>
+    <section aria-labelledby={props.inColumn ? undefined : titleId} aria-label={props.inColumn ? 'Quotes' : undefined}>
       <Show when={!props.inColumn}>
         <div class="screen-head">
-          <h1 id="quotes-title">Quotes</h1>
+          <h3 id={titleId}>Quotes</h3>
         </div>
       </Show>
       <Show when={feed()} keyed>

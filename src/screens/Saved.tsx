@@ -1,4 +1,4 @@
-import {createMemo, createSignal, For, onMount, Show} from 'solid-js'
+import {createMemo, createSignal, createUniqueId, For, onMount, Show} from 'solid-js'
 
 import {FeedList} from '../components/FeedList'
 import {savedKryphocron, savedPublic} from '../horizon/extras'
@@ -19,11 +19,13 @@ export function Saved(props: {inColumn?: boolean}) {
     const m = mode()
     return createFeed((cursor) => (m === 'kryphocron' ? savedKryphocron(bridge, cursor) : savedPublic(bridge, cursor)))
   })
+  /* Under the column's own title heading. */
+  const titleId = createUniqueId()
   return (
-    <section aria-labelledby={props.inColumn ? undefined : 'saved-title'} aria-label={props.inColumn ? 'Saved posts' : undefined}>
+    <section aria-labelledby={props.inColumn ? undefined : titleId} aria-label={props.inColumn ? 'Saved posts' : undefined}>
       <Show when={!props.inColumn}>
         <div class="screen-head">
-          <h1 id="saved-title">Saved posts</h1>
+          <h3 id={titleId}>Saved posts</h3>
         </div>
       </Show>
       <Show when={modes().length > 1}>

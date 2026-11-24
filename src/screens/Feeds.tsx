@@ -40,21 +40,19 @@ export function Feeds() {
   })
 
   return (
-    <section aria-labelledby="feeds-title">
-      <h1 id="feeds-title" class="sr">
-        Your feeds
-      </h1>
+    /* Named by its column's title above; no heading of its own. */
+    <section aria-label="Your feeds">
       <Show when={feeds.error}>
         <div class="notice" role="alert">
           <span>Couldn't load your saved feeds.</span>
         </div>
       </Show>
-      <h2 class="group-title">Pinned</h2>
+      <h3 class="group-title">Pinned</h3>
       <ul class="feed-rows">
         <For each={pinned()}>{(f) => <Row feed={f} />}</For>
       </ul>
       <Show when={other().length}>
-        <h2 class="group-title">Saved</h2>
+        <h3 class="group-title">Saved</h3>
         <ul class="feed-rows">
           <For each={other()}>{(f) => <Row feed={f} />}</For>
         </ul>

@@ -120,7 +120,7 @@ export function FeedHeader(props: {uri: string; onName?: (name: string) => void;
           <div class="feed-header-top">
             <Avatar profile={{did: v().uri, handle: v().displayName, avatar: v().avatar}} size={48} />
             <div class="feed-header-names">
-              <h1 class="feed-header-title">{v().displayName}</h1>
+              <h3 class="feed-header-title">{v().displayName}</h3>
               <p class="muted">
                 By <A href={profilePath(v().creator.handle)}>@{v().creator.handle}</A>
               </p>
@@ -142,7 +142,8 @@ export function FeedHeader(props: {uri: string; onName?: (name: string) => void;
             </p>
           </Show>
           <div class="row-actions">
-            <button type="button" class="btn" aria-pressed={!!liked()} disabled={liking()} onClick={() => void toggleLike()}>
+            {/* Its words say the state (Like or Unlike), so it isn't also a pressed toggle; busy, it keeps focus and does nothing. */}
+            <button type="button" class="btn" aria-disabled={liking() ? 'true' : undefined} onClick={() => void toggleLike()}>
               {liked() ? 'Unlike' : 'Like'}
             </button>
             <button type="button" class="btn" classList={{primary: !saved()?.pinned}} onClick={togglePinned}>

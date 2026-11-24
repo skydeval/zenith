@@ -135,8 +135,11 @@ export function MenuColumn() {
           actions={
             <>
               <label class="col-live" title="Uncheck to drag the feeds into a new order">
-                <input type="checkbox" checked={locked()} onChange={(e) => setLocked(e.currentTarget.checked)} />
+                <input type="checkbox" checked={locked()} aria-describedby="menu-locked-tip" onChange={(e) => setLocked(e.currentTarget.checked)} />
                 <span>Locked</span>
+                <span id="menu-locked-tip" class="sr">
+                  Uncheck to reorder feeds
+                </span>
               </label>
               <A href="/settings/saved-feeds" class="btn icon-btn col-btn" aria-label="Feed settings" title="Feed settings">
                 <GearIcon />
@@ -940,7 +943,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
           </button>
         </Show>
         <Show when={props.slot.kind === 'feed' && stack().length === 0}>
-          <button type="button" class="btn icon-btn col-btn" aria-expanded={info()} aria-label={`About ${name()}`} onClick={() => setInfo((v) => !v)}>
+          <button type="button" class="btn icon-btn col-btn" aria-expanded={info()} aria-controls={`${titleId}-about`} aria-label={`About ${name()}`} onClick={() => setInfo((v) => !v)}>
             <span aria-hidden="true">ⓘ</span>
           </button>
         </Show>
@@ -965,7 +968,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         <Show
           when={!pinned()}
           fallback={
-            <button type="button" class="btn icon-btn col-btn col-pin" aria-pressed="true" aria-label={`Unpin ${baseName()}`} title="Pinned: press to unpin" onClick={togglePin}>
+            <button type="button" class="btn icon-btn col-btn col-pin" aria-label={`Unpin ${baseName()}`} title="Pinned: press to unpin" onClick={togglePin}>
               <PinIcon />
             </button>
           }
@@ -1044,7 +1047,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
               </Match>
               <Match when={props.slot.kind === 'post' && (props.slot as {uri: string}).uri}>{(uri) => <PostView uri={uri()} />}</Match>
               <Match when={props.slot.kind === 'feed' || props.slot.kind === 'list'}>
-                <FeedBody c={props.slot as Extract<BoxContent, {kind: 'feed' | 'list'}>} info={info()} />
+                <FeedBody c={props.slot as Extract<BoxContent, {kind: 'feed' | 'list'}>} info={info()} infoId={`${titleId}-about`} />
               </Match>
             </Switch>
           </Layer>
@@ -1183,7 +1186,7 @@ function FollowingBody(props: {live: () => boolean; pauseLive: () => void}) {
   )
 }
 
-function FeedBody(props: {c: Extract<BoxContent, {kind: 'feed' | 'list'}>; info: boolean}) {
+function FeedBody(props: {c: Extract<BoxContent, {kind: 'feed' | 'list'}>; info: boolean; infoId: string}) {
   const {api, bridge} = useApp()
   const feed = createMemo(() => (props.c.kind === 'feed' ? generatorFeed(api, bridge, props.c.uri) : listFeed(api, bridge, props.c.uri)))
   /* The header loads the feed's own view, which says whether it takes feedback; it's shown on asking. */
@@ -1195,7 +1198,7 @@ function FeedBody(props: {c: Extract<BoxContent, {kind: 'feed' | 'list'}>; info:
   return (
     <>
       <Show when={props.c.kind === 'feed'}>
-        <div hidden={!props.info}>
+        <div id={props.infoId} hidden={!props.info}>
           <FeedHeader uri={props.c.uri} onView={setGenerator} />
         </div>
       </Show>

@@ -1,5 +1,5 @@
 import {useParams} from '@solidjs/router'
-import {onMount, Show} from 'solid-js'
+import {createUniqueId, onMount, Show} from 'solid-js'
 
 import {PeopleList} from '../components/PeopleList'
 import {followers, follows, knownFollowers, likedBy, repostedBy} from '../horizon/extras'
@@ -43,11 +43,13 @@ export function People(props: {kind: Kind; kryphocron?: boolean; uri?: string; i
         return repostedBy(bridge, props.uri ?? postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
     }
   }
+  /* Under the column's own title heading. */
+  const titleId = createUniqueId()
   return (
-    <section aria-labelledby={props.inColumn ? undefined : 'people-title'} aria-label={props.inColumn ? TITLE[props.kind] : undefined}>
+    <section aria-labelledby={props.inColumn ? undefined : titleId} aria-label={props.inColumn ? TITLE[props.kind] : undefined}>
       <Show when={!props.inColumn}>
         <div class="screen-head">
-          <h1 id="people-title">{TITLE[props.kind]}</h1>
+          <h3 id={titleId}>{TITLE[props.kind]}</h3>
         </div>
       </Show>
       <Show when={`${props.kind}:${props.uri ?? actor()}:${params.rkey ?? ''}`} keyed>
