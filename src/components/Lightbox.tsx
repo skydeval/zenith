@@ -141,7 +141,7 @@ export function Lightbox() {
       ref={dialog}
       class="lightbox"
       classList={{avatar: current()?.kind === 'avatar'}}
-      aria-label={current()?.kind === 'avatar' ? 'Profile picture' : current()?.kind === 'banner' ? 'Banner' : 'Image'}
+      aria-label={current()?.kind === 'avatar' ? 'Profile picture' : current()?.kind === 'banner' ? 'Banner' : many() ? `Image ${state.index() + 1} of ${state.images().length}` : 'Image'}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') (e.preventDefault(), go(1))
         else if (e.key === 'ArrowLeft') (e.preventDefault(), go(-1))
@@ -249,6 +249,8 @@ function AltText(props: {text: string}) {
         classList={{toggles: more() || open()}}
         tabIndex={open() ? 0 : undefined}
         aria-label={open() ? 'Alt text' : undefined}
+        /* Closed, it's the image's own alt text again, which the image already says: read once. */
+        aria-hidden={open() ? undefined : 'true'}
         onClick={() => {
           if (!(more() || open()) || String(getSelection() ?? '')) return
           setOpen((v) => !v)

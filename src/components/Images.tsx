@@ -73,7 +73,7 @@ export function Images(props: {
               when={props.covered?.[i()]}
               fallback={
                 <span class="sr">
-                  Open image {i() + 1} of {props.images.length}
+                  {single() ? 'Open image' : `Open image ${i() + 1} of ${props.images.length}`}
                 </span>
               }
             >

@@ -1,5 +1,5 @@
 import {i18n} from '@lingui/core'
-import {createSignal, onCleanup, Show} from 'solid-js'
+import {createSignal, createUniqueId, onCleanup, Show} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {type GapInfo} from '#/horizon/thread-lens/adapt'
@@ -76,6 +76,8 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
     )
   }
   let actionBtn: HTMLButtonElement | undefined
+  /* Each row is named by its own words (once), not a copy of them. */
+  const gid = createUniqueId()
   let undoBtn: HTMLButtonElement | undefined
   const shown = () => {
     const s = state()
@@ -85,8 +87,8 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
     <Show
       when={shown()}
       fallback={
-        <div class="post post-hidden lens-gap" classList={{anchor: !!props.anchor}} role="group" aria-label={textOf(props.gap)}>
-          <span>{textOf(props.gap)}</span>
+        <div class="post post-hidden lens-gap" classList={{anchor: !!props.anchor}} role="group" aria-labelledby={`${gid}-t`}>
+          <span id={`${gid}-t`}>{textOf(props.gap)}</span>
           <span class="lens-gap-actions">
             <Show when={state().status === 'error' || (state().status === 'done' && !shown())}>
               <span class="muted">
@@ -112,8 +114,8 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
       {(view) => (
         <div class="lens-shown">
           {/* The same bar as the placeholder it replaced, with its undo where that one's action was. */}
-          <div class="post post-hidden lens-gap lens-marker" role="group" aria-label={labels()!.marker}>
-            <span>{labels()!.marker}</span>
+          <div class="post post-hidden lens-gap lens-marker" role="group" aria-labelledby={`${gid}-m`}>
+            <span id={`${gid}-m`}>{labels()!.marker}</span>
             <span class="lens-gap-actions">
               <button
                 type="button"

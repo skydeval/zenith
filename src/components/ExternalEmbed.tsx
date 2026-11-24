@@ -85,6 +85,7 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
             <Show when={props.external.description && !params()?.hideDetails}>
               <span class="external-desc">{props.external.description}</span>
             </Show>
+            <span class="sr">, opens in a new tab</span>
           </span>
         </a>
       )}

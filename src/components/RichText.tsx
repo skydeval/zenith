@@ -34,6 +34,7 @@ export function RichText(props: {text: string; facets?: Facet[]; class?: string;
                   }}
                 >
                   {s.text}
+                  <span class="sr">, opens in a new tab</span>
                 </a>
               )}
             </Match>

@@ -27,6 +27,8 @@ export function SpoilerText(props: {text: string; facets?: Facet[]; class?: stri
   const toggle = (id: number) => setOpen((s) => (s.has(id) ? s.delete(id) : s.add(id), s))
   const uid = createUniqueId()
   let root: HTMLDivElement | undefined
+  /* Whether the drawer an arrow opens is a content warning (else a spoiler). */
+  const drawerIsCw = (id: number) => layout().items.some((it) => it.kind === 'drawer' && (it as {id: number; cw?: boolean}).id === id && !!(it as {cw?: boolean}).cw)
 
   const Part = (p: {part: SpoilerPart}) => (
     <Switch>
@@ -94,7 +96,8 @@ export function SpoilerText(props: {text: string; facets?: Facet[]; class?: stri
                         }}
                       >
                         <span aria-hidden="true">{open().has(run().arrowFor!) ? '▾' : '▸'}</span>
-                        <span class="sr">{open().has(run().arrowFor!) ? 'Click to hide' : 'Click to reveal'}</span>
+                        {/* One name; aria-expanded says whether it's open. */}
+                        <span class="sr">{drawerIsCw(run().arrowFor!) ? 'Reveal content warning' : 'Reveal spoiler'}</span>
                       </button>
                     </Show>
                     <For each={run().tail}>{(part) => <Part part={part} />}</For>

@@ -21,7 +21,7 @@ import {
 import {displayName, postPath, profilePath} from '../lib/paths'
 import {shareList} from '../lib/keep-same'
 import {AT_TOP_PX, countNew, keepGroupKeys, mergeFresh} from '../lib/notif-new'
-import {ago, now} from '../lib/time'
+import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
 import {useScrollRoot} from '../state/scroll-root'
@@ -113,6 +113,7 @@ function GroupRow(props: {n: NotificationView}) {
         </span>
         <time class="muted" datetime={props.n.indexedAt}>
           {ago(props.n.indexedAt, now())}
+          <span class="sr">, {fullDate(props.n.indexedAt)}</span>
         </time>
       </p>
       <Show when={subject()}>

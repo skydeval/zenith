@@ -60,6 +60,8 @@ export function PostCard(props: {
   linked?: boolean
   /** Said first to screen readers only, before the post (a thread reply's place: "Reply to @x, level 2."). */
   srContext?: string
+  /** A stand-in (a reply still being sent): its text reads as usual, but it can't be opened or acted on yet. */
+  inactive?: boolean
   /** The feed's context for this post and the page's request id, for feed feedback. */
   feedContext?: string
   reqId?: string
@@ -172,7 +174,7 @@ export function PostCard(props: {
    * or a text selection are left alone.
    */
   const onClick = (e: MouseEvent) => {
-    if (variant() === 'focus') return
+    if (variant() === 'focus' || props.inactive) return
     const t = e.target as HTMLElement
     if (t.closest('a, button, dialog')) return
     if (window.getSelection()?.toString()) return
@@ -282,8 +284,12 @@ export function PostCard(props: {
                 <span class="dot" aria-hidden="true">
                   ·
                 </span>
-                <A class="post-time" href={href()} title={fullDate(props.post.record.createdAt)}>
-                  <time datetime={props.post.record.createdAt}>{ago(props.post.record.createdAt, now())}</time>
+                <A class="post-time" href={href()} title={fullDate(props.post.record.createdAt)} inert={props.inactive ? true : undefined}>
+                  <time datetime={props.post.record.createdAt}>
+                    {ago(props.post.record.createdAt, now())}
+                    {/* "2h" alone: the date it stands for, said too (only shown on hover). */}
+                    <span class="sr">, {fullDate(props.post.record.createdAt)}</span>
+                  </time>
                   <span class="sr">, open thread</span>
                 </A>
               </Show>
@@ -343,7 +349,7 @@ export function PostCard(props: {
             <Show
               when={pending()}
               fallback={
-              <div class="post-actions" role="group" aria-label="Post actions">
+              <div class="post-actions" role="group" aria-label="Post actions" inert={props.inactive ? true : undefined}>
                 <button
                   type="button"
                   class="act reply"

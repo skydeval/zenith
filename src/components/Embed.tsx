@@ -6,7 +6,7 @@ import {mediaItemKeys, mediaSpoilerState} from '#/horizon/media-spoilers/read'
 import {moderateQuoted} from '../lib/moderation'
 import {displayName, postPath, profilePath, starterPackPath} from '../lib/paths'
 import {feedPath} from '../state/saved-feeds'
-import {ago, now} from '../lib/time'
+import {ago, fullDate, now} from '../lib/time'
 import type {EmbeddedRecord, EmbedView} from '../types'
 import {Avatar} from './Avatar'
 import {FronterNames, fronterAvatar, fronterLabel, usePostFronters} from './PostIdentity'
@@ -286,7 +286,10 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
             <span class="dot" aria-hidden="true">
               ·
             </span>
-            <time datetime={r().indexedAt}>{ago(r().value.createdAt ?? r().indexedAt, now())}</time>
+            <time datetime={r().indexedAt}>
+              {ago(r().value.createdAt ?? r().indexedAt, now())}
+              <span class="sr">, {fullDate(r().value.createdAt ?? r().indexedAt)}</span>
+            </time>
           </div>
           <RichText text={r().value.text ?? ''} facets={r().value.facets} class="quote-text" />
           <Show when={props.depth < 1 && r().embeds?.[0]}>

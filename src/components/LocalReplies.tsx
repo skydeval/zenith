@@ -62,8 +62,9 @@ export function LocalReplies(props: {parentUri: string; found?: (uri: string) =>
                   when={real()}
                   fallback={
                     <>
-                      <div class="post-standin" inert classList={{sending: r.status === 'sending'}}>
-                        <PostCard post={standIn(r)} variant="reply" />
+                      <div class="post-standin" classList={{sending: r.status === 'sending'}}>
+                        {/* Readable, but not yet something to open or act on: its links and actions are inert, not its text. */}
+                        <PostCard post={standIn(r)} variant="reply" inactive />
                       </div>
                     </>
                   }
