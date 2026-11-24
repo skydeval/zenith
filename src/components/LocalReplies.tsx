@@ -1,6 +1,7 @@
-import {createResource, For, Show} from 'solid-js'
+import {createEffect, createResource, For, on, Show} from 'solid-js'
 
 import {useApp} from '../state/api-context'
+import {announceDeck} from '../state/deck'
 import {localRepliesTo, type LocalReply} from '../state/reply'
 import type {PostView, ProfileBasic} from '../types'
 import {PostCard} from './PostCard'
@@ -44,6 +45,17 @@ export function LocalReplies(props: {parentUri: string; found?: (uri: string) =>
         <For each={localRepliesTo(props.parentUri)}>
           {(r) => {
             const real = () => (r.uri ? props.found?.(r.uri) : undefined)
+            /* Said through the shared live region (a status made along with its words isn't read). */
+            createEffect(
+              on(
+                () => r.status,
+                (st, was) => {
+                  /* Not again for one already sent when the thread opens. */
+                  if (was === undefined && st !== 'sending') return
+                  announceDeck(st === 'sending' ? 'Sending your reply' : 'Reply sent')
+                },
+              ),
+            )
             return (
               <li>
                 <Show
@@ -53,9 +65,6 @@ export function LocalReplies(props: {parentUri: string; found?: (uri: string) =>
                       <div class="post-standin" inert classList={{sending: r.status === 'sending'}}>
                         <PostCard post={standIn(r)} variant="reply" />
                       </div>
-                      <span class="sr" role="status">
-                        {r.status === 'sending' ? 'Sending your reply' : 'Reply sent'}
-                      </span>
                     </>
                   }
                 >

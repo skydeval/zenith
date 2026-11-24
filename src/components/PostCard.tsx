@@ -204,7 +204,7 @@ export function PostCard(props: {
                 focusAfter(() => articleEl?.querySelector('.post-rehide button'))
               }}
             >
-              Show
+              Show<span class="sr"> post</span>
             </button>
           </Show>
         </div>
