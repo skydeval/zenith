@@ -87,8 +87,6 @@ a:hover { text-decoration: underline; }
  */
 :where(.post-text, .quote-text, .message-text, .rich-text, .spoiler-run, .profile-bio, .feed-desc, .list-desc, .person-bio, .setting-desc, .setting-tip, .policy, p) a:not(.btn, .labeler, .profile-link, [role]) { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: from-font; }
 :root[data-underline-links="all"] a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
-/* Mentions (@someone) aren't underlined unless "Underline all links" is on; they still underline on hover. */
-:root:not([data-underline-links="all"]) a.mention:not(:hover) { text-decoration: none; }
 img { max-width: 100%; display: block; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 main:focus { outline: none; }
@@ -385,6 +383,8 @@ main:focus { outline: none; }
 .ep-bar-btn:hover, .ep-icon-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
 .ep-icon-btn { width: 32px; height: 32px; color: var(--muted); }
 .ep-icon-btn:disabled { opacity: 0.35; cursor: default; }
+button.ep-icon-btn[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+button.ep-icon-btn[aria-disabled="true"]:hover { background: none; }
 .ep-bar-btn svg, .ep-icon-btn svg { width: 18px; height: 18px; }
 .ep-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--like) 45%, var(--line)); background: color-mix(in srgb, var(--like) 8%, var(--bg)); }
 .ep-confirm span { flex: 1; font-weight: 600; min-width: 12ch; }
@@ -722,6 +722,7 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .link-form-input .icon { flex: none; width: 20px; height: 20px; color: var(--muted); }
 .link-form-input input { flex: 1; min-width: 0; padding: 12px 0; border: 0; background: transparent; color: var(--fg); font: inherit; outline: none; }
 .link-form-count { font-size: calc(0.8125rem * var(--fs)); color: var(--muted); }
+.link-form-note { margin: 4px 0 0; font-size: calc(0.8125rem * var(--fs)); color: var(--muted); }
 .link-form-error { color: var(--danger); font-size: calc(0.8125rem * var(--fs)); }
 .link-form-support { display: flex; align-items: flex-start; gap: 6px; color: var(--support-text); font-size: calc(0.8125rem * var(--fs)); }
 .link-form-support .site-logo { width: 14px; height: 14px; margin-top: 2px; }
@@ -1335,6 +1336,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .fb-field { display: grid; }
 .fb-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .fb-count { font-size: calc(0.75rem * var(--fs)); font-variant-numeric: tabular-nums; }
+.fb-cut { margin: 6px 0 0; font-size: calc(0.8125rem * var(--fs)); }
 .fb-text { width: 100%; box-sizing: border-box; min-height: 140px; resize: vertical; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; line-height: 1.45; }
 .fb-text:focus-visible { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 1px; }
 .fb-details { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
