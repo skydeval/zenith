@@ -286,7 +286,7 @@ export function PostCard(props: {
             </Show>
             <Show when={mod().labels.length}>
               <ul class="label-notes" aria-label="Labels">
-                <For each={mod().labels}>{(l) => <LabelPill name={l.name} src={l.src} />}</For>
+                <For each={mod().labels}>{(l) => <LabelPill name={l.name} src={l.src} desc={l.desc} subject={props.post.author.did} />}</For>
               </ul>
             </Show>
             <Show when={props.post.record.text}>

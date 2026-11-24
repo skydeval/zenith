@@ -13,6 +13,7 @@ import {memberImageUrl} from '../components/PostIdentity'
 import {formatFronterNames} from '#/horizon/identity/format'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {moderateProfileView} from '../lib/moderation'
+import {LabelPill} from '../components/LabelPill'
 import {NameBadges} from '../components/NameBadges'
 import {ProfileActions} from '../components/ProfileActions'
 import {ProfileMenu} from '../components/ProfileMenu'
@@ -270,7 +271,6 @@ export function Profile(props: {actor?: string}) {
             <Show when={p().viewer?.blocking || p().viewer?.blockedBy}>
               <p class="profile-block-note">{p().viewer?.blocking ? 'You blocked this account.' : 'This account blocked you.'}</p>
             </Show>
-            <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
             <ul class="profile-stats">
               <li>
                 <A href={`${profilePath(p().handle)}/followers`}>
@@ -286,6 +286,17 @@ export function Profile(props: {actor?: string}) {
                 <b>{count(p().postsCount)}</b> posts
               </li>
             </ul>
+            <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
+            {/* Labels on the account, lined up at the bottom: press one to see what it means and who gave it. */}
+            <Show when={moderateProfileView(p()).labels}>
+              {(labels) => (
+                <Show when={labels().length}>
+                  <ul class="label-notes profile-labels" aria-label="Labels on this account">
+                    <For each={labels()}>{(l) => <LabelPill name={l.name} src={l.src} desc={l.desc} subject={p().did} />}</For>
+                  </ul>
+                </Show>
+              )}
+            </Show>
           </header>
         )}
       </Show>

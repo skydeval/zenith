@@ -235,7 +235,7 @@ function LabelColours() {
                   <div class="label-colour-who">
                     <Avatar profile={l.creator} size={28} />
                     <b>{name()}</b>
-                    <LabelPill name="Example label" src={did} as="span" />
+                    <LabelPill name="Example label" src={did} as="span" plain />
                   </div>
                   <div class="label-colour-pick" role="radiogroup" aria-label={`Colour for ${name()}’s labels`}>
                     <For each={LABEL_COLORS}>

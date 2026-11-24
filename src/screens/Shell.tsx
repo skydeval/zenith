@@ -12,6 +12,7 @@ import {LinkWarningDialog} from '../components/LinkWarning'
 import {Columns, MenuColumn, scrollDeckHome} from '../components/Deck'
 import {Backdrop} from '../components/Backdrop'
 import {Lightbox} from '../components/Lightbox'
+import {LabelInfoHost} from '../components/LabelInfo'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 import {composer, draftKey, openComposer} from '../state/reply'
 import {BellIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
@@ -234,6 +235,7 @@ export function Shell(props: {children?: JSX.Element}) {
         </main>
       </div>
       <Lightbox />
+      <LabelInfoHost />
       <div class="toast-region" role="status" aria-live="polite">
         <Show when={interactionError()}>
           {(msg) => (

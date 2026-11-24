@@ -1,5 +1,7 @@
 import {type JSX} from 'solid-js'
 
+import {openLabelInfo} from './LabelInfo'
+
 import {type LabelStyle, settings} from '../state/settings'
 
 /*
@@ -23,16 +25,35 @@ export function inkFor(hex: string) {
   return l > 0.179 ? '#111' : '#fff'
 }
 
-export function LabelPill(props: {name: string; src?: string; as?: 'li' | 'span'; preview?: LabelStyle}) {
+/*
+ * A label someone gave (it has a labeler): pressing it shows what it means
+ * and which labeler gave it. `subject`: the account the
+ * label is about (the post's author, or the profile), so a label it gave
+ * itself says so. Notes from your own settings (a muted word) aren't
+ * pressable; nor is a settings preview.
+ */
+export function LabelPill(props: {name: string; src?: string; desc?: string; subject?: string; as?: 'li' | 'span'; preview?: LabelStyle; plain?: boolean}) {
   const style = () => props.preview ?? (props.src ? settings.labelStyles[props.src] : undefined)
   const cls = () => `pill label-pill${style() ? ` label-${style()!.look}` : ''}`
-  return props.as === 'span' ? (
-    <span class={cls()} style={labelLookStyle(style())}>
-      {props.name}
-    </span>
-  ) : (
-    <li class={cls()} style={labelLookStyle(style())}>
-      {props.name}
-    </li>
-  )
+  const body = () =>
+    props.src && !props.preview && !props.plain ? (
+      <button
+        type="button"
+        class={`${cls()} label-btn`}
+        style={labelLookStyle(style())}
+        aria-haspopup="dialog"
+        onClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          openLabelInfo({name: props.name, src: props.src!, desc: props.desc, subject: props.subject})
+        }}
+      >
+        {props.name}
+      </button>
+    ) : (
+      <span class={cls()} style={labelLookStyle(style())}>
+        {props.name}
+      </span>
+    )
+  return props.as === 'span' ? body() : <li class="label-item">{body()}</li>
 }

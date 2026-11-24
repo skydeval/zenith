@@ -104,12 +104,12 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
                       </Show>
                     </div>
                   </div>
-                  <Show when={pr().description}>
-                    <p class="hover-card-bio">{pr().description}</p>
-                  </Show>
                   <p class="hover-card-stats">
                     <b>{count(followerCount(pr()))}</b> followers · <b>{count(pr().followsCount)}</b> following
                   </p>
+                  <Show when={pr().description}>
+                    <p class="hover-card-bio">{pr().description}</p>
+                  </Show>
                 </>
               )}
             </Show>

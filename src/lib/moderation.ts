@@ -23,9 +23,12 @@ export type Decision = {
   reasons: string[]
   /** Labels to show as small notes. */
   notes: string[]
-  /** The same notes with who gave each (a label's labeler, for its colour). */
-  labels: Array<{name: string; src?: string}>
+  /** The same notes with who gave each (a label's labeler, for its colour and to show who it was). */
+  labels: LabelNote[]
 }
+
+/** A label shown on a post or profile: its name, what it means, and the labeler that gave it. */
+export type LabelNote = {name: string; src?: string; desc?: string}
 
 /** The viewer's options with the posts they hid on this device. */
 function moderationOpts() {
@@ -72,17 +75,25 @@ function causeName(c: ModerationCause): string {
   }
 }
 
+/* A label's own explanation, in the viewer's language where its labeler gives one. */
+function causeDesc(c: ModerationCause): string | undefined {
+  if (c.type !== 'label') return undefined
+  const def = c.labelDef as {locales?: Array<{lang: string; description?: string}>}
+  const lang = navigator.language?.split('-')[0]
+  return (def.locales?.find((l) => l.lang === lang) ?? def.locales?.[0])?.description || undefined
+}
+
 /* Each note once, with the labeler that gave it (for a label). */
-function withSources(cs: ModerationCause[]) {
+function withSources(cs: ModerationCause[]): LabelNote[] {
   const seen = new Set<string>()
-  const out: Array<{name: string; src?: string}> = []
+  const out: LabelNote[] = []
   for (const c of cs) {
     const name = causeName(c)
     const src = c.type === 'label' ? (c.label as {src?: string}).src : undefined
     const key = `${name}|${src ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
-    out.push({name, src})
+    out.push({name, src, desc: causeDesc(c)})
   }
   return out
 }
@@ -123,9 +134,9 @@ export function moderateQuoted(r: Extract<EmbeddedRecord, {$type: 'app.bsky.embe
 }
 
 /** A profile's avatar and page cover. */
-export function moderateProfileView(p: ProfileBasic): {blurAvatar: boolean; blurProfile: boolean; blurName: boolean; notes: string[]} {
+export function moderateProfileView(p: ProfileBasic): {blurAvatar: boolean; blurProfile: boolean; blurName: boolean; notes: string[]; labels: LabelNote[]} {
   const opts = moderationOpts()
-  if (!opts) return {blurAvatar: false, blurProfile: false, blurName: false, notes: []}
+  if (!opts) return {blurAvatar: false, blurProfile: false, blurName: false, notes: [], labels: []}
   const d = moderateProfile(p as never, opts)
   const view = d.ui('profileView')
   return {
@@ -134,5 +145,7 @@ export function moderateProfileView(p: ProfileBasic): {blurAvatar: boolean; blur
     /* A hidden name hides a plural system's members' names too. */
     blurName: d.ui('displayName').blur,
     notes: [...new Set([...view.alerts, ...view.informs].map(causeName))],
+    /* Only labels: a mute or block isn't something a labeler gave. */
+    labels: withSources([...view.alerts, ...view.informs].filter((c) => c.type === 'label')),
   }
 }
