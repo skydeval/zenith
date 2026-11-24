@@ -1,11 +1,13 @@
 import {type Client} from '@atproto/lex'
 
+import {setPostingNotifier} from '#/horizon/posting-as/notify'
 import {subscribeRegistration} from '#/horizon/system-accounts/register'
 import {startSystemAccounts} from '#/horizon/system-accounts/runtime'
 import {readList} from '#/horizon/system-accounts/sync'
 import {resolvePdsForIdentifier} from '#/state/queries/pds-detection'
 
 import {knownAccounts, notePdsUrl} from '../auth'
+import {showMessage} from '../state/interactions'
 import {bumpSystemAccounts, systemAccountsVersion} from '../state/system-accounts-store'
 
 /*
@@ -27,6 +29,8 @@ import {bumpSystemAccounts, systemAccountsVersion} from '../state/system-account
 
 /* The registration changes too (the section's dialogs read it). */
 subscribeRegistration(bumpSystemAccounts)
+/* Posting as's notices ("That account isn't signed in on this device") show in the app's message area. */
+setPostingNotifier(showMessage)
 export {bumpSystemAccounts, systemAccountsVersion}
 
 /**

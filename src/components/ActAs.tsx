@@ -85,8 +85,8 @@ export default function ActAsHost(props: {onSignIn: (account: {did: string; hand
                     aria-label={account.state === 'signInAgain' ? `Sign in again as ${name(account.handle, account.did)}` : `Sign in as ${name(account.handle, account.did)} on this device`}
                     aria-description="Opens your server’s sign-in"
                     onClick={() => {
-                      closeActAs()
                       props.onSignIn({did: account.did, handle: account.handle})
+                      closeActAs()
                     }}
                   >
                     <span class="actas-name">{name(account.handle, account.did)}</span>

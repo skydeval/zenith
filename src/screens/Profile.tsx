@@ -1,5 +1,5 @@
-import {A, useParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, For, Show} from 'solid-js'
+import {A, useParams, useSearchParams} from '@solidjs/router'
+import {createEffect, createMemo, createResource, createSignal, For, on, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {MediaGrid} from '../components/MediaGrid'
@@ -30,6 +30,7 @@ import {useApp} from '../state/api-context'
 import {followerCount} from '../state/follows'
 import {profileFeed} from '../state/home'
 import {setScreenTitle} from '../state/titles'
+import {requestSystemAccountsFocus, SYSTEM_ACCOUNTS_EDIT} from '../state/system-accounts-store'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
 type CollectionTab = 'feeds' | 'starterpacks' | 'lists'
@@ -85,6 +86,16 @@ export function Profile(props: {actor?: string}) {
     return blob ? memberImageUrl(p.did, blob, slot) : undefined
   }
   const own = () => !!loaded() && loaded()!.did === bridge.clients.did
+  /* `?edit=system-accounts` (the composer's "Manage system accounts…"): your own profile opens on the Plurality tab. */
+  const [search] = useSearchParams<{edit?: string}>()
+  createEffect(
+    on(own, (isOwn) => {
+      if (isOwn && search.edit === SYSTEM_ACCOUNTS_EDIT) {
+        requestSystemAccountsFocus()
+        setEditing('plurality')
+      }
+    }),
+  )
   /* The descriptions the account gave its picture and banner (Edit profile), for the lightbox. */
   /*
    * Read from the account's own repo, in the same queue as every other

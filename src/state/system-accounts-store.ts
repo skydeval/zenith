@@ -30,3 +30,19 @@ export function canActAsOthers(did: string | undefined, exclude?: string): boole
   if (!SYSTEM_ACCOUNTS || !ACT_AS_CONTROLS || !did) return false
   return (getList(did)?.accounts ?? []).some((a) => a.did !== exclude)
 }
+
+/*
+ * "Manage system accounts…" (the composer's Posting as menu): your profile
+ * opens with `?edit=system-accounts`, on Edit profile's Plurality tab, and
+ * the section scrolls to and focuses its heading the next time it shows.
+ */
+let focusRequested = false
+export const SYSTEM_ACCOUNTS_EDIT = 'system-accounts'
+export function requestSystemAccountsFocus() {
+  focusRequested = true
+}
+export function takeSystemAccountsFocus(): boolean {
+  const was = focusRequested
+  focusRequested = false
+  return was
+}

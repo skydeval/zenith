@@ -1061,6 +1061,8 @@ declare module '#/horizon/posting-as/compose-store' {
     heldMembers: readonly string[] | undefined
     hold: {kind: string}
     resetPending: boolean
+    currentHandle: string | undefined
+    hasVideo: boolean
     data: {did: string; isSystem: boolean; members: Array<{rkey: string; cid?: string; value: PluralMember}>} | undefined
     generation: number
   }
@@ -1234,4 +1236,23 @@ declare module '#/horizon/posting-as/act-as' {
   export function loadActAsPost(did: string, post: ActAsPost): Promise<void>
   export function loadActAsProfile(did: string, subject: string): Promise<void>
   export function toggleActAs(did: string, kind: ActAsKind, subject: ActAsPost | string): Promise<boolean>
+}
+
+declare module '#/horizon/posting-as/gates' {
+  export function choosePostingAccount(did: string): void
+  export function onPostingReverifyRequested(listener: (did: string) => boolean): () => void
+  export function setPostingHasVideo(hasVideo: boolean): void
+}
+
+declare module '#/horizon/posting-as/notify' {
+  export function setPostingNotifier(next: (message: string) => void): (message: string) => void
+}
+
+declare module '#/horizon/posting-as/publish' {
+  import type {Client} from '@atproto/lex'
+  type StockClients = {appviewClient: Client; chatClient: Client; pdsClient: Client}
+  export class PostingAccountNotReadyError extends Error {}
+  export class PostingAccountMismatchError extends Error {}
+  export type PostingReceipt = {clients: StockClients; postedAs: string | undefined; afterPublish: (postUri: string | undefined) => void}
+  export function beginPostingPublish(stock: StockClients, thread: {threadgate?: unknown}, queryClient: never): PostingReceipt
 }

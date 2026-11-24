@@ -32,6 +32,7 @@ import {getListLoadState, readList} from '#/horizon/system-accounts/sync'
 
 import {knownAccounts} from '../auth'
 import {bumpSystemAccounts, systemAccountsVersion} from '../horizon/system-accounts'
+import {takeSystemAccountsFocus} from '../state/system-accounts-store'
 import {useApp} from '../state/api-context'
 import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
@@ -108,6 +109,15 @@ function Section() {
 
   /* Read in the background when opened, when stale (5.5). */
   onMount(() => void readList(did, c.pdsClient).finally(bumpSystemAccounts))
+  /* "Manage system accounts…" brought you here: the heading, in view and focused. */
+  let heading: HTMLHeadingElement | undefined
+  onMount(() => {
+    if (!takeSystemAccountsFocus()) return
+    requestAnimationFrame(() => {
+      heading?.scrollIntoView({block: 'start'})
+      heading?.focus({preventScroll: true})
+    })
+  })
   /* Handles the cache doesn't have, looked up one at a time (never through this account). */
   createEffect(() => {
     const missing = rows()
@@ -131,7 +141,7 @@ function Section() {
 
   return (
     <section class="ep-section sa-section" aria-labelledby="sa-head">
-      <h2 id="sa-head" tabIndex={-1}>
+      <h2 id="sa-head" tabIndex={-1} ref={heading}>
         System accounts
       </h2>
       <p>

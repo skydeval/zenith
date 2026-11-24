@@ -25,6 +25,8 @@ import {accountPrefs} from '../state/account-prefs'
 import {settings} from '../state/settings'
 import type {PostView} from '../types'
 import type {Bridge} from './bridge'
+import {getPostingState} from '#/horizon/posting-as/compose-store'
+import {showMessage} from '../state/interactions'
 
 /*
  * Posting, through the shared `post()`: one path for a new post, a reply
@@ -211,15 +213,31 @@ export async function sendCompose(
   const {pdsClient, appviewClient, queryClient} = bridge.clients
   /* The post language(s): the composer's choice, else Languages settings (comma-joined). */
   const langs = extra.langs ?? settings.languages.postLanguage.split(',').map((l) => l.trim()).filter(Boolean)
+  const thread = buildThread(text.trim(), target.quote, images, extra)
+  /*
+   * Posting as one of this account's system accounts: its
+   * own clients write the post, after its reply settings and audience are
+   * checked as its own, and its front follows. As this account, nothing
+   * changes here (the composer updates the front).
+   */
+  const s = getPostingState()
+  const asOther = s.active && !!s.did && !!s.currentDid && s.did !== s.currentDid
+  let clients = {appviewClient, chatClient: bridge.chatClient, pdsClient}
+  let receipt: import('#/horizon/posting-as/publish').PostingReceipt | undefined
+  if (asOther) {
+    const {beginPostingPublish} = await import('#/horizon/posting-as/publish')
+    receipt = beginPostingPublish(clients, thread as {threadgate?: unknown}, queryClient as never)
+    clients = receipt.clients as typeof clients
+  }
   const res = await corePost(queryClient as never, {
-    thread: buildThread(text.trim(), target.quote, images, extra) as never,
+    thread: thread as never,
     replyTo: target.replyTo?.uri,
     langs: langs.length ? langs : undefined,
-    appviewClient,
-    chatClient: bridge.chatClient,
-    pdsClient,
+    ...clients,
     onStateChange,
   })
+  receipt?.afterPublish(res.uris[0])
+  if (receipt?.postedAs) showMessage(`Posted as @${receipt.postedAs}`)
   return res.uris
 }
 

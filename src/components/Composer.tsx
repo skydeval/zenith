@@ -1,5 +1,5 @@
 import {nanoid} from 'nanoid'
-import {createMemo, createResource, createSignal, For, onCleanup, onMount, Show, untrack} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show, untrack} from 'solid-js'
 
 import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
 import {chooseComposeVisibility} from '#/horizon/private/composer/state'
@@ -26,7 +26,7 @@ import {
   sendCompose as coreSend,
   startCompose,
 } from '../horizon/compose'
-import {displayName} from '../lib/paths'
+import {displayName, profilePath} from '../lib/paths'
 import type {Api} from '../api'
 import type {ProfileBasic} from '../types'
 import {useApp} from '../state/api-context'
@@ -49,7 +49,7 @@ import {EmojiButton} from './EmojiPicker'
 import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, GlobeIcon, GripIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon} from './Icons'
 import {provideContextMenu} from '../state/context-menu'
 import {openContextMenu} from './ContextMenuHost'
-import {deckSlots, insertComposeColumn, startDrag} from '../state/deck'
+import {deckSlots, insertComposeColumn, openRoute, startDrag} from '../state/deck'
 import {Menu, type MenuItem} from './Menu'
 import {closeCompose, composePlace, composer, moveCompose, type ComposeEntry, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
 import {setSettings, settings} from '../state/settings'
@@ -66,6 +66,10 @@ import {gifPreviewUrl} from '../horizon/gifs'
 import {createVideoState, processVideo, type VideoState, videoReducer} from '#/view/com/composer/state/video'
 import {getVideoMetadata} from '#/view/com/composer/videos/metadata'
 import {i18n} from '../../shims/lingui-core'
+import {rowsFor} from '#/horizon/system-accounts/hooks'
+import {knownAccounts} from '../auth'
+import {requestSystemAccountSignIn} from '../state/act-as-request'
+import {canActAsOthers, SYSTEM_ACCOUNTS_EDIT, systemAccountsVersion} from '../state/system-accounts-store'
 
 /** The language menu's last entry, which opens the full list. */
 const MORE_LANGUAGES = '__more'
@@ -147,23 +151,89 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const [meRes] = createResource(() => myProfile(api))
   /* Without the profile (not loaded, or it failed), a plain circle stands in. */
   const me = () => (meRes.error ? undefined : meRes())
-  /* Posting as members: the system's members, the ones chosen (fronting now, to start), and the picture to show. */
+  /*
+   * Posting as: from this account or one of its
+   * system accounts ("Post from", one choice), as members of the posting
+   * account's plural system (any number), and "Manage system accounts…".
+   */
+  const switcherRows = () => knownAccounts().map((a) => ({did: a.did, handle: a.handle ?? a.did, service: a.pdsUrl ?? '', isOauthSession: true}))
+  const postingDid = () => postingState().did ?? bridge.clients.did
+  const postingHandle = () => postingState().handle ?? bridge.clients.handle
+  const asOther = () => postingDid() !== bridge.clients.did
+  /* The posting account's members, read for that account. */
   const postingMembers = () => {
     const s = postingState()
-    return s.active && s.data?.did === bridge.clients.did && s.data.isSystem ? s.data.members : []
+    return s.active && s.data?.did === postingDid() && s.data.isSystem ? s.data.members : []
   }
   const chosenMembers = () => postingState().members
+  /* This account's system accounts, each ready here or needing a sign-in. */
+  const systemRows = () => (systemAccountsVersion(), canActAsOthers(bridge.clients.did) ? rowsFor(bridge.clients.did, switcherRows()).filter((r) => r.state !== 'adding') : [])
+  const postingRow = () => systemRows().find((r) => r.did === postingDid())
   const postingImage = () => {
     const ids = chosenMembers()
     const one = ids.length === 1 ? postingMembers().find((m) => m.rkey === ids[0])?.value.avatar : undefined
-    return one ? memberImageUrl(bridge.clients.did, one, 'avatar_thumbnail') : undefined
+    if (one) return memberImageUrl(postingDid(), one, 'avatar_thumbnail')
+    return asOther() ? postingRow()?.avatar : undefined
   }
   const postingLabel = () => {
     const names = chosenMembers()
       .map((id) => postingMembers().find((m) => m.rkey === id)?.value.displayName)
       .filter(Boolean) as string[]
-    const who = names.length ? (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`) : `@${bridge.clients.handle}`
-    return `Posting as ${who}. Choose members`
+    const who = names.length ? (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`) : `@${postingHandle()}`
+    return `Posting as ${who}${names.length && asOther() ? ` from @${postingHandle()}` : ''}. ${systemRows().length ? 'Choose an account or members' : 'Choose members'}`
+  }
+  const choosePosting = (did: string) => {
+    if (did !== bridge.clients.did && postingState().hasVideo) return showMessage(`A video was added as @${bridge.clients.handle}. Remove it to post from another account.`)
+    void import('#/horizon/posting-as/gates').then((g) => g.choosePostingAccount(did))
+  }
+  /* An account that needs a sign-in here: its sign-in opens over the composer. */
+  onCleanup(
+    (() => {
+      let stop = () => {}
+      void import('#/horizon/posting-as/gates').then((g) => {
+        stop = g.onPostingReverifyRequested((did) => {
+          const row = systemRows().find((r) => r.did === did)
+          requestSystemAccountSignIn({did, handle: row?.handle})
+          return true
+        })
+      })
+      return () => stop()
+    })(),
+  )
+  const postingItems = (): MenuItem[] => {
+    const rows = systemRows()
+    const named = (r: {did: string; handle?: string}) => (r.handle ? `@${r.handle}` : r.did)
+    return [
+      ...(rows.length
+        ? ([
+            {section: 'Post from'},
+            {label: `@${bridge.clients.handle}`, radio: true, checked: !asOther(), keepOpen: true, onSelect: () => choosePosting(bridge.clients.did)},
+            ...rows
+              .filter((r) => r.state === 'ready')
+              .map((r) => ({label: named(r), radio: true, checked: postingDid() === r.did, keepOpen: true, onSelect: () => choosePosting(r.did)})),
+            ...rows
+              .filter((r) => r.state !== 'ready')
+              .map((r) => ({
+                label: r.state === 'signInAgain' ? `Sign in again as ${named(r)}` : `Sign in as ${named(r)} on this device`,
+                onSelect: () => requestSystemAccountSignIn({did: r.did, handle: r.handle}),
+              })),
+          ] as MenuItem[])
+        : []),
+      ...(postingMembers().length
+        ? ([
+            {section: `Members of @${postingHandle()}`},
+            ...postingMembers().map((m) => ({
+              label: `${m.value.displayName}${formatSets(m.value.pronouns) ? ` (${formatSets(m.value.pronouns)})` : ''}`,
+              checked: chosenMembers().includes(m.rkey),
+              keepOpen: true,
+              onSelect: () => {
+                if (!toggleMember(m.rkey) && !chosenMembers().includes(m.rkey)) showMessage('Up to 20 members on a post.')
+              },
+            })),
+          ] as MenuItem[])
+        : []),
+      ...(rows.length ? (['divider', {label: 'Manage system accounts…', onSelect: () => openRoute(`${profilePath(bridge.clients.handle)}?edit=${SYSTEM_ACCOUNTS_EDIT}`)}] as MenuItem[]) : []),
+    ]
   }
   const [error, setError] = createSignal<string | undefined>(props.entry.error)
   let field: HTMLTextAreaElement | undefined
@@ -190,6 +260,13 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const [snapshot, setSnapshot] = createSignal<string>()
   /* A video in the first post, through the shared pipeline: compress, upload, process. */
   const [video, setVideo] = createSignal<VideoState>()
+  /* A video is uploaded as this account, so while one is attached the post can't go from another. */
+  createEffect(
+    on(
+      () => !!video(),
+      (has) => void import('#/horizon/posting-as/gates').then((g) => g.setPostingHasVideo(has)),
+    ),
+  )
   const videoDone = () => video()?.status === 'done'
   const videoBusy = () => !!video() && !videoDone() && video()!.status !== 'error'
   const addVideo = async (file: File | undefined) => {
@@ -522,6 +599,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
           const imageLabels = labels()
           /* Who it's posted as, read before it's sent (as the shared post() reads it): the front follows after. */
           const chosen = fronterChoice(c.queryClient, c.did)
+          /* From a system account, its own front follows inside the send; this account's front isn't touched. */
+          const fromOther = asOther()
           return coreSend(bridge, target, body, (s) => composer.setState(s), attached, {
             firstId: firstId(),
             firstLabels: attached.length ? imageLabels : [],
@@ -533,7 +612,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             quotes: t.replyTo ? undefined : quotes(),
             langs: lang() ? lang().split(',').filter(Boolean) : undefined,
           }).then((uris) => {
-            void frontAfterPost({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient}, uris[0], chosen).catch(() => showMessage('Posted, but who’s fronting couldn’t be updated.'))
+            if (!fromOther) void frontAfterPost({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient}, uris[0], chosen).catch(() => showMessage('Posted, but who’s fronting couldn’t be updated.'))
             return uris
           })
         },
@@ -788,7 +867,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             </Show>
             <div class="cmp-post">
               <Show
-                when={postingMembers().length > 0 ? me() : undefined}
+                when={postingMembers().length > 0 || systemRows().length > 0 ? me() : undefined}
                 fallback={
                   <span class="cmp-avatar">
                     <Show when={me()} fallback={<span class="avatar" style={{width: '40px', height: '40px'}} aria-hidden="true" />}>
@@ -804,7 +883,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     class="cmp-avatar cmp-posting"
                     button={
                       <span class="cmp-posting-btn">
-                        <Avatar profile={p()} size={40} noCard image={postingImage()} />
+                        <Avatar profile={asOther() ? {did: postingDid(), handle: postingHandle(), avatar: postingRow()?.avatar} : p()} size={40} noCard image={postingImage()} />
                         <Show when={chosenMembers().length > 1}>
                           <span class="cmp-posting-count" aria-hidden="true">
                             {chosenMembers().length}
@@ -812,17 +891,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                         </Show>
                       </span>
                     }
-                    items={[
-                      {section: `Members of @${bridge.clients.handle}`},
-                      ...postingMembers().map((m) => ({
-                        label: `${m.value.displayName}${formatSets(m.value.pronouns) ? ` (${formatSets(m.value.pronouns)})` : ''}`,
-                        checked: chosenMembers().includes(m.rkey),
-                        keepOpen: true,
-                        onSelect: () => {
-                          if (!toggleMember(m.rkey) && !chosenMembers().includes(m.rkey)) showMessage('Up to 20 members on a post.')
-                        },
-                      })),
-                    ]}
+                    items={postingItems()}
                   />
                 )}
               </Show>
