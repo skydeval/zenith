@@ -9,6 +9,8 @@ import {loadEarlierLensPosts, loadMoreLensReplies, retryLensGaps} from '#/horizo
 import {BLOCKED_BY_A_LIST, GAP_GENERIC, GAP_TEXT, LOAD_EARLIER, LOAD_MORE_REPLIES, RETRY, ROW_FAILED} from '#/horizon/thread-lens/strings'
 
 import {useApp} from '../state/api-context'
+import {announceDeck} from '../state/deck'
+import {focusAfter} from '../lib/focus'
 import {lensSwitches} from '../state/thread-lens'
 import type {PostView} from '../types'
 import {PostCard} from './PostCard'
@@ -58,11 +60,23 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
       (node) => {
         if (c.signal.aborted) return
         const out = asterOutcome(node, props.gap.uri)
-        setState({status: 'done', view: out.kind === 'post' ? (out.view as unknown as PostView) : undefined})
+        const view = out.kind === 'post' ? (out.view as unknown as PostView) : undefined
+        const hadFocus = document.activeElement === actionBtn
+        setState({status: 'done', view})
+        /* Said through the shared live region (a status made along with its words isn't read). */
+        if (!view) announceDeck('Still unavailable')
+        /* The placeholder became the post: its undo is where the action was. */
+        else if (hadFocus) focusAfter(() => undoBtn)
       },
-      () => !c.signal.aborted && setState({status: 'error'}),
+      () => {
+        if (c.signal.aborted) return
+        setState({status: 'error'})
+        announceDeck(i18n._(ROW_FAILED))
+      },
     )
   }
+  let actionBtn: HTMLButtonElement | undefined
+  let undoBtn: HTMLButtonElement | undefined
   const shown = () => {
     const s = state()
     return labels() && s.status === 'done' ? s.view : undefined
@@ -75,7 +89,7 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
           <span>{textOf(props.gap)}</span>
           <span class="lens-gap-actions">
             <Show when={state().status === 'error' || (state().status === 'done' && !shown())}>
-              <span class="muted" role="status">
+              <span class="muted">
                 {state().status === 'error' ? i18n._(ROW_FAILED) : 'Still unavailable'}
               </span>
             </Show>
@@ -86,7 +100,7 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
             </Show>
             <Show when={labels()}>
               {(l) => (
-                <button type="button" class="btn" disabled={state().status === 'loading'} aria-busy={state().status === 'loading'} onClick={run}>
+                <button type="button" class="btn" ref={actionBtn} aria-disabled={state().status === 'loading'} aria-busy={state().status === 'loading'} onClick={() => state().status !== 'loading' && run()}>
                   {l().action}
                 </button>
               )}
@@ -101,7 +115,15 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
           <div class="post post-hidden lens-gap lens-marker" role="group" aria-label={labels()!.marker}>
             <span>{labels()!.marker}</span>
             <span class="lens-gap-actions">
-              <button type="button" class="btn" onClick={() => setState({status: 'idle'})}>
+              <button
+                type="button"
+                class="btn"
+                ref={undoBtn}
+                onClick={() => {
+                  setState({status: 'idle'})
+                  focusAfter(() => actionBtn)
+                }}
+              >
                 {labels()!.undo}
               </button>
             </span>
@@ -126,8 +148,23 @@ export function LensMore(props: {kind: 'replies' | 'parents'; uri: string; depth
         : loadEarlierLensPosts(qc, props.queueId, {uri: props.uri})
     if (!ok) setBusy(false)
   }
+  /*
+   * Once what it loads is in, this row goes: if it had focus, focus moves on
+   * to the first post that came in (the next row for replies, the top of
+   * the parents for earlier posts), not the page body.
+   */
+  let btn: HTMLButtonElement | undefined
+  onCleanup(() => {
+    if (!btn || document.activeElement !== btn) return
+    const row = btn.closest('li')
+    const after = btn.nextElementSibling
+    focusAfter([
+      () => (props.kind === 'replies' ? row?.nextElementSibling?.querySelector('a.post-name') : after?.querySelector('a.post-name')),
+      () => row?.querySelector('a.post-name'),
+    ])
+  })
   return (
-    <button type="button" class="more-replies linklike" disabled={busy()} aria-busy={busy()} onClick={load}>
+    <button type="button" ref={btn} class="more-replies linklike" aria-disabled={busy()} aria-busy={busy()} onClick={load}>
       {i18n._(props.kind === 'replies' ? LOAD_MORE_REPLIES : LOAD_EARLIER)}
     </button>
   )

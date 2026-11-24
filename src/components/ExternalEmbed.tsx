@@ -13,6 +13,7 @@ import {Dialog} from './Dialog'
 import {PlayIcon} from './Icons'
 import {parseAltFromGIFDescription} from '#/lib/gif-alt-text'
 import {gifFileUrl} from '../lib/file-name'
+import {focusAfter} from '../lib/focus'
 
 /*
  * A link card, with the shared media players: YouTube, Twitch, Spotify and
@@ -51,8 +52,12 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
     } else if (choice === 'one') setSettings('externalEmbeds', p.source, 'show')
     else setSettings('externalEmbeds', p.source, 'hide')
     setAsking(false)
-    if (choice !== 'none') setPlaying(true)
+    if (choice !== 'none') {
+      setPlaying(true)
+      focusAfter([() => playerBox?.querySelector('.mc-play'), () => playerBox?.querySelector('.embed-bar-btn')])
+    }
   }
+  let playerBox: HTMLDivElement | undefined
   /* The player's shape (width over height), for its pop-out. */
   const ratio = () => {
     const p = params()!
@@ -91,6 +96,9 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
   const altId = createUniqueId()
   let altBtn: HTMLButtonElement | undefined
   let altPop: HTMLDivElement | undefined
+  let gifEl: HTMLVideoElement | undefined
+  /* Paused until it says it plays (autoplay may be off, or refused). */
+  const [gifPaused, setGifPaused] = createSignal(true)
   /* Open, it closes on Escape or a press anywhere else. */
   createEffect(() => {
     if (!altOpen()) return
@@ -112,11 +120,15 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
         <Show
           when={params()!.isGif}
           fallback={
-            <div class="player" style={frameStyle()}>
+            <div class="player" style={frameStyle()} ref={playerBox}>
               <Show
                 when={playing()}
                 fallback={
-                  <button type="button" class="player-start" onClick={play} style={props.external.thumb ? {'background-image': `url("${props.external.thumb}")`} : {}}>
+                  <button type="button" class="player-start" onClick={(e) => {
+                    play(e)
+                    /* This button goes once it plays: on to the player's own controls. */
+                    focusAfter([() => playerBox?.querySelector('.mc-play'), () => playerBox?.querySelector('.embed-bar-btn')])
+                  }} style={props.external.thumb ? {'background-image': `url("${props.external.thumb}")`} : {}}>
                     <PlayIcon />
                     <span class="sr">Play {externalEmbedLabels[params()!.source]} media: {props.external.title ?? shortUrl(props.external.uri)}</span>
                   </button>
@@ -141,9 +153,12 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
             </div>
           }
         >
-          <div class="gif-box">
+          <div
+            class="gif-box"
+            ref={(box) => onMount(() => onCleanup(provideContextMenu(box, (x, y) => !!gifEl && openContextMenu({x, y, from: box, label: 'GIF options', items: gifMenu(gifEl, params()!.playerUri, props.external.uri, props.saveName || 'gif')}))))}
+          >
             <video
-              ref={(el) => onMount(() => onCleanup(provideContextMenu(el, (x, y) => openContextMenu({x, y, from: el, label: 'GIF options', items: gifMenu(el, params()!.playerUri, props.external.uri, props.saveName || 'gif')}))))}
+              ref={gifEl}
               class="gif"
               src={params()!.playerUri}
               poster={props.external.thumb}
@@ -151,21 +166,22 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
               loop
               muted
               playsinline
-              aria-label={`${gifAlt().alt || props.external.title || 'GIF'}. Press to play or pause.`}
-              tabIndex={0}
+              aria-hidden="true"
+              tabIndex={-1}
+              onPlay={() => setGifPaused(false)}
+              onPause={() => setGifPaused(true)}
+            />
+            {/* Pressing the GIF plays or pauses it: a real button over it, as an uploaded GIF has. */}
+            <button
+              type="button"
+              class="gif-toggle"
+              aria-label={`Pause GIF: ${gifAlt().alt || props.external.title || 'GIF'}`}
+              aria-pressed={gifPaused()}
               onClick={(e) => {
                 e.stopPropagation()
-                const v = e.currentTarget
-                if (v.paused) void v.play()
-                else v.pause()
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' && e.key !== ' ') return
-                e.preventDefault()
-                e.stopPropagation()
-                const v = e.currentTarget
-                if (v.paused) void v.play()
-                else v.pause()
+                if (!gifEl) return
+                if (gifEl.paused) void gifEl.play()
+                else gifEl.pause()
               }}
             />
             {/*
@@ -183,7 +199,10 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
                 aria-label={altOpen() ? 'Hide alt text' : 'Show alt text'}
                 onClick={(e) => {
                   e.stopPropagation()
-                  setAltOpen(!altOpen())
+                  const open = !altOpen()
+                  setAltOpen(open)
+                  /* Into the text, so it scrolls by keyboard and Escape closes it. */
+                  if (open) focusAfter(() => altPop)
                 }}
               >
                 ALT
@@ -195,6 +214,7 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
                   class="gif-alt-pop"
                   role="note"
                   aria-label="Alt text"
+                  tabIndex={0}
                   onClick={(e) => e.stopPropagation()}
                   onKeyDown={(e) => {
                     if (e.key !== 'Escape') return

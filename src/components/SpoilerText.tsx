@@ -5,6 +5,7 @@ import {buildSpoilerLayout, rendersSpoilers, type SpoilerPart} from '#/horizon/s
 
 import type {Facet} from '../types'
 import {RichText} from './RichText'
+import {focusAfter} from '../lib/focus'
 
 /*
  * Post text with Horizon spoilers and content warnings
@@ -25,6 +26,7 @@ export function SpoilerText(props: {text: string; facets?: Facet[]; class?: stri
   const reveal = (id: number) => setRevealed((s) => (s.add(id), s))
   const toggle = (id: number) => setOpen((s) => (s.has(id) ? s.delete(id) : s.add(id), s))
   const uid = createUniqueId()
+  let root: HTMLDivElement | undefined
 
   const Part = (p: {part: SpoilerPart}) => (
     <Switch>
@@ -52,13 +54,15 @@ export function SpoilerText(props: {text: string; facets?: Facet[]; class?: stri
                 onClick={(e) => {
                   e.stopPropagation()
                   reveal(s().id)
+                  /* The cover is gone: focus what it hid, so reading carries on from there. */
+                  focusAfter(() => root?.querySelector(`[data-spoiler="${s().id}"]`))
                 }}
               >
                 <span aria-hidden="true">{s().richText.text}</span>
               </button>
             }
           >
-            <span class="spoiler-shown">
+            <span class="spoiler-shown" data-spoiler={s().id}>
               <RichText text={s().richText.text} facets={s().richText.facets as never} inline />
             </span>
           </Show>
@@ -68,7 +72,7 @@ export function SpoilerText(props: {text: string; facets?: Facet[]; class?: stri
   )
 
   return (
-    <div class={`rich-text spoiler-text ${props.class ?? ''}`}>
+    <div class={`rich-text spoiler-text ${props.class ?? ''}`} ref={root}>
       <For each={layout().items}>
         {(item) => (
           <Show

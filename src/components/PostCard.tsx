@@ -33,6 +33,7 @@ import {ShareMenu} from './ShareMenu'
 import {PendingStatus, usePendingStatus} from './Unsent'
 import {AuthorPronouns, FronterNames, fronterAvatar, fronterLabel, usePostFronters} from './PostIdentity'
 import {RichText} from './RichText'
+import {focusAfter} from '../lib/focus'
 import {hasSpoilers, SpoilerText} from './SpoilerText'
 import {ColumnBox, InColumnRoute, usePostOpener} from '../state/open-post'
 import {openEngagementNext} from '../state/deck'
@@ -57,6 +58,8 @@ export function PostCard(props: {
   replyParent?: PostView
   /** Draws the line down to the next post in a thread. */
   linked?: boolean
+  /** Said first to screen readers only, before the post (a thread reply's place: "Reply to @x, level 2."). */
+  srContext?: string
   /** The feed's context for this post and the page's request id, for feed feedback. */
   feedContext?: string
   reqId?: string
@@ -69,6 +72,9 @@ export function PostCard(props: {
   const variant = () => props.variant ?? 'feed'
   const mod = createMemo(() => moderatePostView(props.post, variant() === 'focus' ? 'view' : 'list'))
   const [revealed, setRevealed] = createSignal(false)
+  /* The post and its cover, for keeping focus when one replaces the other. */
+  let articleEl: HTMLElement | undefined
+  let coverEl: HTMLElement | undefined
   const coverId = () => `cover-${variant()}-${props.post.cid}`
   const href = () => postPath(props.post.uri)
   /*
@@ -184,12 +190,20 @@ export function PostCard(props: {
     <Show
       when={!mod().blur || revealed()}
       fallback={
-        <div class="post post-hidden" role="group" aria-labelledby={coverId()}>
+        <div class="post post-hidden" role="group" aria-labelledby={coverId()} ref={(el) => (coverEl = el)}>
           <span id={coverId()}>
             {mod().reasons.length ? `Hidden: ${mod().reasons.join(', ')}` : 'This post is hidden.'}
           </span>
           <Show when={!mod().noOverride}>
-            <button type="button" class="btn" onClick={() => setRevealed(true)}>
+            <button
+              type="button"
+              class="btn"
+              onClick={() => {
+                setRevealed(true)
+                /* The cover is gone: focus its "Hide again", in the post that took its place. */
+                focusAfter(() => articleEl?.querySelector('.post-rehide button'))
+              }}
+            >
               Show
             </button>
           </Show>
@@ -201,11 +215,17 @@ export function PostCard(props: {
         classList={{linked: !!props.linked}}
         aria-labelledby={nameId()}
         onClick={onClick}
-        ref={watchInView}
+        ref={(el) => {
+          articleEl = el
+          watchInView(el)
+        }}
         onPointerEnter={warm}
         onFocusIn={warm}
         onPointerDown={warm}
       >
+        <Show when={props.srContext}>
+          <span class="sr">{props.srContext}</span>
+        </Show>
         {/* Shown after its cover: the reason stays, with a way to cover it again. */}
         <Show when={mod().blur && revealed()}>
           <div class="post-rehide">
@@ -216,6 +236,7 @@ export function PostCard(props: {
               onClick={(e) => {
                 e.stopPropagation()
                 setRevealed(false)
+                focusAfter(() => coverEl?.querySelector('button'))
               }}
             >
               Hide again
@@ -276,10 +297,20 @@ export function PostCard(props: {
               }
             >
               {(parent) => (
-                <A href={postPath(parent().uri)} class="post-replyto reply-parent">
+                /* Its name is just who it answers; the line of their post is its description. */
+                <A
+                  href={postPath(parent().uri)}
+                  class="post-replyto reply-parent"
+                  aria-label={`Replying to @${parent().author.handle}`}
+                  aria-describedby={parent().record.text?.trim() ? `rp-${nameId()}` : undefined}
+                >
                   <span class="reply-parent-who">Replying to @{parent().author.handle}</span>
                   <Show when={parent().record.text?.trim()}>
-                    {(text) => <span class="reply-parent-text">{text()}</span>}
+                    {(text) => (
+                      <span class="reply-parent-text" id={`rp-${nameId()}`}>
+                        {text()}
+                      </span>
+                    )}
                   </Show>
                 </A>
               )}

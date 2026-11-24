@@ -12,6 +12,7 @@ import {displayName} from '../lib/paths'
 import {composer, localRepliesTo, localReplyUris} from '../state/reply'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
+import {handlesIn, replyPlace} from '../lib/reply-place'
 import {setScreenTitle} from '../state/titles'
 import {loadKryphocronThread, rememberKryphocronThread} from '../state/threads'
 
@@ -93,6 +94,8 @@ export function KryphocronThread(props: {uri?: string}) {
     return i && isPost(i) ? i.value.post : undefined
   }
   const main = () => items().find((i) => i.depth === 0)
+  /* Who each reply answers, for its place said to screen readers. */
+  const handleOf = createMemo(() => handlesIn(all().filter(isPost).map((i) => i.value.post)))
   let focus: HTMLDivElement | undefined
 
   const scroll = useScrollRoot()
@@ -134,6 +137,7 @@ export function KryphocronThread(props: {uri?: string}) {
                           post={(item().value as {post: PostView}).post}
                           variant={item().depth < 0 ? 'parent' : 'reply'}
                           linked={item().depth < 0}
+                          srContext={item().depth > 0 ? replyPlace((item().value as {post: PostView}).post, item().depth, handleOf()) : undefined}
                         />
                       }
                     >
@@ -142,7 +146,9 @@ export function KryphocronThread(props: {uri?: string}) {
                         class="focus-anchor"
                         classList={{chain: localRepliesTo((item().value as {post: PostView}).post.uri).length > 0}}
                       >
+                        <h2 class="sr">Post</h2>
                         <PostCard post={(item().value as {post: PostView}).post} variant="focus" />
+                        <h2 class="sr">Replies</h2>
                         <LocalReplies parentUri={(item().value as {post: PostView}).post.uri} found={found} />
                       </div>
                     </Show>

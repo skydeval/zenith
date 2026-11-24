@@ -10,6 +10,7 @@ import {DownloadIcon, PlayIcon} from './Icons'
 import {uploadedVideoRef} from '../lib/video-ref'
 import {resolvePdsForIdentifier} from '#/state/queries/pds-detection'
 import {showError, showMessage} from '../state/interactions'
+import {focusAfter} from '../lib/focus'
 
 /*
  * A post's video, as the shared web player: HLS through hls.js (natively
@@ -282,7 +283,15 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
         aria-label={props.alt || 'Video'}
       />
       <Show when={covered()}>
-        <button type="button" class="video-play media-cover" onClick={() => setUncovered(true)}>
+        <button
+          type="button"
+          class="video-play media-cover"
+          onClick={() => {
+            setUncovered(true)
+            /* The cover is gone: on to the video's play button. */
+            focusAfter(() => place?.querySelector('.video-play, .mc-play, .gif-toggle'))
+          }}
+        >
           <span class="media-pill">
             {props.spoiler}
             <span class="sr">, click to reveal the video</span>
@@ -302,6 +311,8 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
               }
               void el?.play().catch(() => {})
             })
+            /* This button goes once it starts: on to the controls that take its place. */
+            focusAfter(() => place?.querySelector('.mc-play, .gif-toggle'))
           }}
         >
           <PlayIcon />
@@ -312,7 +323,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
         <button
           type="button"
           class="gif-toggle"
-          aria-label={`${playing() ? 'Pause' : 'Play'} GIF${props.alt ? `: ${props.alt}` : ''}`}
+          aria-label={`Pause GIF${props.alt ? `: ${props.alt}` : ''}`}
           aria-pressed={!playing()}
           onClick={() => (playing() ? el?.pause() : void el?.play().catch(() => {}))}
         >

@@ -13,6 +13,7 @@ import {buildReport, type Labeler, REPORT_CATEGORIES, type ReportCategory, type 
 import {accountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
 import {Dialog} from './Dialog'
+import {focusAfter} from '../lib/focus'
 
 /*
  * Report: a category, a reason, the moderation
@@ -56,8 +57,10 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
   const supported = createMemo(() => supportedLabelers(props.subject, labelers(), option(), RULES))
   const chosen = () => supported().find((l) => l.creator.did === labelerDid()) ?? (supported().length === 1 ? supported()[0] : undefined)
 
+  const sentText = () => `Thank you. Your report has been sent${import.meta.env.DEV ? ' (dry run in this development build)' : ''}.`
   const submit = async (e: Event) => {
     e.preventDefault()
+    if (state() === 'sending') return
     const o = option()
     const l = chosen()
     if (!o) return setError('Please select a reason for this report')
@@ -92,9 +95,8 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
       <Show
         when={state() !== 'sent'}
         fallback={
-          <p role="status">
-            Thank you. Your report has been sent{import.meta.env.DEV ? ' (dry run in this development build)' : ''}.
-          </p>
+          /* The form it replaced had focus: it moves here (said through the status below). */
+          <p ref={(el) => focusAfter(el)}>{sentText()}</p>
         }
       >
         <form class="dialog-form report-form" onSubmit={submit}>
@@ -190,12 +192,16 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
             <button type="button" class="btn" onClick={props.onClose}>
               Cancel
             </button>
-            <button type="submit" class="btn primary" disabled={!option() || !chosen() || state() === 'sending'} aria-busy={state() === 'sending'}>
+            <button type="submit" class="btn primary" aria-disabled={!option() || !chosen() || state() === 'sending'} aria-busy={state() === 'sending'}>
               {state() === 'sending' ? 'Sending…' : 'Submit report'}
             </button>
           </div>
         </form>
       </Show>
+      {/* Always here, so what's set in it is read (one made along with its words isn't). */}
+      <p class="sr" role="status">
+        {state() === 'sent' ? sentText() : ''}
+      </p>
     </Dialog>
   )
 }

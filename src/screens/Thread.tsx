@@ -1,5 +1,5 @@
 import {A, useParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, useContext} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, Match, on, onCleanup, onMount, Show, Switch, useContext} from 'solid-js'
 
 import type {QueryClient, QueryKey} from '@tanstack/query-core'
 import {gapInfoOf, type LensState} from '#/horizon/thread-lens/adapt'
@@ -19,6 +19,8 @@ import {forgetThread, loadLensThread, loadOtherReplies, loadThread, threadParams
 import type {PostView} from '../types'
 import {LayerSettled, useScrollRoot} from '../state/scroll-root'
 import {setScreenTitle} from '../state/titles'
+import {handlesIn, replyPlace} from '../lib/reply-place'
+import {focusAfter} from '../lib/focus'
 
 /*
  * A thread: parents above, the post, then replies in your
@@ -57,7 +59,7 @@ function Missing(props: {item: ThreadItem}) {
 type Lens = {state?: LensState; queueId?: string; below: number}
 
 /** `linked`: in linear view, the next reply answers this one, so a line runs from this avatar down to it. */
-function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens; linked?: boolean; rails?: TreeRails}) {
+function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens; linked?: boolean; rails?: TreeRails; parentHandle?: (uri: string | undefined) => string | undefined}) {
   const depth = () => Math.max(0, props.item.depth - 1)
   /* Thread Lens: the lens's own row for more replies under this post. */
   const lensMore = () => props.lens?.state?.markers.get(props.item.uri)?.kind === 'replies'
@@ -88,7 +90,10 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
             <Show when={props.note}>
               <p class="reply-note muted">{props.note}</p>
             </Show>
-            <Show when={gapInfoOf(it().value.post)} fallback={<PostCard post={it().value.post} variant="reply" linked={props.linked} />}>
+            <Show
+              when={gapInfoOf(it().value.post)}
+              fallback={<PostCard post={it().value.post} variant="reply" linked={props.linked} srContext={replyPlace(it().value.post, props.item.depth, props.parentHandle)} />}
+            >
               {(gap) => <LensGap gap={gap()} queueId={props.lens?.queueId} />}
             </Show>
             <Show
@@ -252,6 +257,8 @@ export function Thread(props: {uri?: string}) {
   const [loadingOthers, setLoadingOthers] = createSignal(false)
   const [othersError, setOthersError] = createSignal<string>()
   let focus: HTMLDivElement | undefined
+  let othersTitle: HTMLHeadingElement | undefined
+  const othersTitleId = createUniqueId()
 
   const items = () => (thread.error ? [] : (thread()?.thread ?? []))
   const lens = (): Lens | undefined => (thread()?.lensState ? {state: thread()!.lensState, queueId: thread()!.queueId, below: renderedBelow(threadParams().view)} : undefined)
@@ -288,6 +295,8 @@ export function Thread(props: {uri?: string}) {
     return i && isPost(i) ? i.value.post : undefined
   }
   const tree = () => threadParams().view === 'tree'
+  /* Who each reply answers, for its place said to screen readers. */
+  const handleOf = createMemo(() => handlesIn([...items(), ...(others() ?? [])].filter(isPost).map((i) => (i as PostItem).value.post)))
 
   const scroll = useScrollRoot()
   onMount(() => scroll.scrollTo(0))
@@ -318,6 +327,8 @@ export function Thread(props: {uri?: string}) {
       const more = await loadOtherReplies(bridge, uri())
       noteHidden(more)
       setOthers(more)
+      /* The button is gone: on to the replies it brought. */
+      focusAfter(() => othersTitle)
     } catch (e) {
       setOthersError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -375,6 +386,7 @@ export function Thread(props: {uri?: string}) {
                     </KeyedFor>
                   </ol>
                   <div ref={focus} class="focus-anchor" classList={{chain: localRepliesTo(main().value.post.uri).length > 0}}>
+                    <h2 class="sr">Post</h2>
                     <Show when={gapInfoOf(main().value.post)} fallback={<PostCard post={main().value.post} variant="focus" />}>
                       {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} anchor />}
                     </Show>
@@ -383,12 +395,12 @@ export function Thread(props: {uri?: string}) {
                   </div>
                   <ol class="replies" classList={{'tree-view': tree()}}>
                     <KeyedFor each={settled() ? replies() : []} by={(r) => r.uri}>
-                      {(r) => <Reply item={r()} tree={tree()} lens={lens()} linked={chained().has(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} />}
+                      {(r) => <Reply item={r()} tree={tree()} lens={lens()} linked={chained().has(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} parentHandle={handleOf()} />}
                     </KeyedFor>
                   </ol>
                   <Show when={thread()?.hasOtherReplies && !others()}>
                     <div class="feed-end">
-                      <button type="button" class="btn" disabled={loadingOthers()} aria-busy={loadingOthers()} onClick={() => void showOthers()}>
+                      <button type="button" class="btn" aria-disabled={loadingOthers()} aria-busy={loadingOthers()} onClick={() => !loadingOthers() && void showOthers()}>
                         {loadingOthers() ? 'Loading…' : 'Show more replies'}
                       </button>
                       <Show when={othersError()}>
@@ -399,8 +411,9 @@ export function Thread(props: {uri?: string}) {
                     </div>
                   </Show>
                   <Show when={others()?.length}>
-                    <ol class="replies other-replies" aria-label="Other replies" classList={{'tree-view': tree()}}>
-                      <For each={others()?.filter((r) => !localReplyUris().has(r.uri))}>{(r) => <Reply item={r} tree={tree()} note={otherNote(r)} />}</For>
+                    <h2 class="sr" id={othersTitleId} ref={othersTitle}>Other replies</h2>
+                    <ol class="replies other-replies" aria-labelledby={othersTitleId} classList={{'tree-view': tree()}}>
+                      <For each={others()?.filter((r) => !localReplyUris().has(r.uri))}>{(r) => <Reply item={r} tree={tree()} note={otherNote(r)} parentHandle={handleOf()} />}</For>
                     </ol>
                   </Show>
                 </>

@@ -136,7 +136,7 @@ export function MediaControls(props: {
   const onKey = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return
     const k = e.key.toLowerCase()
-    if (k === ' ' || k === 'k') {
+    if (k === ' ' || k === 'k' || (k === 'enter' && e.target === surface)) {
       if (e.target instanceof HTMLButtonElement && k === ' ') return
       toggle()
     } else if (k === 'm') props.api.setMuted(!props.api.muted())
@@ -156,18 +156,21 @@ export function MediaControls(props: {
 
   return (
     <div class="mc" classList={{paused: !props.api.playing()}} onKeyDown={onKey} onClick={(e) => e.stopPropagation()}>
-      {/* The picture: click to play or pause, double-click for full screen, right-click for the menu. */}
+      {/*
+       * The picture: click to play or pause, double-click for full screen, right-click for the menu.
+       * Out of the Tab order: the bar's Play button does the same, and is the way in by keyboard.
+       */}
       <div
         ref={surface}
         class="mc-surface"
         role="button"
-        tabIndex={0}
+        tabIndex={-1}
         aria-label={`${props.api.playing() ? 'Pause' : 'Play'} ${props.label}`}
         onClick={toggle}
         onDblClick={toggleFull}
       />
       <div class="mc-bar">
-        <button type="button" class="mc-btn" aria-label={props.api.playing() ? 'Pause' : 'Play'} onClick={toggle}>
+        <button type="button" class="mc-btn mc-play" aria-label={props.api.playing() ? 'Pause' : 'Play'} onClick={toggle}>
           <Show when={props.api.playing()} fallback={<PlayGlyph />}>
             <PauseGlyph />
           </Show>

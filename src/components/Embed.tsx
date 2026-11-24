@@ -254,7 +254,11 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
               : undefined)
           }
         >
-          {(msg) => <div class="quote quote-missing">{msg()}</div>}
+          {(msg) => (
+            <div class="quote quote-missing" role="group" aria-label="Quoted post">
+              {msg()}
+            </div>
+          )}
         </Show>
       }
     >
@@ -265,7 +269,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
           () => r().value,
         )
         return (
-        <div class="quote">
+        <div class="quote" role="group" aria-label={`Quoted post by ${displayName(r().author)}`}>
           <div class="quote-meta">
             <Avatar profile={r().author} size={18} image={fronterAvatar(r().author.did, fronters())} />
             <b>

@@ -69,7 +69,8 @@ export function ListsDialog(props: {profile: ProfileBasic; open: boolean; onClos
                       {r.list.name}
                       <span class="muted"> · {r.list.purpose.endsWith('#modlist') ? 'Moderation list' : 'User list'}</span>
                     </span>
-                    <button type="button" class="btn" disabled={busy().has(r.list.uri)} aria-pressed={!!itemOf(r)} onClick={() => void toggle(r)}>
+                    {/* Its words say the action (Add or Remove), so no pressed state on top; busy, it keeps focus. */}
+                    <button type="button" class="btn" aria-disabled={busy().has(r.list.uri)} aria-busy={busy().has(r.list.uri)} onClick={() => void toggle(r)}>
                       {itemOf(r) ? 'Remove' : 'Add'}
                       <span class="sr">
                         {' '}

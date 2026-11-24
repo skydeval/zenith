@@ -1,4 +1,4 @@
-import {createEffect, createSignal, For, onCleanup, Show} from 'solid-js'
+import {createEffect, createSignal, createUniqueId, For, onCleanup, Show} from 'solid-js'
 
 import {ActAsRefusedError, type ActAsKind, getActAs, holdActAsClients, loadActAsPost, loadActAsProfile, toggleActAs} from '#/horizon/posting-as/act-as'
 import {queueHandleLookups, rowsFor} from '#/horizon/system-accounts/hooks'
@@ -64,6 +64,7 @@ export default function ActAsHost(props: {onSignIn: (account: {did: string; hand
     return read
   }
 
+  const signInNote = createUniqueId()
   const close = () => {
     const back = actAsOpener()
     closeActAs()
@@ -72,6 +73,9 @@ export default function ActAsHost(props: {onSignIn: (account: {did: string; hand
 
   return (
     <Dialog open onClose={close} title={title()} description="Only the account you choose acts. This account’s likes, reposts and follows don’t change." closeX>
+      <span id={signInNote} class="sr">
+        Opens your server’s sign-in
+      </span>
       <ul class="actas-list" aria-label="Choose an account to act as">
         <For each={accounts()}>
           {(account) => (
@@ -83,7 +87,7 @@ export default function ActAsHost(props: {onSignIn: (account: {did: string; hand
                     type="button"
                     class="actas-row"
                     aria-label={account.state === 'signInAgain' ? `Sign in again as ${name(account.handle, account.did)}` : `Sign in as ${name(account.handle, account.did)} on this device`}
-                    aria-description="Opens your server’s sign-in"
+                    aria-describedby={signInNote}
                     onClick={() => {
                       props.onSignIn({did: account.did, handle: account.handle})
                       closeActAs()
@@ -122,11 +126,14 @@ function AccountRow(props: {did: string; handle?: string; kind: ActAsKind; subje
   const [waiting, setWaiting] = createSignal(false)
   /* Unread or reading: enabled, so focus or a press can start the read. */
   const loading = () => !entry() || entry()!.status === 'loading'
+  /* One name whatever its state; aria-pressed says whether it's done. */
   const label = () => {
-    if (props.kind === 'like') return on() ? `Undo like as ${handle()}` : `Like as ${handle()}`
-    if (props.kind === 'repost') return on() ? `Undo repost as ${handle()}` : `Repost as ${handle()}`
-    return on() ? `Unfollow as ${handle()}` : `Follow as ${handle()}`
+    if (props.kind === 'like') return `Like as ${handle()}`
+    if (props.kind === 'repost') return `Repost as ${handle()}`
+    return `Follow as ${handle()}`
   }
+  /* Read and refused or failed: it says so, keeping focus (a disabled button would drop it). */
+  const unusable = () => !loading() && !ready()
   const state = () => {
     const e = entry()
     if (!e || e.status === 'loading') return undefined
@@ -150,7 +157,9 @@ function AccountRow(props: {did: string; handle?: string; kind: ActAsKind; subje
       })
       .finally(bumpSystemAccounts)
   }
+  const stateId = createUniqueId()
   const press = async () => {
+    if (unusable()) return
     if (ready()) return act()
     /* A press waits for this row's one read, then acts. */
     setWaiting(true)
@@ -169,7 +178,8 @@ function AccountRow(props: {did: string; handle?: string; kind: ActAsKind; subje
       classList={{on: on(), [props.kind]: true}}
       aria-label={label()}
       aria-pressed={ready() ? on() : undefined}
-      disabled={!loading() && !ready()}
+      aria-disabled={unusable()}
+      aria-describedby={unusable() ? stateId : undefined}
       onFocus={() => void props.prepare(props.did)}
       onClick={() => void press()}
     >
@@ -191,7 +201,9 @@ function AccountRow(props: {did: string; handle?: string; kind: ActAsKind; subje
                   <Icon />
                 </span>
               </Show>
-              <span class="muted">{s()}</span>
+              <span class="muted" id={stateId}>
+                {s()}
+              </span>
             </span>
           )}
         </Show>

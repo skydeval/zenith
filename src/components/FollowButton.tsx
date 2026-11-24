@@ -24,11 +24,15 @@ export function FollowButton(props: {profile: ProfileDetailed; tabIndex?: number
           class="btn follow-btn"
           tabIndex={props.tabIndex}
           classList={{primary: !isFollowing(p())}}
-          aria-pressed={isFollowing(p())}
           onClick={() => toggleFollow(bridge.clients.pdsClient, p())}
         >
+          {/* Its words carry the state (no pressed state as well); following, it says what a press does. */}
           {isFollowing(p()) ? 'Following' : 'Follow'}
-          <span class="sr"> {displayName(p())}</span>
+          <span class="sr">
+            {' '}
+            {displayName(p())}
+            {isFollowing(p()) ? ', press to unfollow' : ''}
+          </span>
         </button>
       }
     >

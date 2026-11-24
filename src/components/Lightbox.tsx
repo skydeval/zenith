@@ -203,10 +203,11 @@ export function Lightbox() {
       </div>
       <div class="lightbox-controls">
         <Show when={many()}>
-          <button type="button" class="btn" disabled={state.index() === 0} onClick={() => go(-1)}>
+          {/* At either end it says so but keeps focus (a disabled button would drop it). */}
+          <button type="button" class="btn" aria-disabled={state.index() === 0} onClick={() => go(-1)}>
             Previous
           </button>
-          <button type="button" class="btn" disabled={state.index() === state.images().length - 1} onClick={() => go(1)}>
+          <button type="button" class="btn" aria-disabled={state.index() === state.images().length - 1} onClick={() => go(1)}>
             Next
           </button>
         </Show>

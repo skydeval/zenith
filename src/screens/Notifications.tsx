@@ -30,6 +30,7 @@ import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
 import {setScreenTitle} from '../state/titles'
+import {focusAfter} from '../lib/focus'
 
 /* How often a shown list checks for new notifications. */
 const CHECK_EVERY_MS = 30_000
@@ -58,6 +59,11 @@ const VERB: Record<string, string> = {
   contactMatch: 'is on Horizon from your contacts',
 }
 
+/** How many others did it besides the first. */
+function othersCount(n: NotificationView) {
+  return (n.count ?? n.actors?.length ?? 1) - 1
+}
+
 function who(n: NotificationView) {
   const first = n.actors?.[0] ?? n.actor
   if (!first) return 'Someone'
@@ -69,11 +75,16 @@ function who(n: NotificationView) {
 function GroupRow(props: {n: NotificationView}) {
   const subject = () => props.n.post ?? props.n.posts?.[0]
   return (
-    <article class="notif" classList={{unread: !props.n.isRead}} aria-label={`${who(props.n)} ${VERB[props.n.type] ?? ''}`}>
-      <div class="notif-avatars" aria-hidden="true">
+    <article
+      class="notif"
+      classList={{unread: !props.n.isRead}}
+      aria-label={`${props.n.isRead ? '' : 'Unread: '}${who(props.n)} ${VERB[props.n.type] ?? props.n.type}`}
+    >
+      {/* Each picture links to that person, by keyboard too: the line below names only the first. */}
+      <div class="notif-avatars" role="group" aria-label="Everyone who did this">
         <For each={(props.n.actors ?? (props.n.actor ? [props.n.actor] : [])).slice(0, 6)}>
           {(a) => (
-            <A href={profilePath(a.handle)} tabIndex={-1}>
+            <A href={profilePath(a.handle)} aria-label={`${displayName(a)}, @${a.handle}`}>
               <Avatar profile={a} size={28} />
             </A>
           )}
@@ -82,9 +93,17 @@ function GroupRow(props: {n: NotificationView}) {
       <p class="notif-line">
         <Show when={props.n.actors?.[0] ?? props.n.actor} fallback={<b>Someone</b>}>
           {(a) => (
-            <A href={profilePath(a().handle)} class="notif-who">
-              {who(props.n)}
-            </A>
+            <>
+              <A href={profilePath(a().handle)} class="notif-who">
+                {displayName(a())}
+              </A>
+              <Show when={othersCount(props.n) > 0}>
+                <span class="notif-who">
+                  {' '}
+                  and {othersCount(props.n)} other{othersCount(props.n) === 1 ? '' : 's'}
+                </span>
+              </Show>
+            </>
           )}
         </Show>{' '}
         {VERB[props.n.type] ?? props.n.type}
@@ -98,7 +117,8 @@ function GroupRow(props: {n: NotificationView}) {
       </p>
       <Show when={subject()}>
         {(p) => (
-          <A href={postPath(p().uri)} class="notif-subject">
+          /* Named short; the post's text is its description (the whole post read as a link name was too much). */
+          <A href={postPath(p().uri)} class="notif-subject" id={`ns-${props.n.id}`} aria-label="Open post" aria-describedby={`ns-${props.n.id}`}>
             {p().record.text || 'Your post'}
           </A>
         )}
@@ -114,7 +134,7 @@ function GroupRow(props: {n: NotificationView}) {
  * post's own record names it and it's looked up, quietly, outside the
  * column's loading state.
  */
-function NotifPost(props: {post: PostView; parent?: NotificationView['parent']}) {
+function NotifPost(props: {post: PostView; parent?: NotificationView['parent']; unread?: boolean}) {
   const {bridge} = useApp()
   const [looked, setLooked] = createSignal<PostView | null>()
   const recordParent = () => (props.post.record as {reply?: {parent?: {uri?: string}}} | undefined)?.reply?.parent?.uri
@@ -133,7 +153,7 @@ function NotifPost(props: {post: PostView; parent?: NotificationView['parent']})
       <Show when={parentMissing()}>
         <p class="post-replyto pad-x reply-parent-missing">Replying to a post that isn’t available</p>
       </Show>
-      <PostCard post={props.post} replyParent={brought() ?? looked() ?? undefined} />
+      <PostCard post={props.post} replyParent={brought() ?? looked() ?? undefined} srContext={props.unread ? 'Unread.' : undefined} />
     </>
   )
 }
@@ -147,12 +167,12 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
         <Match when={['reply', 'quote', 'mention'].includes(props.n.type) && props.n.post}>
           {(p) => (
             <div classList={{unread: !props.n.isRead}}>
-              <NotifPost post={p()} parent={props.n.parent} />
+              <NotifPost post={p()} parent={props.n.parent} unread={!props.n.isRead} />
             </div>
           )}
         </Match>
         <Match when={props.n.type === 'subscribedPost' && props.n.items}>
-          {(items) => <For each={items()}>{(it) => <NotifPost post={it.post} parent={it.parent} />}</For>}
+          {(items) => <For each={items()}>{(it) => <NotifPost post={it.post} parent={it.parent} unread={!props.n.isRead} />}</For>}
         </Match>
       </Switch>
       </div>
@@ -209,6 +229,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const [done, setDone] = createSignal(false)
   const [error, setError] = createSignal<string>()
   let sentinel: HTMLDivElement | undefined
+  let listEl: HTMLOListElement | undefined
   let generation = 0
   const pageKey = (m: NotificationsMode = mode(), f: NotificationsFilter = filter()) => `${bridge.clients.did}|${m}|${f}`
   /* The other view's first page, read ahead (it isn't marked seen: that's only when it's shown). */
@@ -378,7 +399,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
         </div>
       </Show>
       <Show when={modes().length > 1}>
-        <nav class="feed-tabs" aria-label="Notification kinds">
+        <div class="feed-tabs" role="group" aria-label="Notification kinds">
           <For each={modes()}>
             {(m) => (
               <button
@@ -392,7 +413,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
               </button>
             )}
           </For>
-        </nav>
+        </div>
       </Show>
       <div class="pills" role="group" aria-label="Show">
         <For each={filters()}>
@@ -405,7 +426,12 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       </div>
       <div class="notif-new" role="status">
         <Show when={pending() > 0}>
-          <button type="button" class="btn primary notif-new-btn" style={showNewStyle()} onClick={() => fresh() && apply(fresh()!)}>
+          <button type="button" class="btn primary notif-new-btn" style={showNewStyle()} onClick={() => {
+              if (!fresh()) return
+              apply(fresh()!)
+              /* This button goes: on to the newest notification, at the top. */
+              focusAfter(() => listEl?.querySelector('li article'))
+            }}>
             <BellIcon />
             <span>
               Show {pending()} new
@@ -414,6 +440,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
         </Show>
       </div>
       <ol
+        ref={listEl}
         class="notif-list"
         aria-label={`${mode() === 'public' ? 'Public' : 'Kryphocron'} notifications: ${filters().find((f) => f.key === filter())?.label ?? 'All'}`}
         aria-busy={loading()}
