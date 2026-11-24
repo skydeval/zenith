@@ -33,6 +33,7 @@ import {
 
 import {BackdropSwatch} from '../../components/BackdropSwatch'
 import {Choice, Group, SettingsPage, Toggle} from '../../components/settings'
+import {LabelColours} from './LabelColours'
 import {setSettings, settings} from '../../state/settings'
 
 /*
@@ -402,6 +403,9 @@ export function AppearanceSettings() {
       </Group>
       <Group title="Backdrop softness">
         <SoftnessSliders />
+      </Group>
+      <Group title="Label colours" description="Give each labeler’s labels their own colour and look, so you can tell at a glance who labelled a post.">
+        <LabelColours />
       </Group>
     </SettingsPage>
   )

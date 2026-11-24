@@ -3,7 +3,7 @@ import {batch, createEffect, createMemo, createResource, createSignal, createUni
 
 import {getTrends, trendHref} from '../horizon/trends'
 import {type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
-import {displayName, isKryphocron, postUri} from '../lib/paths'
+import {displayName, isKryphocron, postUri, profilePath} from '../lib/paths'
 import {routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
 import {MusicDock, musicPlace} from './MusicPlayer'
@@ -61,7 +61,7 @@ import {Menu, type MenuItem} from './Menu'
 import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
-import {BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, ShieldIcon} from './Icons'
+import {BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, PersonIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const ComposeEditor = lazy(() => import('./Composer').then((m) => ({default: m.ComposeEditor})))
@@ -279,18 +279,19 @@ export function scrollDeckHome() {
 }
 
 function GoTo() {
+  const {bridge} = useApp()
   const open = () => drawerOpen('nav')
   const items: Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void}> = [
     /* Home also brings the columns back to the far left. */
     {label: 'Home', icon: HomeIcon, href: '/', onSelect: scrollDeckHome},
     {label: 'Feeds', icon: HashIcon, href: '/feeds'},
-    /* Lists, Saved and Moderation are an account's; signed out they aren't shown. */
+    /* Lists, Saved and your profile are an account's; signed out they aren't shown. */
     ...(isGuest()
       ? []
       : [
           {label: 'Lists', icon: ListIcon, href: '/lists'},
           {label: 'Saved', icon: BookmarkIcon, onSelect: () => openInDeck({kind: 'saved'})},
-          {label: 'Moderation', icon: ShieldIcon, href: '/moderation'},
+          {label: 'Profile', icon: PersonIcon, href: profilePath(bridge.clients.handle)},
         ]),
     {label: 'Settings', icon: GearIcon, href: '/settings'},
   ]
