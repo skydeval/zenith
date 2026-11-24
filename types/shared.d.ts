@@ -955,6 +955,8 @@ declare module '#/horizon/routing/aster' {
 
 declare module '#/horizon/session/local-store' {
   export function subscribeLocalPrefix(prefix: string, listener: (key: string) => void): () => void
+  export function readLocal(key: string): string | undefined
+  export function listLocalKeys(prefix: string): string[]
 }
 
 declare module '#/horizon/thread-lens/adapt' {

@@ -5,7 +5,8 @@ import {Portal} from 'solid-js/web'
 import {displayName, profilePath} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
-import {followerCount, isFollowing, toggleFollow} from '../state/follows'
+import {followerCount} from '../state/follows'
+import {FollowButton} from './FollowButton'
 import type {ProfileDetailed} from '../types'
 import {Avatar} from './Avatar'
 import {NameBadges} from './NameBadges'
@@ -70,18 +71,10 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
             <Show when={p()} fallback={<p class="muted">{profile.error ? 'Couldn’t load this profile.' : 'Loading…'}</p>}>
               {(pr) => (
                 <>
-                  {/* Follow on a row of its own in the top-right corner, so it never squeezes the name, handle or pronouns. */}
+                  {/* Follow (Subscribe, for a labeler) on a row of its own in the top-right corner, so it never squeezes the name, handle or pronouns. */}
                   <Show when={pr().did !== bridge.clients.did && !pr().viewer?.blocking && !pr().viewer?.blockedBy}>
                     <div class="hover-card-bar">
-                      <button
-                        type="button"
-                        class="btn follow-btn"
-                        tabIndex={-1}
-                        classList={{primary: !isFollowing(pr())}}
-                        onClick={() => toggleFollow(bridge.clients.pdsClient, pr())}
-                      >
-                        {isFollowing(pr()) ? 'Following' : 'Follow'}
-                      </button>
+                      <FollowButton profile={pr()} tabIndex={-1} />
                     </div>
                   </Show>
                   <div class="hover-card-head">

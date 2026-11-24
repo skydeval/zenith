@@ -1,0 +1,49 @@
+import {Show} from 'solid-js'
+
+import {displayName} from '../lib/paths'
+import {useApp} from '../state/api-context'
+import {isFollowing, toggleFollow} from '../state/follows'
+import {canSubscribe, isSubscribed, toggleSubscribe} from '../state/labeler-subscription'
+import type {ProfileDetailed} from '../types'
+
+/*
+ * Follow, or for a labeler Subscribe / Unsubscribe in its place
+ * does. A labeler that can't be subscribed to (the app's own, always on)
+ * gets neither. `tabIndex`: -1 on a hover card, whose profile link is the
+ * way in by keyboard.
+ */
+export function FollowButton(props: {profile: ProfileDetailed; tabIndex?: number}) {
+  const {bridge} = useApp()
+  const p = () => props.profile
+  return (
+    <Show
+      when={p().associated?.labeler}
+      fallback={
+        <button
+          type="button"
+          class="btn follow-btn"
+          tabIndex={props.tabIndex}
+          classList={{primary: !isFollowing(p())}}
+          aria-pressed={isFollowing(p())}
+          onClick={() => toggleFollow(bridge.clients.pdsClient, p())}
+        >
+          {isFollowing(p()) ? 'Following' : 'Follow'}
+          <span class="sr"> {displayName(p())}</span>
+        </button>
+      }
+    >
+      <Show when={canSubscribe(p().did)}>
+        <button
+          type="button"
+          class="btn follow-btn"
+          tabIndex={props.tabIndex}
+          classList={{primary: !isSubscribed(p().did)}}
+          onClick={() => toggleSubscribe(p().did)}
+        >
+          {isSubscribed(p().did) ? 'Unsubscribe' : 'Subscribe to Labeler'}
+          <span class="sr"> {displayName(p())}</span>
+        </button>
+      </Show>
+    </Show>
+  )
+}

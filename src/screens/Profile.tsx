@@ -13,6 +13,7 @@ import {memberImageUrl} from '../components/PostIdentity'
 import {formatFronterNames} from '#/horizon/identity/format'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {moderateProfileView} from '../lib/moderation'
+import {FollowButton} from '../components/FollowButton'
 import {LabelPill} from '../components/LabelPill'
 import {NameBadges} from '../components/NameBadges'
 import {ProfileActions} from '../components/ProfileActions'
@@ -25,7 +26,7 @@ import {fetchProfileAlt} from '#/horizon/profile-alt/query'
 import {displayName, profilePath} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
-import {followerCount, isFollowing, toggleFollow} from '../state/follows'
+import {followerCount} from '../state/follows'
 import {profileFeed} from '../state/home'
 import {setScreenTitle} from '../state/titles'
 
@@ -220,16 +221,7 @@ export function Profile(props: {actor?: string}) {
                 </Show>
               </div>
               <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
-                <button
-                  type="button"
-                  class="btn follow-btn"
-                  classList={{primary: !isFollowing(p())}}
-                  aria-pressed={isFollowing(p())}
-                  onClick={() => toggleFollow(bridge.clients.pdsClient, p())}
-                >
-                  {isFollowing(p()) ? 'Following' : 'Follow'}
-                  <span class="sr"> {displayName(p())}</span>
-                </button>
+                <FollowButton profile={p()} />
               </Show>
             </div>
             <div class="profile-id">

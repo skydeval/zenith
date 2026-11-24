@@ -14,6 +14,7 @@ import {accountPrefs, accountPrefsError, changeAccountPrefs} from '../../state/a
 import {useApp} from '../../state/api-context'
 import {type LabelLook, type LabelStyle, setSettings, settings} from '../../state/settings'
 import {LabelPill} from '../../components/LabelPill'
+import {BSKY_MODERATION} from '../../state/labeler-subscription'
 import {touchSynced} from '../../state/synced'
 import type {ProfileBasic} from '../../types'
 
@@ -169,8 +170,6 @@ function Labelers() {
     </>
   )
 }
-
-const BSKY_MODERATION = 'did:plc:ar7c4by46qjdydhdevvrndac'
 
 /* Swatches offered for label colours (custom colours too). */
 const LABEL_COLORS = [
