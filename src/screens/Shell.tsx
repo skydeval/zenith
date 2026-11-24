@@ -36,6 +36,8 @@ function panDeck(e: PointerEvent) {
   if (e.pointerType !== 'mouse' || e.button !== 0) return
   if (t !== deck && !t.classList.contains('empty-col')) return
   if (deck.scrollWidth <= deck.clientWidth) return
+  /* A press on the deck's own scrollbar is the scrollbar's: dragging it scrolls as usual, never pans. */
+  if (t === deck && e.clientY >= deck.getBoundingClientRect().top + deck.clientTop + deck.clientHeight) return
   e.preventDefault()
   const sx = e.clientX
   const start = deck.scrollLeft
