@@ -5,6 +5,7 @@ import {ageFrom} from '../../horizon/bsky-moderation'
 import {app, chat, com} from '../../lexicons'
 import {accountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
+import {announceDeck} from '../../state/deck'
 import {type Pref, PrefControls} from './Notifications'
 
 /*
@@ -88,8 +89,12 @@ export function ChatSettings() {
         a.click()
         setTimeout(() => URL.revokeObjectURL(url), 10_000)
         setExporting('done')
+        announceDeck('Chat data saved')
       },
-      () => setExporting('failed'),
+      () => {
+        setExporting('failed')
+        announceDeck('Couldn’t save your chat data. Try again.')
+      },
     )
   }
 

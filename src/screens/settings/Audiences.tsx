@@ -273,6 +273,12 @@ export function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; 
       return res.actors.filter((a) => a.did !== bridge.clients.did)
     },
   )
+  const found = () => {
+    if (!query().trim() || results.loading) return ''
+    if (results.error) return 'Couldn’t search right now.'
+    const n = results()?.length ?? 0
+    return n === 0 ? 'No people found' : n === 1 ? '1 person found' : `${n} people found`
+  }
   const add = (p: ProfileBasic) => {
     if (members().includes(p.did)) return
     if (members().length >= MAX_MEMBERS) {
@@ -321,7 +327,11 @@ export function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; 
         autocomplete="off"
         aria-controls="audience-results"
       />
-      <ul id="audience-results" class="member-list" aria-label="Search results" aria-live="polite">
+      {/* A count, not the whole list, read out as results come (its own region: this is in a dialog). */}
+      <span class="sr" role="status">
+        {found()}
+      </span>
+      <ul id="audience-results" class="member-list" aria-label="Search results">
         <For each={results.error ? [] : (results() ?? [])}>
           {(p) => (
             <li class="member">

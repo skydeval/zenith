@@ -273,6 +273,7 @@ export function AppPasswordsSettings() {
   const [name, setName] = createSignal('')
   const [privileged, setPrivileged] = createSignal(false)
   const [created, setCreated] = createSignal<{name: string; password: string}>()
+  const [copied, setCopied] = createSignal('')
   const [error, setError] = createSignal<string>()
   /* Leaving the page ends the password session. */
   let leaving = false
@@ -300,7 +301,7 @@ export function AppPasswordsSettings() {
       <Group title="Your app passwords">
         <Show when={gate()} fallback={<p class="muted">Your app passwords show once you enter your password. The password is used only for this page and isn’t kept.</p>}>
           <div class="form-actions">
-            <button id="add-app-password" type="button" class="btn primary" onClick={() => (setName(''), setPrivileged(false), setCreated(undefined), setAdding(true))}>
+            <button id="add-app-password" type="button" class="btn primary" onClick={() => (setName(''), setPrivileged(false), setCreated(undefined), setCopied(''), setAdding(true))}>
               Add App Password
             </button>
             <button type="button" class="btn" onClick={leave}>
@@ -418,9 +419,22 @@ export function AppPasswordsSettings() {
                 <code>{made().password}</code>
               </p>
               <p class="muted">For security reasons, you won't be able to view this again. If you lose this app password, you'll need to generate a new one.</p>
+              {/* Its own live region inside the dialog (the page's is inert behind it). */}
+              <span class="sr" role="status">
+                {copied()}
+              </span>
               <div class="dialog-actions">
-                <button type="button" class="btn" onClick={() => void navigator.clipboard?.writeText(made().password)}>
-                  Copy
+                <button
+                  type="button"
+                  class="btn"
+                  onClick={() =>
+                    void navigator.clipboard?.writeText(made().password).then(
+                      () => setCopied('App password copied'),
+                      () => setCopied('Couldn’t copy. Select the password and copy it instead.'),
+                    )
+                  }
+                >
+                  {copied() === 'App password copied' ? 'Copied' : 'Copy'}
                 </button>
                 <button type="button" class="btn primary" onClick={() => setAdding(false)}>
                   Done

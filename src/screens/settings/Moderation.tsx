@@ -197,6 +197,23 @@ function Labelers() {
     /* The grip keeps focus as its row moves. */
     queueMicrotask(() => list?.querySelector<HTMLElement>(`.labeler-grip[data-did="${did}"]`)?.focus())
   }
+  /* The Move up / Move down buttons: a single press, no dragging (WCAG 2.5.7). Each press is written at once. */
+  const step = (did: string, by: -1 | 1) => {
+    const i = place(did)
+    const to = i + by
+    if (!moveTo(did, to)) return
+    setSaid(`Moved ${nameOf(did)} to place ${to + 1} of ${shown().length}.`)
+    commit()
+    /* The button keeps focus as its row moves; at the end of the list, its other button. */
+    const op = by < 0 ? 'up' : 'down'
+    const other = by < 0 ? 'down' : 'up'
+    queueMicrotask(() => {
+      const row = list?.querySelector<HTMLElement>(`.labeler-item[data-did="${did}"]`)
+      const at = place(did)
+      const end = by < 0 ? at === 0 : at === shown().length - 1
+      row?.querySelector<HTMLElement>(`[data-op="${end ? other : op}"]`)?.focus()
+    })
+  }
   const gripDown = (e: PointerEvent, did: string) => {
     if (e.button !== 0) return
     e.preventDefault()
@@ -236,7 +253,7 @@ function Labelers() {
         <Show when={!labelers.loading} fallback={<p class="muted" role="status">Loading…</p>}>
           <Show when={shown().length > 1}>
             <p class="muted setting-desc" id="labelers-order-hint">
-              Posts show labels in this order. Drag the dots, or focus them and use the arrow keys.
+              Posts show labels in this order. Move a labeler with its ↑ and ↓ buttons, or drag the dots (on the dots, the arrow keys move it too).
             </p>
           </Show>
           <span class="sr" role="status">
@@ -270,6 +287,30 @@ function Labelers() {
                       </Show>
                     </span>
                   </A>
+                  <Show when={shown().length > 1}>
+                    <span class="labeler-moves">
+                      <button
+                        type="button"
+                        class="btn"
+                        data-op="up"
+                        aria-disabled={i() === 0 ? 'true' : undefined}
+                        aria-label={`Move ${nameOf(l.creator.did)} up`}
+                        onClick={() => i() > 0 && step(l.creator.did, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        class="btn"
+                        data-op="down"
+                        aria-disabled={i() === shown().length - 1 ? 'true' : undefined}
+                        aria-label={`Move ${nameOf(l.creator.did)} down`}
+                        onClick={() => i() < shown().length - 1 && step(l.creator.did, 1)}
+                      >
+                        ↓
+                      </button>
+                    </span>
+                  </Show>
                 </li>
               )}
             </For>

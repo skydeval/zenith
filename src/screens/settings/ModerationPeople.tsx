@@ -14,6 +14,7 @@ import {focusAfter, neighbourOf} from '../../lib/focus'
 import {type Duration, expiryFor} from '../../lib/settings-edits'
 import {accountPrefs, accountPrefsError, changeAccountPrefs, loadAccountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
+import {showError} from '../../state/interactions'
 import type {ProfileDetailed} from '../../types'
 
 /*
@@ -235,7 +236,8 @@ export function MutedAccounts() {
       )
       setUnmuted((s) => (mute ? s.delete(p.did) : s.add(p.did), s))
     } catch {
-      /* Left as it was; the button still shows the real state. */
+      /* Left as it was; the button still shows the real state. Say so. */
+      showError(`Couldn’t ${mute ? 'mute' : 'unmute'} ${displayName(p)}. Try again.`)
     } finally {
       setBusy((s) => (s.delete(p.did), s))
     }
@@ -285,7 +287,8 @@ export function BlockedAccounts() {
         setBlocks((m) => (m.set(p.did, res?.uri ?? 'pending'), m))
       }
     } catch {
-      /* Left as it was. */
+      /* Left as it was. Say so. */
+      showError(`Couldn’t ${current ? 'unblock' : 'block'} ${displayName(p)}. Try again.`)
     } finally {
       setBusy((s) => (s.delete(p.did), s))
     }

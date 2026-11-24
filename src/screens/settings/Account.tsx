@@ -460,7 +460,13 @@ function AutomationLabel() {
 
 function ExportButton(props: {label: string; run: () => Promise<void>}) {
   const [state, setState] = createSignal<'idle' | 'busy' | 'done' | 'failed'>('idle')
+  /* Its own live region, always there and inside the dialog (the page's is inert behind it). */
+  const said = () => (state() === 'done' ? `${props.label}: saved` : state() === 'failed' ? `${props.label}: couldn’t save. Try again.` : '')
   return (
+    <>
+    <span class="sr" role="status">
+      {said()}
+    </span>
     <button
       type="button"
       class="btn"
@@ -476,6 +482,7 @@ function ExportButton(props: {label: string; run: () => Promise<void>}) {
     >
       {state() === 'busy' ? 'Preparing…' : state() === 'done' ? 'Saved' : state() === 'failed' ? 'Couldn’t save – try again' : props.label}
     </button>
+    </>
   )
 }
 

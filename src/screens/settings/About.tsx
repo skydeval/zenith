@@ -5,6 +5,7 @@ import {readPublicAppviewChoice, writePublicAppviewChoice} from '#/horizon/routi
 import {CONTACT_EMAIL, type Part, POLICIES_UPDATED, PRIVACY_SECTIONS, type Section, TERMS_SECTIONS} from '#/horizon/support/content'
 
 import {Choice, Group, LinkRows, SettingsPage} from '../../components/settings'
+import {announceDeck} from '../../state/deck'
 
 /*
  * About: the terms and privacy policy, and the version. Also the AppView
@@ -31,7 +32,13 @@ export function AboutSettings() {
           type="button"
           class="btn"
           onClick={() => {
-            void navigator.clipboard?.writeText(`Zenith ${VERSION}; ${navigator.userAgent}`).then(() => setCopied(true))
+            void navigator.clipboard?.writeText(`Zenith ${VERSION}; ${navigator.userAgent}`).then(
+              () => {
+                setCopied(true)
+                announceDeck('Build version copied')
+              },
+              () => announceDeck('Couldn’t copy the build version'),
+            )
           }}
         >
           {copied() ? 'Copied' : 'Copy build version'}

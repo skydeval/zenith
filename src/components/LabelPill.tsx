@@ -2,27 +2,26 @@ import {type JSX} from 'solid-js'
 
 import {openLabelInfo, warmLabeler} from './LabelInfo'
 
+import {labelInk} from '../lib/label-ink'
+
 import {type LabelStyle, settings} from '../state/settings'
 
 /*
  * A label on a post, in the colour and look you gave its labeler (Settings,
- * Moderation): an outline, a soft tint, or filled. Filled ones pick dark or
- * light text by the colour's brightness, so they always read. Labelers you
+ * Moderation): an outline, a soft tint, or filled. Each look's text colour
+ * is checked against the current surface and adjusted until it reads. Labelers you
  * haven't styled look as labels always have.
  */
 export function labelLookStyle(style: LabelStyle | undefined): JSX.CSSProperties | undefined {
   if (!style || !/^#[0-9a-f]{6}$/i.test(style.color)) return undefined
-  return {'--lc': style.color, '--lc-ink': inkFor(style.color)} as JSX.CSSProperties
+  /* The text colour each look shows, checked to 4.5:1 on the current surface (lib/label-ink). */
+  const ink = labelInk(style.color)
+  return {'--lc': style.color, '--lc-ink': ink.solid, '--lc-text': style.look === 'solid' ? ink.solid : style.look === 'soft' ? ink.soft : ink.outline} as JSX.CSSProperties
 }
 
-/* Black or white text on a filled colour, whichever reads better (WCAG relative luminance). */
+/* Black or white text on a filled colour, whichever has more contrast (at least 4.5:1 for any colour). */
 export function inkFor(hex: string) {
-  const ch = (i: number) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  }
-  const l = 0.2126 * ch(1) + 0.7152 * ch(3) + 0.0722 * ch(5)
-  return l > 0.179 ? '#111' : '#fff'
+  return labelInk(hex).solid
 }
 
 /*
