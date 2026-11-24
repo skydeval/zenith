@@ -1,5 +1,6 @@
 import {createSignal, For, type JSX, onCleanup, Show} from 'solid-js'
 
+import {reducedMotion} from '../lib/motion'
 import {Menu, type MenuItem} from './Menu'
 
 /*
@@ -202,11 +203,22 @@ export function PopOutFrame(props: {ctl: PopOut; title: string; class?: string; 
  * The floating windows (a popped-out player, the music player's own
  * window and its video) sit over the page. When keyboard focus lands on
  * something one of them hides completely, the list it's in scrolls it clear
- * (WCAG 2.4.11). Mounted once, by the Shell; returns its cleanup.
+ * (WCAG 2.4.11). When the list can't (the thing is at its end), the window
+ * steps aside to the farthest corner that leaves it in sight, and goes back
+ * once focus moves off what its own place covers. Stepping aside is only a
+ * shift on screen (a transform): the place you chose for the window is
+ * never changed or saved, nothing is announced and focus stays put.
+ * Mounted once, by the Shell; returns its cleanup.
  */
 const FLOATING = '.popframe.floating, .music-stage.music-stage-window:not(.resting), .music-stage.music-stage-slot:not(.resting), .music-amp-float'
+/* The windows that step aside: the video drawn over the floating player's slot follows that player by itself. */
+const DODGERS = '.popframe.floating, .music-stage.music-stage-window:not(.resting), .music-amp-float'
+const DODGE_MS = 180
+const EDGE = 8
 
 const covers = (w: DOMRect, r: DOMRect) => w.left <= r.left && w.right >= r.right && w.top <= r.top && w.bottom >= r.bottom
+const overlaps = (a: {left: number; top: number; right: number; bottom: number}, b: DOMRect) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
 function scrollerOf(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
@@ -216,24 +228,103 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
   return null
 }
 
+/* Someone is moving or resizing a window (or the player) right now. */
+const busyMoving = (w: HTMLElement) =>
+  w.classList.contains('moving') || document.body.classList.contains('music-dragging') || document.documentElement.classList.contains('resizing')
+
 export function keepFocusClearOfFloating(): () => void {
+  /* Each window stepped aside, with the place it stepped away from. */
+  const dodged = new Map<HTMLElement, DOMRect>()
+  const timers = new Map<HTMLElement, number>()
+  /* A stepped-aside window that stops floating (closed back into its post, paused out of sight) drops its shift at once. */
+  const watchers = new Map<HTMLElement, MutationObserver>()
+
+  const shift = (w: HTMLElement, transform: string, animate: boolean) => {
+    clearTimeout(timers.get(w))
+    if (animate && !reducedMotion()) {
+      w.style.transition = `transform ${DODGE_MS}ms ease-out`
+      timers.set(w, window.setTimeout(() => (w.style.transition = ''), DODGE_MS + 40))
+    } else w.style.transition = ''
+    w.style.transform = transform
+  }
+  const restore = (w: HTMLElement, animate = true) => {
+    dodged.delete(w)
+    watchers.get(w)?.disconnect()
+    watchers.delete(w)
+    if (w.isConnected) shift(w, '', animate)
+  }
+  const restoreAll = (animate = true) => [...dodged.keys()].forEach((w) => restore(w, animate))
+
+  /* To the corner farthest from `r` that leaves it in sight (the farthest corner, if none does). */
+  const dodge = (w: HTMLElement, r: DOMRect) => {
+    if (busyMoving(w) || w.contains(document.activeElement)) return
+    const home = dodged.get(w) ?? w.getBoundingClientRect()
+    const cx = r.left + r.width / 2
+    const cy = r.top + r.height / 2
+    const spots = [
+      {x: EDGE, y: EDGE},
+      {x: innerWidth - home.width - EDGE, y: EDGE},
+      {x: EDGE, y: innerHeight - home.height - EDGE},
+      {x: innerWidth - home.width - EDGE, y: innerHeight - home.height - EDGE},
+    ].map((p) => ({...p, clear: !overlaps({left: p.x, top: p.y, right: p.x + home.width, bottom: p.y + home.height}, r), far: Math.hypot(p.x + home.width / 2 - cx, p.y + home.height / 2 - cy)}))
+    const pick = [...spots].sort((a, b) => Number(b.clear) - Number(a.clear) || b.far - a.far)[0]!
+    dodged.set(w, home)
+    if (!watchers.has(w)) {
+      const mo = new MutationObserver(() => !w.matches(DODGERS) && restore(w, false))
+      mo.observe(w, {attributes: true, attributeFilter: ['class']})
+      watchers.set(w, mo)
+    }
+    shift(w, `translate(${Math.round(pick.x - home.left)}px, ${Math.round(pick.y - home.top)}px)`, true)
+  }
+
   const onFocus = (e: FocusEvent) => {
     const el = e.target as HTMLElement | null
     if (!el || !(el instanceof HTMLElement) || el.closest(FLOATING)) return
-    const r = el.getBoundingClientRect()
-    if (!r.width && !r.height) return
-    const win = [...document.querySelectorAll<HTMLElement>(FLOATING)].map((w) => w.getBoundingClientRect()).find((w) => covers(w, r))
-    if (!win) return
+    for (const w of [...dodged.keys()]) if (!w.isConnected || !w.matches(DODGERS)) restore(w, false)
+    let r = el.getBoundingClientRect()
+    if (!r.width && !r.height) return restoreAll()
+    /* Focus moved off what a stepped-aside window's own place covers: it goes back. */
+    for (const [w, home] of [...dodged]) if (!covers(home, r)) restore(w)
+    const covering = () => [...document.querySelectorAll<HTMLElement>(FLOATING)].find((w) => covers(w.getBoundingClientRect(), r))
+    const first = covering()
+    if (!first) return
+    /* First, scroll it clear: above the window if there's room that way, else below it. */
     const box = scrollerOf(el)
-    if (!box) return
-    /* Above the window if there's room to scroll that way, else below it. */
-    const before = box.scrollTop
-    box.scrollTop += r.bottom - win.top + 8
-    if (covers(win, el.getBoundingClientRect())) {
-      box.scrollTop = before
-      box.scrollTop -= win.bottom - r.top + 8
+    if (box) {
+      const win = first.getBoundingClientRect()
+      const before = box.scrollTop
+      box.scrollTop += r.bottom - win.top + 8
+      if (covers(win, el.getBoundingClientRect())) {
+        box.scrollTop = before
+        box.scrollTop -= win.bottom - r.top + 8
+      }
+      r = el.getBoundingClientRect()
     }
+    /* Still hidden: the window steps aside (the floating player's video moves with it). */
+    let w = covering()
+    if (w?.matches('.music-stage-slot')) w = document.querySelector<HTMLElement>('.music-amp-float') ?? undefined
+    if (w && w.matches(DODGERS)) dodge(w, r)
   }
+  /* Focus left the page, or went nowhere: the windows go back. */
+  const onBlur = (e: FocusEvent) => {
+    if (!e.relatedTarget) restoreAll()
+  }
+  /* A press on a stepped-aside window puts it back at once, so a drag starts from its real place. */
+  const onPress = (e: PointerEvent) => {
+    const w = (e.target as Element | null)?.closest?.<HTMLElement>(DODGERS)
+    if (w && dodged.has(w)) restore(w, false)
+  }
+  const onResize = () => restoreAll(false)
   document.addEventListener('focusin', onFocus)
-  return () => document.removeEventListener('focusin', onFocus)
+  document.addEventListener('focusout', onBlur)
+  document.addEventListener('pointerdown', onPress, true)
+  window.addEventListener('resize', onResize)
+  return () => {
+    document.removeEventListener('focusin', onFocus)
+    document.removeEventListener('focusout', onBlur)
+    document.removeEventListener('pointerdown', onPress, true)
+    window.removeEventListener('resize', onResize)
+    timers.forEach((t) => clearTimeout(t))
+    restoreAll(false)
+  }
 }
