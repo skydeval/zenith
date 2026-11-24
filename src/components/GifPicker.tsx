@@ -108,21 +108,26 @@ export function GifPicker(props: {id?: string; onPick: (gif: Gif) => void; onClo
     const top = Math.max(8, Math.min(y + gap, innerHeight - h - 8))
     return {x: left, y: top}
   }
+  /* A short rest before the first one; moving straight on to the next GIF shows it at once. */
+  const PEEK_DELAY = 150
+  let lastPeek = 0
+  const delay = () => (performance.now() - lastPeek < 250 ? 0 : PEEK_DELAY)
   const startPeek = (g: Gif, x: number, y: number) => {
     window.clearTimeout(peekTimer)
     setPeek(undefined)
-    peekTimer = window.setTimeout(() => setPeek({gif: g, ...place(g, x, y)}), 450)
+    peekTimer = window.setTimeout(() => setPeek({gif: g, ...place(g, x, y)}), delay())
   }
   const movePeek = (g: Gif, x: number, y: number) => {
     const p = peek()
     if (p && p.gif === g) setPeek({gif: g, ...place(g, x, y)})
     else if (!p) {
       window.clearTimeout(peekTimer)
-      peekTimer = window.setTimeout(() => setPeek({gif: g, ...place(g, x, y)}), 450)
+      peekTimer = window.setTimeout(() => setPeek({gif: g, ...place(g, x, y)}), delay())
     }
   }
   const endPeek = () => {
     window.clearTimeout(peekTimer)
+    if (peek()) lastPeek = performance.now()
     setPeek(undefined)
   }
   const more = async () => {
