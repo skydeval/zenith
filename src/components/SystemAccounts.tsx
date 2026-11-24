@@ -356,7 +356,7 @@ const popupAvailable = () => !isInstalledMobileWebApp()
  * closing this dialog doesn't end a popup's wait; an outcome after it
  * closed is spoken by the announcer.
  */
-function AddDialog(props: {registrar: string; reverify?: Target; onClose: () => void; onDone: (did: string) => void}) {
+export function AddDialog(props: {registrar: string; reverify?: Target; onClose: () => void; onDone: (did: string) => void}) {
   const reg = () => (systemAccountsVersion(), getRegistration())
   const [target, setTarget] = createSignal<Target | undefined>(props.reverify)
   const [step, setStep] = createSignal<Step>(props.reverify ? (popupAvailable() ? 'signIn' : 'password') : 'identify')

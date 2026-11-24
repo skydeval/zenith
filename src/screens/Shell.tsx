@@ -25,6 +25,7 @@ import {askNotificationsRefresh, startUnreadPolling, unreadCount} from '../state
 import {tabPage, tabTitle} from '../state/titles'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
 import {SystemAccountsAnnouncer} from '../components/SystemAccountsAnnouncer'
+import {ActAsRoot} from '../components/ActAsRoot'
 
 /*
  * Grab the deck itself (an empty column, or the space around and between
@@ -238,6 +239,9 @@ export function Shell(props: {children?: JSX.Element}) {
       <Lightbox />
       <LabelInfoHost />
       <SystemAccountsAnnouncer />
+      <Show when={!isGuest()}>
+        <ActAsRoot />
+      </Show>
       <div class="toast-region" role="status" aria-live="polite">
         <Show when={interactionError()}>
           {(msg) => (

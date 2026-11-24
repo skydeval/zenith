@@ -1219,3 +1219,19 @@ declare module '#/horizon/system-accounts/register' {
   export function leaveEverySystem(): Promise<boolean>
   export function atCap(registrar: string): boolean
 }
+
+declare module '#/horizon/posting-as/act-as' {
+  export type ActAsKind = 'like' | 'repost' | 'follow'
+  export type ActAsPost = {uri: string; cid: string}
+  export type ActAsEntry =
+    | {status: 'loading'}
+    | {status: 'error'}
+    | {status: 'refused'; reason: 'unseen' | 'blocked'}
+    | {status: 'ready'; like?: string; repost?: string; following?: string; cid?: string}
+  export class ActAsRefusedError extends Error {}
+  export function getActAs(did: string, subject: string): ActAsEntry | undefined
+  export function holdActAsClients(dids: readonly string[]): () => void
+  export function loadActAsPost(did: string, post: ActAsPost): Promise<void>
+  export function loadActAsProfile(did: string, subject: string): Promise<void>
+  export function toggleActAs(did: string, kind: ActAsKind, subject: ActAsPost | string): Promise<boolean>
+}

@@ -1,16 +1,12 @@
 import {type Client} from '@atproto/lex'
-import {createRoot, createSignal} from 'solid-js'
 
-import {subscribePrismFeatures} from '#/horizon/routing/features'
-import {subscribeAnnouncer} from '#/horizon/system-accounts/announce'
-import {subscribeLists} from '#/horizon/system-accounts/list-store'
 import {subscribeRegistration} from '#/horizon/system-accounts/register'
 import {startSystemAccounts} from '#/horizon/system-accounts/runtime'
-import {subscribeEntries} from '#/horizon/system-accounts/session-store'
 import {readList} from '#/horizon/system-accounts/sync'
 import {resolvePdsForIdentifier} from '#/state/queries/pds-detection'
 
 import {knownAccounts, notePdsUrl} from '../auth'
+import {bumpSystemAccounts, systemAccountsVersion} from '../state/system-accounts-store'
 
 /*
  * System accounts in Zenith: the shared modules
@@ -24,19 +20,14 @@ import {knownAccounts, notePdsUrl} from '../auth'
  * - the current account's list is read from prism in the background on
  *   start (and the section reads it again when opened).
  *
- * the shared stores change in place; `systemAccountsVersion` bumps with every
- * change, so the views read them again.
+ * the shared stores change in place; `systemAccountsVersion`
+ * (state/system-accounts-store.ts) bumps with every change, so the views
+ * read them again.
  */
 
-const state = createRoot(() => {
-  const [version, setVersion] = createSignal(0)
-  return {version, bump: () => setVersion((n) => n + 1)}
-})
-/* From the moment this module loads (the section may show before the background start), for the page's life. */
-for (const subscribe of [subscribeLists, subscribeEntries, subscribeRegistration, subscribeAnnouncer, subscribePrismFeatures]) subscribe(state.bump)
-/** Changes whenever the system accounts' stores, the registration, the announcer or prism's features change. Reactive. */
-export const systemAccountsVersion = state.version
-export const bumpSystemAccounts = state.bump
+/* The registration changes too (the section's dialogs read it). */
+subscribeRegistration(bumpSystemAccounts)
+export {bumpSystemAccounts, systemAccountsVersion}
 
 /**
  * Every account in the app's switcher, in the shape the shared runtime reads.
@@ -84,7 +75,7 @@ export function runSystemAccounts(current: {did: string; pdsUrl?: string; pdsCli
   })
 
   /* The current account's list, in the background. */
-  void readList(current.did, current.pdsClient).finally(state.bump)
+  void readList(current.did, current.pdsClient).finally(bumpSystemAccounts)
 
   return () => {
     stopped = true

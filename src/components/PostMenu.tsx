@@ -25,6 +25,8 @@ import {Dialog} from './Dialog'
 import {InteractionForm} from './InteractionForm'
 import {Menu, type MenuItem} from './Menu'
 import {ReportDialog} from './ReportDialog'
+import {openActAs} from '../state/act-as-request'
+import {canActAsOthers} from '../state/system-accounts-store'
 
 /*
  * A post's "More options" menu: pin (your own),
@@ -99,7 +101,12 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
   const fail = (e: unknown) => showMessage(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
   const copy = (text: string) => void navigator.clipboard?.writeText(text).then(say('Copied to clipboard'), fail)
 
+  /* Act as: this account's system accounts like or repost it as themselves (the shared code's, at the top). */
+  const actAs = () => canActAsOthers(c.did)
   const items = (): MenuItem[] => [
+    {needsAccount: true, label: 'Like as…', hidden: !actAs(), onSelect: () => openActAs({kind: 'like', post: {uri: p().uri, cid: p().cid}})},
+    {needsAccount: true, label: 'Repost as…', hidden: !actAs(), onSelect: () => openActAs({kind: 'repost', post: {uri: p().uri, cid: p().cid}})},
+    ...(actAs() ? (['divider'] as MenuItem[]) : []),
     {
       needsAccount: true,
       label: isPinned(p()) ? 'Unpin from profile' : 'Pin to your profile',

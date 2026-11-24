@@ -1801,3 +1801,19 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .sa-field { display: grid; gap: 6px; font-weight: 600; font-size: calc(14px * var(--fs)); }
 .sa-field .input { padding: 10px 12px; font-weight: 400; }
 .sa-wide { width: 100%; padding: 10px; }
+
+/* Act as (Like as…, Repost as…, Follow as…): one row per system account, its own state in words. */
+.actas-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.actas-row {
+  width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer;
+}
+.actas-row:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+.actas-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.actas-row:disabled { opacity: 0.55; cursor: default; }
+.actas-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actas-state { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: calc(14px * var(--fs)); }
+.actas-icon .icon { width: 18px; height: 18px; color: var(--muted); }
+.actas-row.like.on .actas-icon .icon { color: var(--like); fill: currentColor; }
+.actas-row.repost.on .actas-icon .icon { color: var(--repost, #20bc07); }
+.actas-row.follow.on .actas-icon .icon { color: var(--accent); }

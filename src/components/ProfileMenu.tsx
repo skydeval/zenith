@@ -16,6 +16,8 @@ import {Dialog} from './Dialog'
 import {ListsDialog} from './ListsDialog'
 import {Menu, type MenuItem} from './Menu'
 import {ReportDialog} from './ReportDialog'
+import {openActAs} from '../state/act-as-request'
+import {canActAsOthers} from '../state/system-accounts-store'
 
 /*
  * The profile's "More options" menu: copy link,
@@ -88,6 +90,8 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
     {label: 'Search posts', onSelect: () => navigate(`/search?q=${encodeURIComponent(`from:${props.profile.handle}`)}`)},
     'divider',
     {needsAccount: true, label: 'Unfollow account', hidden: self() || !isFollowing(props.profile), onSelect: () => toggleFollow(c.pdsClient, props.profile)},
+    /* Act as: this account's system accounts follow as themselves. */
+    {needsAccount: true, label: 'Follow as…', hidden: self() || !canActAsOthers(c.did, props.profile.did), onSelect: () => openActAs({kind: 'follow', profile: {did: props.profile.did, handle: props.profile.handle}})},
     {needsAccount: true, label: 'Add to lists', hidden: self(), onSelect: () => setLists(true)},
     {needsAccount: true, label: v().mutedOnlyReposts ? 'Show reposts' : 'Hide reposts', hidden: self() || !!v().blocking, onSelect: () => void toggleReposts()},
     {needsAccount: true, label: v().muted ? 'Unmute account' : 'Mute account', hidden: self() || !!v().blocking, onSelect: () => void toggleMute()},
