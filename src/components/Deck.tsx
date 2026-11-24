@@ -61,6 +61,7 @@ import {Menu, type MenuItem} from './Menu'
 import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
+import {reducedMotion, scrollBehavior} from '../lib/motion'
 import {BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, PersonIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
@@ -277,7 +278,7 @@ export function MenuColumn() {
  */
 /** Scroll the columns back to the start (the whole row, on a phone). */
 export function scrollDeckHome() {
-  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const smooth = !reducedMotion()
   document.querySelectorAll<HTMLElement>('.deck, .deck-row').forEach((el) => el.scrollTo({left: 0, behavior: smooth ? 'smooth' : 'auto'}))
 }
 
@@ -468,7 +469,7 @@ export function Columns(props: {page: () => JSX.Element}) {
       clearDeckFocus()
       const col = document.querySelector<HTMLElement>(`[data-box-id="${f.id}"]`)
       if (!col) return
-      col.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})
+      col.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: scrollBehavior()})
       const target = (f.sel && col.querySelector<HTMLElement>(`${f.sel}:not(:disabled)`)) || col.querySelector<HTMLElement>('.col-title')
       target?.focus({preventScroll: true})
     })
@@ -584,7 +585,8 @@ const SLIDE = {duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'}
  */
 const afterPaint = (f: () => void) => requestAnimationFrame(() => requestAnimationFrame(f))
 const UNDER_SHIFT = 'translateX(-22%)'
-export const slidesOn = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+/* Column slides: off when motion is reduced (the Accessibility setting, or the system's). */
+export const slidesOn = () => !reducedMotion()
 
 /*
  * One scrolling layer of a column. Layers under the top one keep their

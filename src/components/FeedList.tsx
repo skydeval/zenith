@@ -7,6 +7,7 @@ import type {Feed, FeedPage} from '../state/feed'
 import {ColumnRefresh, useScrollRoot} from '../state/scroll-root'
 import {isPostView, type FeedItem} from '../types'
 import {focusNow} from '../lib/focus'
+import {scrollBehavior} from '../lib/motion'
 import {PostCard} from './PostCard'
 
 /*
@@ -97,7 +98,7 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
   register?.({
     run: () => {
       const el = scroll.root()
-      if (el) el.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})
+      if (el) el.scrollTo({top: 0, behavior: scrollBehavior()})
       else scroll.scrollTo(0)
       setFresh(undefined)
       void props.feed.refresh()

@@ -3,6 +3,7 @@ import {createEffect, createRoot, createSignal, createUniqueId, For, on, onClean
 import {provideContextMenu} from '../state/context-menu'
 import {showError, showMessage} from '../state/interactions'
 import {openContextMenu} from './ContextMenuHost'
+import {reducedMotion} from '../lib/motion'
 
 /*
  * One image viewer for the whole app, in a native modal <dialog> (focus
@@ -37,7 +38,7 @@ export function Lightbox() {
   let strip: HTMLDivElement | undefined
   const current = () => state.images()[state.index()]
   const many = () => state.images().length > 1
-  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = () => reducedMotion()
 
   const slideAt = (i: number) => strip?.children[i] as HTMLElement | undefined
   const scrollToIndex = (i: number, smooth = true) => {
