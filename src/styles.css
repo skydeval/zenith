@@ -292,6 +292,14 @@ main:focus { outline: none; }
 .lang-opt { display: flex; align-items: center; gap: 8px; padding: 4px 2px; cursor: pointer; }
 .setting-tip-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
 .labelers { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.labeler-item { display: flex; align-items: center; gap: 2px; border-radius: 10px; }
+.labeler-item > .labeler { flex: 1; min-width: 0; }
+.labeler-item.dragging { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.labeler-grip { border: 0; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 44px; padding: 0; cursor: grab; touch-action: none; opacity: 0.7; border-radius: 8px; }
+.labeler-grip:hover { opacity: 1; }
+.labeler-grip:active { cursor: grabbing; }
+.labeler-grip .icon { width: 18px; height: 18px; }
+.labeler-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; opacity: 1; }
 .labeler { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 10px; color: inherit; }
 .labeler:hover { text-decoration: none; background: color-mix(in srgb, var(--fg) 4%, transparent); }
 .labeler-text { display: grid; gap: 2px; font-size: calc(14px * var(--fs)); min-width: 0; }

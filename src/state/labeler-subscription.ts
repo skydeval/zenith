@@ -1,5 +1,5 @@
 import {Client as LexClient} from '@atproto/lex'
-import {addLabeler, removeLabeler} from '@bsky/sdk'
+import {addLabeler, removeLabeler, updatePreferences} from '@bsky/sdk'
 
 import {listLocalKeys, readLocal} from '#/horizon/session/local-store'
 import {isNonConfigurableModerationAuthority} from '#/state/session/additional-moderation-authorities'
@@ -66,4 +66,37 @@ export function toggleSubscribe(did: string): void {
     }),
     (pds) => pds.call(on ? addLabeler : removeLabeler, did as never),
   ).catch(() => showMessage(on ? 'Couldn’t subscribe to this labeler.' : 'Couldn’t unsubscribe from this labeler.'))
+}
+
+/**
+ * The labeler list in a new order (Moderation's drag). The order is the
+ * account's own list, so it follows the account to every device; posts show
+ * their labels in it. Labelers not named keep their order after the rest
+ * (one subscribed elsewhere meanwhile).
+ */
+export function setLabelerOrder(dids: readonly string[]): Promise<void> {
+  const ordered = <T extends {did: string}>(list: readonly T[]): T[] => {
+    const rank = new Map(dids.map((d, i) => [d, i]))
+    const at = (l: T) => rank.get(l.did) ?? dids.length
+    return list
+      .map((l, i) => ({l, i}))
+      .sort((a, b) => at(a.l) - at(b.l) || a.i - b.i)
+      .map((x) => x.l)
+  }
+  return changeAccountPrefs(
+    (p) => ({...p, moderationPrefs: {...p.moderationPrefs, labelers: ordered(p.moderationPrefs.labelers)}}),
+    (pds) =>
+      pds.call(updatePreferences, (prefs) => {
+        let changed = false
+        const next = prefs.map((p) => {
+          if (p.$type !== 'app.bsky.actor.defs#labelersPref') return p
+          const list = (p as {labelers: Array<{did: string}>}).labelers
+          const sorted = ordered(list)
+          if (sorted.every((l, i) => l === list[i])) return p
+          changed = true
+          return {...p, labelers: sorted}
+        })
+        return changed ? (next as typeof prefs) : false
+      }),
+  ).then(() => undefined)
 }

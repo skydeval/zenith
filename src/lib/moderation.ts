@@ -87,7 +87,23 @@ function causeDesc(c: ModerationCause): string | undefined {
   return (def.locales?.find((l) => l.lang === lang) ?? def.locales?.[0])?.description || undefined
 }
 
-/* Each note once, with the labeler that gave it (for a label). */
+/**
+ * Labels in the order of the viewer's labeler list (Moderation, where they
+ * can drag it), so a post's pills read in the order they chose. Labels from
+ * a labeler not in the list (Bluesky's own, the author's) keep their place,
+ * after the listed ones. Stable: one labeler's labels stay in their order.
+ */
+export function orderBySource<T extends {src?: string}>(labels: T[], order: readonly string[] | undefined): T[] {
+  if (!order?.length || labels.length < 2) return labels
+  const rank = new Map(order.map((did, i) => [did, i]))
+  const at = (l: T) => (l.src !== undefined ? (rank.get(l.src) ?? order.length) : order.length)
+  return labels
+    .map((l, i) => ({l, i}))
+    .sort((a, b) => at(a.l) - at(b.l) || a.i - b.i)
+    .map((x) => x.l)
+}
+
+/* Each note once, with the labeler that gave it (for a label), in the viewer's labeler order. */
 function withSources(cs: ModerationCause[]): LabelNote[] {
   const seen = new Set<string>()
   const out: LabelNote[] = []
@@ -100,7 +116,10 @@ function withSources(cs: ModerationCause[]): LabelNote[] {
     seen.add(key)
     out.push({name, src, desc: causeDesc(c), account: label?.uri?.startsWith('did:'), exp: label?.exp})
   }
-  return out
+  return orderBySource(
+    out,
+    baseOpts()?.prefs.labelers.map((l) => l.did),
+  )
 }
 
 function fromDecision(d: ModerationDecision, context: 'contentList' | 'contentView'): Decision {

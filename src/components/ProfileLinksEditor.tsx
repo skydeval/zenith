@@ -59,26 +59,28 @@ export function ProfileLinksEditor(props: {links: ProfileLink[]; onChange: (link
   const gripDown = (e: PointerEvent, url: string) => {
     if (e.button !== 0) return
     e.preventDefault()
-    const grip = e.currentTarget as HTMLElement
-    grip.setPointerCapture(e.pointerId)
+    /* On the window: moving the row moves the grip in the page, which drops a pointer capture. */
+    const id = e.pointerId
     setDragging(url)
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
       const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('.ep-link-item')
       const to = over ? Number(over.dataset.i) : -1
       const from = props.links.findIndex((l) => l.url === url)
       if (to >= 0 && from >= 0 && to !== from) moveTo(from, to, false)
     }
-    const up = () => {
-      grip.removeEventListener('pointermove', move)
-      grip.removeEventListener('pointerup', up)
-      grip.removeEventListener('pointercancel', up)
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
       setDragging(undefined)
       const at = props.links.findIndex((l) => l.url === url)
       if (at >= 0) setSaid(`${linkLabel(props.links[at]!)} is at place ${at + 1} of ${props.links.length}.`)
     }
-    grip.addEventListener('pointermove', move)
-    grip.addEventListener('pointerup', up)
-    grip.addEventListener('pointercancel', up)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
   }
 
   const editing = () => {

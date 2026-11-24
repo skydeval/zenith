@@ -1,17 +1,20 @@
 import {Client as LexClient} from '@atproto/lex'
 import {removeLabeler, setAdultContentEnabled, setContentLabelPref, setVerificationPrefs} from '@bsky/sdk'
 import {A} from '@solidjs/router'
-import {createResource, For, Show} from 'solid-js'
+import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
 
 import {isNonConfigurableModerationAuthority} from '#/state/session/additional-moderation-authorities'
 
 import {Avatar} from '../../components/Avatar'
+import {GripDotsIcon} from '../../components/Icons'
 import {Choice, Group, LinkRows, type LinkRowDef, PrefsStatus, SettingsPage, Toggle} from '../../components/settings'
 import {bskyModerationLockFor, bskyModerationOn} from '../../horizon/bsky-moderation'
 import {app} from '../../lexicons'
 import {profilePath} from '../../lib/paths'
 import {accountPrefs, accountPrefsError, changeAccountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
+import {setLabelerOrder} from '../../state/labeler-subscription'
+import {showMessage} from '../../state/interactions'
 import {setSettings, settings} from '../../state/settings'
 import type {ProfileBasic} from '../../types'
 
@@ -132,6 +135,88 @@ function Labelers() {
       }
     })().catch(() => {})
   }
+  /*
+   * Reordering (the order posts show labels in): a grip per labeler, dragged
+   * or moved with the arrow keys. The list moves at once; the account's list
+   * is written when a drag ends, or shortly after the last key press.
+   */
+  const [moving, setMoving] = createSignal<string[]>()
+  const [dragging, setDragging] = createSignal<string>()
+  const [said, setSaid] = createSignal('')
+  let list: HTMLUListElement | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const order = () => moving() ?? dids() ?? []
+  const shown = () => {
+    const rank = new Map(order().map((d, i) => [d, i]))
+    return [...(labelers() ?? [])].sort((a, b) => (rank.get(a.creator.did) ?? 1e9) - (rank.get(b.creator.did) ?? 1e9))
+  }
+  const nameOf = (did: string) => {
+    const l = labelers()?.find((v) => v.creator.did === did)
+    return l?.creator.displayName || (l?.creator.handle ? `@${l.creator.handle}` : did)
+  }
+  const commit = () => {
+    clearTimeout(timer)
+    timer = undefined
+    const next = moving()
+    if (!next) return
+    void setLabelerOrder(next)
+      .catch(() => showMessage('Couldn’t save the new order.'))
+      .finally(() => {
+        if (moving() === next) setMoving(undefined)
+      })
+  }
+  onCleanup(() => {
+    if (timer) commit()
+  })
+  const moveTo = (did: string, to: number) => {
+    const cur = order().filter((d) => shown().some((l) => l.creator.did === d))
+    const from = cur.indexOf(did)
+    if (from < 0 || to < 0 || to >= cur.length || to === from) return false
+    cur.splice(from, 1)
+    cur.splice(to, 0, did)
+    /* Ones the list doesn't show (unavailable) keep their places after. */
+    setMoving([...cur, ...order().filter((d) => !cur.includes(d))])
+    return true
+  }
+  const place = (did: string) => shown().findIndex((l) => l.creator.did === did)
+  const gripKeys = (e: KeyboardEvent, did: string) => {
+    const i = place(did)
+    const last = shown().length - 1
+    const to = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? i - 1 : e.key === 'ArrowDown' || e.key === 'ArrowRight' ? i + 1 : e.key === 'Home' ? 0 : e.key === 'End' ? last : undefined
+    if (to === undefined) return
+    e.preventDefault()
+    if (!moveTo(did, to)) return
+    setSaid(`Moved ${nameOf(did)} to place ${to + 1} of ${last + 1}.`)
+    clearTimeout(timer)
+    timer = setTimeout(commit, 800)
+    /* The grip keeps focus as its row moves. */
+    queueMicrotask(() => list?.querySelector<HTMLElement>(`.labeler-grip[data-did="${did}"]`)?.focus())
+  }
+  const gripDown = (e: PointerEvent, did: string) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    /* On the window: moving the row moves the grip in the page, which drops a pointer capture. */
+    const id = e.pointerId
+    setDragging(did)
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('.labeler-item')
+      const to = over ? place(over.dataset.did!) : -1
+      if (to >= 0) moveTo(did, to)
+    }
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      setDragging(undefined)
+      setSaid(`${nameOf(did)} is at place ${place(did) + 1} of ${shown().length}.`)
+      commit()
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
   return (
     <>
       <Show when={!labelers.loading && unavailable().length > 0}>
@@ -144,10 +229,32 @@ function Labelers() {
       </Show>
       <Show when={!labelers.error} fallback={<p class="muted">We were unable to load your configured labelers at this time.</p>}>
         <Show when={!labelers.loading} fallback={<p class="muted" role="status">Loading…</p>}>
-          <ul class="labelers">
-            <For each={labelers()}>
-              {(l) => (
-                <li>
+          <Show when={shown().length > 1}>
+            <p class="muted setting-desc" id="labelers-order-hint">
+              Posts show labels in this order. Drag a labeler by its dots to move it.
+            </p>
+          </Show>
+          <span class="sr" role="status">
+            {said()}
+          </span>
+          <ul class="labelers" ref={list} aria-describedby={shown().length > 1 ? 'labelers-order-hint' : undefined}>
+            <For each={shown()}>
+              {(l, i) => (
+                <li class="labeler-item" data-did={l.creator.did} classList={{dragging: dragging() === l.creator.did}}>
+                  <Show when={shown().length > 1}>
+                    <button
+                      type="button"
+                      class="labeler-grip"
+                      data-did={l.creator.did}
+                      aria-label={`Reorder ${nameOf(l.creator.did)}, place ${i() + 1} of ${shown().length}`}
+                      aria-description="Use the arrow keys to move it"
+                      title="Drag to reorder"
+                      onPointerDown={(e) => gripDown(e, l.creator.did)}
+                      onKeyDown={(e) => gripKeys(e, l.creator.did)}
+                    >
+                      <GripDotsIcon />
+                    </button>
+                  </Show>
                   <A href={profilePath(l.creator.handle || l.creator.did)} class="labeler">
                     <Avatar profile={l.creator} size={40} />
                     <span class="labeler-text">
