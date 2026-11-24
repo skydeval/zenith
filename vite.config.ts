@@ -135,7 +135,8 @@ export default defineConfig(({mode}) => {
       host: '127.0.0.1',
       port: 5180,
       strictPort: true,
-      fs: {allow: [here('.'), SHARED_SRC]},
+      /* The shared source, and the shared bundled logos (support sites on profile links). */
+      fs: {allow: [here('.'), SHARED_SRC, here('./assets/icons/community/')]},
     },
     preview: {host: '127.0.0.1', port: 5180, strictPort: true},
     /* State tests need no DOM; vite-plugin-solid would default to jsdom. */

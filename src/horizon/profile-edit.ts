@@ -8,7 +8,10 @@ import {savePronouns} from '#/horizon/identity/writes'
 import {fetchProfileAlt, type ProfileAltAnswer} from '#/horizon/profile-alt/query'
 import {readOwnProfileImageCids, saveProfileAlt} from '#/horizon/profile-alt/write'
 
+import {type ProfileLink} from '#/features/profileLinks/types'
+
 import {app} from '../lexicons'
+import {writeLinks} from './profile-links'
 import {withSelfLabel} from '../lib/settings-edits'
 
 /*
@@ -18,6 +21,7 @@ import {withSelfLabel} from '../lib/settings-edits'
  * 2. the profile record, with any new avatar or banner uploaded first and,
  *    for changed pronouns, Bluesky's own short field in its form;
  * 3. the image descriptions, which need the new images' CIDs.
+ * Changed links are written just before the profile record (which lists them).
  * Then it waits, until the AppView shows the change.
  */
 export type EditClients = {did: string; pdsClient: Client; appviewClient: Client; queryClient: unknown}
@@ -54,6 +58,8 @@ export type ProfileEdit = {
   pronouns?: {previous: IdentityAnswer<Pronouns>; sets: Array<{forms: string[]; from?: number}>; displayMode: DisplayMode; blueskyField: string}
   /** Set when a description changed. */
   alt?: {previous: ProfileAltAnswer; avatar: string; banner: string}
+  /** Set when the links changed: the new list and the one read at the start. */
+  links?: {next: ProfileLink[]; previous: ProfileLink[]}
 }
 
 export async function saveProfileEdit(c: EditClients, before: {avatar?: string; banner?: string}, edit: ProfileEdit, waitMs = 5_000) {
@@ -63,6 +69,8 @@ export async function saveProfileEdit(c: EditClients, before: {avatar?: string; 
   }
   const avatarUpload = edit.avatar ? uploadBlob(c.pdsClient, edit.avatar.path, edit.avatar.mime) : undefined
   const bannerUpload = edit.banner ? uploadBlob(c.pdsClient, edit.banner.path, edit.banner.mime) : undefined
+  /* Link records first, so the profile can point at them; removed ones go once it no longer does. */
+  const linkWrite = edit.links ? await writeLinks(c.pdsClient, c.did, edit.links.next, edit.links.previous) : undefined
   await c.pdsClient.call(upsertProfile, async (existing) => {
     const next = {...(existing ?? {})} as Record<string, unknown>
     next.displayName = edit.displayName.trimEnd() || undefined
@@ -72,8 +80,10 @@ export async function saveProfileEdit(c: EditClients, before: {avatar?: string; 
     else if (edit.avatar === null) next.avatar = undefined
     if (bannerUpload) next.banner = (await bannerUpload).blob
     else if (edit.banner === null) next.banner = undefined
+    if (linkWrite) next.links = linkWrite.refs.length ? linkWrite.refs : undefined
     return next as never
   })
+  if (linkWrite) await linkWrite.deleteRemoved()
   if (edit.alt) {
     const cids = await readOwnProfileImageCids(writer)
     await saveProfileAlt(writer, edit.alt.previous, {avatar: edit.alt.avatar, banner: edit.alt.banner}, cids)

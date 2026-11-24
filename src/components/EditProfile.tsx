@@ -23,6 +23,10 @@ import {Avatar} from './Avatar'
 import {CameraIcon, CloseIcon, TrashIcon} from './Icons'
 import {PluralityEditor} from './PluralityEditor'
 import {PronounSets} from './PronounSets'
+import {ProfileLinksEditor} from './ProfileLinksEditor'
+import {sameProfileLinks} from '#/features/profileLinks/record'
+import {type ProfileLink} from '#/features/profileLinks/types'
+import {readOwnLinks} from '../horizon/profile-links'
 
 /*
  * Edit profile, but as a page in the profile's own
@@ -113,7 +117,14 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
   const altText = (slot: Slot) => altEdit()[slot] ?? altInitial(slot)
   const altDirty = () => !!altRead() && (['avatar', 'banner'] as Slot[]).some((s) => altText(s).trim() !== (altForImage(altRead()?.record, s, props.profile[s]) ?? ''))
 
+  /* The links: read from the repo (saving one back needs its icon); `links` is the edited list, once touched. */
+  const [ownLinks] = createResource(() => readOwnLinks(c.pdsClient, c.did))
+  const [links, setLinks] = createSignal<ProfileLink[]>()
+  const shownLinks = () => links() ?? (ownLinks.error ? [] : (ownLinks() ?? []))
+  const linksDirty = () => !!links() && !ownLinks.error && !!ownLinks() && !sameProfileLinks(links()!, ownLinks()!)
+
   const dirty = () =>
+    linksDirty() ||
     name() !== (props.profile.displayName ?? '') ||
     bio() !== (props.profile.description ?? '') ||
     Object.keys(picked()).length > 0 ||
@@ -185,6 +196,7 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
             ? {previous: pronounsRead()!, sets, displayMode: shownMode(), blueskyField: blueskyPronouns(sets.map((s) => s.forms), shownMode()) ?? ''}
             : undefined,
           alt: altDirty() ? {previous: altRead()!, avatar: altText('avatar'), banner: altText('banner')} : undefined,
+          links: linksDirty() ? {next: links()!, previous: ownLinks()!} : undefined,
         },
       )
       props.onSaved()
@@ -481,6 +493,7 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
           </Show>
         </fieldset>
 
+        <ProfileLinksEditor links={shownLinks()} onChange={setLinks} loading={ownLinks.loading} error={!!ownLinks.error} />
       </div>
       </form>
     </div>

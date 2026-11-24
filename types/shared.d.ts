@@ -1078,3 +1078,37 @@ declare module '#/lib/gif-alt-text' {
   export function parseAltFromGIFDescription(description: string): {isPreferred: boolean; alt: string}
 
 }
+
+declare module '#/features/profileLinks/types' {
+  import type {BlobRef} from '@atproto/lex'
+  export type ProfileLink = {url: string; title?: string; icon?: BlobRef; iconUrl?: string; uri?: string; cid?: string}
+  export const MAX_PROFILE_LINKS: number
+  export const MAX_TITLE_LENGTH: number
+}
+
+declare module '#/features/profileLinks/providers' {
+  export type SupportProviderLogoName = string
+  export type SupportProvider = {name: string; logo: SupportProviderLogoName; domain: string; pathPrefix?: string}
+  export type LinkInputValidation = {url: string | null; provider: SupportProvider | undefined; isEmpty: boolean; isShortener: boolean; isInsecure: boolean}
+  export function validateLinkInput(input: string): LinkInputValidation
+  export function getSupportProvider(url: string): SupportProvider | undefined
+  export function formatLinkUrl(url: string): string
+  export function getLinkHost(url: string): string
+}
+
+declare module '#/features/profileLinks/record' {
+  import type {ModerationOpts} from '@bsky/sdk'
+  import type {ProfileLink} from '#/features/profileLinks/types'
+  export type ProfileLinkView = {uri: string; cid: string; url: string; icon?: string; title?: string; labels?: unknown[]}
+  export function filterModeratedLinkViews(views: ProfileLinkView[] | undefined, moderationOpts: ModerationOpts): ProfileLinkView[] | undefined
+  export function linksFromProfileView(views: ProfileLinkView[] | undefined): ProfileLink[]
+  export function linksFromRecords(refs: {uri: string; cid: string}[] | undefined, records: {uri: string; cid: string; value: unknown}[]): ProfileLink[]
+  export function truncateTitle(title: string): string
+  export function sameProfileLinks(a: ProfileLink[], b: ProfileLink[]): boolean
+}
+
+declare module '#/horizon/profile-links/payment-domains' {
+  import type {SupportProvider} from '#/features/profileLinks/providers'
+  export function isPaymentUrl(url: string | null | undefined): boolean
+  export function paymentLogoProvider(url: string | null | undefined): SupportProvider | undefined
+}

@@ -23,6 +23,8 @@ export type ProfileDetailed = ProfileBasic & {
   postsCount?: number
   /** Bluesky's short pronouns field. */
   pronouns?: string
+  /** The profile's links (app.bsky.actor.link), in display order. */
+  links?: Array<{uri: string; cid: string; url: string; icon?: string; title?: string; labels?: unknown[]}>
   associated?: {chat?: {allowIncoming?: string; allowGroupInvites?: string}; labeler?: boolean; [k: string]: unknown}
   viewer?: {following?: string; followedBy?: string; blocking?: string; blockedBy?: boolean; muted?: boolean}
 }
