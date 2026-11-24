@@ -3,7 +3,7 @@ import {createResource, createSignal, For, Show} from 'solid-js'
 import {deleteDraft, type DraftSummary, listDrafts} from '../horizon/drafts'
 import {ago, now} from '../lib/time'
 import {useApp} from '../state/api-context'
-import {showMessage} from '../state/interactions'
+import {showError} from '../state/interactions'
 import {Dialog} from './Dialog'
 
 /*
@@ -22,7 +22,7 @@ export function DraftsDialog(props: {onOpen: (d: DraftSummary) => void; onClose:
     mutate((p) => (p ? {...p, drafts: p.drafts.filter((x) => x.id !== d.id)} : p))
     void deleteDraft(bridge, d.id).catch(() => {
       mutate(before)
-      showMessage('Failed to delete draft')
+      showError('Failed to delete draft')
     })
   }
   return (

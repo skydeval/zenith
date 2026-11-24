@@ -1,7 +1,7 @@
 import {createEffect, createRoot, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {provideContextMenu} from '../state/context-menu'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import {openContextMenu} from './ContextMenuHost'
 
 /*
@@ -268,7 +268,7 @@ function imageMenu(src: string) {
   return [
     {label: 'Save image', onSelect: () => void saveImage(src)},
     {label: 'Copy image', onSelect: () => void copyImage(src)},
-    {label: 'Copy image link', onSelect: () => void navigator.clipboard?.writeText(src).then(() => showMessage('Copied to clipboard'), () => showMessage('Couldn’t copy'))},
+    {label: 'Copy image link', onSelect: () => void navigator.clipboard?.writeText(src).then(() => showMessage('Copied to clipboard'), () => showError('Couldn’t copy'))},
     {label: 'Share image', hidden: !canShare, onSelect: () => void shareImage(src)},
     'divider' as const,
     {label: 'Open image in a new tab', onSelect: () => window.open(src, '_blank', 'noopener')},
@@ -294,7 +294,7 @@ async function copyImage(src: string) {
     await navigator.clipboard.write([new ClipboardItem({'image/png': blob})])
     showMessage('Image copied')
   } catch {
-    showMessage('Couldn’t copy the image')
+    showError('Couldn’t copy the image')
   }
 }
 
@@ -305,7 +305,7 @@ async function shareImage(src: string) {
     if (navigator.canShare?.({files: [file]})) await navigator.share({files: [file]})
     else await navigator.share({url: src})
   } catch (e) {
-    if ((e as Error)?.name !== 'AbortError') showMessage('Couldn’t share the image')
+    if ((e as Error)?.name !== 'AbortError') showError('Couldn’t share the image')
   }
 }
 

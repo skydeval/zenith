@@ -14,7 +14,7 @@ import {profilePath} from '../../lib/paths'
 import {accountPrefs, accountPrefsError, changeAccountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
 import {setLabelerOrder} from '../../state/labeler-subscription'
-import {showMessage} from '../../state/interactions'
+import {showError} from '../../state/interactions'
 import {setSettings, settings} from '../../state/settings'
 import type {ProfileBasic} from '../../types'
 
@@ -160,7 +160,7 @@ function Labelers() {
     const next = moving()
     if (!next) return
     void setLabelerOrder(next)
-      .catch(() => showMessage('Couldn’t save the new order.'))
+      .catch(() => showError('Couldn’t save the new order.'))
       .finally(() => {
         if (moving() === next) setMoving(undefined)
       })

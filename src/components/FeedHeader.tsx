@@ -10,7 +10,7 @@ import {profilePath, readableLink} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {accountPrefs, changeAccountPrefs} from '../state/account-prefs'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import {addSavedFeed, feedPath} from '../state/saved-feeds'
 import type {SavedFeed} from '../types'
 import {Avatar} from './Avatar'
@@ -80,7 +80,7 @@ export function FeedHeader(props: {uri: string; onName?: (name: string) => void;
       }
     } catch {
       setLikeUri(was)
-      showMessage('There was an issue contacting the server, please check your internet connection and try again.')
+      showError('There was an issue contacting the server, please check your internet connection and try again.')
     } finally {
       setLiking(false)
     }
@@ -92,13 +92,13 @@ export function FeedHeader(props: {uri: string; onName?: (name: string) => void;
       (pds) => pds.call(overwriteSavedFeeds, next as never),
     ).then(
       () => showMessage(done),
-      () => showMessage('There was an issue updating your feeds, please check your internet connection and try again.'),
+      () => showError('There was an issue updating your feeds, please check your internet connection and try again.'),
     )
 
   const addFeed = (pinned: boolean, done: string) =>
     addSavedFeed('feed', props.uri, pinned).then(
       () => showMessage(done),
-      () => showMessage('There was an issue contacting the server'),
+      () => showError('There was an issue contacting the server'),
     )
 
   const togglePinned = () => {

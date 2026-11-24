@@ -5,7 +5,7 @@ import {toShareUrl} from '#/lib/strings/url-helpers'
 
 import {readableLink} from '../lib/paths'
 import {leaveToBrowser, providerOf} from '../state/context-menu'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import {MenuList, type MenuItem} from './Menu'
 
 /*
@@ -19,7 +19,7 @@ const PROFILE = /^\/profile\/([^/?#]+)$/
 const copy = (text: string) =>
   void navigator.clipboard?.writeText(text).then(
     () => showMessage('Copied to clipboard'),
-    () => showMessage('Couldn’t copy'),
+    () => showError('Couldn’t copy'),
   )
 
 function linkItems(a: HTMLAnchorElement): MenuItem[] {

@@ -17,7 +17,7 @@ import {useApp} from '../state/api-context'
 import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} from '../state/gates'
 import {sendFeedback, useFeedFeedback} from '../state/feed-feedback'
 import {forgetThread} from '../state/threads'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import {isPinned, isThreadMuted, removePost, setPinned, setThreadMute} from '../state/post-actions'
 import {setSettings, settings} from '../state/settings'
 import type {PostView} from '../types'
@@ -76,7 +76,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       },
       (e) => {
         setHiddenLocally(p().uri, !hide)
-        showMessage(e instanceof Error && /up to/.test(e.message) ? e.message : 'Updating reply visibility failed')
+        showError(e instanceof Error && /up to/.test(e.message) ? e.message : 'Updating reply visibility failed')
       },
     )
   }
@@ -92,13 +92,13 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       },
       () => {
         setDetachedLocally(p().uri, undefined)
-        showMessage('Updating quote attachment failed')
+        showError('Updating quote attachment failed')
       },
     )
   }
 
   const say = (done: string) => () => showMessage(done)
-  const fail = (e: unknown) => showMessage(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
+  const fail = (e: unknown) => showError(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
   const copy = (text: string) => void navigator.clipboard?.writeText(text).then(say('Copied to clipboard'), fail)
 
   /* Act as: this account's system accounts like or repost it as themselves (the shared code's, at the top). */
@@ -173,7 +173,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
   const act = () => {
     const what = confirm()
     setConfirm(undefined)
-    if (what === 'delete') void removePost(c.pdsClient, p().uri).then(say('Post deleted'), () => showMessage('Failed to delete post, please try again'))
+    if (what === 'delete') void removePost(c.pdsClient, p().uri).then(say('Post deleted'), () => showError('Failed to delete post, please try again'))
     if (what === 'hide') {
       setSettings('hiddenPosts', (list) => [...list, p().uri])
       showMessage('Post hidden')

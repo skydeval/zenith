@@ -10,7 +10,7 @@ import {type ColorMode, embedSnippet} from '../lib/embed-snippet'
 import {displayName, postPath, readableLink} from '../lib/paths'
 import {fullDate} from '../lib/time'
 import {useApp} from '../state/api-context'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import type {PostView} from '../types'
 import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
@@ -75,7 +75,7 @@ function SendViaChat(props: {post: PostView; onClose: () => void}) {
       open((await convoWith(bridge, did)).id)
     } catch {
       setBusy(false)
-      showMessage('You can’t message this account.')
+      showError('You can’t message this account.')
     }
   }
   return (

@@ -9,7 +9,7 @@ import type {MenuItem} from './Menu'
 import {DownloadIcon, PlayIcon} from './Icons'
 import {uploadedVideoRef} from '../lib/video-ref'
 import {resolvePdsForIdentifier} from '#/state/queries/pds-detection'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 
 /*
  * A post's video, as the shared web player: HLS through hls.js (natively
@@ -31,7 +31,7 @@ type HlsLike = {
 /** `gif`: a GIF uploaded as video (Bluesky's presentation "gif"): it plays as a GIF does, looping and silent, without the controls; a click pauses it. */
 async function saveUploadedVideo(ref: {did: string; cid: string}, name: string) {
   const identity = await resolvePdsForIdentifier(ref.did).catch(() => null)
-  if (!identity?.pdsUrl) return showMessage('Couldn’t find where that video is kept')
+  if (!identity?.pdsUrl) return showError('Couldn’t find where that video is kept')
   const url = `${identity.pdsUrl.replace(/\/$/, '')}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(ref.did)}&cid=${encodeURIComponent(ref.cid)}`
   showMessage('Saving the video…')
   await saveFile(url, `${name}.*`)

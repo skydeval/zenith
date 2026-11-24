@@ -35,7 +35,7 @@ import {systemText, type SystemData} from '../lib/chat-system'
 import {displayName, profilePath} from '../lib/paths'
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import type {EmbedView, PostView, ProfileBasic} from '../types'
 import {setScreenTitle} from '../state/titles'
 import {signIn} from '../auth'
@@ -133,7 +133,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
       setNewChat(false)
       go(c.id)
     } catch (e) {
-      showMessage(`Couldn’t make the group: ${e instanceof Error ? e.message : String(e)}`)
+      showError(`Couldn’t make the group: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setCreating(false)
     }
@@ -157,7 +157,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
       setNewChat(false)
       go(c.id)
     } catch (e) {
-      showMessage(e instanceof Error && /not allowed|disabled/i.test(e.message) ? `${displayName(p)} isn’t taking messages from you.` : `Couldn’t start a chat: ${e instanceof Error ? e.message : String(e)}`)
+      showError(e instanceof Error && /not allowed|disabled/i.test(e.message) ? `${displayName(p)} isn’t taking messages from you.` : `Couldn’t start a chat: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   const list = () => convos() ?? []
@@ -189,7 +189,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
           {/* Signed in before Horizon asked for chat's permission: one more sign-in grants it. */}
           <div class="notice chat-reauth" role="status">
             <span>Chats need one more permission from your account. Sign in again to allow them; you’ll come straight back.</span>
-            <button type="button" class="btn primary" onClick={() => void signIn(bridge.clients.handle).catch((e) => showMessage(e instanceof Error ? e.message : String(e)))}>
+            <button type="button" class="btn primary" onClick={() => void signIn(bridge.clients.handle).catch((e) => showError(e instanceof Error ? e.message : String(e)))}>
               Sign in again
             </button>
           </div>
@@ -326,7 +326,7 @@ function GroupDialog(props: {convoId: string; name: string; onClose: () => void;
         (a) => a.did !== me && !(members() ?? []).some((m) => m.did === a.did),
       ),
   )
-  const fail = (what: string) => (e: unknown) => showMessage(`Couldn’t ${what}: ${e instanceof Error ? e.message : String(e)}`)
+  const fail = (what: string) => (e: unknown) => showError(`Couldn’t ${what}: ${e instanceof Error ? e.message : String(e)}`)
   return (
     <Dialog open onClose={props.onClose} title="Group chat">
       <form
@@ -478,7 +478,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
       merge([sent])
       requestAnimationFrame(() => list?.lastElementChild?.scrollIntoView({block: 'end'}))
     } catch (err) {
-      showMessage(`Couldn’t send: ${err instanceof Error ? err.message : String(err)}`)
+      showError(`Couldn’t send: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
       setSending(false)
     }
@@ -493,7 +493,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
       await react(bridge, convoId(), m.id, value, !mine)
     } catch (err) {
       merge([m])
-      showMessage(`Couldn’t react: ${err instanceof Error ? err.message : String(err)}`)
+      showError(`Couldn’t react: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
   const grouped = (m: Message) => {
@@ -540,7 +540,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
                   onSelect: () =>
                     void muteConvo(bridge, c().id, !c().muted).then(
                       () => setConvo({...c(), muted: !c().muted}),
-                      () => showMessage('Couldn’t change the mute.'),
+                      () => showError('Couldn’t change the mute.'),
                     ),
                 },
                 {
@@ -550,7 +550,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
                     if (!confirm('Leave this conversation? Your messages will be deleted for you, but not for the other participant.')) return
                     void leaveConvo(bridge, c().id).then(
                       () => leave(),
-                      () => showMessage('Couldn’t leave the conversation.'),
+                      () => showError('Couldn’t leave the conversation.'),
                     )
                   },
                 },
@@ -654,7 +654,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
                                   onSelect: () =>
                                     void deleteForMe(bridge, convoId(), m.id).then(
                                       () => setMessages((all) => all.filter((x) => x.id !== m.id)),
-                                      () => showMessage('Couldn’t delete the message.'),
+                                      () => showError('Couldn’t delete the message.'),
                                     ),
                                 },
                               ]}
@@ -725,7 +725,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
                 onClick={() =>
                   void acceptConvo(bridge, convoId()).then(
                     () => void refetchConvo(),
-                    () => showMessage('Couldn’t accept the request.'),
+                    () => showError('Couldn’t accept the request.'),
                   )
                 }
               >

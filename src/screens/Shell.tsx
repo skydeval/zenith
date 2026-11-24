@@ -20,7 +20,8 @@ import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {loadDeck, openInDeck, openRoute} from '../state/deck'
 import {MusicDropHints, MusicStage, MusicStrip, MusicWindow, musicPlace} from '../components/MusicPlayer'
-import {clearInteractionError, interactionError} from '../state/interactions'
+import {clearInteractionError, holdToast, interactionError} from '../state/interactions'
+import {settings} from '../state/settings'
 import {askNotificationsRefresh, startUnreadPolling, unreadCount} from '../state/unread'
 import {tabPage, tabTitle} from '../state/titles'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
@@ -118,6 +119,8 @@ export function Shell(props: {children?: JSX.Element}) {
   /* Hotkeys, as the shared web app: n for a new post, / for search. Not while typing. */
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+    /* Accessibility: single-key shortcuts can be turned off (WCAG 2.1.4). */
+    if (!settings.shortcuts) return
     /* Where the key really went: inside a component's own shadow DOM (the emoji picker's search box) the target is only the component. */
     const t = (e.composedPath()[0] ?? e.target) as HTMLElement | null
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
@@ -245,7 +248,7 @@ export function Shell(props: {children?: JSX.Element}) {
       <div class="toast-region" role="status" aria-live="polite">
         <Show when={interactionError()}>
           {(msg) => (
-            <div class="toast">
+            <div class="toast" onMouseEnter={() => holdToast(true)} onMouseLeave={() => holdToast(false)} onFocusIn={() => holdToast(true)} onFocusOut={() => holdToast(false)}>
               <span>{msg()}</span>
               <button type="button" class="btn" onClick={clearInteractionError}>
                 Dismiss

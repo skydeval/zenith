@@ -30,7 +30,7 @@ import {displayName, profilePath} from '../lib/paths'
 import type {Api} from '../api'
 import type {ProfileBasic} from '../types'
 import {useApp} from '../state/api-context'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice, toggleReplyGroup} from '../lib/settings-edits'
 import {app} from '../lexicons'
 import {accountPrefs, changeAccountPrefs} from '../state/account-prefs'
@@ -612,7 +612,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             quotes: t.replyTo ? undefined : quotes(),
             langs: lang() ? lang().split(',').filter(Boolean) : undefined,
           }).then((uris) => {
-            if (!fromOther) void frontAfterPost({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient}, uris[0], chosen).catch(() => showMessage('Posted, but who’s fronting couldn’t be updated.'))
+            if (!fromOther) void frontAfterPost({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient}, uris[0], chosen).catch(() => showError('Posted, but who’s fronting couldn’t be updated.'))
             return uris
           })
         },

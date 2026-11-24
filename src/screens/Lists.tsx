@@ -16,7 +16,7 @@ import {displayName, profilePath} from '../lib/paths'
 import {accountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
 import {listFeed} from '../state/home'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import {addSavedFeed, feedPath, listUri} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
 import {setScreenTitle} from '../state/titles'
@@ -228,7 +228,7 @@ export function ListScreen() {
   const save = () =>
     void addSavedFeed('list', uri(), true).then(
       () => showMessage('Saved to your feeds'),
-      () => showMessage('Couldn’t save this list.'),
+      () => showError('Couldn’t save this list.'),
     )
 
   const mute = async (on: boolean) => {
@@ -238,7 +238,7 @@ export function ListScreen() {
       showMessage(on ? 'List muted' : 'List unmuted')
     } catch (e) {
       setViewer({...v(), muted: !on})
-      showMessage(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
+      showError(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   const block = async (on: boolean) => {
@@ -254,7 +254,7 @@ export function ListScreen() {
       showMessage(on ? 'List blocked' : 'List unblocked')
     } catch (e) {
       setViewer(before)
-      showMessage(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
+      showError(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   const remove = async () => {
@@ -279,7 +279,7 @@ export function ListScreen() {
       showMessage('List deleted')
       navigate(l()?.purpose === MOD ? '/moderation/modlists' : '/lists')
     } catch (e) {
-      showMessage(`Couldn’t delete the list: ${e instanceof Error ? e.message : String(e)}`)
+      showError(`Couldn’t delete the list: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   const removePerson = async (p: ProfileDetailed) => {
@@ -289,7 +289,7 @@ export function ListScreen() {
       await c.pdsClient.call(com.atproto.repo.deleteRecord, {repo: c.did as DidString, collection: 'app.bsky.graph.listitem' as never, rkey: item.split('/').pop()!})
       setRemoved((s) => (s.add(p.did), s))
     } catch (e) {
-      showMessage(`Couldn’t remove: ${e instanceof Error ? e.message : String(e)}`)
+      showError(`Couldn’t remove: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
 
@@ -444,7 +444,7 @@ function AddPeople(props: {list: ListView; onClose: () => void}) {
       })
       setAdded((s) => (s.add(p.did), s))
     } catch (e) {
-      showMessage(`Couldn’t add: ${e instanceof Error ? e.message : String(e)}`)
+      showError(`Couldn’t add: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   return (

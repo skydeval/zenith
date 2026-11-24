@@ -42,20 +42,49 @@ const state = createRoot(() => {
 export const interactionError = state.error
 export const clearInteractionError = () => state.setError(undefined)
 
-/** Show any message in the shared message area. */
-/* Messages clear themselves after a few seconds, as the shared toasts do. */
+/*
+ * Messages in the shared message area.
+ * Ordinary messages clear themselves after a few seconds
+ * toasts do, but never while the pointer or focus is on them; errors stay
+ * until dismissed, so nobody misses one (WCAG 2.2.1).
+ */
 let clearTimer: ReturnType<typeof setTimeout> | undefined
-const TOAST_MS = 4_000
+const TOAST_MS = 6_000
+let held = false
+let sticky = false
 
-export function showMessage(text: string) {
-  state.setError(text)
+function arm() {
   if (clearTimer) clearTimeout(clearTimer)
+  clearTimer = undefined
+  if (sticky || held) return
   clearTimer = setTimeout(() => state.setError(undefined), TOAST_MS)
+}
+
+/** Show a message; it clears itself after a few seconds. */
+export function showMessage(text: string) {
+  sticky = false
+  state.setError(text)
+  arm()
+}
+
+/** Show an error; it stays until dismissed. */
+export function showError(text: string) {
+  sticky = true
+  state.setError(text)
+  arm()
+}
+
+/** The pointer or focus is on the message (true) or has left it (false): the timer waits meanwhile. */
+export function holdToast(on: boolean) {
+  held = on
+  arm()
 }
 
 /** Show a write failure in the shared message area. */
 export function reportWriteError(what: string, e: unknown) {
   /* An ended sign-in has its own banner; say it plainly here too. */
+  sticky = true
+  arm()
   if (e instanceof Error && /session was (deleted|revoked)|TokenRefresh|No refresh token/i.test(`${e.name} ${e.message}`)) {
     state.setError(`Couldn't ${what}: you're signed out. Sign in again from the banner at the top.`)
     return

@@ -26,7 +26,7 @@ const ROWS: Row[] = [
   {href: '/messages/settings', label: 'Chat', detail: 'Who can message you, chat notifications'},
   {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
   {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops', device: true},
-  {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text', device: true},
+  {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text, motion, text size, contrast', device: true},
   {href: '/settings/language', label: 'Languages', detail: 'App, translation, posts, feeds', device: true},
   {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
   {href: '/about/support', label: 'Help', device: true},

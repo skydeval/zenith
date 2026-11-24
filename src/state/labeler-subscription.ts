@@ -5,7 +5,7 @@ import {listLocalKeys, readLocal} from '#/horizon/session/local-store'
 import {isNonConfigurableModerationAuthority} from '#/state/session/additional-moderation-authorities'
 
 import {accountPrefs, changeAccountPrefs} from './account-prefs'
-import {showMessage} from './interactions'
+import {showError, showMessage} from './interactions'
 
 /*
  * Subscribing to a labeler, as the shared labeler header does: a labeler's
@@ -65,7 +65,7 @@ export function toggleSubscribe(did: string): void {
       },
     }),
     (pds) => pds.call(on ? addLabeler : removeLabeler, did as never),
-  ).catch(() => showMessage(on ? 'Couldn’t subscribe to this labeler.' : 'Couldn’t unsubscribe from this labeler.'))
+  ).catch(() => showError(on ? 'Couldn’t subscribe to this labeler.' : 'Couldn’t unsubscribe from this labeler.'))
 }
 
 /**

@@ -9,7 +9,7 @@ import {chat} from '../lexicons'
 import {bellAllowed, type Flags, nextFlags, OFF} from '../lib/activity'
 import {displayName} from '../lib/paths'
 import {useApp} from '../state/api-context'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import type {ProfileDetailed} from '../types'
 import {Dialog} from './Dialog'
 import {BellIcon} from './Icons'
@@ -60,7 +60,7 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
       const id = a.convo?.id ?? ((await bridge.chatClient.call(chat.bsky.convo.getConvoForMembers, {members: [props.profile.did]} as never)) as unknown as {convo: {id: string}}).convo.id
       navigate(`/messages/${encodeURIComponent(id)}`)
     } catch {
-      showMessage('Failed to create conversation')
+      showError('Failed to create conversation')
     }
   }
 

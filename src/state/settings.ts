@@ -49,6 +49,18 @@ export type AppSettings = {
   trendingDisabled: boolean
   /** How each labeler's labels look on posts, by the labeler's DID: a colour and a look. */
   labelStyles: Record<string, LabelStyle>
+  /** Accessibility: keep motion down always, or follow the system's setting. */
+  reduceMotion: 'system' | 'on'
+  /** Accessibility: underline every link, not only links in running text. */
+  underlineLinks: boolean
+  /** Accessibility: stronger borders, dividers and secondary text (also on with the system's "more contrast"). */
+  increaseContrast: boolean
+  /** Accessibility: text larger than Appearance's sizes, on top of them. */
+  textScale: 'default' | 'large' | 'largest'
+  /** Accessibility: single-key shortcuts (n for a new post, / for search). */
+  shortcuts: boolean
+  /** Accessibility: a long song title scrolls by in the player (otherwise it's cut off with …). */
+  scrollSongTitle: boolean
 }
 
 export type LabelLook = 'outline' | 'soft' | 'solid'
@@ -115,6 +127,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   welcomeDismissed: false,
   trendingDisabled: false,
   labelStyles: {},
+  reduceMotion: 'system',
+  underlineLinks: false,
+  increaseContrast: false,
+  textScale: 'default',
+  shortcuts: true,
+  scrollSongTitle: true,
 }
 
 const key = (did: string) => `horizon-solid:settings:${did}`

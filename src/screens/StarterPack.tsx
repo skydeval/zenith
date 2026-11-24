@@ -14,7 +14,7 @@ import {displayName, profilePath, starterPackPath, readableLink} from '../lib/pa
 import {useApp} from '../state/api-context'
 import {markFollowed} from '../state/follows'
 import {listFeed} from '../state/home'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import type {ProfileDetailed} from '../types'
 import {FeedResults} from './Search'
 import {setScreenTitle} from '../state/titles'
@@ -108,7 +108,7 @@ export function StarterPack() {
       for (const [did, uri] of uris) markFollowed(did, uri)
       showMessage('All accounts have been followed!')
     } catch {
-      showMessage('An error occurred while trying to follow all')
+      showError('An error occurred while trying to follow all')
     } finally {
       setFollowing(false)
     }

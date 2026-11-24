@@ -6,7 +6,7 @@ import {queueHandleLookups, rowsFor} from '#/horizon/system-accounts/hooks'
 import {knownAccounts} from '../auth'
 import {actAsOpener, actAsRequest, closeActAs} from '../state/act-as-request'
 import {useApp} from '../state/api-context'
-import {showMessage} from '../state/interactions'
+import {showError} from '../state/interactions'
 import {bumpSystemAccounts, systemAccountsVersion} from '../state/system-accounts-store'
 import {Dialog} from './Dialog'
 import {HeartIcon, PersonIcon, RepostIcon} from './Icons'
@@ -145,8 +145,8 @@ function AccountRow(props: {did: string; handle?: string; kind: ActAsKind; subje
     bumpSystemAccounts()
     write
       .catch((e: unknown) => {
-        if (e instanceof ActAsRefusedError) showMessage(e.message)
-        else showMessage(`That didn’t go through as ${handle()}. Try again.`)
+        if (e instanceof ActAsRefusedError) showError(e.message)
+        else showError(`That didn’t go through as ${handle()}. Try again.`)
       })
       .finally(bumpSystemAccounts)
   }

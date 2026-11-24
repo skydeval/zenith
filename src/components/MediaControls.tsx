@@ -1,7 +1,7 @@
 import {createEffect, createSignal, onCleanup, onMount, Show} from 'solid-js'
 
 import {provideContextMenu} from '../state/context-menu'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import {openContextMenu} from './ContextMenuHost'
 import {formatTime} from '../lib/media-time'
 import type {MenuItem} from './Menu'
@@ -45,7 +45,7 @@ export type MediaApi = {
 export const copyText = (text: string) =>
   void navigator.clipboard?.writeText(text).then(
     () => showMessage('Copied to clipboard'),
-    () => showMessage('Couldn’t copy that'),
+    () => showError('Couldn’t copy that'),
   )
 
 const EXT: Record<string, string> = {'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/mpeg': 'mpeg'}
@@ -69,7 +69,7 @@ export async function saveFile(src: string, name: string, type?: string) {
     a.click()
     setTimeout(() => URL.revokeObjectURL(href), 10_000)
   } catch {
-    showMessage('Couldn’t save that')
+    showError('Couldn’t save that')
   }
 }
 

@@ -10,7 +10,7 @@ import {toShareUrl} from '#/lib/strings/url-helpers'
 import {displayName, readableLink} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {isFollowing, toggleFollow} from '../state/follows'
-import {showMessage} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import type {ProfileDetailed} from '../types'
 import {Dialog} from './Dialog'
 import {ListsDialog} from './ListsDialog'
@@ -44,7 +44,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
   const copy = (text: string, done: string) =>
     void navigator.clipboard?.writeText(text).then(
       () => showMessage(done),
-      () => showMessage('Couldn’t copy to the clipboard.'),
+      () => showError('Couldn’t copy to the clipboard.'),
     )
   const shareLink = () => copy(readableLink(toShareUrl(`/profile/${props.profile.handle}`)), 'Copied to clipboard')
   const loggedOutHidden = () => !self() && !!props.profile.labels?.some((l) => l.val === '!no-unauthenticated')
@@ -58,7 +58,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       props.onChanged()
     } catch (e) {
       setViewer(before)
-      showMessage(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
+      showError(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   const toggleMute = () =>

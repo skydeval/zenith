@@ -45,7 +45,7 @@ import {FeedFeedbackContext, takesFeedback} from '../state/feed-feedback'
 import {generatorFeed, homeFeed, listFeed} from '../state/home'
 import {rawSavedFeeds, type ResolvedFeed, savedFeeds, writeSavedFeeds} from '../state/saved-feeds'
 import {moveSavedTo, stepSaved} from '../lib/settings-edits'
-import {showMessage} from '../state/interactions'
+import {showError} from '../state/interactions'
 import type {SavedFeed} from '../types'
 import {ColumnBox, InColumnRoute, PostOpener, postUriFromHref} from '../state/open-post'
 import {composer, type Target} from '../state/reply'
@@ -115,7 +115,7 @@ export function MenuColumn() {
   const [locked, setLocked] = createSignal(true)
   const reorder = (next: SavedFeed[], id: string, name: string) => {
     if (next === rawSavedFeeds()) return
-    void writeSavedFeeds(next).catch(() => showMessage('Couldn’t save the new order'))
+    void writeSavedFeeds(next).catch(() => showError('Couldn’t save the new order'))
     const pos = next.filter((s) => s.pinned === next.find((x) => x.id === id)?.pinned).findIndex((s) => s.id === id)
     announceDeck(`Moved ${name} to place ${pos + 1}`)
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.menu-feed[data-reorder-id="${CSS.escape(id)}"]`)?.focus())

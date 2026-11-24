@@ -47,12 +47,23 @@ export function Backdrop() {
     root.dataset.theme = theme()
     root.dataset.font = settings.appearance.font ?? 'theme'
     root.dataset.fontSize = settings.appearance.fontSize ?? 'default'
+    /* Accessibility settings, read by the stylesheet. */
+    root.dataset.motion = settings.reduceMotion === 'on' ? 'reduce' : 'system'
+    root.dataset.underlineLinks = settings.underlineLinks ? 'all' : 'text'
+    root.dataset.contrast = settings.increaseContrast ? 'more' : 'normal'
+    root.dataset.textScale = settings.textScale
+    root.dataset.songScroll = settings.scrollSongTitle ? 'on' : 'off'
   })
   onCleanup(() => {
     const root = document.documentElement
     delete root.dataset.theme
     delete root.dataset.font
     delete root.dataset.fontSize
+    delete root.dataset.motion
+    delete root.dataset.underlineLinks
+    delete root.dataset.contrast
+    delete root.dataset.textScale
+    delete root.dataset.songScroll
   })
 
   /*

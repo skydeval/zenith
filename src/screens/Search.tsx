@@ -11,7 +11,7 @@ import {editSaved} from '../lib/settings-edits'
 import type {SavedFeed} from '../types'
 import {accountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
-import {showMessage} from '../state/interactions'
+import {showError} from '../state/interactions'
 import {addSavedFeed, feedPath, writeSavedFeeds} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
 import {suggestActors} from '../lib/handle-query'
@@ -41,10 +41,10 @@ export function FeedResults(props: {load: () => Promise<FeedView[]>; label: stri
     const had = saved().find((s) => s.value === f.uri)
     if (had) {
       setJustSaved((s) => (s.add(f.uri), s))
-      return void writeSavedFeeds(editSaved(saved(), had.id, 'pin')).catch(() => showMessage('Couldn’t pin this feed.'))
+      return void writeSavedFeeds(editSaved(saved(), had.id, 'pin')).catch(() => showError('Couldn’t pin this feed.'))
     }
     setJustSaved((s) => (s.add(f.uri), s))
-    void addSavedFeed('feed', f.uri, true).catch(() => showMessage('Couldn’t pin this feed.'))
+    void addSavedFeed('feed', f.uri, true).catch(() => showError('Couldn’t pin this feed.'))
   }
   return (
     <Show when={!feeds.loading} fallback={<p class="muted pad">Loading…</p>}>
