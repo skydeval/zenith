@@ -111,7 +111,7 @@ main:focus { outline: none; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 /* Unavailable but still focusable (aria-disabled): looks like disabled, keeps focus where it was (WCAG 2.4.3). */
-[aria-disabled="true"]:is(button, .btn, a, [role="button"], [role="menuitem"], [role="switch"], [role="radio"], [role="tab"], input) { opacity: 0.5; cursor: default; }
+[aria-disabled="true"]:is(button, .btn, a, [role="button"], [role="menuitem"], [role="switch"], [role="radio"], [role="tab"], input):not(.act) { opacity: 0.5; cursor: default; }
 .icon-btn { display: inline-grid; place-items: center; padding: 6px; border-color: transparent; background: transparent; }
 
 .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -213,6 +213,8 @@ main:focus { outline: none; }
 .setting-choice, .backdrop-picker, .color-field, .presets { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 .setting-choice legend, .backdrop-picker legend, .color-field legend, .presets legend { font-weight: 600; font-size: calc(0.875rem * var(--fs)); padding: 0; margin-bottom: 6px; }
 .setting-desc { font-size: calc(0.8125rem * var(--fs)); margin: 0 0 8px; }
+/* A fieldset only for its name (a hidden legend): no box of its own. */
+.settings-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* An on/off setting: its name and what it does on the left, the switch on the right; the whole row toggles. */
 .setting-toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 10px 0; cursor: pointer; }
 .setting-toggle-label { grid-column: 1; font-weight: 600; cursor: pointer; }
@@ -417,6 +419,10 @@ main:focus { outline: none; }
 .ep-seg-label { padding: 0 8px 0 6px; color: var(--muted); font-size: calc(0.8125rem * var(--fs)); }
 .ep-seg-opt { font: inherit; font-size: calc(0.8125rem * var(--fs)); padding: 5px 12px; border-radius: 8px; border: 0; background: none; color: var(--fg); cursor: pointer; }
 .ep-seg-opt[aria-checked="true"] { background: var(--bg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); font-weight: 600; }
+/* The same option as a label round a hidden native radio (label colours). */
+.ep-seg-radio { position: relative; display: inline-block; }
+.ep-seg-radio:has(input:checked) { background: var(--bg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); font-weight: 600; }
+.ep-seg-radio:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .known-followers { display: block; margin: 6px 0; font-size: calc(0.875rem * var(--fs)); color: var(--muted); }
 .profile-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0 0; font-size: calc(0.875rem * var(--fs)); color: var(--muted); }
 .profile-identity:empty { display: none; }
@@ -579,7 +585,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .convo-row .person-link { padding: 2px 0; }
 .convo-row:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); }
 .welcome { margin: 12px 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--accent) 6%, var(--bg)); }
-.welcome h2 { margin: 0 0 4px; font-size: calc(1.0625rem * var(--fs)); }
+.welcome h2, .welcome h3 { margin: 0 0 4px; font-size: calc(1.0625rem * var(--fs)); }
 .welcome ul { margin: 6px 0 10px; padding-left: 18px; display: grid; gap: 4px; }
 .signup { margin-top: 18px; }
 .explore-head { font-size: calc(1rem * var(--fs)); margin: 16px 16px 4px; }
@@ -595,6 +601,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .notif-list { list-style: none; margin: 0; padding: 0; }
 .notif { padding: 12px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
 .unread { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+/* Not by tint alone: an unread notification has a bar down its left edge. */
+.notif-list .unread { box-shadow: inset 3px 0 0 var(--accent); }
 .notif-avatars { display: flex; gap: 4px; flex-wrap: wrap; }
 .notif-line { margin: 0; overflow-wrap: anywhere; }
 .notif-who { color: var(--fg); font-weight: 600; }
@@ -603,7 +611,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .notif-subject { color: var(--muted); font-size: calc(0.875rem * var(--fs)); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
 
 .screen-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.screen-head h1 { font-family: var(--display); font-size: calc(1.125rem * var(--fs)); margin: 0; }
+.screen-head h1, .screen-head h3 { font-family: var(--display); font-size: calc(1.125rem * var(--fs)); margin: 0; }
 
 .feed-tabs {
   position: sticky; top: 0; z-index: 9;
@@ -701,12 +709,11 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .link-form-support { display: flex; align-items: flex-start; gap: 6px; color: var(--support-text); font-size: calc(0.8125rem * var(--fs)); }
 .link-form-support .site-logo { width: 14px; height: 14px; margin-top: 2px; }
 .link-form-btns { display: grid; gap: 8px; margin-top: 4px; }
+.link-form-move { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .link-form-btns .btn { padding: 12px; border-radius: 999px; font-size: calc(0.9375rem * var(--fs)); display: inline-flex; justify-content: center; align-items: center; gap: 8px; }
 .link-form-save.support { background: var(--support); border-color: var(--support); color: #fff; }
 .link-form-save.support:hover:not(:disabled) { background: var(--support-hover); }
 .link-form-btns .btn:disabled { opacity: 0.5; cursor: default; }
-/* Unavailable but still focusable (aria-disabled): looks like disabled, keeps focus where it was (WCAG 2.4.3). */
-[aria-disabled="true"]:is(button, .btn, a, [role="button"], [role="menuitem"], [role="switch"], [role="radio"], [role="tab"], input) { opacity: 0.5; cursor: default; }
 /* (spin is defined with the column refresh button.) */
 .spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
@@ -761,6 +768,8 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 /* A post's actions just light up under the pointer: no box behind them. */
 .act:hover { color: var(--fg); }
 .act.repost[aria-pressed="true"] { color: var(--repost); }
+/* Not by colour alone: reposted or quoted, the icon's lines are bolder. */
+.act.repost[aria-pressed="true"] .icon, .act.quote-btn.quoted .icon { stroke-width: 2.6; }
 .act.like[aria-pressed="true"] { color: var(--like); }
 .act.like[aria-pressed="true"] .icon { fill: currentColor; animation: pop 180ms ease-out; }
 @keyframes pop { 50% { transform: scale(1.25); } }
@@ -1455,6 +1464,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cmp-head .hdr-menu .menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 8px; }
 .cmp-head .hdr-menu .menu-list { min-width: 240px; }
 /* Menus: small section headings, and icons before labels. */
+.menu-group { list-style: none; margin: 0; padding: 0; }
 .menu-heading { padding: 8px 10px 2px; font-size: calc(0.75rem * var(--fs)); font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); }
 .menu-icon { display: inline-grid; place-items: center; width: 18px; margin-right: 8px; vertical-align: -3px; }
 .menu-icon .icon { width: 17px; height: 17px; }
@@ -1615,6 +1625,10 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .me-swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
 .me-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--fg); }
 .me-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Label colours: the same swatch as a label round a hidden native radio. */
+.me-swatch-radio { position: relative; display: inline-block; }
+.me-swatch-radio:has(input:checked) { box-shadow: 0 0 0 2px var(--fg); }
+.me-swatch-radio:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Profile: front indicator and member list */
 .front-indicator { margin: 0; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font: inherit; font-size: calc(0.875rem * var(--fs)); color: var(--fg); }
 .front-indicator-btn { padding: 2px 8px; margin-left: -8px; border: 0; border-radius: 8px; background: none; cursor: pointer; text-align: start; }
@@ -1666,11 +1680,11 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .music.dragging .music-strip { box-shadow: 0 6px 18px rgb(0 0 0 / 0.25); }
 .music-strip { display: flex; align-items: center; gap: 2px; padding: 3px 4px; border-radius: 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 4%, var(--surface)); max-width: 100%; }
 .music-btn { position: relative; display: grid; place-items: center; width: 30px; height: 30px; flex: none; border: 0; border-radius: 7px; background: none; color: var(--fg); cursor: pointer; font: inherit; font-weight: 700; }
-.music-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, transparent); }
-.music-btn:disabled { opacity: 0.4; cursor: default; }
+.music-btn:hover:not(:disabled, [aria-disabled="true"]) { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+.music-btn:disabled, .music-btn[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 .music-btn .icon { width: 16px; height: 16px; fill: currentColor; stroke: none; }
 .music-repeat .icon, .music-list-btn .icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.music-btn[aria-pressed="true"], .music-btn[aria-expanded="true"] { color: var(--accent); }
+.music-btn[aria-pressed="true"], .music-btn.on, .music-btn[aria-expanded="true"] { color: var(--accent); }
 .music-volume { display: flex; align-items: center; gap: 2px; flex: none; }
 .music-volume .icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .music-volume .music-btn[aria-pressed="true"] { color: var(--fg); }
