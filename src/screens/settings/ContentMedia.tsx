@@ -36,6 +36,13 @@ export function ContentAndMediaSettings() {
           checked={!settings.disableAutoplay}
           onChange={(v) => setSettings('disableAutoplay', !v)}
         />
+        <Toggle
+          id="pop-out-on-scroll"
+          label="Pop out videos when scrolled away"
+          description="A video you're watching (you pressed play or turned the sound on) keeps playing in a floating player when you scroll past it, and goes back when you scroll back. Off, it stops."
+          checked={settings.popOutOnScroll}
+          onChange={(v) => setSettings('popOutOnScroll', v)}
+        />
       </Group>
       <Group title="Trending">
         <Toggle id="trending" label="Enable trending topics" checked={!settings.trendingDisabled} onChange={(v) => setSettings('trendingDisabled', !v)} />

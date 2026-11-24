@@ -2,7 +2,7 @@ import {createSignal, onCleanup, onMount, Show} from 'solid-js'
 
 import {directSourceUrl, playsAsDirectSource, videoPreload} from '#/horizon/video/playback'
 
-import {settings} from '../state/settings'
+import {setSettings, settings} from '../state/settings'
 import {copyText, type MediaApi, MediaControls, saveFile} from './MediaControls'
 import {createPopOut, PopOutFrame} from './PopOut'
 import type {MenuItem} from './Menu'
@@ -37,10 +37,15 @@ async function saveUploadedVideo(ref: {did: string; cid: string}) {
   await saveFile(url, 'video.*')
 }
 
+/* The video that popped out on scrolling away, put back (and paused) when another one does. */
+let poppedOne: (() => void) | undefined
+
 export function Video(props: {playlist: string; thumbnail?: string; alt?: string; aspectRatio?: {width: number; height: number}; spoiler?: string; gif?: boolean}) {
   const [uncovered, setUncovered] = createSignal(false)
   const covered = () => !!props.spoiler && !uncovered()
   let el: HTMLVideoElement | undefined
+  /* The video's place in its post, which stays put while the player floats. */
+  let place: HTMLDivElement | undefined
   let hls: HlsLike | undefined
   const [started, setStarted] = createSignal(false)
   const [error, setError] = createSignal<string>()
@@ -97,23 +102,56 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     }
   }
 
+  /*
+   * Scrolling. Into view, it starts muted unless autoplay is off. Out of
+   * view, it pauses, unless "Pop out when scrolled away" is on and it's a
+   * video you chose to watch (pressed play, or turned the sound on): then it
+   * pops out into Horizon's floating window and keeps playing, and goes
+   * back into its post when the post comes back into view. Only one
+   * pops out like this at a time. Watched on the video's place in the post,
+   * which stays where it was while the player floats.
+   */
+  let chosen = false
+  let autoPopped = false
+  const putBack = () => {
+    autoPopped = false
+    if (poppedOne === putBackPaused) poppedOne = undefined
+    po.close()
+  }
+  const putBackPaused = () => {
+    el?.pause()
+    putBack()
+  }
+  onCleanup(() => poppedOne === putBackPaused && (poppedOne = undefined))
   onMount(() => {
-    if (settings.disableAutoplay || !el || props.spoiler) return
+    if (!place) return
     const io = new IntersectionObserver(
       (es) => {
-        const visible = es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.6)
-        if (visible) {
+        const e = es[es.length - 1]!
+        const ratio = e.isIntersecting ? e.intersectionRatio : 0
+        if (!el) return
+        if (ratio >= 0.6) {
+          if (autoPopped) return putBack()
+          if (po.active() || settings.disableAutoplay || props.spoiler || !el.paused) return
           void attach().then(() => {
             if (!el) return
             el.muted = true
             if (props.gif) el.loop = true
             void el.play().catch(() => {})
           })
-        } else el?.pause()
+        } else if (!po.active() && document.pictureInPictureElement !== el && !el.paused) {
+          const keep = settings.popOutOnScroll && chosen && !props.gif
+          if (keep && ratio < 0.3) {
+            poppedOne?.()
+            autoPopped = true
+            poppedOne = putBackPaused
+            po.open()
+          } else if (!keep) el.pause()
+        }
       },
-      {threshold: [0, 0.6]},
+      {threshold: [0, 0.3, 0.6]},
     )
-    io.observe(el)
+    io.observe(place)
     onCleanup(() => io.disconnect())
   })
   onCleanup(() => hls?.destroy())
@@ -143,7 +181,10 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     muted,
     time,
     duration,
-    play: () => void attach().then(() => void el?.play().catch(() => {})),
+    play: () => {
+      chosen = true
+      void attach().then(() => void el?.play().catch(() => {}))
+    },
     pause: () => el?.pause(),
     stop: () => {
       if (!el) return
@@ -151,6 +192,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
       el.currentTime = 0
     },
     setMuted: (m) => {
+      if (!m) chosen = true
       if (el) el.muted = m
     },
     seek: (s) => {
@@ -159,6 +201,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     volume,
     setVolume: (v) => {
       if (!el) return
+      if (v > 0) chosen = true
       el.volume = v
       el.muted = v === 0
     },
@@ -170,7 +213,14 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     },
     captions: {tracks, current: track, choose: chooseTrack},
     /* Horizon's floating window, inside the tab, as every player has. */
-    popOut: {active: () => po.active(), toggle: () => po.toggle()},
+    popOut: {
+      active: () => po.active(),
+      toggle: () => {
+        if (autoPopped) putBack()
+        else po.toggle()
+      },
+    },
+    popOnScroll: {on: () => settings.popOutOnScroll, set: (on) => setSettings('popOutOnScroll', on)},
     /* The browser's own picture-in-picture: a system window that stays on top of other tabs and apps. */
     pip: document.pictureInPictureEnabled
       ? {
@@ -204,7 +254,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
 
   const ratio = () => (props.aspectRatio ? `${props.aspectRatio.width} / ${props.aspectRatio.height}` : '16 / 9')
   return (
-    <div class="video" classList={{covered: covered()}} style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
+    <div ref={place} class="video" classList={{covered: covered()}} style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
       <PopOutFrame ctl={po} title={props.alt || 'Video'} class="video-frame" ref={(f) => (frame = f)}>
       <video
         ref={el}
@@ -243,6 +293,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
           type="button"
           class="video-play"
           onClick={() => {
+            chosen = true
             void attach().then(() => {
               if (el && props.gif) {
                 el.loop = true

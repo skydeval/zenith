@@ -34,6 +34,8 @@ export type MediaApi = {
   setLoop(on: boolean): void
   /** A small window of its own that stays on screen while you scroll and move about (where the player can). */
   popOut?: {active: () => boolean; toggle(): void}
+  /** The setting: a video you're watching pops out when scrolled away instead of stopping. */
+  popOnScroll?: {on: () => boolean; set(on: boolean): void}
   /** Caption tracks, where the video has any: choose one by id, or -1 for none. */
   captions?: {tracks: () => Array<{id: number; label: string}>; current: () => number; choose(id: number): void}
   /** The browser's picture-in-picture: a system window over other tabs and apps (uploaded videos only). */
@@ -105,6 +107,9 @@ export function MediaControls(props: {
     return [
       {label: props.api.playing() ? 'Pause' : 'Play', onSelect: toggle},
       {label: 'Loop', checked: props.api.loop(), tickAfter: true, onSelect: () => props.api.setLoop(!props.api.loop())},
+      ...(props.api.popOnScroll
+        ? [{label: 'Pop out when scrolled away', checked: props.api.popOnScroll.on(), tickAfter: true, onSelect: () => props.api.popOnScroll!.set(!props.api.popOnScroll!.on())} as MenuItem]
+        : []),
       {label: props.api.muted() ? 'Unmute' : 'Mute', onSelect: () => props.api.setMuted(!props.api.muted())},
       {label: full() ? 'Exit full screen' : 'Full screen', onSelect: toggleFull},
       ...(props.api.popOut ? [{label: props.api.popOut.active() ? 'Bring back into the post' : 'Pop out', onSelect: () => props.api.popOut!.toggle()} as MenuItem] : []),

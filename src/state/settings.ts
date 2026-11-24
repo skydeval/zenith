@@ -36,6 +36,8 @@ export type AppSettings = {
   /** Per external media source: show the player, or just a link. */
   externalEmbeds: Partial<Record<string, 'show' | 'hide'>>
   disableAutoplay: boolean
+  /** A video you're watching pops out into the floating player when scrolled away, instead of stopping. */
+  popOutOnScroll: boolean
   subtitlesEnabled: boolean
   /** "Use Bluesky's moderation" turned off (only takes effect for adults). */
   bskyModerationOff: boolean
@@ -106,6 +108,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   largeAltBadge: false,
   externalEmbeds: {},
   disableAutoplay: prefersReducedMotion(),
+  popOutOnScroll: false,
   subtitlesEnabled: true,
   bskyModerationOff: false,
   hiddenPosts: [],
