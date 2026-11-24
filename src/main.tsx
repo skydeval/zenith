@@ -15,6 +15,8 @@ import {startSynced} from './state/synced'
 import './styles.css'
 /* Level AA colour fixes, on top of styles.css (remove to undo them all). */
 import './a11y-colours.css'
+/* The phone layout (up to 720px wide). */
+import './phone.css'
 
 async function boot(): Promise<{session?: OAuthSession; bridge: Bridge}> {
   const session = await initSession()

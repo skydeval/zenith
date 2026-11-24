@@ -7,6 +7,8 @@ import {displayName, isKryphocron, postUri, profilePath} from '../lib/paths'
 import {inSettings, routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
 import {MusicDock, musicPlace} from './MusicPlayer'
+import {phone} from '../lib/phone'
+import {showPhonePage} from '../lib/phone-pager'
 import {Welcome} from '../screens/Home'
 import {Profile} from '../screens/Profile'
 import {Thread} from '../screens/Thread'
@@ -276,8 +278,9 @@ export function MenuColumn() {
  * name, one under another; shut, just the icons in a row (each still
  * named, for screen readers and as a tooltip). Remembered.
  */
-/** Scroll the columns back to the start (the whole row, on a phone). */
+/** Scroll the columns back to the start (on a phone, to the first column's page). */
 export function scrollDeckHome() {
+  if (phone()) return showPhonePage('home')
   const smooth = !reducedMotion()
   document.querySelectorAll<HTMLElement>('.deck, .deck-row').forEach((el) => el.scrollTo({left: 0, behavior: smooth ? 'smooth' : 'auto'}))
 }
@@ -955,6 +958,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
       classList={{over: dragOver() === props.index() && !held(), held: held(), page: isPage, pinned: pinned()}}
       data-slot={props.index()}
       data-box-id={props.slot.id}
+      data-kind={props.slot.kind}
       aria-label={`${name()}, column ${props.index() + 2}`}
       style={{'--w': `${width()}px`}}
     >

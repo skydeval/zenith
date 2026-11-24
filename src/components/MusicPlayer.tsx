@@ -33,6 +33,7 @@ import {
 import {ArrowDownIcon, ArrowUpIcon, TrashIcon} from './Icons'
 import {focusAfter, neighbourOf} from '../lib/focus'
 import {createPopOut} from './PopOut'
+import {phone} from '../lib/phone'
 import {Menu, type MenuItem} from './Menu'
 import {announceDeck, suppressNextClick} from '../state/deck'
 import {registerSynced, touchSynced} from '../state/synced'
@@ -155,7 +156,9 @@ const [dropZone, setDropZone] = createSignal<MusicPlace>()
 /* The playlist, open or folded (header: its drop-down; float and nav: under the video). */
 const [listOpen, setListOpen] = createSignal(false)
 
-export const musicPlace = place
+/* Where it shows: on a phone always as the strip above the tab bar (there's no header or left menu to put it in). */
+const shownPlace = (): MusicPlace => (phone() ? 'header' : place())
+export const musicPlace = shownPlace
 export const musicDropZone = dropZone
 function setPlace(p: MusicPlace) {
   setPlaceRaw(p)
@@ -406,7 +409,7 @@ export function MusicStrip() {
     if (refocus) listBtn?.focus()
   }
   const onDoc = (e: PointerEvent) => {
-    if (!listOpen() || place() !== 'header') return
+    if (!listOpen() || shownPlace() !== 'header') return
     const t = e.target as Element
     if (wrap?.contains(t) || t.closest?.('.music-stage')) return
     close(false)
@@ -417,7 +420,8 @@ export function MusicStrip() {
     <div
       class="music"
       ref={wrap}
-      style={{left: `${16 + headerAt() * room()}px`}}
+      classList={{'music-phone': phone()}}
+      style={phone() ? undefined : {left: `${16 + headerAt() * room()}px`}}
       role="group"
       aria-label="Music player"
       onKeyDown={(e) => {
@@ -428,7 +432,10 @@ export function MusicStrip() {
       }}
     >
       <div class="music-strip">
-        <Grip wrap={() => wrap} />
+        {/* On a phone it has one place, above the tab bar: nothing to move. */}
+        <Show when={!phone()}>
+          <Grip wrap={() => wrap} />
+        </Show>
         <Controls />
         <Display />
         <ListToggle controls={`${id}-panel`} ref={(el) => (listBtn = el)} />
@@ -497,7 +504,7 @@ function AllInOne(props: {nav?: boolean}) {
 /* The floating player (Shell mounts it; it shows when that's where the player lives). */
 export function MusicWindow() {
   return (
-    <Show when={place() === 'float'}>
+    <Show when={shownPlace() === 'float'}>
       <AllInOne />
     </Show>
   )
@@ -506,7 +513,7 @@ export function MusicWindow() {
 /* Docked in the left menu, at the spot (`at`) it was put. */
 export function MusicDock(props: {at: 'top' | 'bottom'}) {
   return (
-    <Show when={place() === 'nav' && navAt() === props.at}>
+    <Show when={shownPlace() === 'nav' && navAt() === props.at}>
       <AllInOne nav />
     </Show>
   )
@@ -771,7 +778,7 @@ export function MusicStage() {
       },
     ),
   )
-  const inHeader = () => place() === 'header'
+  const inHeader = () => shownPlace() === 'header'
   /* Over the slot: followed each frame while it's there (the slot moves with its window, or the menu's width). */
   const [over, setOver] = createSignal<{x: number; y: number; w: number; h: number}>()
   let raf = 0

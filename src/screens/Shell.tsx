@@ -1,5 +1,5 @@
 import {A, useLocation, useNavigate} from '@solidjs/router'
-import {createEffect, createResource, lazy, onCleanup, Show, Suspense, type JSX} from 'solid-js'
+import {createEffect, createResource, lazy, onCleanup, onMount, Show, Suspense, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {Menu, type MenuItem} from '../components/Menu'
@@ -19,10 +19,13 @@ import {Lightbox} from '../components/Lightbox'
 import {LabelInfoHost} from '../components/LabelInfo'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 import {composer, draftKey, openComposer} from '../state/reply'
-import {BellIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
+import {BellIcon, ChatIcon, GearIcon, HomeIcon, HorizonLogo, MenuIcon, PenIcon, SearchIcon} from '../components/Icons'
+import {phone} from '../lib/phone'
+import {phonePage, showPhonePage, startPhonePager} from '../lib/phone-pager'
 import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
-import {loadDeck, openInDeck, openRoute} from '../state/deck'
+import {deckSlots, loadDeck, openInDeck, openRoute} from '../state/deck'
+import type {Box} from '../lib/deck'
 import {MusicDropHints, MusicStage, MusicStrip, MusicWindow, musicPlace} from '../components/MusicPlayer'
 import {clearInteractionError, holdToast, interactionError} from '../state/interactions'
 import {settings} from '../state/settings'
@@ -149,6 +152,13 @@ export function Shell(props: {children?: JSX.Element}) {
     }
   }
   document.addEventListener('keydown', onKey)
+  /* The phone layout's pages and their Back steps, while it's on. */
+  createEffect(() => {
+    if (!phone()) return
+    let stop: (() => void) | undefined
+    const raf = requestAnimationFrame(() => (stop = startPhonePager()))
+    onCleanup(() => (cancelAnimationFrame(raf), stop?.()))
+  })
   /* Focus never hides under a floating player window (WCAG 2.4.11). */
   onCleanup(keepFocusClearOfFloating())
   onCleanup(() => document.removeEventListener('keydown', onKey))
@@ -161,6 +171,7 @@ export function Shell(props: {children?: JSX.Element}) {
       </a>
       {/* The page's one top heading; each column's title is a heading under it. */}
       <h1 class="sr">Horizon</h1>
+      <Show when={!phone()}>
       <header class="topbar">
         <Show when={!guest} fallback={<GuestNav />}>
         <nav class="topnav" aria-label="Main">
@@ -237,6 +248,7 @@ export function Shell(props: {children?: JSX.Element}) {
           <HorizonLogo />
         </span>
       </header>
+      </Show>
       {/* This account's sign-in ended while the app was open. */}
       <Show when={!guest && lostSession()?.did === api.did}>
         <div class="session-lost" role="alert">
@@ -258,6 +270,10 @@ export function Shell(props: {children?: JSX.Element}) {
           <Columns page={() => props.children} />
         </main>
       </div>
+      {/* On a phone: the music player, then the tab bar, along the bottom. */}
+      <Show when={phone()}>
+        <PhoneDock me={me.error ? undefined : me()} accountItems={accountItems} />
+      </Show>
       <Lightbox />
       <LabelInfoHost />
       <SystemAccountsAnnouncer />
@@ -300,5 +316,93 @@ function GuestNav() {
         Create account
       </button>
     </nav>
+  )
+}
+
+/* Whether the phone's page in view shows this (the tab bar marks where you are). */
+function shownIs(test: (s: Box) => boolean): boolean {
+  const id = phonePage()
+  const s = deckSlots().find((x) => x.id === id)
+  return !!s && s.kind !== 'empty' && test(s as Box)
+}
+
+/*
+ * The phone's bottom: the music player's strip, the tab bar under it, and
+ * a new-post button above both. Each tab brings its page into view (or opens
+ * its column); the menu is the first page, Home the first column.
+ */
+function PhoneDock(props: {me?: {handle: string; did: string; avatar?: string}; accountItems: () => MenuItem[]}) {
+  const guest = isGuest()
+  const firstId = () => deckSlots().find((x) => x.kind !== 'empty')?.id
+  const Tab = (t: {label: string; icon: () => JSX.Element; here: () => boolean; onClick: () => void; count?: () => number}) => (
+    <button type="button" class="tab" aria-current={t.here() ? 'page' : undefined} title={t.label} onClick={t.onClick}>
+      {t.icon()}
+      <span class="sr">{t.label}</span>
+      <Show when={(t.count?.() ?? 0) > 0}>
+        <span class="badge" aria-hidden="true">
+          {t.count!() > 99 ? '99+' : t.count!()}
+        </span>
+        <span class="sr">, {t.count!()} unread</span>
+      </Show>
+    </button>
+  )
+  /* Its height, for what has to sit above it (messages, the new-post button's room at the end of a page). */
+  let dock: HTMLDivElement | undefined
+  onMount(() => {
+    const root = document.documentElement
+    const ro = new ResizeObserver(() => dock && root.style.setProperty('--dock-h', `${dock.offsetHeight}px`))
+    if (dock) ro.observe(dock)
+    onCleanup(() => (ro.disconnect(), root.style.removeProperty('--dock-h')))
+  })
+  /* Not over a chat's or a post's own send button: there's nothing new to start there. */
+  const fab = () => !guest && !shownIs((s) => s.kind === 'messages' || s.kind === 'compose')
+  return (
+    <div class="phone-dock" ref={dock}>
+      <Show when={fab()}>
+        <button type="button" class="btn primary phone-new" onClick={() => openComposer({})}>
+          <PenIcon />
+          <span class="sr">New post</span>
+        </button>
+      </Show>
+      <MusicStrip />
+      <nav class="tabbar" aria-label="Main">
+        <Tab label="Menu" icon={MenuIcon} here={() => phonePage() === 'menu'} onClick={() => showPhonePage('menu')} />
+        <Tab label="Home" icon={HomeIcon} here={() => !!phonePage() && phonePage() === firstId()} onClick={() => showPhonePage('home')} />
+        <Tab label="Search" icon={SearchIcon} here={() => shownIs((s) => s.kind === 'search')} onClick={() => openInDeck({kind: 'search'}, 'input[type="search"]')} />
+        <Show
+          when={!guest}
+          fallback={
+            <>
+              <Tab label="Settings" icon={GearIcon} here={() => shownIs((s) => s.kind === 'route' && inSettings(s.path.split('?')[0]!))} onClick={() => openRoute('/settings')} />
+              <button type="button" class="btn primary tab-signin" onClick={() => setSignInOpen(true)}>
+                Sign in
+              </button>
+            </>
+          }
+        >
+          <Tab label="Chats" icon={ChatIcon} here={() => shownIs((s) => s.kind === 'messages')} count={chatUnread} onClick={() => openInDeck({kind: 'messages'})} />
+          <Tab
+            label="Notifications"
+            icon={BellIcon}
+            here={() => shownIs((s) => s.kind === 'notifications')}
+            count={unreadCount}
+            onClick={() => {
+              openInDeck({kind: 'notifications'})
+              askNotificationsRefresh()
+            }}
+          />
+          <Show when={props.me}>
+            {(p) => (
+              <Menu
+                label={`Your profile and accounts, signed in as @${p().handle}`}
+                class="tab-me menu-up"
+                items={[{label: 'Your profile', onSelect: () => openRoute(profilePath(p().handle))}, 'divider', ...props.accountItems()]}
+                button={<Avatar profile={p()} size={28} noCard />}
+              />
+            )}
+          </Show>
+        </Show>
+      </nav>
+    </div>
   )
 }

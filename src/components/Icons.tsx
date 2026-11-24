@@ -193,3 +193,8 @@ export const GripIcon = () => (
     ))}
   </svg>
 )
+
+/* The phone's tab bar and new-post button. */
+export const MenuIcon = () => strokeIcon('M4 7h16M4 12h16M4 17h16')
+export const ChatIcon = () => strokeIcon('M4 5h16v11H9l-5 4z')
+export const PenIcon = () => strokeIcon('M4 20l1-4L16 5l3 3L8 19z', 'M14 7l3 3')

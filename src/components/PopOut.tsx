@@ -45,7 +45,10 @@ export function createPopOut(ratio: () => number | undefined = () => undefined, 
     /* Wide videos 400 across; tall ones 420 high (both kept within the window). */
     const w = k >= 1 ? 400 : 420 * k
     const b = fit({w, h: 0, x: innerWidth, y: innerHeight}, k, mh())
-    setBox({...b, x: innerWidth - b.w - 24, y: innerHeight - b.h - 24})
+    /* Above the phone's bottom dock (the player and tab bar), when it's there. */
+    const dock = document.querySelector('.phone-dock')?.getBoundingClientRect().height ?? 0
+    const edge = dock ? 8 : 24
+    setBox({...b, x: innerWidth - b.w - edge, y: innerHeight - b.h - edge - dock})
     setBox(fit(box()!, k, mh()))
   }
   const onResize = () => box() && setBox(fit(box()!, r(), mh()))
