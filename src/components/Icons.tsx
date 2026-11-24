@@ -172,6 +172,8 @@ export const CameraIcon = () => strokeIcon('M4 8h3l2-3h6l2 3h3v11H4z', 'M12 10a3
 export const TrashIcon = () => strokeIcon('M5 7h14', 'M9 7V4h6v3', 'M7 7l1 13h8l1-13')
 export const ArrowUpIcon = () => strokeIcon('M12 19V5', 'M6 11l6-6 6 6')
 export const ArrowDownIcon = () => strokeIcon('M12 5v14', 'M6 13l6 6 6-6')
+/** Download: an arrow into a tray. */
+export const DownloadIcon = () => strokeIcon('M12 4v11', 'M7 10l5 5 5-5', 'M5 20h14')
 /* A drag handle: two columns of dots. */
 export const GripIcon = () => (
   <svg class="icon icon-grip" viewBox="0 0 24 24" aria-hidden="true">

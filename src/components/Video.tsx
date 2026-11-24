@@ -6,7 +6,10 @@ import {settings} from '../state/settings'
 import {copyText, type MediaApi, MediaControls, saveFile} from './MediaControls'
 import {createPopOut, PopOutFrame} from './PopOut'
 import type {MenuItem} from './Menu'
-import {PlayIcon} from './Icons'
+import {DownloadIcon, PlayIcon} from './Icons'
+import {uploadedVideoRef} from '../lib/video-ref'
+import {resolvePdsForIdentifier} from '#/state/queries/pds-detection'
+import {showMessage} from '../state/interactions'
 
 /*
  * A post's video, as the shared web player: HLS through hls.js (natively
@@ -26,6 +29,14 @@ type HlsLike = {
 }
 
 /** `gif`: a GIF uploaded as video (Bluesky's presentation "gif"): it plays as a GIF does, looping and silent, without the controls; a click pauses it. */
+async function saveUploadedVideo(ref: {did: string; cid: string}) {
+  const identity = await resolvePdsForIdentifier(ref.did).catch(() => null)
+  if (!identity?.pdsUrl) return showMessage('Couldn’t find where that video is kept')
+  const url = `${identity.pdsUrl.replace(/\/$/, '')}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(ref.did)}&cid=${encodeURIComponent(ref.cid)}`
+  showMessage('Saving the video…')
+  await saveFile(url, 'video.*')
+}
+
 export function Video(props: {playlist: string; thumbnail?: string; alt?: string; aspectRatio?: {width: number; height: number}; spoiler?: string; gif?: boolean}) {
   const [uncovered, setUncovered] = createSignal(false)
   const covered = () => !!props.spoiler && !uncovered()
@@ -175,14 +186,20 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
         }
       : undefined,
   }
-  /* A kryphocron video is a plain file that can be saved; a streamed one can't. */
-  const extra = (): MenuItem[] =>
-    playsAsDirectSource(props.playlist)
-      ? [
-          {label: 'Copy video link', onSelect: () => copyText(directSourceUrl(props.playlist))},
-          {label: 'Save video as…', onSelect: () => void saveFile(directSourceUrl(props.playlist), 'video.mp4')},
-        ]
-      : []
+  /*
+   * Saving: a kryphocron video is a plain file; an uploaded Bluesky video
+   * streams in pieces, so Save Video fetches the original upload from the
+   * poster's own server instead.
+   */
+  const extra = (): MenuItem[] => {
+    if (playsAsDirectSource(props.playlist))
+      return [
+        {label: 'Copy video link', onSelect: () => copyText(directSourceUrl(props.playlist))},
+        {label: 'Save Video', icon: () => <DownloadIcon />, onSelect: () => void saveFile(directSourceUrl(props.playlist), 'video.mp4')},
+      ]
+    const ref = uploadedVideoRef(props.playlist)
+    return ref ? [{label: 'Save Video', icon: () => <DownloadIcon />, onSelect: () => void saveUploadedVideo(ref)}] : []
+  }
   let frame: HTMLDivElement | undefined
 
   const ratio = () => (props.aspectRatio ? `${props.aspectRatio.width} / ${props.aspectRatio.height}` : '16 / 9')

@@ -46,12 +46,19 @@ export const copyText = (text: string) =>
     () => showMessage('Couldn’t copy that'),
   )
 
-/** Save a file, from this site or another: fetched, then handed to the browser to save (a plain download link is ignored across sites). */
+const EXT: Record<string, string> = {'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/mpeg': 'mpeg'}
+
+/**
+ * Save a file, from this site or another: fetched, then handed to the browser to save (a plain download link is ignored across sites).
+ * A `name` ending in ".*" takes its extension from the file's type.
+ */
 export async function saveFile(src: string, name: string) {
   try {
     const res = await fetch(src)
     if (!res.ok) throw new Error(String(res.status))
-    const href = URL.createObjectURL(await res.blob())
+    const blob = await res.blob()
+    if (name.endsWith('.*')) name = `${name.slice(0, -2)}.${EXT[blob.type.split(';')[0]!] ?? 'mp4'}`
+    const href = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = href
     a.download = name
