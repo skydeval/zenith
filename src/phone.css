@@ -7,8 +7,11 @@
 @media (max-width: 799px) {
   /* Nothing scrolls the page itself sideways (the backdrop runs a pixel past the edge). */
   html, body { overflow-x: clip; }
-  .phone-main { flex: 1; min-height: 0; display: flex; outline: none; }
-  .phone { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  /* Never wider than the screen: a long song title (or anything else) can't stretch the layout. */
+  .phone-main { flex: 1; min-height: 0; min-width: 0; max-width: 100vw; display: flex; outline: none; }
+  .phone { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  .phone-dock, .phone-dock > *, .music-phone, .music-phone .music-strip { min-width: 0; max-width: 100%; }
+  .music-phone .music-strip { overflow: hidden; }
   .phone [hidden] { display: none !important; }
   .phone-screens { flex: 1; min-height: 0; position: relative; }
   .phone-tab, .phone-feed { position: absolute; inset: 0; display: flex; flex-direction: column; }

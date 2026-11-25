@@ -750,9 +750,27 @@ export function MusicStage() {
    */
   const fixed = () => fixedHeight(song()?.kind)
   /* The picture's height inside the window's 2px border. */
-  const shape = () => (fixed() ? HEADER_WINDOW_W / (fixed()! + 4) : song()?.kind === 'soundcloud' ? 16 / 9 : videoRatio(song()))
+  /*
+   * On a phone the window is as small as the players allow: a 204 square
+   * (YouTube's 200 by 200 inside the border; the video letterboxed in it),
+   * or the full width for Mixcloud's and Bandcamp's short players.
+   */
+  const phoneWide = () => Math.min(HEADER_WINDOW_W, innerWidth - 16)
+  const PHONE_SQUARE = 204
+  const shape = () =>
+    fixed()
+      ? (phone() ? phoneWide() : HEADER_WINDOW_W) / (fixed()! + 4)
+      : phone()
+        ? 1
+        : song()?.kind === 'soundcloud'
+          ? 16 / 9
+          : videoRatio(song())
   /* YouTube's player needs 200 by 200: a tall video's window is never under 200 wide either. */
-  const ctl = createPopOut(shape, () => (fixed() ? fixed()! + 4 : Math.max(204, Math.ceil(204 / shape()))))
+  const ctl = createPopOut(
+    shape,
+    () => (fixed() ? fixed()! + 4 : Math.max(204, Math.ceil(204 / shape()))),
+    () => (phone() ? (fixed() ? phoneWide() : PHONE_SQUARE) : undefined),
+  )
   /* Each song's shape looked up as it starts (and the next one's, ready for it). */
   createEffect(() => {
     lookUpShape(song())
@@ -765,7 +783,7 @@ export function MusicStage() {
     on(shape, (r) => {
       const b = ctl.box()
       if (!b) return
-      const w = fixed() ? HEADER_WINDOW_W : r >= 1 ? Math.max(b.w, HEADER_WINDOW_W) : Math.round(420 * r)
+      const w = phone() ? (fixed() ? phoneWide() : PHONE_SQUARE) : fixed() ? HEADER_WINDOW_W : r >= 1 ? Math.max(b.w, HEADER_WINDOW_W) : Math.round(420 * r)
       const h = Math.round(w / r)
       ctl.set({w, h, x: b.x + b.w - w, y: b.y + b.h - h})
     }, {defer: true}),

@@ -33,7 +33,7 @@ function fit(b: Box, ratio: number, minH = 120): Box {
  * `ratio`: the video's width over its height, when it's known (16:9 otherwise).
  * `minHeightOf`: the smallest the picture may get (YouTube asks for at least 200 by 200 for its player).
  */
-export function createPopOut(ratio: () => number | undefined = () => undefined, minHeightOf: number | (() => number) = 120) {
+export function createPopOut(ratio: () => number | undefined = () => undefined, minHeightOf: number | (() => number) = 120, startWidth: () => number | undefined = () => undefined) {
   const mh = () => (typeof minHeightOf === 'function' ? minHeightOf() : minHeightOf)
   const [box, setBox] = createSignal<Box>()
   const r = () => {
@@ -43,7 +43,7 @@ export function createPopOut(ratio: () => number | undefined = () => undefined, 
   const open = () => {
     const k = r()
     /* Wide videos 400 across; tall ones 420 high (both kept within the window). */
-    const w = k >= 1 ? 400 : 420 * k
+    const w = startWidth() ?? (k >= 1 ? 400 : 420 * k)
     const b = fit({w, h: 0, x: innerWidth, y: innerHeight}, k, mh())
     /* Above the phone's bottom dock (the player and tab bar), when it's there. */
     const dock = document.querySelector('.phone-dock')?.getBoundingClientRect().height ?? 0
