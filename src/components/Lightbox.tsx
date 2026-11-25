@@ -1,4 +1,5 @@
 import {createEffect, createRoot, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
+import {cdnDownloadUrl, savedName} from '../lib/save-image'
 
 import {provideContextMenu} from '../state/context-menu'
 import {showError, showMessage} from '../state/interactions'
@@ -319,17 +320,31 @@ function fileName(src: string, blob: Blob) {
   return `${name}.${ext}`
 }
 
-/** Download the full-size image, named for its blob, as the browser's own save would. */
+/* Follow a link as a download (named). */
+function follow(href: string, name: string) {
+  const a = document.createElement('a')
+  a.href = href
+  a.download = name
+  a.style.display = 'none'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+
+/**
+ * Download the full-size image as a file, never a new tab: Bluesky's
+ * pictures through the image server's download link (lib/save-image.ts),
+ * others (a PDS's) fetched first so the name sticks.
+ */
 async function saveImage(src: string) {
+  const cdn = cdnDownloadUrl(src)
+  if (cdn) return follow(cdn, savedName(src))
   try {
     const blob = await fetchBlob(src)
     const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = fileName(src, blob)
-    a.click()
+    follow(url, fileName(src, blob))
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
   } catch {
-    window.open(src, '_blank', 'noopener')
+    follow(src, 'image')
   }
 }
