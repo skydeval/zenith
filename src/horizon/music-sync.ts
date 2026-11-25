@@ -89,7 +89,7 @@ export function startMusicSync(did: string, prism: Client): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
   const send = async (lists: Lists) => {
     if (!Object.keys(lists).length) return
-    await prism.call(putLists as never, {lists} as never, {signal: signal()} as never)
+    await prism.call(putLists as never, {lists} as never, {signal: signal(), strictResponseProcessing: false, validateResponse: false} as never)
   }
   const flush = () => {
     timer = undefined
@@ -109,7 +109,7 @@ export function startMusicSync(did: string, prism: Client): () => void {
   const begin = async () => {
     try {
       /* `call` gives the answer itself (not wrapped in a body). */
-      const res: unknown = await prism.call(getLists as never, {} as never, {signal: signal()} as never)
+      const res: unknown = await prism.call(getLists as never, {} as never, {signal: signal(), strictResponseProcessing: false, validateResponse: false} as never)
       if (stopped) return
       const {apply, push} = mergeLists(localLists(), readListsAnswer(res))
       applySyncedLists(apply)

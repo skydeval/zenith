@@ -51,6 +51,12 @@ export function sendableTimes(entries: SyncedMap, now = Date.now()): SyncedMap {
 }
 
 const TIMEOUT = 15_000
+/*
+ * Settings are any JSON (the music player's place along the header is a
+ * fraction), which the atproto data model's strict reading refuses (no
+ * floats): read prism's answer as plain JSON, as prism keeps it.
+ */
+const LENIENT = {strictResponseProcessing: false, validateResponse: false}
 
 /** Whether prism refused because the account isn't a member (no point asking again this run). */
 const notEnrolled = (e: unknown) => e instanceof XrpcResponseError && (e as {error?: unknown}).error === 'NotEnrolled'
@@ -65,7 +71,7 @@ export function prismSettingsTransport(prism: Client): SyncTransport {
   return {
     async get(did) {
       try {
-        const res = await prism.call(settingsGet as never, {} as never, {signal: AbortSignal.timeout(TIMEOUT)} as never)
+        const res = await prism.call(settingsGet as never, {} as never, {signal: AbortSignal.timeout(TIMEOUT), ...LENIENT} as never)
         /* `call` gives the answer itself (not wrapped in a body). */
         return readSettingsAnswer(res)
       } catch (e) {
@@ -74,7 +80,7 @@ export function prismSettingsTransport(prism: Client): SyncTransport {
     },
     async put(did, entries) {
       try {
-        await prism.call(settingsPut as never, {settings: sendableTimes(entries)} as never, {signal: AbortSignal.timeout(TIMEOUT)} as never)
+        await prism.call(settingsPut as never, {settings: sendableTimes(entries)} as never, {signal: AbortSignal.timeout(TIMEOUT), ...LENIENT} as never)
       } catch (e) {
         unlessMember(did, e)
       }

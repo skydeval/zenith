@@ -58,7 +58,7 @@ export async function loadSharedSongs(bridge: Bridge, who: {did: string; handle:
   askedAt.set(who.did, Date.now())
   try {
     /* `call` gives the answer itself. */
-    const res: unknown = await bridge.clients.prismClient.call(getSharedSongs as never, {actor: who.did} as never, {signal: AbortSignal.timeout(15_000)} as never)
+    const res: unknown = await bridge.clients.prismClient.call(getSharedSongs as never, {actor: who.did} as never, {signal: AbortSignal.timeout(15_000), strictResponseProcessing: false, validateResponse: false} as never)
     const name = `${who.displayName?.trim() || `@${who.handle}`} songs`
     putMemberList({did: who.did, handle: who.handle}, name, songsFromAnswer(who.did, res))
   } catch {

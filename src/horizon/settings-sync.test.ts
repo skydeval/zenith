@@ -44,3 +44,18 @@ describe('prismSettingsTransport', () => {
     expect(got.labelStyles?.updatedAt).toBe(at)
   })
 })
+
+describe('prismSettingsTransport, fractions', () => {
+  it('asks for prism answer read as plain JSON (a setting can be a fraction)', async () => {
+    let opts: Record<string, unknown> | undefined
+    const prism = {
+      call: async (_ns: unknown, _arg: unknown, o: Record<string, unknown>) => {
+        opts = o
+        return {settings: {'music.headerAt': {value: 0.73, updatedAt: '2026-11-24T20:02:54.000Z'}}}
+      },
+    }
+    const got = await prismSettingsTransport(prism as never).get('did:plc:me')
+    expect(opts).toMatchObject({strictResponseProcessing: false, validateResponse: false})
+    expect(got['music.headerAt']?.value).toBe(0.73)
+  })
+})
