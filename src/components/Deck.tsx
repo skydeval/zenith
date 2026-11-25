@@ -6,7 +6,7 @@ import {type Box, type BoxContent, COL, type Engagement, homeColumn, MENU, reord
 import {displayName, isKryphocron, postUri, profilePath} from '../lib/paths'
 import {inSettings, routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
-import {MusicDock, musicPlace} from './MusicPlayer'
+import {MusicDock, musicPlace, PlaylistsColumn} from './MusicPlayer'
 import {phone} from '../lib/phone'
 import {isStaleBuild, reloadForUpdate} from '../lib/stale'
 import {goToTab, drawerOpen as phoneDrawerOpen, phoneBack, phonePushed, registerPhonePage, setDrawerOpen as setPhoneDrawerOpen} from '../state/phone-nav'
@@ -1146,6 +1146,9 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>
                   <Search inColumn />
                 </Suspense>
+              </Match>
+              <Match when={props.slot.kind === 'playlists'}>
+                <PlaylistsColumn />
               </Match>
               <Match when={props.slot.kind === 'saved'}>
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>

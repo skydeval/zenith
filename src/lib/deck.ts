@@ -14,6 +14,8 @@ export type BoxContent =
   | {kind: 'messages'}
   | {kind: 'search'}
   | {kind: 'saved'}
+  /** Horizon Amp's playlists, taken out of the top bar's player into a column of their own. */
+  | {kind: 'playlists'}
   /** One post's thread, opened from another column (`from`: that column's box id). */
   | {kind: 'post'; uri: string; from?: string}
   /** Who liked or reposted a post, or its quotes, opened beside the column it was asked from. */
@@ -197,6 +199,7 @@ export function fromSaved(saved: unknown, fallback: SavedDeck = DEFAULT_DECK): S
         c.kind === 'messages' ||
         c.kind === 'search' ||
         c.kind === 'saved' ||
+        c.kind === 'playlists' ||
         (c.kind === 'post' && typeof c.uri === 'string' && c.uri.startsWith('at://')) ||
         (c.kind === 'engagement' && ENGAGEMENTS.includes(c.of) && typeof c.uri === 'string' && c.uri.startsWith('at://')) ||
         (c.kind === 'route' && typeof c.path === 'string' && c.path.startsWith('/') && !c.path.startsWith('//')) ||

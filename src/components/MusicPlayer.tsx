@@ -35,7 +35,7 @@ import {focusAfter, neighbourOf} from '../lib/focus'
 import {createPopOut} from './PopOut'
 import {phone} from '../lib/phone'
 import {Menu, type MenuItem} from './Menu'
-import {announceDeck, suppressNextClick} from '../state/deck'
+import {announceDeck, closeInDeck, consumeDragClick, deckSlots, openInDeck, startDrag, suppressNextClick} from '../state/deck'
 import {registerSynced, touchSynced} from '../state/synced'
 import {loadScApi, type ScWidget} from '../state/soundcloud'
 import {lookUpShape, noteShape, songShape} from '../state/music-shape'
@@ -384,11 +384,50 @@ function Display(props: {roll?: number}) {
   )
 }
 
+/*
+ * The playlists can be taken out of the player into a column of their own
+ * (dragged onto one, or "Put in a column"), and put back with "Back to the
+ * player". While they're in a column the player's playlists button goes to
+ * it. Not on a phone (no columns there).
+ */
+const playlistsInColumn = () => !phone() && deckSlots().some((x) => x.kind === 'playlists')
+
 function ListToggle(props: {controls: string; ref?: (el: HTMLButtonElement) => void}) {
   return (
-    <button ref={props.ref} type="button" class="music-btn music-list-btn" aria-label="Playlists" title="Playlists" aria-expanded={listOpen()} aria-controls={props.controls} onClick={() => setListOpen(!listOpen())}>
-      <ListG />
-    </button>
+    <Show
+      when={!playlistsInColumn()}
+      fallback={
+        <button ref={props.ref} type="button" class="music-btn music-list-btn" aria-label="Playlists, in a column" title="Playlists (in a column)" onClick={() => openInDeck({kind: 'playlists'})}>
+          <ListG />
+        </button>
+      }
+    >
+      <button ref={props.ref} type="button" class="music-btn music-list-btn" aria-label="Playlists" title="Playlists" aria-expanded={listOpen()} aria-controls={props.controls} onClick={() => setListOpen(!listOpen())}>
+        <ListG />
+      </button>
+    </Show>
+  )
+}
+
+/* The playlists in a column (taken out of the player), with the way back. */
+export function PlaylistsColumn() {
+  const id = createUniqueId()
+  const back = () => {
+    const i = deckSlots().findIndex((x) => x.kind === 'playlists')
+    if (i >= 0) closeInDeck(i)
+    setListOpen(true)
+    announceDeck('Playlists back in the player')
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.music-list-btn')?.focus())
+  }
+  return (
+    <div class="playlists-col">
+      <div class="playlists-col-bar">
+        <button type="button" class="btn" onClick={back}>
+          Back to the player
+        </button>
+      </div>
+      <MusicPanel id={`${id}-col`} open inline />
+    </div>
   )
 }
 
@@ -445,7 +484,9 @@ export function MusicStrip() {
         <Display />
         <ListToggle controls={`${id}-panel`} ref={(el) => (listBtn = el)} />
       </div>
-      <MusicPanel id={`${id}-panel`} open={listOpen()} />
+      <Show when={!playlistsInColumn()}>
+        <MusicPanel id={`${id}-panel`} open={listOpen()} detachable />
+      </Show>
     </div>
   )
 }
@@ -500,7 +541,9 @@ function AllInOne(props: {nav?: boolean}) {
         </Show>
       </div>
       <Show when={listOpen()}>
-        <MusicPanel id={`${id}-list`} open inline />
+        <Show when={!playlistsInColumn()}>
+          <MusicPanel id={`${id}-list`} open inline />
+        </Show>
       </Show>
     </section>
   )
@@ -533,7 +576,7 @@ export function MusicDropHints() {
   )
 }
 
-function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
+function MusicPanel(props: {id: string; open: boolean; inline?: boolean; detachable?: boolean}) {
   const id = createUniqueId()
   /*
    * The top bar's drop-down can be sized (long song names): by its corner
@@ -635,6 +678,24 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
             focusAfter(`#${CSS.escape(`${id}-list`)}`)
           }}>
             <TrashIcon />
+          </button>
+        </Show>
+        {/* Take the playlists out into a column: drag this onto one, or press it for the first empty one. */}
+        <Show when={props.detachable && !phone()}>
+          <button
+            type="button"
+            class="music-btn music-detach"
+            data-drag
+            aria-label="Put the playlists in a column (or drag onto one)"
+            title="Drag onto a column, or press to put in one"
+            onPointerDown={(e) => startDrag(e, {content: {kind: 'playlists'}}, 'Playlists')}
+            onClick={() => {
+              if (consumeDragClick()) return setListOpen(false)
+              setListOpen(false)
+              openInDeck({kind: 'playlists'})
+            }}
+          >
+            <span aria-hidden="true">⧉</span>
           </button>
         </Show>
       </div>

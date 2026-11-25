@@ -153,6 +153,7 @@ const FIXED_NAMES = {
   messages: 'Chats',
   search: 'Search',
   saved: 'Saved posts',
+  playlists: 'Playlists',
   compose: 'Reply',
   post: 'Post',
   empty: 'Empty column',
