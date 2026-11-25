@@ -13,6 +13,7 @@ import {FronterNames, fronterAvatar, fronterLabel, usePostFronters} from './Post
 import {ExternalEmbed} from './ExternalEmbed'
 import {Images} from './Images'
 import {RichText} from './RichText'
+import {hasSpoilers, postFacets, SpoilerText} from './SpoilerText'
 import {Video} from './Video'
 import {mediaFileName} from '../lib/file-name'
 import {parseAltFromGIFDescription} from '#/lib/gif-alt-text'
@@ -268,6 +269,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
           () => r().author.did,
           () => r().value,
         )
+        const quoteFacets = () => postFacets(r().value.text ?? '', r().value.facets)
         return (
         <div class="quote" role="group" aria-label={`Quoted post by ${displayName(r().author)}`}>
           <div class="quote-meta">
@@ -291,7 +293,13 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
               <span class="sr">, {fullDate(r().value.createdAt ?? r().indexedAt)}</span>
             </time>
           </div>
-          <RichText text={r().value.text ?? ''} facets={r().value.facets} class="quote-text" />
+          {/* Spoilers in a quoted post are covered too (its own, or ||text|| from another app). */}
+          <Show
+            when={hasSpoilers(r().value.text ?? '', quoteFacets())}
+            fallback={<RichText text={r().value.text ?? ''} facets={r().value.facets} class="quote-text" />}
+          >
+            <SpoilerText text={r().value.text ?? ''} facets={quoteFacets()} class="quote-text" compact />
+          </Show>
           <Show when={props.depth < 1 && r().embeds?.[0]}>
             {(inner) => (
               <Embed

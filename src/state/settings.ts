@@ -45,6 +45,8 @@ export type AppSettings = {
   hiddenPosts: string[]
   /** The Home welcome card was dismissed. */
   welcomeDismissed: boolean
+  /** the shared "Cover ||spoilers|| from other apps": a post's ||text|| written in another app is drawn as a spoiler. */
+  otherAppSpoilers: boolean
   /** the shared "Enable trending topics", off. */
   trendingDisabled: boolean
   /** How each labeler's labels look on posts, by the labeler's DID: a colour and a look. */
@@ -126,6 +128,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hiddenPosts: [],
   welcomeDismissed: false,
   trendingDisabled: false,
+  otherAppSpoilers: true,
   labelStyles: {},
   reduceMotion: 'system',
   underlineLinks: false,

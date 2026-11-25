@@ -44,6 +44,15 @@ export function ContentAndMediaSettings() {
           onChange={(v) => setSettings('popOutOnScroll', v)}
         />
       </Group>
+      <Group title="Spoilers">
+        <Toggle
+          id="other-app-spoilers"
+          label="Cover ||spoilers|| from other apps"
+          description="Text between double bars, like ||this||, in a post written in another app is hidden behind a cover you press to reveal. Only clear pairs are covered, so ordinary uses of || and code are left alone."
+          checked={settings.otherAppSpoilers}
+          onChange={(v) => setSettings('otherAppSpoilers', v)}
+        />
+      </Group>
       <Group title="Trending">
         <Toggle id="trending" label="Enable trending topics" checked={!settings.trendingDisabled} onChange={(v) => setSettings('trendingDisabled', !v)} />
       </Group>

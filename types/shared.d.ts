@@ -834,6 +834,11 @@ declare module '#/horizon/video/playback' {
   export function videoPreload(embed: {playlist: string; thumbnail?: string}): 'metadata' | 'none'
 }
 
+declare module '#/horizon/spoilers/other-apps' {
+  import type {RichText as RichTextAPI} from '@bsky/sdk/richtext'
+  export function otherAppSpoilerText(richText: RichTextAPI): RichTextAPI | undefined
+}
+
 declare module '#/horizon/spoilers/layout' {
   import type {RichText as RichTextAPI} from '@bsky/sdk/richtext'
   export type SpoilerPart = {kind: 'plain'; richText: RichTextAPI; cwLine?: boolean} | {kind: 'spoiler'; id: number; cw: boolean; richText: RichTextAPI}

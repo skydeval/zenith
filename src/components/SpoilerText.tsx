@@ -2,10 +2,12 @@ import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {createMemo, createSignal, createUniqueId, For, Match, Show, Switch} from 'solid-js'
 
 import {buildSpoilerLayout, rendersSpoilers, type SpoilerPart} from '#/horizon/spoilers/layout'
+import {otherAppSpoilerText} from '#/horizon/spoilers/other-apps'
 
 import type {Facet} from '../types'
 import {RichText} from './RichText'
 import {focusAfter} from '../lib/focus'
+import {settings} from '../state/settings'
 
 /*
  * Post text with Horizon spoilers and content warnings
@@ -15,6 +17,18 @@ import {focusAfter} from '../lib/focus'
  * with its "CW:" prefix. Covers are buttons, so they work by keyboard and
  * say what they hide.
  */
+/*
+ * A post's facets to draw with: with "Cover ||spoilers|| from other apps"
+ * on, a post written in another app (no spoiler facets of its own) gets its
+ * ||text|| pairs as spoilers, by the shared strict rule (horizon/spoilers/
+ * other-apps: pairs that hug their text, nothing code-like, at most five),
+ * so ordinary uses of || stay as they are.
+ */
+export function postFacets(text: string, facets: Facet[] | undefined): Facet[] | undefined {
+  if (!settings.otherAppSpoilers || !text.includes('||')) return facets
+  return (otherAppSpoilerText(new RichTextAPI({text, facets: facets as never}))?.facets as Facet[] | undefined) ?? facets
+}
+
 export function hasSpoilers(text: string, facets: Facet[] | undefined) {
   return rendersSpoilers(new RichTextAPI({text, facets: facets as never}))
 }

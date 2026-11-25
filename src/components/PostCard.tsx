@@ -34,7 +34,7 @@ import {PendingStatus, usePendingStatus} from './Unsent'
 import {AuthorPronouns, FronterNames, fronterAvatar, fronterLabel, usePostFronters} from './PostIdentity'
 import {RichText} from './RichText'
 import {focusAfter} from '../lib/focus'
-import {hasSpoilers, SpoilerText} from './SpoilerText'
+import {hasSpoilers, postFacets, SpoilerText} from './SpoilerText'
 import {ColumnBox, InColumnRoute, usePostOpener} from '../state/open-post'
 import {openEngagementNext} from '../state/deck'
 import type {Engagement} from '../lib/deck'
@@ -73,6 +73,8 @@ export function PostCard(props: {
   createEffect(() => notePost(props.post))
   const variant = () => props.variant ?? 'feed'
   const mod = createMemo(() => moderatePostView(props.post, variant() === 'focus' ? 'view' : 'list'))
+  /* The text's facets, with ||spoilers|| from other apps added when that's on. */
+  const textFacets = createMemo(() => postFacets(props.post.record.text ?? '', props.post.record.facets))
   const [revealed, setRevealed] = createSignal(false)
   /* The post and its cover, for keeping focus when one replaces the other. */
   let articleEl: HTMLElement | undefined
@@ -328,10 +330,10 @@ export function PostCard(props: {
             </Show>
             <Show when={props.post.record.text}>
               <Show
-                when={hasSpoilers(props.post.record.text, props.post.record.facets)}
+                when={hasSpoilers(props.post.record.text, textFacets())}
                 fallback={<RichText text={props.post.record.text} facets={props.post.record.facets} />}
               >
-                <SpoilerText text={props.post.record.text} facets={props.post.record.facets} class="post-text" />
+                <SpoilerText text={props.post.record.text} facets={textFacets()} class="post-text" />
               </Show>
             </Show>
             <Show when={shownEmbed()}>
