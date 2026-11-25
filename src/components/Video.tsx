@@ -164,7 +164,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   const [time, setTime] = createSignal(0)
   const [duration, setDuration] = createSignal(0)
   const [volume, setVolumeSig] = createSignal(1)
-  const [loop, setLoopSig] = createSignal(false)
+  const [loop, setLoopSig] = createSignal(true)
   const [pip, setPip] = createSignal(false)
   const sync = () => {
     if (!el) return
@@ -258,8 +258,10 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   return (
     <div ref={place} class="video" classList={{covered: covered()}} style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
       <PopOutFrame ctl={po} title={props.alt || 'Video'} class="video-frame" ref={(f) => (frame = f)}>
+      {/* Loop is on from the start (its button and L turn it off). */}
       <video
         ref={el}
+        loop
         onPlay={sync}
         onPause={sync}
         onEnded={sync}

@@ -1,4 +1,4 @@
-import {createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {embedPlayerSources, exemptExternalEmbedSources, externalEmbedLabels, getPlayerAspect, parseEmbedPlayerFromUrl} from '#/lib/strings/embed-player'
 
@@ -300,7 +300,9 @@ function YouTubePlayer(props: {src: string; title: string; link: string; onClose
   const send = (cmd: string, arg?: number | string) => frame?.contentWindow?.postMessage({hz: 'yt', cmd, arg}, location.origin)
   /* Shown at once; the player's own report follows. */
   const set = (patch: Partial<YtState>) => setSt((s) => ({...s, ...patch}))
-  const [loop, setLoop] = createSignal(false)
+  /* Loop is on from the start: told to the player once it's there to hear it. */
+  const [loop, setLoop] = createSignal(true)
+  createEffect(on(reported, (r) => r && send('loop', loop() ? 1 : 0)))
   const po = createPopOut(() => props.ratio)
   const api: MediaApi = {
     /* Starting, until the player first says otherwise (it may not start, if the browser blocks autoplay). */
