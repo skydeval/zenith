@@ -1819,7 +1819,7 @@ body.music-dragging iframe { pointer-events: none; }
 .music-amp-nav .music-level { flex: 1; width: auto; }
 .music-amp-video { position: relative; aspect-ratio: 16 / 9; min-height: 200px; border-radius: 8px; background: #000; display: grid; place-items: center; }
 .music-amp-idle { color: #9aa3ad; font-size: calc(0.75rem * var(--fs)); }
-.music-panel.inline { position: static; width: auto; max-height: none; visibility: visible; opacity: 1; transform: none; box-shadow: none; border: 0; padding: 4px 0 0; background: none; }
+.music-panel.inline { position: static; z-index: auto; width: auto; max-height: none; visibility: visible; opacity: 1; transform: none; box-shadow: none; border: 0; padding: 4px 0 0; background: none; }
 .music-amp-nav .music-panel.inline { max-height: 40vh; overflow-y: auto; }
 .music-grip .menu-btn { display: grid; place-items: center; width: 18px; height: 30px; padding: 0; border: 0; background: none; color: var(--muted); cursor: grab; border-radius: 6px; font-size: 14px; touch-action: none; }
 .music-grip .menu-btn:hover { color: var(--fg); }
