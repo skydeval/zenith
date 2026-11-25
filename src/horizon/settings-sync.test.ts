@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {readSettingsAnswer, sendableTimes} from './settings-sync'
+import {prismSettingsTransport, readSettingsAnswer, sendableTimes} from './settings-sync'
 
 describe('readSettingsAnswer', () => {
   it('keeps values with a time and leaves out anything else', () => {
@@ -33,5 +33,14 @@ describe('sendableTimes', () => {
       a: {value: 1, updatedAt: new Date(now).toISOString()},
       b: {value: 2, updatedAt: fine},
     })
+  })
+})
+
+describe('prismSettingsTransport', () => {
+  it('reads the answer as the client gives it (the body itself, not wrapped)', async () => {
+    const at = '2026-11-24T10:12:36.000Z'
+    const prism = {call: async () => ({settings: {labelStyles: {value: {'did:plc:x': {color: '#ff0000', look: 'soft'}}, updatedAt: at}}})}
+    const got = await prismSettingsTransport(prism as never).get('did:plc:me')
+    expect(got.labelStyles?.updatedAt).toBe(at)
   })
 })

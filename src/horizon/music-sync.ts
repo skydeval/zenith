@@ -108,9 +108,10 @@ export function startMusicSync(did: string, prism: Client): () => void {
   }
   const begin = async () => {
     try {
-      const res = (await prism.call(getLists as never, {} as never, {signal: signal()} as never)) as {body?: unknown}
+      /* `call` gives the answer itself (not wrapped in a body). */
+      const res: unknown = await prism.call(getLists as never, {} as never, {signal: signal()} as never)
       if (stopped) return
-      const {apply, push} = mergeLists(localLists(), readListsAnswer(res.body))
+      const {apply, push} = mergeLists(localLists(), readListsAnswer(res))
       applySyncedLists(apply)
       await send(push)
     } catch (e) {

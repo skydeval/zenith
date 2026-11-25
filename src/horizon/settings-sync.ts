@@ -66,7 +66,8 @@ export function prismSettingsTransport(prism: Client): SyncTransport {
     async get(did) {
       try {
         const res = await prism.call(settingsGet as never, {} as never, {signal: AbortSignal.timeout(TIMEOUT)} as never)
-        return readSettingsAnswer((res as {body?: unknown}).body)
+        /* `call` gives the answer itself (not wrapped in a body). */
+        return readSettingsAnswer(res)
       } catch (e) {
         return unlessMember(did, e)
       }
