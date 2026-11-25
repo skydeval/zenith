@@ -34,6 +34,7 @@ import {ArrowDownIcon, ArrowUpIcon, TrashIcon} from './Icons'
 import {focusAfter, neighbourOf} from '../lib/focus'
 import {createPopOut} from './PopOut'
 import {phone} from '../lib/phone'
+import {onPhoneLeave, phoneBack, phoneOverShown} from '../state/phone-nav'
 import {Menu, type MenuItem} from './Menu'
 import {announceDeck, closeInDeck, consumeDragClick, deckSlots, openInDeck, startDrag, suppressNextClick} from '../state/deck'
 import {registerSynced, touchSynced} from '../state/synced'
@@ -422,11 +423,20 @@ export function PlaylistsColumn() {
   return (
     <div class="playlists-col">
       <div class="playlists-col-bar">
+        <Show when={videoPlaceItems().length}>
+          <Menu label="Move the video" class="yt-bar-menu" items={videoPlaceItems()} />
+        </Show>
         <button type="button" class="btn" onClick={back}>
           Back to the player
         </button>
       </div>
+      <Show when={videoHome() === 'above'}>
+        <VideoHomeSlot />
+      </Show>
       <MusicPanel id={`${id}-col`} open inline />
+      <Show when={videoHome() === 'below'}>
+        <VideoHomeSlot />
+      </Show>
     </div>
   )
 }
@@ -482,6 +492,7 @@ export function MusicStrip() {
         </Show>
         <Controls />
         <Display />
+        <PhoneVideoButton />
         <ListToggle controls={`${id}-panel`} ref={(el) => (listBtn = el)} />
       </div>
       <Show when={!playlistsInColumn()}>
@@ -497,6 +508,162 @@ export function MusicStrip() {
  * over this slot.
  */
 const [videoSlot, setVideoSlot] = createSignal<HTMLElement>()
+
+/*
+ * The video's other homes, away from the player: a Video column of its own,
+ * the Playlists column (above or below the lists), or on a phone a page of
+ * its own. It's drawn over that home's slot the same way, so moving it
+ * never restarts the song; while the home is out of sight (the column
+ * scrolled away, the page left) it plays on unseen, like a background tab.
+ */
+export type VideoHome = 'player' | 'column' | 'above' | 'below' | 'page'
+const WITH_LISTS_KEY = 'horizon-solid:video-with-playlists'
+const [withLists, setWithListsRaw] = createSignal<'above' | 'below' | undefined>(read(WITH_LISTS_KEY, undefined, (v) => v === 'above' || v === 'below'))
+const setWithLists = (v: 'above' | 'below' | undefined) => (setWithListsRaw(v), save(WITH_LISTS_KEY, v ?? null))
+/* On a phone: the video lives on its page (`onPage`), and that page is in view (`pageShown`). */
+const [onPage, setOnPage] = createSignal(false)
+const [pageShown, setPageShown] = createSignal(false)
+export const videoPageShown = () => phone() && onPage() && pageShown()
+const [homeSlot, setHomeSlot] = createSignal<HTMLElement>()
+const homeSlotRef = (el: HTMLElement) => {
+  setHomeSlot(el)
+  onCleanup(() => homeSlot() === el && setHomeSlot(undefined))
+}
+const videoColumnAt = () => deckSlots().findIndex((x) => x.kind === 'video')
+export const videoHome = (): VideoHome => {
+  if (phone()) return onPage() ? 'page' : 'player'
+  if (videoColumnAt() >= 0) return 'column'
+  if (playlistsInColumn() && withLists()) return withLists()!
+  return 'player'
+}
+const hasPicture = () => {
+  const s = currentSong()
+  return !!s && s.kind !== 'audio'
+}
+
+/* Video page (phone): shown as a step Back undoes; going anywhere else sets it aside. */
+function showVideoPage() {
+  if (pageShown()) return
+  setOnPage(true)
+  setPageShown(true)
+  phoneOverShown(
+    () => setPageShown(false),
+    () => onPage() && setPageShown(true),
+  )
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('.phone-video h2')?.focus())
+}
+function videoToWindow() {
+  const i = videoColumnAt()
+  if (i >= 0) closeInDeck(i)
+  setWithLists(undefined)
+  if (onPage()) {
+    const wasShown = pageShown()
+    setOnPage(false)
+    setPageShown(false)
+    if (wasShown) phoneBack()
+  }
+  announceDeck('Video back in the player')
+}
+function videoToColumn() {
+  setWithLists(undefined)
+  openInDeck({kind: 'video'})
+}
+function videoWithLists(at: 'above' | 'below') {
+  const i = videoColumnAt()
+  if (i >= 0) closeInDeck(i)
+  setWithLists(at)
+  announceDeck(`Video ${at} the playlists`)
+}
+/* The ways to move the video, for the menus that offer them. */
+function videoPlaceItems(): MenuItem[] {
+  if (!hasPicture()) return []
+  const home = videoHome()
+  const items: MenuItem[] = []
+  if (phone()) {
+    items.push(home === 'page' ? {label: 'Back to the small window', onSelect: videoToWindow} : {label: 'Open the video as a page', onSelect: showVideoPage})
+    return items
+  }
+  if (home !== 'column') items.push({label: 'Put the video in a column', onSelect: videoToColumn})
+  if (playlistsInColumn()) {
+    if (home !== 'above') items.push({label: 'Put the video above the playlists', onSelect: () => videoWithLists('above')})
+    if (home !== 'below') items.push({label: 'Put the video below the playlists', onSelect: () => videoWithLists('below')})
+  }
+  if (home !== 'player') items.push({label: 'Put the video back in the player', onSelect: videoToWindow})
+  return items
+}
+
+/* The slot a home draws the video over, in the video's shape. */
+function VideoHomeSlot(props: {class?: string}) {
+  return (
+    <Show when={hasPicture()} fallback={<p class="muted video-home-idle">{currentSong() ? 'This song has no picture.' : 'No song playing'}</p>}>
+      <div class={`video-home-slot ${props.class ?? ''}`} style={slotStyle(currentSong())} ref={homeSlotRef} />
+    </Show>
+  )
+}
+
+/* The video in a column of its own (computer). */
+export function VideoColumn() {
+  return (
+    <div class="video-col">
+      <div class="playlists-col-bar">
+        <Show when={playlistsInColumn()}>
+          <Menu label="Move the video" class="yt-bar-menu" items={videoPlaceItems()} />
+        </Show>
+        <button type="button" class="btn" onClick={videoToWindow}>
+          Back to the player
+        </button>
+      </div>
+      <VideoHomeSlot />
+    </div>
+  )
+}
+
+/* The video's page (phone): over every tab; left for anywhere else, it plays on unseen. */
+export function VideoPage() {
+  /* Going anywhere else sets the page aside; stopping the music closes it. */
+  onCleanup(onPhoneLeave(() => setPageShown(false)))
+  createEffect(
+    on(
+      () => !!currentSong(),
+      (has) => {
+        if (!has && onPage()) {
+          setOnPage(false)
+          setPageShown(false)
+        }
+      },
+    ),
+  )
+  return (
+    <Show when={onPage() && currentSong()}>
+      <section class="phone-video" hidden={!pageShown()} aria-labelledby="phone-video-title">
+        <div class="phone-video-bar">
+          <button type="button" class="btn icon-btn" aria-label="Back" onClick={() => phoneBack()}>
+            <span aria-hidden="true">‹</span>
+          </button>
+          <h2 id="phone-video-title" tabIndex={-1}>
+            Now playing
+          </h2>
+          <button type="button" class="btn" onClick={videoToWindow}>
+            Small window
+          </button>
+        </div>
+        <VideoHomeSlot />
+        <p class="muted phone-video-note">It keeps playing wherever you go. The video button on Horizon Amp brings you back here.</p>
+      </section>
+    </Show>
+  )
+}
+
+/* Horizon Amp's video button on a phone: to the video's page (opening it there the first time). */
+function PhoneVideoButton() {
+  return (
+    <Show when={phone() && hasPicture()}>
+      <button type="button" class="music-btn" aria-label="Show the video" aria-pressed={videoPageShown()} title="Video" onClick={() => (videoPageShown() ? phoneBack() : showVideoPage())}>
+        <span aria-hidden="true">▣</span>
+      </button>
+    </Show>
+  )
+}
 
 /* Floating and docked: everything in one player. `nav`: fitted to the left menu. */
 function AllInOne(props: {nav?: boolean}) {
@@ -524,6 +691,9 @@ function AllInOne(props: {nav?: boolean}) {
         <span class="music-amp-name" aria-hidden="true">
           ♫ Horizon Amp
         </span>
+        <Show when={videoPlaceItems().length}>
+          <Menu label="Move the video" class="yt-bar-menu" items={videoPlaceItems()} />
+        </Show>
         <ListToggle controls={`${id}-list`} ref={(el) => (listBtn = el)} />
       </div>
       <Display roll={props.nav ? 18 : 30} />
@@ -532,7 +702,7 @@ function AllInOne(props: {nav?: boolean}) {
       </div>
       <div
         class="music-amp-video"
-        classList={{'audio-only': currentSong()?.kind === 'audio'}}
+        classList={{'audio-only': currentSong()?.kind === 'audio' || videoHome() !== 'player'}}
         style={slotStyle(currentSong())}
         ref={(el) => (setVideoSlot(el), onCleanup(() => videoSlot() === el && setVideoSlot(undefined)))}
       >
@@ -930,20 +1100,54 @@ export function MusicStage() {
       },
     ),
   )
-  const inHeader = () => shownPlace() === 'header'
-  /* Over the slot: followed each frame while it's there (the slot moves with its window, or the menu's width). */
-  const [over, setOver] = createSignal<{x: number; y: number; w: number; h: number}>()
+  /* In a window of its own: the player's in the header and the video has no other home. */
+  const inHeader = () => shownPlace() === 'header' && videoHome() === 'player'
+  /* Over the slot: followed each frame while it's there (the slot moves with its window, the menu's width, or its column's scrolling). */
+  const target = () => (videoHome() === 'player' ? videoSlot() : homeSlot())
+  const [over, setOver] = createSignal<{x: number; y: number; w: number; h: number; clip?: string}>()
+  /*
+   * What hides part of the slot: the boxes around it that clip their
+   * contents (its column, the deck's row), found once per slot. The video
+   * is cut to what of the slot they show, so a column slid partly away
+   * doesn't spill its video over the menu or the next column.
+   */
+  let clippers: HTMLElement[] = []
+  createEffect(() => {
+    const el = target()
+    clippers = []
+    for (let p = el?.parentElement; p && p !== document.body; p = p.parentElement) {
+      const cs = getComputedStyle(p)
+      if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') clippers.push(p)
+    }
+  })
   let raf = 0
   const follow = () => {
-    const el = videoSlot()
+    const el = target()
     const r = el?.getBoundingClientRect()
-    const o = over()
-    if (r && (!o || o.x !== r.left || o.y !== r.top || o.w !== r.width || o.h !== r.height)) setOver({x: r.left, y: r.top, w: r.width, h: r.height})
+    if (r && r.width > 0 && r.height > 0) {
+      let top = r.top
+      let left = r.left
+      let right = r.right
+      let bottom = r.bottom
+      for (const c of clippers) {
+        const b = c.getBoundingClientRect()
+        top = Math.max(top, b.top)
+        left = Math.max(left, b.left)
+        right = Math.min(right, b.right)
+        bottom = Math.min(bottom, b.bottom)
+      }
+      const clip =
+        top > r.top || left > r.left || right < r.right || bottom < r.bottom
+          ? `inset(${Math.max(0, top - r.top)}px ${Math.max(0, r.right - right)}px ${Math.max(0, r.bottom - bottom)}px ${Math.max(0, left - r.left)}px)`
+          : undefined
+      const o = over()
+      if (!o || o.x !== r.left || o.y !== r.top || o.w !== r.width || o.h !== r.height || o.clip !== clip) setOver({x: r.left, y: r.top, w: r.width, h: r.height, clip})
+    } else if (over()) setOver(undefined)
     raf = requestAnimationFrame(follow)
   }
   createEffect(() => {
     cancelAnimationFrame(raf)
-    if (!inHeader() && song() && videoSlot()) raf = requestAnimationFrame(follow)
+    if (!inHeader() && song()) raf = requestAnimationFrame(follow)
     else setOver(undefined)
   })
   onCleanup(() => cancelAnimationFrame(raf))
@@ -953,7 +1157,10 @@ export function MusicStage() {
   const box = () => {
     if (!inHeader()) {
       const o = over()
-      return o ? {left: `${o.x}px`, top: `${o.y}px`, width: `${o.w}px`, height: `${o.h}px`} : {left: '-10000px', top: '0px', width: '356px', height: '200px'}
+      /* Its home out of sight (or none yet): kept playing off screen, as a background tab. */
+      return o
+        ? {left: `${o.x}px`, top: `${o.y}px`, width: `${o.w}px`, height: `${o.h}px`, ...(o.clip ? {'clip-path': o.clip} : {})}
+        : {left: '-10000px', top: '0px', width: '356px', height: '200px'}
     }
     const b = ctl.box()
     return b ? {left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`} : undefined
@@ -981,6 +1188,7 @@ export function MusicStage() {
     if (b) ctl.set({...b, x: left ? 8 : innerWidth - b.w - 8, y: top ? 8 : innerHeight - b.h - 8})
   }
   const stageCorners = (): MenuItem[] => [
+    ...videoPlaceItems(),
     {label: 'Move to the top left', onSelect: () => toCorner(true, true)},
     {label: 'Move to the top right', onSelect: () => toCorner(true, false)},
     {label: 'Move to the bottom left', onSelect: () => toCorner(false, true)},
@@ -999,7 +1207,7 @@ export function MusicStage() {
       {(s) => (
         <div
           class="music-stage"
-          classList={{resting: resting(), 'music-stage-window': inHeader(), 'music-stage-slot': !inHeader()}}
+          classList={{resting: resting(), 'music-stage-window': inHeader(), 'music-stage-slot': !inHeader(), 'music-stage-home': videoHome() !== 'player'}}
           style={box()}
           role={inHeader() ? 'region' : undefined}
           aria-label={inHeader() ? `Now playing: ${songName(s)}` : undefined}

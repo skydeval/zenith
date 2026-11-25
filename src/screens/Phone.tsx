@@ -4,7 +4,7 @@ import {Avatar} from '../components/Avatar'
 import {Column, ComposeEditors, ComposeHost, contentOf, MenuColumn} from '../components/Deck'
 import {BellIcon, ChatIcon, HashIcon, HomeIcon, HorizonLogo, MenuIcon, PenIcon, PersonIcon, SearchIcon} from '../components/Icons'
 import {Menu, type MenuItem} from '../components/Menu'
-import {MusicStrip} from '../components/MusicPlayer'
+import {MusicStrip, VideoPage, videoPageShown} from '../components/MusicPlayer'
 import type {Box, BoxContent} from '../lib/deck'
 import {postPath, profilePath} from '../lib/paths'
 import {chatUnread} from '../horizon/chat'
@@ -200,7 +200,7 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
       {/* Scrolling doesn't bubble: caught on the way down from every page. */}
       <div class="phone-screens" ref={(el) => (el.addEventListener('scroll', onScroll, {capture: true, passive: true}), onCleanup(() => el.removeEventListener('scroll', onScroll, {capture: true})))}>
         {/* Home: the pinned feeds, one page each, under the bar with their names. */}
-        <div class="phone-tab phone-home" hidden={phoneTab() !== 'home'}>
+        <div class="phone-tab phone-home" hidden={phoneTab() !== 'home'} inert={videoPageShown()}>
           <header class="phone-top" ref={top}>
             <div class="phone-top-row">
               <button type="button" class="btn icon-btn phone-menu-btn" aria-label="Menu" aria-expanded={drawerOpen()} onClick={() => setDrawerOpen(true)}>
@@ -229,13 +229,15 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
           {(t) => (
             <Show when={made().has(TAB_BOX[t]) && tabPage(t)}>
               {(slot) => (
-                <div class="phone-tab" hidden={phoneTab() !== t}>
+                <div class="phone-tab" hidden={phoneTab() !== t} inert={videoPageShown()}>
                   <Column phone slot={slot()} index={() => -1} page={props.page} pageTitle={() => 'Page'} />
                 </div>
               )}
             </Show>
           )}
         </For>
+        {/* Horizon Amp's video, when it's been opened as a page: over every tab. */}
+        <VideoPage />
       </div>
 
       <PhoneDock me={props.me} onTab={tapTab} composing={composing()} />

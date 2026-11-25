@@ -1990,3 +1990,16 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .badge-issuer-who { display: grid; min-width: 0; line-height: 1.3; }
 .badge-issuer-who .handle { overflow-wrap: anywhere; }
 .badge-issuer-date { font-size: calc(0.8125rem * var(--fs)); }
+/* Search at the top bar's right end (the music strip may sit over it). */
+.top-search { grid-column: 3; grid-row: 1; justify-self: end; position: relative; display: flex; align-items: center; width: min(260px, 100%); min-width: 0; }
+.top-search .icon { position: absolute; left: 10px; color: var(--muted); pointer-events: none; }
+.top-search input { width: 100%; min-height: 34px; padding: 6px 12px 6px 34px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--fg); font: inherit; font-size: calc(0.875rem * var(--fs)); }
+.top-search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (max-width: 900px) { .topbar { grid-template-columns: 1fr auto auto; } .top-search { width: 180px; } }
+/* Horizon Amp's video in a home of its own: a Video column, or the Playlists column. */
+.video-col { display: grid; gap: 8px; padding: 12px 14px; }
+.playlists-col-bar { gap: 8px; align-items: center; }
+.video-home-slot { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: #000; }
+.video-home-idle { margin: 0; padding: 12px 0; }
+/* In a home of its own (a column, a page) the video is part of the page: under the top bar, menus and dialogs. */
+.music-stage.music-stage-home { z-index: 5; }

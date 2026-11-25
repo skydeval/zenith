@@ -14,7 +14,7 @@ export type PhoneTab = 'home' | 'search' | 'messages' | 'notifications' | 'profi
 
 const KEY = 'hzStep'
 
-type Step = {kind: 'tab'; from: PhoneTab; to: PhoneTab} | {kind: 'feed'; from: string; to: string} | {kind: 'push'; box: string}
+type Step = {kind: 'tab'; from: PhoneTab; to: PhoneTab} | {kind: 'feed'; from: string; to: string} | {kind: 'push'; box: string} | {kind: 'over'; hide: () => void; show: () => void}
 
 const nav = createRoot(() => {
   const [tab, setTab] = createSignal<PhoneTab>('home')
@@ -41,7 +41,7 @@ const pages = new Map<string, Page>()
 /** Open on top of the page with this box id. */
 export const pushOnPhonePage = (box: string, v: PhonePushable) => pages.get(box)?.push(v)
 /** The page's view on top back to its start (a tab tapped again). */
-export const phonePageToTop = (box: string) => pages.get(box)?.toTop()
+export const phonePageToTop = (box: string) => (left(), pages.get(box)?.toTop())
 
 /**
  * The page with this box id back to itself, however deep you'd gone: every
@@ -59,6 +59,7 @@ export function resetPhonePage(box: string) {
   while (n > 0 && mine(n)) n -= 1
   const rewind = at - n
   for (const k of [...steps.keys()]) if (mine(k)) steps.delete(k)
+  left()
   pages.get(box)?.reset()
   if (rewind) history.go(-rewind)
 }
@@ -67,6 +68,24 @@ export function registerPhonePage(box: string, page: Page) {
   return () => {
     if (pages.get(box) === page) pages.delete(box)
   }
+}
+
+/*
+ * A page laid over every tab (Horizon Amp's video page): shown as a step
+ * Back undoes, and set aside whenever you go anywhere else (a tab, a page
+ * opened, a feed), with what it holds carrying on unseen.
+ */
+const leaving = new Set<() => void>()
+/** Called whenever you go somewhere in the phone layout. Returns the stop. */
+export function onPhoneLeave(f: () => void) {
+  leaving.add(f)
+  return () => void leaving.delete(f)
+}
+const left = () => leaving.forEach((f) => f())
+/** An over-page was shown (Back hides it; Forward shows it again). */
+export function phoneOverShown(hide: () => void, show: () => void) {
+  nav.setDrawer(false)
+  record({kind: 'over', hide, show})
 }
 
 const state = () => (history.state && typeof history.state === 'object' ? history.state : {}) as Record<string, unknown>
@@ -80,11 +99,13 @@ function record(step: Step) {
 }
 
 function undo(step: Step) {
+  if (step.kind === 'over') return step.hide()
   if (step.kind === 'tab') nav.setTab(step.from)
   else if (step.kind === 'feed') nav.setFeed(step.from)
   else pages.get(step.box)?.back()
 }
 function redo(step: Step) {
+  if (step.kind === 'over') return step.show()
   if (step.kind === 'tab') nav.setTab(step.to)
   else if (step.kind === 'feed') nav.setFeed(step.to)
   /* A page closed by Back can't be opened again by Forward: it stays closed. */
@@ -121,6 +142,7 @@ export function startPhoneNav(): () => void {
 /** Go to a tab (a step Back undoes). */
 export function goToTab(t: PhoneTab) {
   nav.setDrawer(false)
+  left()
   const from = nav.tab()
   if (from === t) return
   record({kind: 'tab', from, to: t})
@@ -141,6 +163,7 @@ export const setHomeFeedQuietly = (id: string) => nav.setFeed(id)
 /** A page was opened on top in the page with this box id (Back closes it). */
 export function phonePushed(box: string) {
   nav.setDrawer(false)
+  left()
   record({kind: 'push', box})
 }
 

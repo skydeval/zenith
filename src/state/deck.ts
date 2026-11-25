@@ -154,6 +154,7 @@ const FIXED_NAMES = {
   search: 'Search',
   saved: 'Saved posts',
   playlists: 'Playlists',
+  video: 'Video',
   compose: 'Reply',
   post: 'Post',
   empty: 'Empty column',

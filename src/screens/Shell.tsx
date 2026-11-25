@@ -231,6 +231,28 @@ export function Shell(props: {children?: JSX.Element}) {
             </button>
           </nav>
         </Show>
+        {/*
+         * Search, at the bar's right end: what you type opens in a Search
+         * column of its own. The music strip may sit over it when it's
+         * moved there, as over the logo.
+         */}
+        <form
+          class="top-search"
+          role="search"
+          aria-label="Search Bluesky"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const input = e.currentTarget.elements.namedItem('q') as HTMLInputElement
+            const q = input.value.trim()
+            if (!q) return
+            openRoute(`/search?q=${encodeURIComponent(q)}`)
+            input.value = ''
+            input.blur()
+          }}
+        >
+          <SearchIcon />
+          <input name="q" type="search" placeholder="Search" aria-label="Search posts, people and feeds" autocomplete="off" enterkeyhint="search" />
+        </form>
         {/* The music player, where you put it along the header (unless it's floating or in the left menu). */}
         <Show when={musicPlace() === 'header'}>
           <MusicStrip />
