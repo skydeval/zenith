@@ -53,7 +53,8 @@ export function People(props: {kind: Kind; kryphocron?: boolean; uri?: string; i
         </div>
       </Show>
       <Show when={`${props.kind}:${props.uri ?? actor()}:${params.rkey ?? ''}`} keyed>
-        <PeopleList label={TITLE[props.kind]} load={load} />
+        {/* Who liked or reposted a post: Mute and Block right there, beside Follow. */}
+        <PeopleList label={TITLE[props.kind]} load={load} moderate={props.kind === 'liked-by' || props.kind === 'reposted-by'} />
       </Show>
     </section>
   )

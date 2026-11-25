@@ -951,6 +951,13 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .profile-names { min-width: 0; flex: 1; }
 .profile-names .handle { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .follow-btn { align-self: center; flex: none; }
+/* A row's buttons: Follow over Mute and Block (who liked or reposted a post). */
+.person-actions { flex: none; display: grid; grid-template-columns: auto auto; gap: 6px; align-self: center; }
+.person-actions .follow-btn { grid-column: 1 / -1; }
+.person-actions:not(:has(.person-mod)) { display: flex; }
+.person-mod { min-height: 32px; padding: 4px 10px; font-size: calc(0.8125rem * var(--fs)); }
+.person-mod[aria-pressed="true"] { border-color: var(--fg); font-weight: 700; }
+.btn.person-mod.danger { background: transparent; color: var(--danger); border-color: currentColor; }
 .profile-block-note { margin: 10px 16px 0; color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
 .profile-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 0 8px; border-bottom: 1px solid var(--line); margin-top: 8px; }
 .profile-tabs .feed-tab { background: transparent; border-top: 0; border-left: 0; border-right: 0; font: inherit; font-weight: 600; font-size: calc(0.875rem * var(--fs)); cursor: pointer; }
