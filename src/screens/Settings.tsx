@@ -4,6 +4,8 @@ import {createResource, For, onMount, Show} from 'solid-js'
 import {knownAccounts, rememberAccount, signUp, switchAccount} from '../auth'
 
 import {Avatar} from '../components/Avatar'
+import {ChevronDownIcon} from '../components/Icons'
+import {Menu} from '../components/Menu'
 import {profilePath} from '../lib/paths'
 import {isGuest, setSignInOpen} from '../state/guest'
 import {useApp} from '../state/api-context'
@@ -68,35 +70,25 @@ export function Settings() {
           </section>
         }
       >
-      <A href={profilePath(bridge.clients.handle)} class="settings-profile">
-        <Avatar profile={{did: api.did, handle: bridge.clients.handle}} size={48} />
-        <span>
-          <b>@{bridge.clients.handle}</b>
-        </span>
-      </A>
-      <section class="settings-group" aria-labelledby="accounts-title">
-        <h2 id="accounts-title">Accounts</h2>
-        <Show when={others().length}>
-          <ul class="account-rows">
-            <For each={others()}>
-              {(a) => (
-                <li class="account-row">
-                  <span class="member">
-                    <Avatar profile={{did: a.did, handle: a.handle ?? a.did, avatar: a.avatar}} size={32} />
-                    <b>{a.handle ? `@${a.handle}` : a.did}</b>
-                  </span>
-                  <button type="button" class="btn" onClick={() => switchAccount(a.did)}>
-                    Switch<span class="sr"> to {a.handle ?? a.did}</span>
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Show>
-        <button type="button" class="btn" onClick={() => setSignInOpen(true)}>
-          Add another account
-        </button>
-      </section>
+      {/* Your account, and beside it the menu of your other accounts (switch to one, or add another). */}
+      <div class="settings-profile-row">
+        <A href={profilePath(bridge.clients.handle)} class="settings-profile">
+          <Avatar profile={{did: api.did, handle: bridge.clients.handle, avatar: me()?.avatar}} size={48} noCard />
+          <span>
+            <b>@{bridge.clients.handle}</b>
+          </span>
+        </A>
+        <Menu
+          label={`Accounts, signed in as @${bridge.clients.handle}`}
+          class="settings-accounts"
+          items={[
+            ...others().map((a) => ({label: `Switch to ${a.handle ? `@${a.handle}` : a.did}`, onSelect: () => switchAccount(a.did)})),
+            ...(others().length ? (['divider'] as const) : []),
+            {label: 'Add another account', onSelect: () => setSignInOpen(true)},
+          ]}
+          button={<ChevronDownIcon />}
+        />
+      </div>
       </Show>
       <nav aria-label="Settings sections">
         <ul class="settings-rows">
