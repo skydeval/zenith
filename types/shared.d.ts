@@ -1262,3 +1262,35 @@ declare module '#/horizon/posting-as/publish' {
   export type PostingReceipt = {clients: StockClients; postedAs: string | undefined; afterPublish: (postUri: string | undefined) => void}
   export function beginPostingPublish(stock: StockClients, thread: {threadgate?: unknown}, queryClient: never): PostingReceipt
 }
+
+declare module '#/horizon/verification/badges' {
+  export const BADGE_SHAPES: Record<'check' | 'seal' | 'shield' | 'star' | 'circle' | 'heart' | 'diamond', string>
+  export const MARK_CHECK: string
+  export const MARK_SCALE: number
+  export type BadgeShape = keyof typeof BADGE_SHAPES | 'image'
+  export type BadgeFill = {kind: 'solid'; color: string} | {kind: 'gradient'; from: string; to: string; angle: number}
+  export type BadgeMark = {kind: 'check' | 'glyph' | 'text'; value?: string; color: string}
+  export type BadgeOutline = {color: string; width: number}
+  export type BadgeDesign = {shape: BadgeShape; fill: BadgeFill; mark?: BadgeMark; outline?: BadgeOutline; image?: string}
+  export type Badge = {id: string; name: string; description: string; color: string; isDefault: boolean; order: number; design: BadgeDesign; dark: BadgeDesign}
+  export type HeldBadge = {id: string; issuer: string; uri: string; isValid: boolean; createdAt: string}
+  export type ShownBadge = {badge: Badge; awards: HeldBadge[]}
+  export function parseBadgeCatalog(answer: unknown, prismUrl: string): Badge[]
+  export function parseSubjectBadges(answer: unknown): Map<string, HeldBadge[]>
+  export function badgesToShow(held: readonly HeldBadge[] | undefined, catalog: readonly Badge[] | undefined): ShownBadge[]
+  export function gradientVector(angle: number): {x1: number; y1: number; x2: number; y2: number}
+  export function outlineGeometry(width: number): {scale: number; strokeWidth: number}
+  export function markFontSize(value: string): number
+}
+
+declare module '#/horizon/verification/api' {
+  import type {Badge, HeldBadge} from '#/horizon/verification/badges'
+  export function fetchBadgeCatalog(fetchImpl?: typeof fetch): Promise<Badge[]>
+  export function fetchSubjectBadges(dids: readonly string[], fetchImpl?: typeof fetch): Promise<Map<string, HeldBadge[]>>
+  export class HeldBadgesLoader {
+    peek(did: string): HeldBadge[] | undefined
+    load(did: string): Promise<HeldBadge[]>
+    reset(): void
+  }
+  export const heldBadgesLoader: HeldBadgesLoader
+}

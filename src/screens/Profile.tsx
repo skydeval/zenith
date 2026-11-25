@@ -293,7 +293,7 @@ export function Profile(props: {actor?: string}) {
                   <Show when={headerFronters()}>
                     <span class="sr"> of {displayName(p())}</span>
                   </Show>
-                  <NameBadges profile={p()} />
+                  <NameBadges profile={p()} interactive />
                 </h1>
                 <p class="handle">@{p().handle}</p>
                 {/* Pronouns (and a plural system's badge) under the handle, lined up with it; then "Follows you", as on hover cards. */}
