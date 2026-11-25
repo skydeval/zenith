@@ -214,6 +214,26 @@ export function removeList(listId: string) {
 export const showList = (listId: string) => set('shownList', listId)
 
 /*
+ * Another member's shared songs (the ones they ticked "plays for others"),
+ * as a list of theirs beside yours: put in when you open their profile,
+ * updated each time, never synced as yours. Empty, it goes (unless it's
+ * playing, which carries on to the end of the song).
+ */
+export function putMemberList(owner: {did: string; handle: string}, name: string, songs: Song[]) {
+  const listId = `member:${owner.did}`
+  const there = listOf(listId)
+  if (!songs.length) {
+    if (there && music.state.current?.listId !== listId) {
+      set('lists', (all) => all.filter((l) => l.id !== listId))
+      if (music.state.shownList === listId) set('shownList', music.state.lists[0]?.id ?? '')
+    }
+    return
+  }
+  if (there) set('lists', (l) => l.id === listId, (l) => ({...l, name, songs}))
+  else set('lists', (all) => [...all, {id: listId, name, owner: {kind: 'member' as const, did: owner.did, handle: owner.handle}, songs}])
+}
+
+/*
  * Add a song by its link. A SoundCloud link is looked up first with
  * SoundCloud's own oEmbed, for its title and the track's lasting address
  * (share links with tracking bits and short links can trip up the player;

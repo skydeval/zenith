@@ -1,6 +1,7 @@
 import {A, useParams, useSearchParams} from '@solidjs/router'
 import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, on, Show, untrack} from 'solid-js'
 
+import {loadSharedSongs} from '../horizon/shared-songs'
 import {Avatar} from '../components/Avatar'
 import {MediaGrid} from '../components/MediaGrid'
 import {FeedList} from '../components/FeedList'
@@ -173,6 +174,12 @@ export function Profile(props: {actor?: string}) {
    * there at once when opened (as Notifications reads its other view ahead).
    * The same cached feed the tab shows, so it's read once.
    */
+  /* Their shared songs go into your Horizon Amp as their list (where prism shares songs). */
+  createEffect(() => {
+    const p = loaded()
+    if (p) untrack(() => void loadSharedSongs(bridge, {did: p.did, handle: p.handle, displayName: p.displayName}))
+  })
+
   createEffect(() => {
     const p = loaded()
     if (p && tabs().includes('kryphocron')) untrack(() => profileFeed(api, bridge, p.did, 'kryphocron').start())
