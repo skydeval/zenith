@@ -133,3 +133,10 @@
   .notif-new-btn .icon { width: 20px; height: 20px; }
   .phone:not(.bars-hidden) .phone-feed .column:not(.stacked) .notif-new { top: var(--phone-top-h, 96px); }
 }
+
+@media (max-width: 799px) {
+  /* The video window: grabbed and moved from anywhere on it (the layer over the player). */
+  .music-stage-video { position: relative; }
+  .music-stage-grab { position: absolute; inset: 0; z-index: 1; cursor: grab; touch-action: none; }
+  .music-stage-bar { touch-action: none; }
+}

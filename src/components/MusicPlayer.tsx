@@ -834,11 +834,13 @@ export function MusicStage() {
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
       document.body.classList.remove('music-dragging')
     }
     document.body.classList.add('music-dragging')
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
   }
   const toCorner = (top: boolean, left: boolean) => {
     const b = ctl.box()
@@ -900,6 +902,15 @@ export function MusicStage() {
                 <AudioEngine song={s} />
               </Match>
             </Switch>
+            {/*
+             * On a phone the window is for listening: the whole of it moves
+             * it (Horizon Amp's buttons play and pause), not only its bar.
+             * Not over a player Amp can't drive (Bandcamp: its own play is
+             * needed). The bar's still the keyboard's way to move it.
+             */}
+            <Show when={inHeader() && phone() && !uncontrolled(s.kind)}>
+              <div class="music-stage-grab" aria-hidden="true" onPointerDown={dragBar} />
+            </Show>
           </div>
         </div>
       )}
