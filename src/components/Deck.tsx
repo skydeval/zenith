@@ -2,7 +2,7 @@ import {A, createMemoryHistory, MemoryRouter, useLocation, useNavigate} from '@s
 import {batch, createEffect, createMemo, createResource, createSignal, createUniqueId, ErrorBoundary, untrack, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, trendHref} from '../horizon/trends'
-import {type Box, type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
+import {type Box, type BoxContent, COL, type Engagement, homeColumn, MENU, reorderShift, type Slot} from '../lib/deck'
 import {displayName, isKryphocron, postUri, profilePath} from '../lib/paths'
 import {inSettings, routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
@@ -279,9 +279,20 @@ export function MenuColumn() {
  * name, one under another; shut, just the icons in a row (each still
  * named, for screen readers and as a tooltip). Remembered.
  */
-/** Scroll the columns back to the start (on a phone, to the first column's page). */
+/**
+ * Home: the feed column open the longest (Following, Discover, whichever
+ * feed is up) comes into view, with focus on its title; with none open,
+ * back to the start. On a phone, the Home tab.
+ */
 export function scrollDeckHome() {
   if (phone()) return goToTab('home')
+  const home = homeColumn(deckSlots())
+  const col = home && document.querySelector<HTMLElement>(`[data-box-id="${CSS.escape(home.id)}"]`)
+  if (col) {
+    col.scrollIntoView({block: 'nearest', inline: 'start', behavior: scrollBehavior()})
+    col.querySelector<HTMLElement>('.col-title')?.focus({preventScroll: true})
+    return
+  }
   const smooth = !reducedMotion()
   document.querySelectorAll<HTMLElement>('.deck, .deck-row').forEach((el) => el.scrollTo({left: 0, behavior: smooth ? 'smooth' : 'auto'}))
 }

@@ -123,3 +123,10 @@
   .phone-top, .phone-drawer, .phone-drawer-mask { transition: none; animation: none; }
 }
 :root[data-motion="reduce"] .phone-top, :root[data-motion="reduce"] .phone-drawer, :root[data-motion="reduce"] .phone-drawer-mask { transition: none; animation: none; }
+
+@media (max-width: 799px) {
+  /* "Show N new posts": a big target (WCAG 2.5.8), and below Home's bar while that's showing. */
+  .notif-new-btn { min-height: 48px; padding: 12px 22px; font-size: calc(1rem * var(--fs)); font-weight: 700; }
+  .notif-new-btn .icon { width: 20px; height: 20px; }
+  .phone:not(.bars-hidden) .phone-feed .column:not(.stacked) .notif-new { top: var(--phone-top-h, 96px); }
+}

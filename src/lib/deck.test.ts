@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {closeSide, composeSlot, reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
+import {closeSide, composeSlot, homeColumn, reorderShift, reorderTarget, closeBox, openNext, COL, fromSaved, MENU, savedClosed, savedMenuWidth, makeBox, moveBox, normalize, openBox, placeBox, type Slot, toSaved, withPage, empty} from './deck'
 
 const feed = (name: string) => ({kind: 'feed' as const, uri: `at://did:plc:x/app.bsky.feed.generator/${name}`, name})
 const kinds = (s: Slot[]) => s.map((x) => (x.kind === 'feed' ? x.name : x.kind))
@@ -237,5 +237,19 @@ describe('column deck', () => {
     expect(kinds(closeSide(s, 0, 'right'))).toEqual(['following', 'a', 'empty'])
     /* Pinned is kept. */
     expect((fromSaved(toSaved(s))[1] as {pinned?: boolean}).pinned).toBe(true)
+  })
+})
+
+describe('homeColumn', () => {
+  it('is the feed opened first, wherever it sits', () => {
+    const slots = [
+      {kind: 'notifications', id: 'box-a0-0'},
+      {kind: 'feed', uri: 'at://x/app.bsky.feed.generator/b', name: 'B', id: 'box-c0-1'},
+      {kind: 'following', id: 'box-b0-2'},
+    ] as never
+    expect(homeColumn(slots)?.id).toBe('box-b0-2')
+  })
+  it('is nothing without a feed open', () => {
+    expect(homeColumn([{kind: 'search', id: 'box-a0-0'}] as never)).toBeUndefined()
   })
 })

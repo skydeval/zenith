@@ -272,3 +272,21 @@ export function insertCompose(slots: Slot[], at: number, kind: 'new' | 'reply' |
   else next.splice(at, 0, box)
   return {slots: normalize(next), index: at, id: box.id}
 }
+
+/* When a box was opened, from its id (`box-<time>-<count>`, both base 36). */
+function openedAt(id: string): [number, number] {
+  const m = /^[a-z]+-([0-9a-z]+)-([0-9a-z]+)$/.exec(id)
+  return m ? [parseInt(m[1]!, 36), parseInt(m[2]!, 36)] : [Infinity, Infinity]
+}
+
+/** Home's column: the feed open the longest (Following, Discover, any feed or list), if one is open. */
+export function homeColumn(slots: Slot[]): Box | undefined {
+  let best: Box | undefined
+  let bestAt: [number, number] = [Infinity, Infinity]
+  for (const s of slots) {
+    if (s.kind !== 'following' && s.kind !== 'feed' && s.kind !== 'list') continue
+    const at = openedAt(s.id)
+    if (at[0] < bestAt[0] || (at[0] === bestAt[0] && at[1] < bestAt[1])) (best = s), (bestAt = at)
+  }
+  return best
+}
