@@ -1,7 +1,7 @@
 import {A, createMemoryHistory, MemoryRouter, useLocation, useNavigate} from '@solidjs/router'
 import {batch, createEffect, createMemo, createResource, createSignal, createUniqueId, ErrorBoundary, untrack, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
-import {getTrends, trendHref} from '../horizon/trends'
+import {getTrends, type Trend, trendHref} from '../horizon/trends'
 import {type Box, type BoxContent, COL, type Engagement, homeColumn, MENU, reorderShift, type Slot} from '../lib/deck'
 import {displayName, isKryphocron, postUri, profilePath} from '../lib/paths'
 import {inSettings, routeName} from '../lib/route-name'
@@ -98,16 +98,44 @@ export function MenuColumn() {
   const [feedback, setFeedback] = createSignal(false)
   /* Pinned first, then the rest you've saved, each in your order. */
   const ordered = () => [...feeds().filter((f) => f.pinned), ...feeds().filter((f) => !f.pinned)]
-  const [trends] = createResource(
-    () => (settings.trendingDisabled || !accountPrefs() ? undefined : accountPrefs()),
-    (prefs) =>
-      getTrends(bridge, {
-        interests: (prefs.interests?.tags ?? []) as string[],
-        contentLanguages: settings.languages.contentLanguages,
-        mutedWords: (prefs.moderationPrefs?.mutedWords ?? []) as unknown[],
-        limit: 10,
-      }),
-  )
+  /*
+   * Trending, read: again every three minutes and when you
+   * come back to the tab, since topics come and go and an old one's feed
+   * runs dry. A failed read keeps the last list rather than hiding it.
+   */
+  const [trends, setTrends] = createSignal<Trend[]>([])
+  const [trendsTick, setTrendsTick] = createSignal(0)
+  let trendsReadAt = 0
+  let trendsRead = 0
+  createEffect(() => {
+    trendsTick()
+    const prefs = settings.trendingDisabled ? undefined : accountPrefs()
+    if (!prefs) return
+    const input = {
+      interests: (prefs.interests?.tags ?? []) as string[],
+      contentLanguages: settings.languages.contentLanguages,
+      mutedWords: (prefs.moderationPrefs?.mutedWords ?? []) as unknown[],
+      limit: 10,
+    }
+    trendsReadAt = Date.now()
+    const read = ++trendsRead
+    getTrends(bridge, input).then(
+      (list) => read === trendsRead && setTrends(list),
+      () => {},
+    )
+  })
+  const TRENDS_EVERY = 3 * 60_000
+  const trendsTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') setTrendsTick((n) => n + 1)
+  }, TRENDS_EVERY)
+  const trendsOnShow = () => {
+    if (document.visibilityState === 'visible' && Date.now() - trendsReadAt > TRENDS_EVERY) setTrendsTick((n) => n + 1)
+  }
+  document.addEventListener('visibilitychange', trendsOnShow)
+  onCleanup(() => {
+    clearInterval(trendsTimer)
+    document.removeEventListener('visibilitychange', trendsOnShow)
+  })
   const where = (c: BoxContent) => deckSlots().findIndex((s) => sameContent(c, s))
   /* While one is dragged to a new place, the rows between slide aside to open the gap it would fill. */
   const shiftOf = (i: number) => {
@@ -237,7 +265,7 @@ export function MenuColumn() {
             </li>
           </ul>
         </Drawer>
-        <Show when={!settings.trendingDisabled && !trends.error && trends()?.length}>
+        <Show when={!settings.trendingDisabled && trends().length}>
           <Drawer name="trending" title="Trending">
             <ol class="menu-trends">
               <For each={trends()}>
