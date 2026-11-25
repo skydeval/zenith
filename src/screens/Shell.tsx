@@ -33,6 +33,7 @@ import {tabPage, tabTitle} from '../state/titles'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
 import {SystemAccountsAnnouncer} from '../components/SystemAccountsAnnouncer'
 import {ActAsRoot} from '../components/ActAsRoot'
+import {TopSearch} from '../components/TopSearch'
 
 /*
  * Grab the deck itself (an empty column, or the space around and between
@@ -236,23 +237,7 @@ export function Shell(props: {children?: JSX.Element}) {
          * column of its own. The music strip may sit over it when it's
          * moved there, as over the logo.
          */}
-        <form
-          class="top-search"
-          role="search"
-          aria-label="Search Bluesky"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const input = e.currentTarget.elements.namedItem('q') as HTMLInputElement
-            const q = input.value.trim()
-            if (!q) return
-            openRoute(`/search?q=${encodeURIComponent(q)}`)
-            input.value = ''
-            input.blur()
-          }}
-        >
-          <SearchIcon />
-          <input name="q" type="search" placeholder="Search" aria-label="Search posts, people and feeds" autocomplete="off" enterkeyhint="search" />
-        </form>
+        <TopSearch />
         {/* The music player, where you put it along the header (unless it's floating or in the left menu). */}
         <Show when={musicPlace() === 'header'}>
           <MusicStrip />
