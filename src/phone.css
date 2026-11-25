@@ -1,52 +1,83 @@
 /*
- * The phone layout (up to 720px wide, as lib/phone.ts): the menu and each
- * column a whole page, swiped between; no top bar; the music player and a
- * tab bar along the bottom, with a new-post button above them.
+ * The phone layout (under 800px wide; screens/Phone.tsx), on Horizon
+ * the shared phone browser layout: one page at a time, tabs along the
+ * bottom with Horizon Amp's strip above them, Home's bar that slides away
+ * as you scroll, a menu drawer, and a full-screen composer.
  */
-@media (max-width: 720px) {
+@media (max-width: 799px) {
   /* Nothing scrolls the page itself sideways (the backdrop runs a pixel past the edge). */
   html, body { overflow-x: clip; }
-  .menu-wrap { flex-basis: 100vw; scroll-snap-stop: always; }
-  .column { scroll-snap-stop: always; border-width: 0; }
-  /* Nothing to show on a phone's page: an empty column is skipped. */
-  .deck > .empty-col { display: none; }
-  /* A swipe that starts on a column's title still turns the page. */
-  .col-head { touch-action: pan-x pan-y; }
-  .menu-col { border-right: 0; padding-bottom: 14px; }
+  .phone-main { flex: 1; min-height: 0; display: flex; outline: none; }
+  .phone { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  .phone [hidden] { display: none !important; }
+  .phone-screens { flex: 1; min-height: 0; position: relative; }
+  .phone-tab, .phone-feed { position: absolute; inset: 0; display: flex; flex-direction: column; }
 
+  /* Each page fills the screen: no column frame. */
+  .column.phone-page { flex: 1; max-width: none; border: 0; border-radius: 0; }
+  .column.phone-page .col-head { cursor: default; touch-action: auto; min-height: 52px; padding: 4px 8px; }
+  .column.phone-page .col-title { font-size: calc(1.0625rem * var(--fs)); }
+
+  /* Home: its own bar over the feeds (their names as tabs); a feed's own title row only once something's open on top. */
+  .phone-home .column.phone-page:not(.stacked) > .col-head { display: none; }
+  .phone-home .column.phone-page:not(.stacked) .phone-menu-btn { display: none; }
+  .phone-feed .col-body > .col-layer:first-child { padding-top: var(--phone-top-h, 96px); }
+  .phone-top {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s;
+  }
+  .phone.bars-hidden .phone-top { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+  .phone-home:has(.phone-feed:not([hidden]) .column.stacked) .phone-top { display: none; }
+  .phone-top-row { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; min-height: 52px; padding: 4px 8px; }
+  .phone-top-row .icon-btn { width: 44px; height: 44px; color: var(--fg); }
+  .phone-top-row .icon { width: 22px; height: 22px; }
+  .phone-logo { justify-self: center; display: inline-flex; }
+  .phone-logo .logo { width: 30px; height: 30px; border-radius: 7px; }
+  .phone-menu-btn { width: 40px; height: 40px; }
+  .phone-menu-btn .icon { width: 22px; height: 22px; }
+  .feed-strip { display: flex; overflow-x: auto; scrollbar-width: none; padding: 0 6px; }
+  .feed-strip::-webkit-scrollbar { display: none; }
+  .feed-strip-tab {
+    flex: 1 0 auto; padding: 10px 10px 0; border: 0; background: none; color: var(--muted);
+    font: inherit; font-size: calc(0.9375rem * var(--fs)); font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .feed-strip-tab > span { display: inline-block; padding-bottom: 11px; border-bottom: 3px solid transparent; min-width: 45px; text-align: center; }
+  .feed-strip-tab[aria-selected="true"] { color: var(--fg); }
+  .feed-strip-tab[aria-selected="true"] > span { border-bottom-color: var(--accent); }
+  .feed-strip-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+
+  /* The bottom: Horizon Amp's strip, then the tabs. */
   .phone-dock {
     position: relative; z-index: 10; flex: none; display: flex; flex-direction: column;
     background: var(--surface); border-top: 1px solid var(--line);
   }
-  .tabbar {
-    display: flex; align-items: stretch;
-    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-  }
-  .tab, .tab-me .menu-btn {
-    position: relative; flex: 1; min-width: 0; height: 52px; display: grid; place-items: center;
+  .tabbar { display: flex; align-items: stretch; padding: 0 max(8px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(8px, env(safe-area-inset-left, 0px)); }
+  .tab {
+    position: relative; flex: 1; min-width: 0; height: 56px; display: grid; place-items: center;
     border: 0; border-radius: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; padding: 0;
   }
-  .tab .icon { width: 24px; height: 24px; }
-  .tab:hover, .tab-me .menu-btn:hover { color: var(--fg); }
+  .tab .icon { width: 26px; height: 26px; }
+  .tab:hover { color: var(--fg); }
   /* Where you are: the accent, and a bar along the top (not colour alone). */
   .tab[aria-current="page"] { color: var(--accent); }
   .tab[aria-current="page"]::before { content: ''; position: absolute; top: 0; left: 25%; right: 25%; height: 3px; border-radius: 0 0 3px 3px; background: currentColor; }
-  .tab:focus-visible, .tab-me .menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
-  .tab .badge { top: 6px; right: calc(50% - 20px); }
-  .tab-me { flex: 1; min-width: 0; display: flex; }
-  .tab-me .menu-btn { width: 100%; }
+  .tab[aria-current="page"] .avatar, .tab[aria-current="page"] img { outline: 2px solid currentColor; outline-offset: 1px; border-radius: 50%; }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
+  .tab .badge { top: 8px; left: 52%; right: auto; }
   .tab-signin { align-self: center; margin: 0 8px; white-space: nowrap; }
-  /* Its menu opens upward, from the right. */
-  .menu-up .menu-list { top: auto; bottom: calc(100% + 6px); right: 4px; left: auto; }
 
-  /* New post: round, above the player, at the right. */
+  /* New post: round, above the dock, at the right. */
   .phone-new {
-    position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(100% + 14px);
+    position: absolute; right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(100% + 16px);
     width: 56px; height: 56px; padding: 0; border-radius: 50%; display: grid; place-items: center;
     background: var(--primary-bg, var(--accent)); border-color: var(--primary-edge, var(--primary-bg, var(--accent))); color: var(--primary-ink, var(--accent-ink));
     box-shadow: 0 6px 18px rgb(0 0 0 / 0.3);
   }
+  .phone-new:active { transform: scale(0.92); }
   .phone-new .icon { width: 24px; height: 24px; }
+  /* Room at the end of Home's feeds so the last post scrolls clear of it (WCAG 2.4.11). */
+  .phone-feed .col-layer::after { content: ''; display: block; height: 88px; }
 
   /* The player: a full-width strip along the top of the dock. */
   .music.music-phone { position: relative; top: auto; transform: none; max-width: none; padding: 6px 8px 0; }
@@ -59,11 +90,36 @@
   .music-phone .music-panel { top: auto; bottom: calc(100% + 8px); left: 8px; right: 8px; width: auto; max-height: 60vh; transform: translateY(4px); }
   .music-phone .music-panel.open { transform: none; }
 
+  /* The menu: a drawer from the left. */
+  .phone-drawer-mask { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.45); animation: phone-fade 0.15s; }
+  .phone-drawer {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 41; width: 330px; max-width: 85%;
+    display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--line);
+    box-shadow: 8px 0 32px rgb(0 0 0 / 0.3); animation: phone-drawer-in 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .phone-drawer-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 12px 4px 16px; }
+  .phone-drawer-head .me-menu { flex: 1; min-width: 0; }
+  .phone-drawer-close { margin-left: auto; width: 40px; height: 40px; font-size: 24px; color: var(--muted); }
+  .phone-drawer .menu-wrap { flex: 1; min-height: 0; }
+  .phone-drawer .menu-col { border-right: 0; background: transparent; }
+  .phone-drawer .resizer { display: none; }
+  @keyframes phone-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+  @keyframes phone-fade { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Writing a post: full screen, above the keyboard. */
+  .phone-compose {
+    position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; overflow-y: auto;
+    background: var(--surface); padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+    height: 100dvh;
+  }
+  .phone-compose .compose-stack { flex: 1; margin: 0; padding: 0; list-style: none; }
+
   /* Messages sit above the dock, not under it. */
   .toast-region { bottom: calc(var(--dock-h, 110px) + 12px); }
 }
 
-@media (max-width: 720px) {
-  /* Room at the end of each page so its last post scrolls clear of the new-post button (WCAG 2.4.11). */
-  .column:not([data-kind="messages"], [data-kind="compose"]) .col-layer::after { content: ''; display: block; height: 80px; }
+@media (max-width: 799px) and (prefers-reduced-motion: reduce) {
+  .phone-top, .phone-drawer, .phone-drawer-mask { transition: none; animation: none; }
 }
+:root[data-motion="reduce"] .phone-top, :root[data-motion="reduce"] .phone-drawer, :root[data-motion="reduce"] .phone-drawer-mask { transition: none; animation: none; }

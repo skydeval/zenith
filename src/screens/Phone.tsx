@@ -1,0 +1,402 @@
+import {createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, onMount, Show} from 'solid-js'
+
+import {Avatar} from '../components/Avatar'
+import {Column, ComposeEditors, ComposeHost, contentOf, MenuColumn} from '../components/Deck'
+import {BellIcon, ChatIcon, HashIcon, HomeIcon, HorizonLogo, MenuIcon, PenIcon, PersonIcon, SearchIcon} from '../components/Icons'
+import {Menu, type MenuItem} from '../components/Menu'
+import {MusicStrip} from '../components/MusicPlayer'
+import type {Box, BoxContent} from '../lib/deck'
+import {postPath, profilePath} from '../lib/paths'
+import {chatUnread} from '../horizon/chat'
+import {useApp} from '../state/api-context'
+import {openRoute, setPhoneOpener} from '../state/deck'
+import {DISCOVER_FEED, isGuest, setSignInOpen} from '../state/guest'
+import {
+  drawerOpen,
+  goToTab,
+  phoneFeed,
+  phonePageToTop,
+  phoneTab,
+  type PhoneTab,
+  pushOnPhonePage,
+  setDrawerOpen,
+  setHomeFeedQuietly,
+  showHomeFeed,
+  startPhoneNav,
+} from '../state/phone-nav'
+import {composer, openComposer} from '../state/reply'
+import {type ResolvedFeed, savedFeeds} from '../state/saved-feeds'
+import {askNotificationsRefresh, unreadCount} from '../state/unread'
+
+/*
+ * The phone layout (up to 800px wide), on the shared phone browser
+ * layout (the design notes shared code-phone-blueprint.md):
+ *
+ * - A tab bar along the bottom (Home, Search, Chats, Notifications, your
+ *   profile), with Horizon Amp's strip above it. Each tab is one
+ *   full-screen page; tapping the tab you're on goes back to its top.
+ * - Home is your pinned feeds, as tabs along the top; its bar slides away
+ *   as you scroll down and back as you scroll up.
+ * - Whatever you open opens on top of the page you're on, with Back; every
+ *   step is a step in the browser's history, so the phone's own Back (the
+ *   edge swipe) undoes it.
+ * - The menu is a drawer, from the menu button at a page's top left.
+ * - A new post is written full screen.
+ *
+ * The columns aren't shown here and aren't changed: they're there again on
+ * a wider screen.
+ */
+export const PHONE_COMPOSE = 'phone-compose'
+
+const TAB_BOX: Record<Exclude<PhoneTab, 'home'>, string> = {
+  search: 'phone-search',
+  messages: 'phone-messages',
+  notifications: 'phone-notifications',
+  profile: 'phone-profile',
+}
+const feedBox = (id: string) => `phone-feed-${id}`
+
+type Me = {did: string; handle: string; avatar?: string; displayName?: string}
+
+export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; page: () => JSX.Element}) {
+  const {api, bridge} = useApp()
+  const guest = isGuest()
+  onCleanup(startPhoneNav())
+
+  /* Home's feeds: your pinned ones (signed out, Discover). */
+  const saved = savedFeeds(api)
+  const homeFeeds = createMemo<ResolvedFeed[]>(() => {
+    if (guest) return [{id: 'discover', type: 'feed', uri: DISCOVER_FEED, pinned: true, name: 'Discover'} as ResolvedFeed]
+    return saved().filter((f) => f.pinned)
+  })
+  createEffect(() => {
+    const all = homeFeeds()
+    if (all.length && !all.some((f) => f.id === phoneFeed())) setHomeFeedQuietly(all[0]!.id)
+  })
+  const handle = () => props.me?.handle ?? bridge.clients.handle
+
+  /* The box id of the page in view, where things open on top. */
+  const currentBox = () => (phoneTab() === 'home' ? feedBox(phoneFeed() ?? '') : TAB_BOX[phoneTab() as Exclude<PhoneTab, 'home'>])
+
+  /* Pages are made the first time they're shown, then kept (with their place) while you go elsewhere. */
+  const [made, setMade] = createSignal(new Set<string>(), {equals: false})
+  createEffect(() => {
+    const box = currentBox()
+    if (!made().has(box)) setMade((m) => (m.add(box), m))
+  })
+
+  const pushRoute = (path: string) => pushOnPhonePage(currentBox(), {kind: 'route', path})
+  const focusIn = (box: string, sel: string) => {
+    let tries = 0
+    const go = () => {
+      const el = document.querySelector<HTMLElement>(`[data-box-id="${box}"] ${sel}`)
+      if (el) el.focus()
+      else if (++tries < 20) setTimeout(go, 50)
+    }
+    requestAnimationFrame(go)
+  }
+  const feedPath = (kind: 'feed' | 'list', uri: string) => {
+    const m = /^at:\/\/([^/]+)\/[^/]+\/([^/]+)$/.exec(uri)
+    return m ? `/${kind}/${m[1]}/${m[2]}` : undefined
+  }
+
+  /* Anything the app opens, the phone's way. */
+  const open = (c: BoxContent, sel?: string) => {
+    setDrawerOpen(false)
+    switch (c.kind) {
+      case 'search':
+        goToTab('search')
+        if (sel) focusIn(TAB_BOX.search, sel)
+        return
+      case 'notifications':
+        return goToTab('notifications')
+      case 'messages':
+        return goToTab('messages')
+      case 'following':
+      case 'feed':
+      case 'list': {
+        const f = homeFeeds().find((x) => (c.kind === 'following' ? x.type === 'timeline' : x.uri === c.uri))
+        if (f) return showHomeFeed(f.id)
+        const path = c.kind === 'following' ? undefined : feedPath(c.kind, c.uri)
+        return path ? pushRoute(path) : goToTab('home')
+      }
+      case 'saved':
+        return pushRoute('/saved')
+      case 'post':
+        return pushOnPhonePage(currentBox(), {kind: 'post', uri: c.uri})
+      case 'engagement':
+        return pushRoute(`${postPath(c.uri)}/${c.of}`)
+      case 'route': {
+        const path = c.path
+        const bare = path.split('?')[0]
+        if (bare === '/notifications') return goToTab('notifications')
+        if (bare === '/messages') return goToTab('messages')
+        if (bare === '/search' && !path.includes('?')) return goToTab('search')
+        if (!guest && bare === profilePath(handle())) return goToTab('profile')
+        return pushRoute(path)
+      }
+      default:
+        return
+    }
+  }
+  setPhoneOpener({open, composeId: PHONE_COMPOSE})
+  onCleanup(() => setPhoneOpener(undefined))
+
+  /* Tapping the tab you're on: back to the top of that page. */
+  const tapTab = (t: PhoneTab) => {
+    if (phoneTab() === t) return phonePageToTop(currentBox())
+    goToTab(t)
+    if (t === 'notifications') askNotificationsRefresh()
+  }
+
+  /*
+   * Home's bar slides away while you scroll down a feed and comes back as
+   * soon as you scroll up (always near the top). By direction,
+   * not following the finger.
+   */
+  const [barHidden, setBarHidden] = createSignal(false)
+  const lastY = new WeakMap<Element, number>()
+  const onScroll = (e: Event) => {
+    const el = e.target as HTMLElement
+    if (!el.classList?.contains('col-layer') || phoneTab() !== 'home') return
+    const y = el.scrollTop
+    const prev = lastY.get(el) ?? y
+    lastY.set(el, y)
+    if (y < 200 || y < prev - 2) setBarHidden(false)
+    else if (y > prev + 2) setBarHidden(true)
+  }
+  createEffect(on([phoneTab, phoneFeed], () => setBarHidden(false)))
+
+  /* Home's bar's height, for the room at the top of its feeds. */
+  let top: HTMLElement | undefined
+  let root: HTMLDivElement | undefined
+  onMount(() => {
+    const ro = new ResizeObserver(() => top && root?.style.setProperty('--phone-top-h', `${top.offsetHeight}px`))
+    if (top) ro.observe(top)
+    onCleanup(() => ro.disconnect())
+  })
+
+  const tabPage = (t: Exclude<PhoneTab, 'home'>): Box | undefined => {
+    const id = TAB_BOX[t]
+    if (t === 'profile') return guest ? undefined : {id, kind: 'route', path: profilePath(handle())}
+    if (guest && (t === 'messages' || t === 'notifications')) return undefined
+    return {id, kind: t} as Box
+  }
+
+  const composing = () => composer.composes().some((e) => e.col === PHONE_COMPOSE)
+
+  return (
+    <div class="phone" ref={root} classList={{'bars-hidden': barHidden()}}>
+      {/* Scrolling doesn't bubble: caught on the way down from every page. */}
+      <div class="phone-screens" ref={(el) => (el.addEventListener('scroll', onScroll, {capture: true, passive: true}), onCleanup(() => el.removeEventListener('scroll', onScroll, {capture: true})))}>
+        {/* Home: the pinned feeds, one page each, under the bar with their names. */}
+        <div class="phone-tab phone-home" hidden={phoneTab() !== 'home'}>
+          <header class="phone-top" ref={top}>
+            <div class="phone-top-row">
+              <button type="button" class="btn icon-btn phone-menu-btn" aria-label="Menu" aria-expanded={drawerOpen()} onClick={() => setDrawerOpen(true)}>
+                <MenuIcon />
+              </button>
+              <span class="phone-logo" aria-hidden="true">
+                <HorizonLogo />
+              </span>
+              <button type="button" class="btn icon-btn" aria-label="Feeds" onClick={() => openRoute('/feeds')}>
+                <HashIcon />
+              </button>
+            </div>
+            <FeedStrip feeds={homeFeeds()} />
+          </header>
+          <For each={homeFeeds()}>
+            {(f) => (
+              <Show when={made().has(feedBox(f.id))}>
+                <div class="phone-feed" id={`${feedBox(f.id)}-panel`} role="tabpanel" aria-labelledby={`${feedBox(f.id)}-tab`} hidden={phoneFeed() !== f.id}>
+                  <Column phone slot={{id: feedBox(f.id), ...contentOf(f)} as Box} index={() => -1} page={props.page} pageTitle={() => f.name} />
+                </div>
+              </Show>
+            )}
+          </For>
+        </div>
+        <For each={['search', 'messages', 'notifications', 'profile'] as const}>
+          {(t) => (
+            <Show when={made().has(TAB_BOX[t]) && tabPage(t)}>
+              {(slot) => (
+                <div class="phone-tab" hidden={phoneTab() !== t}>
+                  <Column phone slot={slot()} index={() => -1} page={props.page} pageTitle={() => 'Page'} />
+                </div>
+              )}
+            </Show>
+          )}
+        </For>
+      </div>
+
+      <PhoneDock me={props.me} onTab={tapTab} composing={composing()} />
+
+      <PhoneDrawer me={props.me} accountItems={props.accountItems} />
+
+      {/* Writing a post: full screen, over everything. */}
+      <Show when={composing()}>
+        <div class="phone-compose" role="dialog" aria-modal="true" aria-label="Writing a post">
+          <ComposeHost index={() => -1} boxId={PHONE_COMPOSE} keep />
+        </div>
+      </Show>
+      <ComposeEditors />
+    </div>
+  )
+}
+
+/* Home's feeds by name, as tabs; the strip scrolls sideways when they don't fit. */
+function FeedStrip(props: {feeds: ResolvedFeed[]}) {
+  let strip: HTMLDivElement | undefined
+  /* The chosen one is brought into view. */
+  createEffect(() => {
+    const id = phoneFeed()
+    requestAnimationFrame(() => strip?.querySelector<HTMLElement>(`[data-feed="${CSS.escape(id ?? '')}"]`)?.scrollIntoView({block: 'nearest', inline: 'nearest'}))
+  })
+  const onKey = (e: KeyboardEvent, i: number) => {
+    const n = props.feeds.length
+    const to = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    if (to < 0) return
+    e.preventDefault()
+    const f = props.feeds[to]!
+    showHomeFeed(f.id)
+    strip?.querySelector<HTMLElement>(`[data-feed="${CSS.escape(f.id)}"]`)?.focus()
+  }
+  return (
+    <div class="feed-strip" role="tablist" aria-label="Feeds" ref={strip}>
+      <For each={props.feeds}>
+        {(f, i) => (
+          <button
+            type="button"
+            role="tab"
+            id={`${feedBox(f.id)}-tab`}
+            class="feed-strip-tab"
+            data-feed={f.id}
+            aria-selected={phoneFeed() === f.id}
+            aria-controls={`${feedBox(f.id)}-panel`}
+            tabIndex={phoneFeed() === f.id ? 0 : -1}
+            onClick={() => (phoneFeed() === f.id ? phonePageToTop(feedBox(f.id)) : showHomeFeed(f.id))}
+            onKeyDown={(e) => onKey(e, i())}
+          >
+            <span>{f.name}</span>
+          </button>
+        )}
+      </For>
+    </div>
+  )
+}
+
+/*
+ * Along the bottom: Horizon Amp's strip, then the tabs, and the new-post
+ * button above them on Home.
+ */
+function PhoneDock(props: {me?: Me; onTab: (t: PhoneTab) => void; composing: boolean}) {
+  const guest = isGuest()
+  let dock: HTMLDivElement | undefined
+  onMount(() => {
+    const root = document.documentElement
+    const ro = new ResizeObserver(() => dock && root.style.setProperty('--dock-h', `${dock.offsetHeight}px`))
+    if (dock) ro.observe(dock)
+    onCleanup(() => (ro.disconnect(), root.style.removeProperty('--dock-h')))
+  })
+  const Tab = (t: {tab: PhoneTab; label: string; icon: () => JSX.Element; count?: () => number}) => (
+    <button type="button" class="tab" aria-current={phoneTab() === t.tab ? 'page' : undefined} title={t.label} onClick={() => props.onTab(t.tab)}>
+      {t.icon()}
+      <span class="sr">{t.label}</span>
+      <Show when={(t.count?.() ?? 0) > 0}>
+        <span class="badge" aria-hidden="true">
+          {t.count!() > 99 ? '99+' : t.count!()}
+        </span>
+        <span class="sr">, {t.count!()} unread</span>
+      </Show>
+    </button>
+  )
+  return (
+    <div class="phone-dock" ref={dock}>
+      <Show when={!guest && phoneTab() === 'home' && !props.composing}>
+        <button type="button" class="btn primary phone-new" onClick={() => openComposer({})}>
+          <PenIcon />
+          <span class="sr">New post</span>
+        </button>
+      </Show>
+      <MusicStrip />
+      <nav class="tabbar" aria-label="Main">
+        <Tab tab="home" label="Home" icon={HomeIcon} />
+        <Tab tab="search" label="Search" icon={SearchIcon} />
+        <Show
+          when={!guest}
+          fallback={
+            <button type="button" class="btn primary tab-signin" onClick={() => setSignInOpen(true)}>
+              Sign in
+            </button>
+          }
+        >
+          <Tab tab="messages" label="Chats" icon={ChatIcon} count={chatUnread} />
+          <Tab tab="notifications" label="Notifications" icon={BellIcon} count={unreadCount} />
+          <Tab tab="profile" label="Your profile" icon={() => (props.me ? <Avatar profile={props.me} size={26} noCard /> : <PersonIcon />)} />
+        </Show>
+      </nav>
+    </div>
+  )
+}
+
+/*
+ * The menu, as a drawer from the left: your account (and switching), then
+ * the same menu as the desktop's left column. Closes on a tap outside, on
+ * Escape, and whenever something opens.
+ */
+function PhoneDrawer(props: {me?: Me; accountItems: () => MenuItem[]}) {
+  let panel: HTMLDivElement | undefined
+  let opener: HTMLElement | null = null
+  createEffect(
+    on(drawerOpen, (open) => {
+      if (open) {
+        opener = document.activeElement as HTMLElement | null
+        requestAnimationFrame(() => panel?.querySelector<HTMLElement>('a[href], button')?.focus())
+      } else opener?.focus?.({preventScroll: true})
+    }),
+  )
+  return (
+    <Show when={drawerOpen()}>
+      <div class="phone-drawer-mask" onClick={() => setDrawerOpen(false)} />
+      <div
+        class="phone-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
+        ref={panel}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            setDrawerOpen(false)
+          }
+        }}
+      >
+        <div class="phone-drawer-head">
+          <Show when={props.me}>
+            {(p) => (
+              <>
+                <Avatar profile={p()} size={40} noCard />
+                <Menu
+                  label={`Accounts, signed in as @${p().handle}`}
+                  class="me-menu menu-start"
+                  items={props.accountItems()}
+                  button={
+                    <>
+                      <span class="me-handle">@{p().handle}</span>
+                      <span class="me-caret" aria-hidden="true">
+                        ▾
+                      </span>
+                    </>
+                  }
+                />
+              </>
+            )}
+          </Show>
+          <button type="button" class="btn icon-btn phone-drawer-close" aria-label="Close the menu" onClick={() => setDrawerOpen(false)}>
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <MenuColumn />
+      </div>
+    </Show>
+  )
+}

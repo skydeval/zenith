@@ -9,7 +9,7 @@ import {AppRoutes} from '../routes'
 import {MusicDock, musicPlace} from './MusicPlayer'
 import {phone} from '../lib/phone'
 import {isStaleBuild, reloadForUpdate} from '../lib/stale'
-import {showPhonePage} from '../lib/phone-pager'
+import {goToTab, drawerOpen as phoneDrawerOpen, phoneBack, phonePushed, registerPhonePage, setDrawerOpen as setPhoneDrawerOpen} from '../state/phone-nav'
 import {Welcome} from '../screens/Home'
 import {Profile} from '../screens/Profile'
 import {Thread} from '../screens/Thread'
@@ -65,7 +65,7 @@ import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
 import {reducedMotion, scrollBehavior} from '../lib/motion'
-import {BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, PersonIcon} from './Icons'
+import {MenuIcon, BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, PersonIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const ComposeEditor = lazy(() => import('./Composer').then((m) => ({default: m.ComposeEditor})))
@@ -281,7 +281,7 @@ export function MenuColumn() {
  */
 /** Scroll the columns back to the start (on a phone, to the first column's page). */
 export function scrollDeckHome() {
-  if (phone()) return showPhonePage('home')
+  if (phone()) return goToTab('home')
   const smooth = !reducedMotion()
   document.querySelectorAll<HTMLElement>('.deck, .deck-row').forEach((el) => el.scrollTo({left: 0, behavior: smooth ? 'smooth' : 'auto'}))
 }
@@ -720,7 +720,13 @@ function PostView(props: {uri: string}) {
   )
 }
 
-function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => number; page: () => JSX.Element; pageTitle: () => string}) {
+/*
+ * `phone`: one of the phone layout's full-screen pages (a tab, or one of
+ * Home's feeds). Everything opened from it opens on top of it, as in a
+ * Post column, and each is a step Back undoes; the desktop's column tools
+ * (move, pin, close, size) aren't there.
+ */
+export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => number; page: () => JSX.Element; pageTitle: () => string; phone?: boolean}) {
   const navigate = useNavigate()
   const {bridge} = useApp()
   let body: HTMLDivElement | undefined
@@ -744,12 +750,13 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
    */
   const beside = POSTS_BESIDE || props.slot.kind === 'notifications'
   /* A Post column keeps everything it opens inside itself (Back returns); only composing opens a column of its own. */
-  const keepIn = props.slot.kind === 'post'
+  const keepIn = !!props.phone || props.slot.kind === 'post'
   /* A Settings column keeps its own pages, Moderation, Help and Chat's settings among them (each opens on top, with Back); anything else opens beside it. */
   const settingsHome = props.slot.kind === 'route' && inSettings(props.slot.path.split('?')[0]!) ? props.slot.path : undefined
 
   const push = (v: ViewTarget) => {
     setStack((s) => [...s, {...v, id: ++viewIds} as View])
+    if (props.phone) phonePushed(props.slot.id)
     requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
   }
   /* Back slides the top layer away first (the one under comes back meanwhile), then drops it. */
@@ -771,6 +778,17 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
     topEl.classList.add('sliding')
     topEl.animate([{transform: 'none'}, {transform: 'translateX(100%)'}], {...SLIDE, fill: 'forwards'}).onfinish = done
   }
+  if (props.phone)
+    onCleanup(
+      registerPhonePage(props.slot.id, {
+        back,
+        push: (v) => push(v),
+        toTop: () => {
+          const layers = body?.querySelectorAll<HTMLElement>(':scope > .col-layer')
+          layers?.[layers.length - 1]?.scrollTo({top: 0})
+        },
+      }),
+    )
   /* How many layers are in view on top: the one leaving no longer counts. */
   const shown = () => stack().length - (leaving() ? 1 : 0)
   const openPost = (uri: string) => (beside && !keepIn ? openPostNext(props.slot.id, uri) : push({kind: 'post', uri}))
@@ -956,17 +974,18 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
   return (
     <section
       class="column"
-      classList={{over: dragOver() === props.index() && !held(), held: held(), page: isPage, pinned: pinned()}}
+      classList={{over: dragOver() === props.index() && !held(), held: held(), page: isPage, pinned: pinned(), 'phone-page': !!props.phone, stacked: stack().length > 0}}
       data-slot={props.index()}
       data-box-id={props.slot.id}
       data-kind={props.slot.kind}
-      aria-label={`${name()}, column ${props.index() + 2}`}
+      aria-label={props.phone ? name() : `${name()}, column ${props.index() + 2}`}
       style={{'--w': `${width()}px`}}
     >
       <header
         class="col-head"
-        onPointerDown={(e) => !pinned() && startDrag(e, {from: props.index()}, baseName())}
+        onPointerDown={(e) => !props.phone && !pinned() && startDrag(e, {from: props.index()}, baseName())}
         ref={(el) =>
+          !props.phone &&
           onCleanup(
             provideContextMenu(el, (x, y) =>
               openContextMenu({
@@ -986,8 +1005,14 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
             <span class="sr">Back</span>
           </button>
         </Show>
+        {/* A phone page's own first view: the menu (the drawer) where Back would be. */}
+        <Show when={props.phone && stack().length === 0}>
+          <button type="button" class="btn icon-btn phone-menu-btn" aria-label="Menu" aria-expanded={phoneDrawerOpen()} onClick={() => setPhoneDrawerOpen(true)}>
+            <MenuIcon />
+          </button>
+        </Show>
         <Show when={stack().length > 0}>
-          <button type="button" class="btn icon-btn" data-back onClick={back}>
+          <button type="button" class="btn icon-btn" data-back onClick={() => (props.phone ? phoneBack() : back())}>
             <BackIcon />
             <span class="sr">Back to {below()}</span>
           </button>
@@ -1032,12 +1057,14 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
           <Menu label="Thread options" class="col-menu" button={<SlidersIcon />} items={threadMenu()} />
         </Show>
         {/* Everything the right-click menu has, for keyboards and touch too. */}
+        <Show when={!props.phone}>
         <Menu label={`Options for ${baseName()}`} class="col-menu" items={columnItems()} />
+        </Show>
         {/* Pinned: a stickpin (press to unpin) in place of the move and close buttons. */}
         <Show
-          when={!pinned()}
+          when={!props.phone && !pinned()}
           fallback={
-            <button type="button" class="btn icon-btn col-btn col-pin" aria-label={`Unpin ${baseName()}`} title="Pinned: press to unpin" onClick={togglePin}>
+            !props.phone && <button type="button" class="btn icon-btn col-btn col-pin" aria-label={`Unpin ${baseName()}`} title="Pinned: press to unpin" onClick={togglePin}>
               <PinIcon />
             </button>
           }
@@ -1148,6 +1175,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         </ColumnBox.Provider>
         </ErrorBoundary>
       </div>
+      <Show when={!props.phone}>
       <Resizer
         label={`Resize ${baseName()}`}
         name={baseName()}
@@ -1155,6 +1183,7 @@ function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () => numbe
         width={width}
         onWidth={setColumnWidth}
       />
+      </Show>
     </section>
   )
 }
@@ -1200,7 +1229,8 @@ export function ComposeEditors() {
   return <For each={ids()}>{(id) => <EditorMount id={id} />}</For>
 }
 
-function ComposeHost(props: {index: () => number; boxId: string}) {
+/* `keep`: the phone's full-screen composer, which isn't a column (nothing to close when its last compose goes). */
+export function ComposeHost(props: {index: () => number; boxId: string; keep?: boolean}) {
   let list: HTMLOListElement | undefined
   const mine = () => composer.composes().filter((e) => e.col === props.boxId)
   /* Take in this column's editors, in their order. */
@@ -1216,7 +1246,7 @@ function ComposeHost(props: {index: () => number; boxId: string}) {
     on(
       () => mine().length,
       (n, was) => {
-        if (was && !n) closeInDeck(props.index())
+        if (was && !n && !props.keep) closeInDeck(props.index())
       },
       {defer: true},
     ),

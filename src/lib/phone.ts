@@ -1,11 +1,11 @@
 import {createRoot, createSignal} from 'solid-js'
 
 /*
- * The phone layout: one page at a time (the menu, then each column), with
- * the tab bar and the music player at the bottom. The same width as the
- * stylesheet's `@media (max-width: 720px)`.
+ * The phone layout (screens/Phone.tsx): under 800px wide, as Horizon
+ * the shared phone layout. The same width as phone.css's
+ * `@media (max-width: 799px)`.
  */
-export const PHONE_QUERY = '(max-width: 720px)'
+export const PHONE_QUERY = '(max-width: 799px)'
 
 export const phone = createRoot(() => {
   const q = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(PHONE_QUERY) : undefined

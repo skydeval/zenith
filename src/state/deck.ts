@@ -172,7 +172,17 @@ export function isOpen(c: BoxContent) {
 }
 
 /** Open in the first empty column (or show it where it's already open). `sel`: what in it gets focus, rather than its title. */
+/*
+ * While the phone layout is on, opening anything goes to its pages instead
+ * of the columns (screens/Phone.tsx), and new posts to its full-screen
+ * composer. The columns stay as they were for a wider screen.
+ */
+type PhoneOpener = {open: (c: BoxContent, sel?: string) => void; composeId: string}
+let phoneOpener: PhoneOpener | undefined
+export const setPhoneOpener = (o: PhoneOpener | undefined) => void (phoneOpener = o)
+
 export function openInDeck(c: BoxContent, sel?: string) {
+  if (phoneOpener) return phoneOpener.open(c, sel)
   const r = openBox(store.slots(), c)
   const already = r.slots === store.slots()
   if (!already) commit(r.slots)
@@ -182,6 +192,7 @@ export function openInDeck(c: BoxContent, sel?: string) {
 
 /** A post opened from the column with this box id, in the column after it. */
 export function openPostNext(fromId: string, uri: string) {
+  if (phoneOpener) return phoneOpener.open({kind: 'post', uri})
   const from = store.slots().findIndex((s) => s.id === fromId)
   if (from < 0) return
   const r = openNext(store.slots(), from, {kind: 'post', uri})
@@ -192,6 +203,7 @@ export function openPostNext(fromId: string, uri: string) {
 
 /** A page of the app in a column of its own: beside the column it came from, or (from the menu or the top bar) at the left. */
 export function openRoute(path: string, fromId?: string) {
+  if (phoneOpener) return phoneOpener.open({kind: 'route', path})
   const from = fromId ? store.slots().findIndex((s) => s.id === fromId) : -1
   const c = {kind: 'route' as const, path, ...(from >= 0 ? {from: fromId} : {})}
   const r = from >= 0 ? openNext(store.slots(), from, c) : openBox(store.slots(), c)
@@ -202,6 +214,7 @@ export function openRoute(path: string, fromId?: string) {
 
 /** The compose column a new compose goes in (see composeSlot): its box id. */
 export function composeColumnFor(fromId?: string): string {
+  if (phoneOpener) return phoneOpener.composeId
   const r = composeSlot(store.slots(), fromId)
   if (r.slots !== store.slots()) commit(r.slots)
   /* The new editor puts focus in its own text box once it's drawn. */
@@ -218,6 +231,7 @@ export function insertComposeColumn(at: number): string {
 
 /** Who liked or reposted a post, or its quotes, opened from the column with this box id, in the column after it. */
 export function openEngagementNext(fromId: string, of: Engagement, uri: string) {
+  if (phoneOpener) return phoneOpener.open({kind: 'engagement', of, uri})
   const from = store.slots().findIndex((s) => s.id === fromId)
   if (from < 0) return
   const c = {kind: 'engagement' as const, of, uri}
