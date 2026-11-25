@@ -297,6 +297,25 @@ export function Thread(props: {uri?: string}) {
   const tree = () => threadParams().view === 'tree'
   /* Who each reply answers, for its place said to screen readers. */
   const handleOf = createMemo(() => handlesIn([...items(), ...(others() ?? [])].filter(isPost).map((i) => (i as PostItem).value.post)))
+  /*
+   * Linear view with every branch read (on a phone): a reply that answers a
+   * post further up, not the one just above it, says whom it answers, as the
+   * line from above doesn't lead to it.
+   */
+  const branchNotes = createMemo(() => {
+    const out = new Map<string, string>()
+    if (tree()) return out
+    const list = replies()
+    const who = handleOf()
+    list.forEach((r, i) => {
+      if (r.depth < 2 || !isPost(r)) return
+      const parent = ((r as PostItem).value.post.record as {reply?: {parent?: {uri?: string}}}).reply?.parent?.uri
+      if (!parent || list[i - 1]?.uri === parent) return
+      const h = who(parent)
+      out.set(r.uri, h ? `Replying to @${h}` : 'Replying to an earlier reply')
+    })
+    return out
+  })
 
   const scroll = useScrollRoot()
   onMount(() => scroll.scrollTo(0))
@@ -395,7 +414,7 @@ export function Thread(props: {uri?: string}) {
                   </div>
                   <ol class="replies" classList={{'tree-view': tree()}}>
                     <KeyedFor each={settled() ? replies() : []} by={(r) => r.uri}>
-                      {(r) => <Reply item={r()} tree={tree()} lens={lens()} linked={chained().has(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} parentHandle={handleOf()} />}
+                      {(r) => <Reply item={r()} tree={tree()} note={branchNotes().get(r().uri)} lens={lens()} linked={chained().has(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} parentHandle={handleOf()} />}
                     </KeyedFor>
                   </ol>
                   <Show when={thread()?.hasOtherReplies && !others()}>

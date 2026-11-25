@@ -16,6 +16,7 @@ import {
   goToTab,
   phoneFeed,
   phonePageToTop,
+  resetPhonePage,
   phoneTab,
   type PhoneTab,
   pushOnPhonePage,
@@ -142,11 +143,20 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
   setPhoneOpener({open, composeId: PHONE_COMPOSE})
   onCleanup(() => setPhoneOpener(undefined))
 
-  /* Tapping the tab you're on: back to the top of that page. */
+  /*
+   * Tapping the tab you're on: back to the top of that page. Notifications
+   * always goes to Notifications itself, however deep you'd gone from it
+   * (threads opened from it close), at the top and brought up to date.
+   */
   const tapTab = (t: PhoneTab) => {
+    if (t === 'notifications') {
+      goToTab(t)
+      resetPhonePage(TAB_BOX.notifications)
+      askNotificationsRefresh()
+      return
+    }
     if (phoneTab() === t) return phonePageToTop(currentBox())
     goToTab(t)
-    if (t === 'notifications') askNotificationsRefresh()
   }
 
   /*

@@ -36,12 +36,32 @@ let started = false
 
 /* The pages, by box id: each opens things on top of itself, and closes the one on top. */
 export type PhonePushable = {kind: 'post'; uri: string} | {kind: 'route'; path: string}
-type Page = {back: () => void; push: (v: PhonePushable) => void; toTop: () => void}
+type Page = {back: () => void; push: (v: PhonePushable) => void; toTop: () => void; reset: () => void}
 const pages = new Map<string, Page>()
 /** Open on top of the page with this box id. */
 export const pushOnPhonePage = (box: string, v: PhonePushable) => pages.get(box)?.push(v)
 /** The page's view on top back to its start (a tab tapped again). */
 export const phonePageToTop = (box: string) => pages.get(box)?.toTop()
+
+/**
+ * The page with this box id back to itself, however deep you'd gone: every
+ * page opened on top closes at once, and its own view goes to the top.
+ * Their history steps go too: the ones last in history are stepped back
+ * over, and any further back are forgotten, so Back never closes a page
+ * that's no longer there.
+ */
+export function resetPhonePage(box: string) {
+  const mine = (n: number) => {
+    const s = steps.get(n)
+    return s?.kind === 'push' && s.box === box
+  }
+  let n = at
+  while (n > 0 && mine(n)) n -= 1
+  const rewind = at - n
+  for (const k of [...steps.keys()]) if (mine(k)) steps.delete(k)
+  pages.get(box)?.reset()
+  if (rewind) history.go(-rewind)
+}
 export function registerPhonePage(box: string, page: Page) {
   pages.set(box, page)
   return () => {

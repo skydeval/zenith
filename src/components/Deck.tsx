@@ -826,6 +826,13 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
           const layers = body?.querySelectorAll<HTMLElement>(':scope > .col-layer')
           layers?.[layers.length - 1]?.scrollTo({top: 0})
         },
+        reset: () => {
+          batch(() => {
+            setLeaving(false)
+            setStack([])
+          })
+          requestAnimationFrame(() => body?.querySelector<HTMLElement>(':scope > .col-layer')?.scrollTo({top: 0}))
+        },
       }),
     )
   /* How many layers are in view on top: the one leaving no longer counts. */

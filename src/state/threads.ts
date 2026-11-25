@@ -5,6 +5,7 @@ import {isPrivatePostUri, isPrivateRead} from '#/horizon/private/uri'
 
 import type {Bridge} from '../horizon/bridge'
 import {app} from '../lexicons'
+import {phone} from '../lib/phone'
 import {normalizeSort} from '../lib/settings-edits'
 import type {PostView} from '../types'
 import type {QueryClient, QueryKey} from '@tanstack/query-core'
@@ -42,11 +43,16 @@ export type ThreadItem = {
 /** `lensState`, `lensKey`, `queueId`: present when the thread came through Thread Lens (state/thread-lens.ts). */
 export type ThreadAnswer = {thread: ThreadItem[]; hasOtherReplies?: boolean; lensState?: LensState; lensKey?: QueryKey; queueId?: string}
 
-/** the shared LINEAR_VIEW_BELOW / BF and TREE_VIEW_BELOW_DESKTOP / BF. */
+/**
+ * the shared LINEAR_VIEW_BELOW / BF and TREE_VIEW_BELOW_DESKTOP / BF, except
+ * on a phone, where linear view reads every branch (as tree view does) and
+ * builds the whole thread, rather than cutting a reply's other answers off
+ * behind "N more replies".
+ */
 export function threadParams() {
   const prefs = accountPrefs()?.threadViewPrefs
   const tree = !!prefs?.lab_treeViewEnabled
-  return {sort: normalizeSort(prefs?.sort), view: tree ? ('tree' as const) : ('linear' as const), below: tree ? 6 : 10, branchingFactor: tree ? undefined : 1}
+  return {sort: normalizeSort(prefs?.sort), view: tree ? ('tree' as const) : ('linear' as const), below: tree ? 6 : 10, branchingFactor: tree || phone() ? undefined : 1}
 }
 
 const FRESH_MS = 60_000
@@ -56,7 +62,7 @@ const cache = new Map<string, Entry>()
 /** What a thread's ordinary read depends on, for its cache and the screens' reload: the view and the sort. */
 export function threadReadKey(_bridge: Bridge, uri: string) {
   const p = threadParams()
-  return `${uri}|${p.sort}|${p.view}`
+  return `${uri}|${p.sort}|${p.view}|${p.branchingFactor ?? 'all'}`
 }
 
 export function loadThread(bridge: Bridge, uri: string): Promise<ThreadAnswer> {
