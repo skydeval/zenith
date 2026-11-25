@@ -34,17 +34,27 @@ function onYouTubeIframeAPIReady() {
         try {
           player.cuePlaylist({listType: 'playlist', list})
         } catch {}
+        /*
+         * YouTube can hand the list over a piece at a time (sometimes just
+         * the first video at first): it's sent once its length has held
+         * still for a second, or whatever there is when time runs out.
+         */
         let tries = 0
+        let lastLength = 0
+        let still = 0
         const look = () => {
           if (sent) return
           const ids = (player.getPlaylist && player.getPlaylist()) || []
-          if (ids.length) {
+          if (ids.length && ids.length === lastLength) still += 1
+          else still = 0
+          lastLength = ids.length
+          if (ids.length && still >= 4) {
             sent = true
             send({ids})
-          } else if (++tries < 40) setTimeout(look, 250)
+          } else if (++tries < 80) setTimeout(look, 250)
           else {
             sent = true
-            send({error: lastError === 101 || lastError === 150 ? 'not embeddable' : 'empty'})
+            send(ids.length ? {ids} : {error: lastError === 101 || lastError === 150 ? 'not embeddable' : 'empty'})
           }
         }
         look()

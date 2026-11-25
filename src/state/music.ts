@@ -247,7 +247,11 @@ export function putMemberList(owner: {did: string; handle: string}, name: string
  */
 export async function addSong(listId: string, url: string): Promise<{error?: string; note?: string}> {
   const ytList = youTubePlaylistId(url)
-  if (ytList) return addPlaylist(await readYouTubePlaylist(ytList))
+  if (ytList) {
+    const found = await readYouTubePlaylist(ytList)
+    /* A video in a list that couldn't be read: that video, on its own. */
+    if (!('error' in found && found.error && /[?&]v=/.test(url))) return addPlaylist(found)
+  }
   const archive = archiveItemId(url)
   if (archive) return addPlaylist(await readArchiveItem(archive))
   const s = songFromUrl(url)

@@ -11,7 +11,8 @@ export type FoundList = {name?: string; songs: FoundSong[]} | {error: string}
 
 /** The most songs one playlist link adds. */
 export const MAX_PLAYLIST_SONGS = 200
-const READ_TIMEOUT = 20_000
+/* Long enough for a big list to arrive in pieces (the reader gives up at 20s itself). */
+const READ_TIMEOUT = 30_000
 
 /*
  * A YouTube playlist link: a `list` with no particular video
@@ -30,7 +31,13 @@ export function youTubePlaylistId(raw: string): string | undefined {
   if (host !== 'youtube.com' && host !== 'music.youtube.com') return undefined
   const list = u.searchParams.get('list')
   if (!list || !/^[a-zA-Z0-9_-]+$/.test(list)) return undefined
-  if (u.searchParams.get('v')) return undefined
+  /*
+   * A video in a playlist (watch?v=…&list=…, as YouTube's Share gives it
+   * from a playlist) adds the whole playlist. Not a mix YouTube made (RD…),
+   * or your Liked videos and Watch later (LL, WL): those are yours alone
+   * and can't be read, so that link is the one video.
+   */
+  if (u.searchParams.get('v') && /^(RD|LL$|WL$|UL)/.test(list)) return undefined
   return list
 }
 
