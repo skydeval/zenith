@@ -1041,6 +1041,8 @@ declare module '#/horizon/thread-lens/aster' {
   export type AsterOutcome = {kind: 'post'; view: unknown} | {kind: 'gap'; gap: string} | {kind: 'none'}
   export function offersAster(uri: string, gap: string): boolean
   export function asterOutcome(node: unknown, uri: string): AsterOutcome
+  export function offersAsterQuote(uri: string): boolean
+  export function asterQuoteRecord(view: unknown): unknown
 }
 
 declare module '#/horizon/thread-lens/strings' {

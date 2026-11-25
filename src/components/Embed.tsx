@@ -1,9 +1,19 @@
 import {A} from '@solidjs/router'
-import {createMemo, createSignal, createUniqueId, Match, Show, Switch, type JSX} from 'solid-js'
+import {i18n} from '@lingui/core'
+import {createMemo, createSignal, createUniqueId, Match, onCleanup, Show, Switch, type JSX} from 'solid-js'
+
+import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {getAsterPost} from '#/horizon/thread-lens/api'
+import {asterOutcome, asterQuoteRecord, offersAsterQuote, type AsterOutcome} from '#/horizon/thread-lens/aster'
+import {GAP_GENERIC, GAP_TEXT, ROW_FAILED, STILL_UNAVAILABLE} from '#/horizon/thread-lens/strings'
 
 import {mediaItemKeys, mediaSpoilerState} from '#/horizon/media-spoilers/read'
 
+import {focusAfter} from '../lib/focus'
 import {moderateQuoted} from '../lib/moderation'
+import {useApp} from '../state/api-context'
+import {announceDeck} from '../state/deck'
+import {lensSwitches} from '../state/thread-lens'
 import {displayName, postPath, profilePath, starterPackPath} from '../lib/paths'
 import {feedPath} from '../state/saved-feeds'
 import {ago, fullDate, now} from '../lib/time'
@@ -223,8 +233,9 @@ const CARD_TYPES = new Set([
   'app.bsky.labeler.defs#labelerView',
 ])
 
-function Quote(props: {record: EmbeddedRecord; depth: number}) {
+function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean}) {
   if (CARD_TYPES.has(props.record.$type)) return <RecordCard view={props.record as unknown as CardView} />
+  if (props.record.$type === 'app.bsky.embed.record#viewBlocked') return <BlockedQuote uri={(props.record as {uri: string}).uri} depth={props.depth} />
   type ViewRecord = Extract<EmbeddedRecord, {$type: 'app.bsky.embed.record#viewRecord'}>
   const rec = () => (props.record.$type === 'app.bsky.embed.record#viewRecord' ? (props.record as ViewRecord) : undefined)
   const mod = () => {
@@ -233,8 +244,6 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
   }
   const unavailable = () => {
     switch (props.record.$type) {
-      case 'app.bsky.embed.record#viewBlocked':
-        return 'This post is from an account you blocked or that blocked you.'
       case 'app.bsky.embed.record#viewNotFound':
         return 'This post was deleted.'
       case 'app.bsky.embed.record#viewDetached':
@@ -313,12 +322,122 @@ function Quote(props: {record: EmbeddedRecord; depth: number}) {
               />
             )}
           </Show>
-          <A class="quote-open" href={postPath(r().uri)}>
-            Open quoted post by {displayName(r().author)}
-          </A>
+          <Show when={!props.noLink}>
+            <A class="quote-open" href={postPath(r().uri)}>
+              Open quoted post by {displayName(r().author)}
+            </A>
+          </Show>
         </div>
         )
       }}
+    </Show>
+  )
+}
+
+/*
+ * A quote of a post across a block. Which way the block runs can't be told
+ * from a quote, so the card just says Blocked. Where the account holds the
+ * grant and has its switch on, a post's card also offers the server-named
+ * action: what comes back shows in the card's place,
+ * read-only and not linked, under the server's marker line with its undo.
+ * Nothing of it is kept.
+ */
+function BlockedQuote(props: {uri: string; depth: number}) {
+  const {bridge} = useApp()
+  const labels = () => {
+    const s = lensSwitches(bridge.clients.did, props.uri)
+    return s.aster && offersAsterQuote(props.uri) ? s.asterLabels : undefined
+  }
+  const [state, setState] = createSignal<{status: 'idle' | 'loading' | 'error'} | {status: 'done'; outcome: AsterOutcome}>({status: 'idle'})
+  let abort: AbortController | undefined
+  onCleanup(() => abort?.abort())
+  let actionBtn: HTMLButtonElement | undefined
+  let undoBtn: HTMLButtonElement | undefined
+  const run = () => {
+    const did = bridge.clients.did
+    const clients = getCurrentClients()
+    if (!labels() || !did || !clients || clients.did !== did) return
+    abort?.abort()
+    const c = (abort = new AbortController())
+    setState({status: 'loading'})
+    getAsterPost(clients.prismClient, did, props.uri, c.signal).then(
+      (node) => {
+        if (c.signal.aborted) return
+        const outcome = asterOutcome(node, props.uri)
+        const hadFocus = document.activeElement === actionBtn
+        setState({status: 'done', outcome})
+        if (outcome.kind !== 'post') announceDeck(outcome.kind === 'gap' ? i18n._(GAP_TEXT[outcome.gap] ?? GAP_GENERIC) : i18n._(STILL_UNAVAILABLE))
+        else if (hadFocus) focusAfter(() => undoBtn)
+      },
+      () => {
+        if (c.signal.aborted) return
+        setState({status: 'error'})
+        announceDeck(i18n._(ROW_FAILED))
+      },
+    )
+  }
+  const shown = () => {
+    const s = state()
+    return labels() && s.status === 'done' && s.outcome.kind === 'post' ? (asterQuoteRecord(s.outcome.view) as unknown as EmbeddedRecord) : undefined
+  }
+  const status = () => {
+    const s = state()
+    if (s.status === 'error') return i18n._(ROW_FAILED)
+    if (s.status !== 'done') return undefined
+    if (s.outcome.kind === 'gap') return i18n._(GAP_TEXT[s.outcome.gap] ?? GAP_GENERIC)
+    if (s.outcome.kind === 'none') return i18n._(STILL_UNAVAILABLE)
+    return undefined
+  }
+  const gid = createUniqueId()
+  return (
+    <Show
+      when={shown()}
+      fallback={
+        <div class="quote quote-missing quote-blocked" role="group" aria-labelledby={`${gid}-t`}>
+          <span id={`${gid}-t`}>Blocked</span>
+          <Show when={labels()}>
+            {(l) => (
+              <span class="quote-blocked-actions">
+                <button
+                  type="button"
+                  class="btn"
+                  ref={actionBtn}
+                  aria-disabled={state().status === 'loading'}
+                  aria-busy={state().status === 'loading'}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (state().status !== 'loading') run()
+                  }}
+                >
+                  {l().action}
+                </button>
+                <Show when={status()}>{(t) => <span class="muted">{t()}</span>}</Show>
+              </span>
+            )}
+          </Show>
+        </div>
+      }
+    >
+      {(rec) => (
+        <div class="quote-shown">
+          <div class="quote-marker" role="group" aria-labelledby={`${gid}-m`}>
+            <span id={`${gid}-m`}>{labels()!.marker}</span>
+            <button
+              type="button"
+              class="btn"
+              ref={undoBtn}
+              onClick={(e) => {
+                e.stopPropagation()
+                setState({status: 'idle'})
+                focusAfter(() => actionBtn)
+              }}
+            >
+              {labels()!.undo}
+            </button>
+          </div>
+          <Quote record={rec()} depth={props.depth} noLink />
+        </div>
+      )}
     </Show>
   )
 }

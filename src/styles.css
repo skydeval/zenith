@@ -917,6 +917,11 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .quote { position: relative; margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .quote:hover { border-color: var(--muted); }
 .quote-missing { color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
+.quote-blocked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.quote-blocked-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.quote-shown { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.quote-shown > .quote { margin-top: 0; }
+.quote-marker { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); font-weight: 600; font-size: calc(0.875rem * var(--fs)); }
 .quote-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 5px; font-size: calc(0.875rem * var(--fs)); min-width: 0; }
 .quote-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(0.875rem * var(--fs)); }
 /* The quote's own link covers the box; links inside it sit above. */
