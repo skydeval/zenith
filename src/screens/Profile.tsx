@@ -1,5 +1,5 @@
 import {A, useParams, useSearchParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, on, Show} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, on, Show, untrack} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {MediaGrid} from '../components/MediaGrid'
@@ -166,6 +166,16 @@ export function Profile(props: {actor?: string}) {
   createEffect(() => {
     const p = loaded()
     if (p && !editing()) setScreenTitle(`@${p.handle}`)
+  })
+
+  /*
+   * The Kryphocron tab is read ahead as soon as the profile is in, so it's
+   * there at once when opened (as Notifications reads its other view ahead).
+   * The same cached feed the tab shows, so it's read once.
+   */
+  createEffect(() => {
+    const p = loaded()
+    if (p && tabs().includes('kryphocron')) untrack(() => profileFeed(api, bridge, p.did, 'kryphocron').start())
   })
 
   const feed = createMemo(() => {
