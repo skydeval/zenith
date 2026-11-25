@@ -921,6 +921,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   fallback={
                     <span class="hdr-dd hdr-static" title="Kryphocron, as the post you’re replying to">
                       <LockIcon />
+                      <span class="hdr-dd-name" aria-hidden="true">
+                        Kryphocron
+                      </span>
                       <span class="sr">Who can see: Kryphocron, as the post you’re replying to</span>
                     </span>
                   }
@@ -933,6 +936,10 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                         <Show when={isKryph()} fallback={<GlobeIcon />}>
                           <LockIcon />
                         </Show>
+                        {/* Spelled out beside its icon (the Menu names it for screen readers). */}
+                        <span class="hdr-dd-name" aria-hidden="true">
+                          {isKryph() ? 'Kryphocron' : 'Public'}
+                        </span>
                         <ChevronDownIcon />
                       </span>
                     }
