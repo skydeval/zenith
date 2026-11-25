@@ -5,11 +5,13 @@ import {unreadCounts} from '../horizon/notifications'
 
 /* The nav badge's count, public plus kryphocron-only, refreshed every minute and on return. */
 const state = createRoot(() => {
-  const [count, setCount] = createSignal(0)
-  return {count, setCount}
+  const [counts, setCounts] = createSignal({public: 0, kryphocron: 0}, {equals: (a, b) => a.public === b.public && a.kryphocron === b.kryphocron})
+  return {counts, setCounts}
 })
 
-export const unreadCount = state.count
+export const unreadCount = () => state.counts().public + state.counts().kryphocron
+/** Each side's unread, for the dots on Notifications' Public and Kryphocron tabs. */
+export const unreadByKind = state.counts
 
 /* Asked for from the bell: an open Notifications list brings in what's new at once, live or not. */
 const [refreshAsked, setRefreshAsked] = createRoot(() => createSignal(0))
@@ -19,7 +21,7 @@ export const askNotificationsRefresh = () => setRefreshAsked((n) => n + 1)
 export async function refreshUnread(bridge: Bridge) {
   try {
     const c = await unreadCounts(bridge)
-    state.setCount(c.public + c.kryphocron)
+    state.setCounts({public: c.public, kryphocron: c.kryphocron})
   } catch {
     /* Keep the last count. */
   }

@@ -25,7 +25,7 @@ import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
 import {useScrollRoot} from '../state/scroll-root'
-import {notificationsRefreshAsked, refreshUnread, unreadCount} from '../state/unread'
+import {notificationsRefreshAsked, refreshUnread, unreadByKind, unreadCount} from '../state/unread'
 import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
@@ -411,6 +411,11 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
                 onClick={() => (mode() === m ? void refreshNow() : setMode(m))}
               >
                 {m === 'public' ? 'Public' : 'Kryphocron'}
+                {/* Something new on the other side: a dot on its tab (and said), so it's not missed. */}
+                <Show when={mode() !== m && unreadByKind()[m] > 0}>
+                  <span class="feed-tab-dot" aria-hidden="true" />
+                  <span class="sr">, new</span>
+                </Show>
               </button>
             )}
           </For>

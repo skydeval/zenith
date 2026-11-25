@@ -646,6 +646,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .feed-tab:hover { color: var(--fg); text-decoration: none; }
 /* A backdrop may run its colors along the underline (--tab-line); otherwise it's the accent. */
 .feed-tab.active { color: var(--fg); border-bottom-color: var(--accent); }
+/* New notifications on a tab you're not on: a dot after its name (the badge colours, ringed so it reads on any backdrop). */
+.feed-tab-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; vertical-align: 0.15em; border-radius: 50%; background: var(--accent2, var(--like)); box-shadow: 0 0 0 1.5px var(--surface); }
 :root[style*="--tab-line"] .feed-tab.active { border-bottom-color: transparent; background: var(--tab-line) bottom / 100% 3px no-repeat; }
 .feed-tab.more { margin-left: auto; font-weight: 500; }
 
