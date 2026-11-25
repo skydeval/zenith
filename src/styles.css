@@ -1950,3 +1950,18 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
   }
 }
 :root[data-contrast="more"] .switch:not(:checked) { box-shadow: inset 0 0 0 1px var(--fg); }
+
+/* The playlists drop-down under the top bar's player can be sized by its corner (away from the side it hangs from). */
+.music-panel.sized { overflow-y: auto; align-content: start; }
+.music-panel-size {
+  position: sticky; bottom: -10px; justify-self: start; margin: -4px 0 -10px -10px; width: 26px; height: 26px; padding: 0;
+  display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: nesw-resize; touch-action: none;
+  font-size: 13px; line-height: 1;
+}
+.music-panel-size > span { transform: scaleX(-1); }
+.music-panel-size:hover, .music-panel-size:focus-visible { color: var(--fg); }
+.music-panel-size:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
+@media (max-width: 1040px) {
+  .music-panel-size { justify-self: end; margin: -4px -10px -10px 0; cursor: nwse-resize; }
+  .music-panel-size > span { transform: none; }
+}

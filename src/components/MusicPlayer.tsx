@@ -151,6 +151,11 @@ const NAV_AT_KEY = 'horizon-solid:music-nav-at'
 const [navAt, setNavAtRaw] = createSignal<'top' | 'bottom'>(read(NAV_AT_KEY, 'top', (v) => v === 'top' || v === 'bottom'))
 const setNavAt = (v: 'top' | 'bottom') => (setNavAtRaw(v), save(NAV_AT_KEY, v), touchSynced('music.navAt'))
 const [floatAt, setFloatAt] = createSignal<{x: number; y: number}>(read(FLOAT_KEY, {x: 80, y: 80}, (v) => !!v && typeof (v as {x?: unknown}).x === 'number'))
+/* The top bar's playlists drop-down, when it's been sized. */
+const PANEL_SIZE_KEY = 'horizon-solid:music-panel-size'
+const [panelSize, setPanelSize] = createSignal<{w: number; h: number} | undefined>(
+  read(PANEL_SIZE_KEY, undefined, (v) => !!v && typeof (v as {w?: unknown}).w === 'number' && typeof (v as {h?: unknown}).h === 'number'),
+)
 /* While dragging: where it would land. */
 const [dropZone, setDropZone] = createSignal<MusicPlace>()
 /* The playlist, open or folded (header: its drop-down; float and nav: under the video). */
@@ -530,6 +535,51 @@ export function MusicDropHints() {
 
 function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
   const id = createUniqueId()
+  /*
+   * The top bar's drop-down can be sized (long song names): by its corner
+   * on the side away from where it hangs, or the arrow keys on that corner.
+   * Remembered on this device.
+   */
+  let panelEl: HTMLElement | undefined
+  const resizable = () => !props.inline && !phone()
+  /* It hangs from the strip's right end, except on narrower windows (the stylesheet's 1040px), where it hangs from the left. */
+  const anchoredRight = () => !window.matchMedia?.('(max-width: 1040px)').matches
+  const clampSize = (w: number, h: number) => ({w: Math.round(Math.max(300, Math.min(w, innerWidth - 24))), h: Math.round(Math.max(200, Math.min(h, innerHeight - 90)))})
+  const setSize = (w: number, h: number) => {
+    const next = clampSize(w, h)
+    setPanelSize(next)
+    save(PANEL_SIZE_KEY, next)
+  }
+  const startPanelSize = (e: PointerEvent) => {
+    if (e.button !== 0 || !panelEl) return
+    e.preventDefault()
+    const r = panelEl.getBoundingClientRect()
+    const right = anchoredRight()
+    const sx = e.clientX
+    const sy = e.clientY
+    const move = (ev: PointerEvent) => setSize(r.width + (right ? sx - ev.clientX : ev.clientX - sx), r.height + ev.clientY - sy)
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      document.body.classList.remove('music-dragging')
+    }
+    document.body.classList.add('music-dragging')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+  const keyPanelSize = (e: KeyboardEvent) => {
+    if (!panelEl) return
+    const step = e.shiftKey ? 80 : 30
+    const right = anchoredRight()
+    const d = ({ArrowLeft: [right ? step : -step, 0], ArrowRight: [right ? -step : step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]} as Record<string, [number, number]>)[e.key]
+    if (!d) return
+    e.preventDefault()
+    e.stopPropagation()
+    const r = panelEl.getBoundingClientRect()
+    setSize(r.width + d[0], r.height + d[1])
+  }
   const [url, setUrl] = createSignal('')
   const [error, setError] = createSignal<string>()
   const [note, setNote] = createSignal<string>()
@@ -552,7 +602,15 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
     if (!r.error) setUrl('')
   }
   return (
-    <section id={props.id} class="music-panel" classList={{open: props.open, inline: !!props.inline}} aria-label="Playlists" inert={!props.open}>
+    <section
+      id={props.id}
+      class="music-panel"
+      classList={{open: props.open, inline: !!props.inline, sized: resizable() && !!panelSize()}}
+      aria-label="Playlists"
+      inert={!props.open}
+      ref={panelEl}
+      style={resizable() && panelSize() ? {width: `${panelSize()!.w}px`, 'max-height': 'none', height: `${panelSize()!.h}px`} : undefined}
+    >
       <div class="music-lists">
         <label class="sr" for={`${id}-list`}>
           Playlist
@@ -627,7 +685,9 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
                           <span class="music-song-kind" aria-hidden="true" title={KIND_NAME[s.kind]}>
                             {KIND_GLYPH[s.kind] ?? '♪'}
                           </span>
-                          <span class="music-song-name">{songName(s)}</span>
+                          <span class="music-song-name" title={songName(s)}>
+                            {songName(s)}
+                          </span>
                           <span class="sr">, {KIND_NAME[s.kind]}</span>
                           <span class="sr">{isCurrent() ? (musicState.status === 'playing' ? ', playing' : ', paused') : ''}</span>
                         </button>
@@ -707,6 +767,19 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean}) {
             </Show>
           </>
         )}
+      </Show>
+      {/* The drop-down under the top bar's player: a corner to size it by (drag, or arrow keys). */}
+      <Show when={resizable()}>
+        <button
+          type="button"
+          class="music-panel-size"
+          aria-label="Resize the playlists (arrow keys)"
+          title="Drag to resize"
+          onPointerDown={startPanelSize}
+          onKeyDown={keyPanelSize}
+        >
+          <span aria-hidden="true">◢</span>
+        </button>
       </Show>
     </section>
   )
