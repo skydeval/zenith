@@ -53,6 +53,8 @@ function memberCountText(id: Identity) {
 export function ProfileIdentity(props: {
   did: string
   blueskyPronouns?: string
+  /** Pronouns to show instead (the Umbrae face's); '' shows none. */
+  pronouns?: string
   /** Already loaded by the profile (so its header can use the fronters too); else read here. */
   identity?: Resource<Identity>
   /** In a hover card: the badge isn't a button. */
@@ -66,6 +68,7 @@ export function ProfileIdentity(props: {
   const [members, setMembers] = createSignal(false)
   const single = () => (id()?.fronting.length === 1 ? id()!.fronting[0] : undefined)
   const pronouns = () => {
+    if (props.pronouns !== undefined) return props.pronouns || undefined
     const one = single()
     if (one) return formatSets(one.member.pronouns)
     return pronounsFromAnswer(id()?.pronounsAnswer, props.blueskyPronouns)

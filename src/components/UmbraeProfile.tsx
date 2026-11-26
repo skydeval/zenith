@@ -1,5 +1,8 @@
 import {createSignal, createUniqueId, Show} from 'solid-js'
 
+import {isInsecureLink, isShortenerLink, normalizeProfileLinkUrl} from '#/features/profileLinks/providers'
+import {type ProfileLink} from '#/features/profileLinks/types'
+import {formatSets} from '#/horizon/identity/format'
 import {faceProfile, type Face, type HiddenProfile} from '#/horizon/umbrae/profile'
 
 import {umbraeAvailable} from '../horizon/umbrae'
@@ -24,9 +27,11 @@ export type FaceState = {
   setFace: (f: Face) => void
   /** The profile as it shows: the followers-only face while it's chosen and there is one. */
   shown: () => ProfileDetailed | undefined
-  /** The followers-only pronouns and website while that face shows. */
+  /** The Umbrae pronouns while that face shows ('' for none); undefined for the public ones. */
   pronouns: () => string | undefined
   website: () => string | undefined
+  /** The Umbrae links while that face shows; undefined for the public ones. */
+  links: () => ProfileLink[] | undefined
 }
 
 export function useHiddenFace(profile: () => ProfileDetailed | undefined): FaceState {
@@ -47,8 +52,27 @@ export function useHiddenFace(profile: () => ProfileDetailed | undefined): FaceS
     face,
     setFace,
     shown,
-    pronouns: () => (showing() ? hidden()!.pronouns : undefined),
+    pronouns: () => {
+      if (!showing()) return undefined
+      const h = hidden()!
+      if (!h.pronounSets) return h.pronouns ?? ''
+      const sets = h.pronounSets.map((x) => x.forms)
+      return formatSets(h.pronounDisplayMode === 'firstOnly' ? sets.slice(0, 1) : sets)
+    },
     website: () => (showing() ? hidden()!.website : undefined),
+    links: () => {
+      if (!showing()) return undefined
+      const did = profile()?.did
+      /* Shorteners, insecure links and repeats aren't shown (a display rule, as on the public side). */
+      const seen = new Set<string>()
+      return (hidden()!.links ?? []).flatMap((l): ProfileLink[] => {
+        const n = normalizeProfileLinkUrl(l.url)
+        if (!n || seen.has(n) || isShortenerLink(n) || isInsecureLink(n)) return []
+        seen.add(n)
+        /* The icon only ever through prism; while it's read, the globe. */
+        return [{url: l.url, title: l.title, iconUrl: did && l.icon ? hiddenProfileImage(did, l.icon) : undefined}]
+      })
+    },
   }
 }
 

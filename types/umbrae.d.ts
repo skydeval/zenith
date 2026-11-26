@@ -180,11 +180,30 @@ declare module '#/horizon/umbrae/profile' {
     website?: string
     avatar?: string
     banner?: string
+    /* Umbrae v0.6.0 */
+    pronounSets?: {forms: string[]}[]
+    pronounDisplayMode?: string
+    links?: {url: string; title?: string; icon?: string}[]
+    avatarAlt?: string
+    bannerAlt?: string
   }
   export type Face = 'hidden' | 'public'
   export type ProfileLike = {did: string; displayName?: string; description?: string; avatar?: string; banner?: string}
   export function faceProfile<P extends ProfileLike>(profile: P, hidden: HiddenProfile | null, face: Face, images: {avatar?: string; banner?: string}): P
-  export type HiddenProfileInput = {displayName?: string; description?: string; pronouns?: string; website?: string; avatar?: unknown; banner?: unknown}
+  export type HiddenProfileInput = {
+    displayName?: string
+    description?: string
+    pronouns?: string
+    website?: string
+    avatar?: unknown
+    banner?: unknown
+    /* Umbrae v0.6.0 */
+    pronounSets?: {forms: string[]}[]
+    pronounDisplayMode?: string
+    links?: {url: string; title?: string; icon?: unknown}[]
+    avatarAlt?: string
+    bannerAlt?: string
+  }
   export function getHiddenProfiles(pdsClient: Client, actors: string[]): Promise<Map<string, HiddenProfile>>
   export function getHiddenProfileImage(pdsClient: Client, actor: string, cid: string): Promise<string>
   export function readOwnHiddenProfile(pdsClient: Client, did: string): Promise<Record<string, unknown> | undefined>

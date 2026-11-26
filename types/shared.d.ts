@@ -1106,6 +1106,8 @@ declare module '#/features/profileLinks/providers' {
   export function formatLinkUrl(url: string): string
   export function getLinkHost(url: string): string
   export function normalizeProfileLinkUrl(input: string): string | null
+  export function isInsecureLink(url: string): boolean
+  export function isShortenerLink(url: string): boolean
   export const SUPPORT_PROVIDERS: SupportProvider[]
 }
 

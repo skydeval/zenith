@@ -16,7 +16,7 @@ import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {moderateProfileView} from '../lib/moderation'
 import {FollowButton} from '../components/FollowButton'
 import {LabelPill} from '../components/LabelPill'
-import {ProfileLinks} from '../components/ProfileLinks'
+import {ProfileLinkList, ProfileLinks} from '../components/ProfileLinks'
 import {NameBadges} from '../components/NameBadges'
 import {ProfileActions} from '../components/ProfileActions'
 import {ProfileMenu} from '../components/ProfileMenu'
@@ -340,7 +340,8 @@ export function Profile(props: {actor?: string}) {
                 {/* Pronouns (and a plural system's badge) under the handle, lined up with it; then "Follows you", as on hover cards. */}
                 <ProfileIdentity
                   did={p().did}
-                  blueskyPronouns={face.pronouns() ?? p().pronouns}
+                  blueskyPronouns={p().pronouns}
+                  pronouns={face.pronouns()}
                   identity={identity}
                   onChangeFront={own() ? () => setEditing('front') : undefined}
                   onEditPlurality={own() ? () => setEditing('plurality') : undefined}
@@ -375,7 +376,9 @@ export function Profile(props: {actor?: string}) {
             </Show>
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
             <HiddenFaceWebsite state={face} />
-            <ProfileLinks profile={p()} />
+            <Show when={face.links()} fallback={<ProfileLinks profile={p()} />}>
+              {(links) => <ProfileLinkList links={links()} did={p().did} />}
+            </Show>
             {/* Labels on the account, lined up at the bottom: press one to see what it means and who gave it. */}
             <Show when={moderateProfileView(p()).labels}>
               {(labels) => (

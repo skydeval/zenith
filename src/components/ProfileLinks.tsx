@@ -84,13 +84,18 @@ export function ProfileLinks(props: {profile: ProfileDetailed}) {
     if (!opts) return []
     return linksFromProfileView(filterModeratedLinkViews(props.profile.links, opts))
   }
+  return <ProfileLinkList links={links()} did={props.profile.did} />
+}
+
+/** Links already checked (the Umbrae face's, say), drawn as the profile's are. */
+export function ProfileLinkList(props: {links: ProfileLink[]; did: string}) {
   return (
-    <Show when={links().length}>
+    <Show when={props.links.length}>
       <ul class="profile-links" aria-label="Links">
-        <For each={links()}>
+        <For each={props.links}>
           {(link) => (
             <li>
-              <LinkPill link={link} did={props.profile.did} as="a" />
+              <LinkPill link={link} did={props.did} as="a" />
             </li>
           )}
         </For>

@@ -1,6 +1,14 @@
 import {createEffect, createSignal, createUniqueId, For, on, onCleanup, Show} from 'solid-js'
 
+import {getBlobCidString} from '@atproto/lex'
+import {type BlobRef} from '@atproto/lex'
+
+import {ACCOUNT_PRONOUN_LIMITS, type PronounRow, rowsFromSets, rowsValid, setsFromRows} from '#/horizon/identity/edit/pronoun-rows'
+import {blueskyPronouns} from '#/horizon/identity/format'
+import {type DisplayMode} from '#/horizon/identity/parse'
 import {Invalid} from '#/horizon/umbrae/rules/validate'
+import {sameProfileLinks} from '#/features/profileLinks/record'
+import {type ProfileLink} from '#/features/profileLinks/types'
 
 import {compressImage} from '../../shims/gallery'
 import {umbraeAccountsNow} from '../horizon/umbrae'
@@ -11,12 +19,15 @@ import {showMessage} from '../state/interactions'
 import {deleteOwnHiddenProfile, hiddenProfile, hiddenProfileImage, ownHiddenProfile, readOwnProfile, saveOwnHiddenProfile, uploadHiddenProfileImage} from '../state/umbrae-social'
 import {FrameControls} from './EditProfile'
 import {CameraIcon, TrashIcon} from './Icons'
+import {ProfileLinksEditor} from './ProfileLinksEditor'
+import {PronounSets} from './PronounSets'
 import {Choice, Toggle} from './settings'
 
 /*
  * Edit profile's Umbrae tab: a second profile, kept off atproto in Umbrae.
- * Switched on, it has the public profile's parts (banner, picture, name,
- * pronouns, bio, website) and a choice of who sees it. Followers you approve
+ * Switched on, it has the public profile's parts (banner and picture with
+ * their descriptions, name, bio, pronoun sets, links) and a choice of who
+ * sees it (Umbrae v0.6.0). Followers you approve
  * are the only choice the protocol has today; communities, lists and
  * everyone with Umbrae join it later.
  * Switched off and saved, the record is deleted.
@@ -26,10 +37,11 @@ type Picked = {src: string; img: HTMLImageElement; frame: Frame}
 
 const FIELDS = [
   {key: 'displayName', label: 'Display name', max: 64},
-  {key: 'pronouns', label: 'Pronouns', max: 20},
   {key: 'description', label: 'Bio', max: 256, multiline: true},
-  {key: 'website', label: 'Website', max: 2048, placeholder: 'https://'},
 ] as const
+const MAX_ALT = 2000
+/* Shown until a kept link icon is read from prism: never a public image address. */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
 type FieldKey = (typeof FIELDS)[number]['key']
 
 /* Who can see it: one choice today, more as the protocol gains them. */
@@ -51,6 +63,26 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
   const urls: string[] = []
   onCleanup(() => urls.forEach((u) => URL.revokeObjectURL(u)))
   const inputs: Partial<Record<Slot, HTMLInputElement>> = {}
+  const [rows, setRows] = createSignal<PronounRow[]>()
+  const [mode, setMode] = createSignal<DisplayMode>()
+  const [links, setLinks] = createSignal<ProfileLink[]>()
+  const [alts, setAlts] = createSignal<Partial<Record<Slot, string>>>({})
+
+  type Kept = {pronounSets?: {forms: string[]}[]; pronounDisplayMode?: string; links?: {url: string; title?: string; icon?: BlobRef}[]; avatarAlt?: string; bannerAlt?: string; website?: string}
+  const kept = () => (record() ?? {}) as Kept
+  const keptSets = () => (kept().pronounSets ?? []).map((x) => ({forms: x.forms}))
+  const shownRows = () => rows() ?? rowsFromSets(keptSets() as never)
+  const shownMode = (): DisplayMode => mode() ?? (kept().pronounDisplayMode === 'firstOnly' ? 'firstOnly' : 'all')
+  /* Kept links, their icons read through prism (the blob is never public). */
+  const keptLinks = (): ProfileLink[] =>
+    (kept().links ?? []).map((l) => {
+      const cid = l.icon ? getBlobCidString(l.icon) : undefined
+      const did = me()
+      return {url: l.url, title: l.title, icon: l.icon, iconUrl: cid && did ? (hiddenProfileImage(did, cid) ?? BLANK) : undefined}
+    })
+  const shownLinks = () => links() ?? keptLinks()
+  const altKept = (slot: Slot) => str(slot === 'avatar' ? kept().avatarAlt : kept().bannerAlt)
+  const altText = (slot: Slot) => alts()[slot] ?? (picked()[slot] !== undefined ? '' : altKept(slot))
 
   /* A save elsewhere (or the first read) starts the switch from what's kept. */
   createEffect(on(record, () => setOn(undefined), {defer: true}))
@@ -99,6 +131,10 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
   const reset = () => {
     setEdits({})
     setPicked({})
+    setRows(undefined)
+    setMode(undefined)
+    setLinks(undefined)
+    setAlts({})
     setOn(undefined)
   }
 
@@ -113,13 +149,20 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
         showMessage('Umbrae profile turned off')
       } else {
         const [avatar, banner] = await Promise.all([image('avatar'), image('banner')])
+        const sets = setsFromRows(shownRows())
         await saveOwnHiddenProfile({
           displayName: value('displayName'),
-          pronouns: value('pronouns'),
           description: value('description'),
-          website: value('website'),
+          pronounSets: sets.map((x) => ({forms: [...x.forms]})),
+          pronounDisplayMode: shownMode(),
+          /* The short form, in step with the sets, for readers that show only it. */
+          pronouns: blueskyPronouns(sets.map((x) => x.forms), shownMode()) ?? '',
+          website: str(kept().website),
+          links: shownLinks().map((l) => ({url: l.url, title: l.title, icon: l.icon})),
           avatar,
           banner,
+          avatarAlt: avatar ? altText('avatar').trim() || undefined : undefined,
+          bannerAlt: banner ? altText('banner').trim() || undefined : undefined,
         })
         reset()
         showMessage('Umbrae profile saved')
@@ -134,7 +177,19 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
     }
   }
 
-  const dirty = () => on_() !== undefined && on_() !== !!record() ? true : enabled() && (Object.keys(edits()).length > 0 || Object.keys(picked()).length > 0)
+  const dirty = () =>
+    on_() !== undefined && on_() !== !!record()
+      ? true
+      : enabled() &&
+        (Object.keys(edits()).length > 0 ||
+          Object.keys(picked()).length > 0 ||
+          rows() !== undefined ||
+          mode() !== undefined ||
+          (links() !== undefined && !sameProfileLinks(links()!, keptLinks())) ||
+          (['avatar', 'banner'] as Slot[]).some((x) => altText(x) !== altKept(x)))
+  const pronounsBad = () => !rowsValid(shownRows(), ACCOUNT_PRONOUN_LIMITS)
+  const altLong = () => (['avatar', 'banner'] as Slot[]).some((x) => altText(x).length > MAX_ALT)
+  const blocked = () => (pronounsBad() ? 'Check your pronoun sets.' : altLong() ? 'An image description is too long.' : '')
 
   const imageButtons = (slot: Slot) => (
     <span class={`ep-img-btns ep-${slot}-btns`}>
@@ -230,7 +285,6 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
                         id={fieldId(f.key)}
                         class="input"
                         maxLength={f.max}
-                        placeholder={'placeholder' in f ? f.placeholder : undefined}
                         value={value(f.key)}
                         onInput={(e) => setEdits((m) => ({...m, [f.key]: e.currentTarget.value}))}
                         autocomplete="off"
@@ -242,6 +296,52 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
                 </div>
               )}
             </For>
+
+            <Show when={preview('avatar') || preview('banner')}>
+              <fieldset class="ep-section">
+                <legend>Image descriptions</legend>
+                <For each={(['avatar', 'banner'] as Slot[]).filter((x) => preview(x))}>
+                  {(slot) => (
+                    <div class="ep-field">
+                      <div class="ep-label-row">
+                        <label for={`${id}-${slot}-alt`}>{slot === 'avatar' ? 'Profile picture' : 'Banner'}</label>
+                      </div>
+                      <textarea
+                        id={`${id}-${slot}-alt`}
+                        class="input"
+                        rows={2}
+                        value={altText(slot)}
+                        aria-invalid={altText(slot).length > MAX_ALT}
+                        onInput={(e) => setAlts((a) => ({...a, [slot]: e.currentTarget.value}))}
+                      />
+                    </div>
+                  )}
+                </For>
+              </fieldset>
+            </Show>
+
+            <fieldset class="ep-section">
+              <legend>Pronouns</legend>
+              <p class="ep-help">Each set is one way to refer to you, like she/her. Put the one you'd like used most first.</p>
+              <PronounSets rows={shownRows()} onRows={setRows} limits={ACCOUNT_PRONOUN_LIMITS} label="Your Umbrae pronoun sets" />
+              <Show when={setsFromRows(shownRows()).length > 1}>
+                <Choice
+                  legend="On your Umbrae profile, show"
+                  name={`${id}-pronoun-mode`}
+                  value={shownMode()}
+                  options={[
+                    {value: 'all' as DisplayMode, label: 'All sets'},
+                    {value: 'firstOnly' as DisplayMode, label: 'First set only'},
+                  ]}
+                  onChange={(v) => setMode(v)}
+                />
+              </Show>
+            </fieldset>
+
+            <fieldset class="ep-section">
+              <legend>Links</legend>
+              <ProfileLinksEditor links={shownLinks()} onChange={setLinks} />
+            </fieldset>
 
             <Choice
               legend="Who can see it"
@@ -266,7 +366,19 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
               Undo changes
             </button>
           </Show>
-          <button type="submit" class="btn primary" aria-disabled={busy() || !dirty() || record() === undefined} aria-busy={busy()} onClick={(e) => (busy() || !dirty()) && e.preventDefault()}>
+          <Show when={blocked()}>
+            <p class="ep-warn" id={`${id}-why`}>
+              {blocked()}
+            </p>
+          </Show>
+          <button
+            type="submit"
+            class="btn primary"
+            aria-disabled={busy() || !dirty() || !!blocked() || record() === undefined}
+            aria-busy={busy()}
+            aria-describedby={blocked() ? `${id}-why` : undefined}
+            onClick={(e) => (busy() || !dirty() || !!blocked()) && e.preventDefault()}
+          >
             {busy() ? 'Saving…' : 'Save Umbrae profile'}
           </button>
         </div>
