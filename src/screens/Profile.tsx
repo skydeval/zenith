@@ -145,16 +145,18 @@ export function Profile(props: {actor?: string}) {
   /* The tab shown: the chosen one while it's still offered, else Posts (so one tab always takes focus). */
   const selected = () => (tabs().includes(tab()) ? tab() : 'posts')
 
-  /* the shared order; Feeds, Starter Packs and Lists only when the account has some. */
+  /* the shared order, with Kryphocron after Posts; Feeds, Starter Packs and Lists only when the account has some. */
   const tabs = createMemo<Tab[]>(() => {
     const p = loaded()
-    const out: Tab[] = ['posts', 'replies', 'media', 'videos']
+    /* Kryphocron sits between Posts and Replies. */
+    const out: Tab[] = ['posts']
+    if (bridge.source()) out.push('kryphocron')
+    out.push('replies', 'media', 'videos')
     if (p && p.did === bridge.clients.did) out.push('likes')
     const a = (p?.associated ?? {}) as {feedgens?: number; starterPacks?: number; lists?: number}
     if (a.feedgens) out.push('feeds')
     if (a.starterPacks) out.push('starterpacks')
     if (a.lists) out.push('lists')
-    if (bridge.source()) out.push('kryphocron')
     return out
   })
 
