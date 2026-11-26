@@ -65,6 +65,7 @@ import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
 import {reducedMotion, scrollBehavior} from '../lib/motion'
+import {umbraeReadable} from '../horizon/umbrae'
 import {MenuIcon, BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, PersonIcon} from './Icons'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
@@ -334,7 +335,7 @@ function GoTo() {
    * Home is the whole deck, never one column: it's never marked.
    */
   const path = (s: Box) => (s.kind === 'route' ? s.path.split('?')[0]! : undefined)
-  const items: Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void; current?: (s: Box) => boolean}> = [
+  const items = (): Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void; current?: (s: Box) => boolean}> => [
     /* Home also brings the columns back to the far left. */
     {label: 'Home', icon: HomeIcon, href: '/', onSelect: scrollDeckHome},
     {label: 'Feeds', icon: HashIcon, href: '/feeds', current: (s) => path(s) === '/feeds'},
@@ -344,6 +345,8 @@ function GoTo() {
       : [
           {label: 'Lists', icon: ListIcon, href: '/lists', current: (s: Box) => path(s) === '/lists'},
           {label: 'Saved', icon: BookmarkIcon, onSelect: () => openInDeck({kind: 'saved'}), current: (s: Box) => s.kind === 'saved'},
+          /* Umbrae communities, where Umbrae reads for this account. */
+          ...(umbraeReadable() ? [{label: 'Communities', icon: PeopleIcon, href: '/communities', current: (s: Box) => path(s) === '/communities'}] : []),
           {label: 'Profile', icon: PersonIcon, href: profilePath(bridge.clients.handle), current: (s: Box) => path(s) === profilePath(bridge.clients.handle)},
         ]),
     {label: 'Settings', icon: GearIcon, href: '/settings', current: (s) => !!path(s) && inSettings(path(s)!)},
@@ -356,7 +359,7 @@ function GoTo() {
         </button>
       </h2>
       <ul id="menu-nav-list" class="menu-links">
-        <For each={items}>
+        <For each={items()}>
           {(it) => {
             const here = () => !!it.current && isActiveColumn(it.current)
             return (

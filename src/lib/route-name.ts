@@ -5,6 +5,7 @@
 const FIXED: Record<string, string> = {
   '/feeds': 'Feeds',
   '/lists': 'Lists',
+  '/communities': 'Communities',
   '/saved': 'Saved posts',
   '/search': 'Search',
   '/messages': 'Chats',
@@ -57,6 +58,7 @@ export function routeName(path: string): string {
   }
   if (parts[0] === 'feed') return parts[3] === 'liked-by' ? 'Liked by' : 'Feed'
   if (parts[0] === 'list') return 'List'
+  if (parts[0] === 'community') return parts[2] === 'feed' ? 'Community feed' : parts[1] ? `@${parts[1]}` : 'Community'
   if (parts[0] === 'starter-pack' || parts[0] === 'start') return 'Starter pack'
   if (parts[0] === 'messages') return 'Chat'
   return cap(parts[parts.length - 1] ?? 'Page')

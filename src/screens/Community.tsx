@@ -1,0 +1,648 @@
+import {A, useNavigate, useParams} from '@solidjs/router'
+import {createEffect, createMemo, createSignal, createUniqueId, For, on, onMount, Show} from 'solid-js'
+
+import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {
+  type CommunityDetail,
+  type CommunityMember,
+  decideCommunityRequest,
+  inviteToCommunity,
+  listCommunityMembers,
+  removeFromCommunity,
+} from '#/horizon/umbrae/communities'
+import {type CommunityFeedView, createCommunityFeed, deleteCommunityFeed, getCommunityFeed, listCommunityFeeds, updateCommunityFeed} from '#/horizon/umbrae/feeds'
+
+import {Avatar} from '../components/Avatar'
+import {Dialog} from '../components/Dialog'
+import {FeedList} from '../components/FeedList'
+import {communityFeedPosts, communityPosts} from '../horizon/extras'
+import {umbraeReadable} from '../horizon/umbrae'
+import {app} from '../lexicons'
+import {focusAfter} from '../lib/focus'
+import {displayName, profilePath} from '../lib/paths'
+import {useApp} from '../state/api-context'
+import {createFeed} from '../state/feed'
+import {showError, showMessage} from '../state/interactions'
+import {setScreenTitle} from '../state/titles'
+import {communityErrorText, join, leave, myCommunities, readCommunity, refreshAuthorFeeds} from '../state/umbrae-communities'
+import type {ProfileBasic} from '../types'
+import {ListEditor as PeopleEditor} from './settings/Audiences'
+
+/*
+ * Umbrae communities: a community's own account, whose posts live off the
+ * public network, open to its members. Its managing service (named by the
+ * community, never assumed) holds who's in. Here: the communities you're
+ * in, one community (join, leave, invitations; its posts and feeds; for
+ * moderators, its members), and one community feed.
+ */
+export const communityPath = (handleOrDid: string) => `/community/${encodeURIComponent(handleOrDid)}`
+export const communityFeedPath = (handleOrDid: string, feedUri: string) => `${communityPath(handleOrDid)}/feed/${encodeURIComponent(feedUri)}`
+
+const JOIN_MODE: Record<CommunityDetail['joinMode'], string> = {
+  open: 'Anyone can join',
+  request: 'Join by request',
+  invite: 'Invitation only',
+}
+
+/** A handle or DID as a DID, through the AppView. */
+async function didOf(appview: ReturnType<typeof useApp>['bridge']['clients']['appviewClient'], actor: string): Promise<{did: string; profile?: ProfileBasic}> {
+  const a = actor.trim().replace(/^@/, '')
+  try {
+    const p = (await appview.call(app.bsky.actor.getProfile, {actor: a as never})) as unknown as ProfileBasic
+    return {did: p.did, profile: p}
+  } catch {
+    if (a.startsWith('did:')) return {did: a}
+    throw new Error(`Couldn’t find @${a}.`)
+  }
+}
+
+/* ---- Your communities ---- */
+
+export function CommunitiesScreen() {
+  const navigate = useNavigate()
+  const id = createUniqueId()
+  const [draft, setDraft] = createSignal('')
+  onMount(() => setScreenTitle('Communities'))
+  return (
+    <section aria-labelledby={`${id}-title`}>
+      <div class="screen-head">
+        <h3 id={`${id}-title`}>Communities</h3>
+      </div>
+      <p class="muted pad">Umbrae communities: their posts stay off the public network, open to their members.</p>
+      <form
+        role="search"
+        class="search-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const v = draft().trim().replace(/^@/, '')
+          if (v) navigate(communityPath(v))
+        }}
+      >
+        <label for={`${id}-open`} class="sr">
+          A community’s handle
+        </label>
+        <input id={`${id}-open`} type="search" placeholder="A community’s handle, like horizon.example" value={draft()} onInput={(e) => setDraft(e.currentTarget.value)} autocomplete="off" />
+        <button type="submit" class="btn primary">
+          Open
+        </button>
+      </form>
+      <h4 class="pad list-section-title">Yours</h4>
+      <Show when={myCommunities()} fallback={<p class="muted pad">Loading…</p>}>
+        {(list) => (
+          <Show when={list().length} fallback={<p class="muted pad">You’re not in any communities yet.</p>}>
+            <ul class="people" aria-label="Your communities">
+              <For each={list()}>
+                {(c) => (
+                  <li class="person">
+                    <A href={communityPath(c.handle || c.did)} class="person-link">
+                      <span class="person-names">
+                        <b>{c.name}</b>
+                        <span class="handle">
+                          @{c.handle}
+                          {c.role === 'moderator' ? ' · moderator' : ''}
+                        </span>
+                        <Show when={c.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
+                      </span>
+                    </A>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+        )}
+      </Show>
+    </section>
+  )
+}
+
+/* ---- One community ---- */
+
+type Tab = 'posts' | 'feeds' | 'members'
+
+export function CommunityScreen() {
+  const params = useParams<{actor: string}>()
+  const {bridge} = useApp()
+  const id = createUniqueId()
+  const actor = () => decodeURIComponent(params.actor)
+  const [who, setWho] = createSignal<{did: string; profile?: ProfileBasic}>()
+  const [detail, setDetail] = createSignal<CommunityDetail>()
+  const [error, setError] = createSignal<string>()
+  const [busy, setBusy] = createSignal(false)
+  const [tab, setTab] = createSignal<Tab>('posts')
+  const [confirmLeave, setConfirmLeave] = createSignal(false)
+
+  const load = async () => {
+    setError(undefined)
+    try {
+      const w = who() ?? (await didOf(bridge.clients.appviewClient, actor()))
+      setWho(w)
+      setDetail(await readCommunity(w.did))
+    } catch (e) {
+      setError(communityErrorText(e))
+    }
+  }
+  createEffect(
+    on(actor, () => {
+      setWho(undefined)
+      setDetail(undefined)
+      setTab('posts')
+      void load()
+    }),
+  )
+  createEffect(() => {
+    const d = detail()
+    if (d) setScreenTitle(d.name)
+  })
+
+  const member = () => detail()?.viewer.state === 'member'
+  const moderator = () => member() && detail()?.viewer.role === 'moderator'
+  const tabs = (): Tab[] => (member() ? ['posts', 'feeds', ...(moderator() ? (['members'] as const) : [])] : [])
+
+  const act = async (what: () => Promise<unknown>, done: string) => {
+    if (busy()) return
+    setBusy(true)
+    try {
+      await what()
+      showMessage(done)
+      await load()
+      focusAfter(`#${id}-actions button`)
+    } catch (e) {
+      showError(communityErrorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const did = () => detail()!.did
+
+  const posts = createMemo(() => {
+    const d = detail()
+    return d && member() ? createFeed((cursor) => communityPosts(bridge, d.space, cursor)) : undefined
+  })
+
+  return (
+    <section aria-labelledby={`${id}-title`}>
+      <Show when={!umbraeReadable()}>
+        <p class="muted pad">Communities need Umbrae, which isn’t on for this account.</p>
+      </Show>
+      <Show when={error()}>
+        <div class="notice" role="alert">
+          <span>{error()}</span>
+          <button type="button" class="btn" onClick={() => void load()}>
+            Try again
+          </button>
+        </div>
+      </Show>
+      <Show when={!detail() && !error()}>
+        <p class="muted pad">Loading…</p>
+      </Show>
+      <Show when={detail()}>
+        {(d) => (
+          <>
+            <header class="list-head">
+              <Show when={who()?.profile}>{(p) => <Avatar profile={p()} size={56} noCard />}</Show>
+              <div>
+                <h1 id={`${id}-title`}>{d().name}</h1>
+                <p class="muted">
+                  <span class="kryph-badge hidden-badge">Umbrae community</span> @{d().handle} · {JOIN_MODE[d().joinMode]}
+                  {moderator() ? ' · you moderate it' : ''}
+                </p>
+                <Show when={d().description}>
+                  <p class="profile-bio">{d().description}</p>
+                </Show>
+                <div id={`${id}-actions`} class="profile-actions">
+                  <Show when={d().viewer.state === 'none' && d().joinMode !== 'invite'}>
+                    <button type="button" class="btn primary" aria-busy={busy()} onClick={() => void act(() => join(did()), d().joinMode === 'open' ? 'You joined' : 'Request sent')}>
+                      {d().joinMode === 'open' ? 'Join' : 'Ask to join'}
+                    </button>
+                  </Show>
+                  <Show when={d().viewer.state === 'none' && d().joinMode === 'invite'}>
+                    <p class="muted">This community takes members by invitation.</p>
+                  </Show>
+                  <Show when={d().viewer.state === 'requested'}>
+                    <span class="muted">You asked to join.</span>
+                    <button type="button" class="btn" aria-busy={busy()} onClick={() => void act(() => leave(did()), 'Request withdrawn')}>
+                      Withdraw request
+                    </button>
+                  </Show>
+                  <Show when={d().viewer.state === 'invited'}>
+                    <span class="muted">You’re invited.</span>
+                    <button type="button" class="btn primary" aria-busy={busy()} onClick={() => void act(() => join(did()), 'You joined')}>
+                      Accept
+                    </button>
+                    <button type="button" class="btn" aria-busy={busy()} onClick={() => void act(() => leave(did()), 'Invitation declined')}>
+                      Decline
+                    </button>
+                  </Show>
+                  <Show when={member()}>
+                    <button type="button" class="btn" onClick={() => setConfirmLeave(true)}>
+                      Leave
+                    </button>
+                  </Show>
+                  <Show when={d().viewer.state === 'removed'}>
+                    <p class="muted">You were removed from this community. Your posts are still in your own account.</p>
+                  </Show>
+                </div>
+              </div>
+            </header>
+            <Show when={tabs().length}>
+              <nav class="feed-tabs" aria-label="Community sections">
+                <For each={tabs()}>
+                  {(t) => (
+                    <button type="button" class="feed-tab" classList={{active: tab() === t}} aria-pressed={tab() === t} onClick={() => setTab(t)}>
+                      {t === 'posts' ? 'Posts' : t === 'feeds' ? 'Feeds' : 'Members'}
+                    </button>
+                  )}
+                </For>
+              </nav>
+            </Show>
+            <Show when={member() && tab() === 'posts' && posts()}>
+              {(f) => <FeedList feed={f()} label={`Posts in ${d().name}`} empty="No posts here yet." />}
+            </Show>
+            <Show when={member() && tab() === 'feeds'}>
+              <CommunityFeeds community={d()} handle={actor()} />
+            </Show>
+            <Show when={moderator() && tab() === 'members'}>
+              <CommunityMembers community={d()} />
+            </Show>
+            <Dialog open={confirmLeave()} onClose={() => setConfirmLeave(false)} title={`Leave ${d().name}?`} description="Your posts there leave the community too. They stay in your own account.">
+              <div class="dialog-actions">
+                <button type="button" class="btn" onClick={() => setConfirmLeave(false)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  class="btn danger"
+                  onClick={() => {
+                    setConfirmLeave(false)
+                    void act(() => leave(did()), 'You left')
+                  }}
+                >
+                  Leave
+                </button>
+              </div>
+            </Dialog>
+          </>
+        )}
+      </Show>
+    </section>
+  )
+}
+
+/* ---- Feeds ---- */
+
+function CommunityFeeds(props: {community: CommunityDetail; handle: string}) {
+  const id = createUniqueId()
+  const [feeds, setFeeds] = createSignal<CommunityFeedView[]>()
+  const [making, setMaking] = createSignal(false)
+  const read = async () => {
+    const c = getCurrentClients()
+    if (!c) return
+    try {
+      setFeeds((await listCommunityFeeds(c.pdsClient, {space: props.community.space, limit: 100})).feeds)
+    } catch {
+      setFeeds([])
+    }
+  }
+  void read()
+  return (
+    <div>
+      <div class="pad">
+        <button
+          id={`${id}-new`}
+          type="button"
+          class="btn"
+          aria-expanded={making()}
+          onClick={() => {
+            setMaking(!making())
+            if (making()) focusAfter('#audience-name')
+          }}
+        >
+          New feed
+        </button>
+      </div>
+      <Show when={making()}>
+        <div class="inline-editor pad" role="group" aria-label="New feed">
+          <p class="muted setting-desc">A feed has no algorithm: the people you add can send their posts in this community to it, and everyone in the community can read it.</p>
+          <PeopleEditor
+            noun="feed"
+            max={5000}
+            entry={{name: '', members: [getCurrentClients()?.did ?? ''].filter(Boolean)}}
+            onCancel={() => {
+              setMaking(false)
+              focusAfter(`#${id}-new`)
+            }}
+            onSave={async (name, members) => {
+              const c = getCurrentClients()
+              if (!c) throw new Error('Signed out.')
+              if (!name.trim()) throw new Error('Please give your feed a name.')
+              await createCommunityFeed(c.pdsClient, props.community.space, {name: name.trim(), authors: members})
+              setMaking(false)
+              showMessage('Feed made')
+              void refreshAuthorFeeds()
+              void read()
+              focusAfter(`#${id}-new`)
+            }}
+          />
+        </div>
+      </Show>
+      <Show when={feeds()} fallback={<p class="muted pad">Loading…</p>}>
+        {(list) => (
+          <Show when={list().length} fallback={<p class="muted pad">No feeds yet.</p>}>
+            <ul class="people" aria-label={`Feeds in ${props.community.name}`}>
+              <For each={list()}>
+                {(f) => (
+                  <li class="person">
+                    <A href={communityFeedPath(props.handle, f.uri)} class="person-link">
+                      <span class="person-names">
+                        <b>{f.name}</b>
+                        <span class="handle">
+                          {f.authorCount} {f.authorCount === 1 ? 'author' : 'authors'}
+                          {f.viewer.author ? ' · you can post to it' : ''}
+                        </span>
+                        <Show when={f.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
+                      </span>
+                    </A>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+        )}
+      </Show>
+    </div>
+  )
+}
+
+/** One community feed: its posts; its maker can edit who may post to it, or delete it. */
+export function CommunityFeedScreen() {
+  const params = useParams<{actor: string; feed: string}>()
+  const navigate = useNavigate()
+  const {bridge} = useApp()
+  const id = createUniqueId()
+  const uri = () => decodeURIComponent(params.feed)
+  const [view, setView] = createSignal<{feed: CommunityFeedView; authors: string[]} | null>()
+  const [editing, setEditing] = createSignal(false)
+  const [confirmDelete, setConfirmDelete] = createSignal(false)
+  const read = async () => {
+    const c = getCurrentClients()
+    if (!c) return
+    try {
+      setView((await getCommunityFeed(c.pdsClient, uri())) ?? null)
+    } catch {
+      setView(null)
+    }
+  }
+  createEffect(on(uri, () => void read()))
+  createEffect(() => {
+    const v = view()
+    if (v) setScreenTitle(v.feed.name)
+  })
+  const mine = () => view()?.feed.creator === getCurrentClients()?.did
+  const posts = createMemo(() => {
+    const u = uri()
+    return createFeed((cursor) => communityFeedPosts(bridge, u, cursor))
+  })
+  return (
+    <section aria-labelledby={`${id}-title`}>
+      <Show when={view() !== undefined} fallback={<p class="muted pad">Loading…</p>}>
+        <Show when={view()} fallback={<p class="muted pad">This feed was deleted or isn’t one you can see.</p>}>
+          {(v) => (
+            <>
+              <header class="list-head">
+                <div>
+                  <h1 id={`${id}-title`}>{v().feed.name}</h1>
+                  <p class="muted">
+                    <span class="kryph-badge hidden-badge">Umbrae feed</span> {v().feed.authorCount} {v().feed.authorCount === 1 ? 'author' : 'authors'}
+                  </p>
+                  <Show when={v().feed.description}>
+                    <p class="profile-bio">{v().feed.description}</p>
+                  </Show>
+                </div>
+                <Show when={mine()}>
+                  <div class="profile-actions">
+                    <button
+                      id={`${id}-edit`}
+                      type="button"
+                      class="btn"
+                      aria-expanded={editing()}
+                      onClick={() => {
+                        setEditing(!editing())
+                        focusAfter(editing() ? '#audience-name' : `#${id}-edit`)
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button type="button" class="btn danger" onClick={() => setConfirmDelete(true)}>
+                      Delete
+                    </button>
+                  </div>
+                </Show>
+              </header>
+              <Show when={editing()}>
+                <div class="inline-editor pad" role="group" aria-label={`Edit ${v().feed.name}`}>
+                  <PeopleEditor
+                    noun="feed"
+                    max={5000}
+                    entry={{name: v().feed.name, members: v().authors}}
+                    onCancel={() => {
+                      setEditing(false)
+                      focusAfter(`#${id}-edit`)
+                    }}
+                    onSave={async (name, members) => {
+                      const c = getCurrentClients()
+                      if (!c) throw new Error('Signed out.')
+                      if (!name.trim()) throw new Error('Please give your feed a name.')
+                      await updateCommunityFeed(c.pdsClient, uri(), {name: name.trim(), description: v().feed.description, authors: members}, v().feed.indexedAt)
+                      setEditing(false)
+                      void refreshAuthorFeeds()
+                      await read()
+                      focusAfter(`#${id}-edit`)
+                    }}
+                  />
+                </div>
+              </Show>
+              <FeedList feed={posts()} label={`Posts in ${v().feed.name}`} empty="No posts sent here yet." />
+              <Dialog open={confirmDelete()} onClose={() => setConfirmDelete(false)} title="Delete this feed?" description="Posts sent to it stay in the community.">
+                <div class="dialog-actions">
+                  <button type="button" class="btn" onClick={() => setConfirmDelete(false)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    class="btn danger"
+                    onClick={async () => {
+                      setConfirmDelete(false)
+                      const c = getCurrentClients()
+                      if (!c) return
+                      try {
+                        await deleteCommunityFeed(c.pdsClient, uri())
+                        void refreshAuthorFeeds()
+                        showMessage('Feed deleted')
+                        navigate(communityPath(decodeURIComponent(params.actor)))
+                      } catch (e) {
+                        showError(`Couldn’t delete the feed: ${e instanceof Error ? e.message : String(e)}`)
+                      }
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </Dialog>
+            </>
+          )}
+        </Show>
+      </Show>
+    </section>
+  )
+}
+
+/* ---- Members (moderators) ---- */
+
+type MemberView = 'member' | 'requested' | 'invited'
+const MEMBER_VIEW_LABEL: Record<MemberView, string> = {member: 'Members', requested: 'Requests', invited: 'Invited'}
+
+function CommunityMembers(props: {community: CommunityDetail}) {
+  const {bridge} = useApp()
+  const id = createUniqueId()
+  const [view, setView] = createSignal<MemberView>('member')
+  const [members, setMembers] = createSignal<CommunityMember[]>()
+  const [names, setNames] = createSignal(new Map<string, ProfileBasic>(), {equals: false})
+  const [invite, setInvite] = createSignal('')
+  const [busy, setBusy] = createSignal(false)
+  const [removing, setRemoving] = createSignal<CommunityMember>()
+
+  const read = async () => {
+    const c = getCurrentClients()
+    if (!c) return
+    setMembers(undefined)
+    try {
+      const r = await listCommunityMembers(c.pdsClient, props.community.did, {state: view(), limit: 100})
+      setMembers(r.members)
+      const missing = r.members.map((m) => m.did).filter((d) => !names().has(d))
+      for (let i = 0; i < missing.length; i += 25) {
+        void bridge.clients.appviewClient.call(app.bsky.actor.getProfiles, {actors: missing.slice(i, i + 25) as never}).then(
+          (res) => setNames((m) => ((res as unknown as {profiles: ProfileBasic[]}).profiles.forEach((p) => m.set(p.did, p)), m)),
+          () => {},
+        )
+      }
+    } catch (e) {
+      setMembers([])
+      showError(communityErrorText(e))
+    }
+  }
+  createEffect(on(view, () => void read()))
+
+  const run = async (what: () => Promise<unknown>, done: string) => {
+    if (busy()) return
+    setBusy(true)
+    try {
+      await what()
+      showMessage(done)
+      await read()
+    } catch (e) {
+      showError(communityErrorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const pds = () => getCurrentClients()!.pdsClient
+
+  return (
+    <div>
+      <form
+        class="search-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const handle = invite().trim()
+          if (!handle) return
+          void run(async () => {
+            const {did} = await didOf(bridge.clients.appviewClient, handle)
+            await inviteToCommunity(pds(), props.community.did, did)
+            setInvite('')
+          }, 'Invitation sent')
+        }}
+      >
+        <label for={`${id}-invite`} class="sr">
+          Invite someone by handle
+        </label>
+        <input id={`${id}-invite`} type="text" placeholder="Invite by handle" value={invite()} onInput={(e) => setInvite(e.currentTarget.value)} autocomplete="off" />
+        <button type="submit" class="btn primary" aria-busy={busy()}>
+          Invite
+        </button>
+      </form>
+      <nav class="feed-tabs" aria-label="Which people">
+        <For each={['member', 'requested', 'invited'] as MemberView[]}>
+          {(v) => (
+            <button type="button" class="feed-tab" classList={{active: view() === v}} aria-pressed={view() === v} onClick={() => setView(v)}>
+              {MEMBER_VIEW_LABEL[v]}
+            </button>
+          )}
+        </For>
+      </nav>
+      <Show when={members()} fallback={<p class="muted pad">Loading…</p>}>
+        {(list) => (
+          <Show when={list().length} fallback={<p class="muted pad">{view() === 'requested' ? 'No requests.' : view() === 'invited' ? 'No one invited.' : 'No members yet.'}</p>}>
+            <ul class="people" aria-label={MEMBER_VIEW_LABEL[view()]}>
+              <For each={list()}>
+                {(m) => {
+                  const p = () => names().get(m.did)
+                  const name = () => (p() ? displayName(p()!) : (m.handle ?? m.did))
+                  return (
+                    <li class="person">
+                      <A href={profilePath(p()?.handle ?? m.handle ?? m.did)} class="person-link">
+                        <Avatar profile={p() ?? {did: m.did, handle: m.handle ?? m.did}} size={40} noCard />
+                        <span class="person-names">
+                          <b>{name()}</b>
+                          <span class="handle">
+                            @{p()?.handle ?? m.handle ?? m.did}
+                            {m.role === 'moderator' ? ' · moderator' : ''}
+                          </span>
+                        </span>
+                      </A>
+                      <Show when={view() === 'requested'}>
+                        <button type="button" class="btn primary" aria-busy={busy()} onClick={() => void run(() => decideCommunityRequest(pds(), props.community.did, m.did, true), `${name()} joined`)}>
+                          Approve<span class="sr"> {name()}</span>
+                        </button>
+                        <button type="button" class="btn" aria-busy={busy()} onClick={() => void run(() => decideCommunityRequest(pds(), props.community.did, m.did, false), 'Request declined')}>
+                          Decline<span class="sr"> {name()}</span>
+                        </button>
+                      </Show>
+                      <Show when={view() === 'member' && m.did !== props.community.did && m.did !== getCurrentClients()?.did}>
+                        <button type="button" class="btn danger" onClick={() => setRemoving(m)}>
+                          Remove<span class="sr"> {name()}</span>
+                        </button>
+                      </Show>
+                    </li>
+                  )
+                }}
+              </For>
+            </ul>
+          </Show>
+        )}
+      </Show>
+      <Dialog
+        open={!!removing()}
+        onClose={() => setRemoving(undefined)}
+        title={`Remove ${removing() ? (names().get(removing()!.did) ? displayName(names().get(removing()!.did)!) : (removing()!.handle ?? 'them')) : 'them'}?`}
+        description="They can’t post here any more, and their posts leave the community. They keep them in their own account."
+      >
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setRemoving(undefined)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn danger"
+            onClick={() => {
+              const m = removing()
+              setRemoving(undefined)
+              if (m) void run(() => removeFromCommunity(pds(), props.community.did, m.did), 'Removed')
+            }}
+          >
+            Remove
+          </button>
+        </div>
+      </Dialog>
+    </div>
+  )
+}

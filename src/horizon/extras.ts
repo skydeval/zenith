@@ -9,6 +9,8 @@ import {fetchPrivateLikesPage, fetchPrivateQuotesPage, fetchPrivateRepostedByPag
 import {fetchPrivateSearchLoad} from '#/horizon/private/search/fetch'
 import {isPrivatePostUri} from '#/horizon/private/uri'
 import {toStockPostViews} from '#/horizon/umbrae/adapt'
+import {getCommunityFeedPosts} from '#/horizon/umbrae/feeds'
+import {getHiddenFeed} from '#/horizon/umbrae/read'
 import {bookmarkHidden, listHiddenBookmarks, unbookmarkHidden} from '#/horizon/umbrae/bookmarks'
 import {isHiddenPostUri} from '#/horizon/umbrae/post-uri'
 
@@ -97,6 +99,22 @@ export async function savedHidden(bridge: Bridge, cursor?: string) {
   const c = bridge.clients
   const r = await listHiddenBookmarks(c.pdsClient, {cursor, limit: 30})
   const posts = (await toStockPostViews(c.pdsClient, c.appviewClient, r.bookmarks.map((b) => b.post))) as unknown as PostView[]
+  return {feed: asFeed(posts), cursor: r.cursor}
+}
+
+/** A community's Umbrae posts (prism's getFeed for its space). */
+export async function communityPosts(bridge: Bridge, space: string, cursor?: string) {
+  const c = bridge.clients
+  const r = await getHiddenFeed(c.pdsClient, {space, cursor, limit: 30})
+  const posts = (await toStockPostViews(c.pdsClient, c.appviewClient, r.feed)) as unknown as PostView[]
+  return {feed: asFeed(posts), cursor: r.cursor}
+}
+
+/** A community feed's posts: what its current authors sent to it. */
+export async function communityFeedPosts(bridge: Bridge, feedUri: string, cursor?: string) {
+  const c = bridge.clients
+  const r = await getCommunityFeedPosts(c.pdsClient, feedUri, {cursor, limit: 30})
+  const posts = (await toStockPostViews(c.pdsClient, c.appviewClient, r.feed)) as unknown as PostView[]
   return {feed: asFeed(posts), cursor: r.cursor}
 }
 

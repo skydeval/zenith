@@ -4,11 +4,12 @@ import {createStore, produce} from 'solid-js/store'
 
 import {combineVerdicts, readAppviewRelationships} from '#/horizon/private/api/reply-block'
 
-import {authorOf, isHidden, isKryphocron} from '../lib/paths'
+import {authorOf, isHidden, isKryphocron, postPath} from '../lib/paths'
+import {phone} from '../lib/phone'
 import {UMBRAE_READ_ONLY_TEXT, umbraeAvailable} from '../horizon/umbrae'
 import type {PostView, StrongRef} from '../types'
 import {focusAfter} from '../lib/focus'
-import {composeColumnFor} from './deck'
+import {composeColumnFor, openRoute} from './deck'
 import {forgetThread} from './threads'
 import {showPosted} from './posted'
 import {needAccount} from './guest'
@@ -262,8 +263,13 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
   closeCompose(id)
   try {
     const uris = await sendCompose(deps, target, text)
-    /* Said by the posted toast's own live region, with View to open it. */
-    showPosted(parent ? 'Your reply was sent' : 'Your post was sent', uris[0])
+    /*
+     * On a wide screen a new post opens in a column of its own (the deck
+     * says so); otherwise, and for replies (shown under their post), the
+     * posted toast says it, with View.
+     */
+    if (!parent && uris[0] && !phone()) openRoute(postPath(uris[0]))
+    else showPosted(parent ? 'Your reply was sent' : 'Your post was sent', uris[0])
     if (target.quote) markQuoted(deps.clients.did, target.quote.uri)
     if (parent) {
       composer.setLocal((r) => r.key === key, {status: 'sent', uri: uris[0]})

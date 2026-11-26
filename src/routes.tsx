@@ -57,6 +57,9 @@ const listPages = () => import('./screens/Lists')
 const ListScreen = lazy(() => listPages().then((m) => ({default: m.ListScreen})))
 const MyLists = lazy(() => listPages().then((m) => ({default: m.MyLists})))
 const HiddenListScreen = lazy(() => import('./screens/HiddenList').then((m) => ({default: m.HiddenListScreen})))
+const CommunitiesScreen = lazy(() => import('./screens/Community').then((m) => ({default: m.CommunitiesScreen})))
+const CommunityScreen = lazy(() => import('./screens/Community').then((m) => ({default: m.CommunityScreen})))
+const CommunityFeedScreen = lazy(() => import('./screens/Community').then((m) => ({default: m.CommunityFeedScreen})))
 const chatPages = () => import('./screens/Messages')
 const Messages = lazy(() => chatPages().then((m) => ({default: m.Messages})))
 const Conversation = lazy(() => chatPages().then((m) => ({default: m.Conversation})))
@@ -126,6 +129,9 @@ export function AppRoutes() {
           <Route path="/feed/:did/:rkey" component={() => <FeedScreen kind="feed" />} />
           <Route path="/list/:did/:rkey" component={ListScreen} />
           <Route path="/lists/umbrae/:rkey" component={HiddenListScreen} />
+          <Route path="/communities" component={CommunitiesScreen} />
+          <Route path="/community/:actor/feed/:feed" component={CommunityFeedScreen} />
+          <Route path="/community/:actor" component={CommunityScreen} />
           <Route path="/lists" component={() => <MyLists kind="all" />} />
           <Route path="/starter-pack/:name/:rkey" component={StarterPack} />
           <Route path="/start/:name/:rkey" component={StarterPack} />

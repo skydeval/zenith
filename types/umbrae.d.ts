@@ -284,6 +284,9 @@ declare module '#/horizon/umbrae/read' {
   import type {Client} from '@atproto/lex'
   export function getHiddenUnreadCount(pdsClient: Client): Promise<number>
   export function updateHiddenSeen(pdsClient: Client, seenAt: string): Promise<void>
+  export type HiddenFeedPage = {feed: unknown[]; items: unknown[]; cursor?: string}
+  export function getHiddenFeed(pdsClient: Client, opts: {space?: string; cursor?: string; limit?: number; communities?: boolean}): Promise<HiddenFeedPage>
+  export function postFeeds(view: unknown): {uri: string; name: string}[]
 }
 
 declare module '#/horizon/umbrae/writes' {
@@ -304,6 +307,8 @@ declare module '#/horizon/umbrae/compose' {
   export function isHiddenCompose(): boolean
   export function setHidden(hidden: boolean): void
   export function chooseHiddenGroup(group: string): void
+  export type FeedRef = {uri: string; cid: string}
+  export function chooseHiddenFeeds(feeds: FeedRef[]): void
   export function resetHiddenCompose(): void
 }
 
@@ -367,7 +372,7 @@ declare module '#/horizon/umbrae/adapt' {
 declare module '#/horizon/umbrae/profile-scopes' {
   import type {Client} from '@atproto/lex'
   import type {HiddenProfileInput} from '#/horizon/umbrae/profile'
-  export const EVERYONE_MANAGING_APP: string | undefined
+  export function servingManagingApp(): Promise<string | undefined>
   export type ProfileScope = {kind: 'followers'} | {kind: 'group'; space: string} | {kind: 'community'; space: string} | {kind: 'everyone'}
   export class ProfileScopeError extends Error {}
   export function profileScopeKey(scope: ProfileScope): string
@@ -380,4 +385,81 @@ declare module '#/horizon/umbrae/profile-scopes' {
     scopes: {on: ProfileScope[]; off?: ProfileScope[]},
     opts?: {now?: () => string; managingApp?: string},
   ): Promise<void>
+}
+
+declare module '#/horizon/umbrae/communities' {
+  import type {Client} from '@atproto/lex'
+  export type JoinMode = 'open' | 'request' | 'invite'
+  export type MembershipState = 'none' | 'requested' | 'invited' | 'member' | 'removed'
+  export type CommunityRole = 'member' | 'moderator'
+  export type CommunityDetail = {
+    did: string
+    space: string
+    handle: string
+    name: string
+    description?: string
+    managingApp: string
+    joinMode: JoinMode
+    viewer: {state: MembershipState; role?: CommunityRole}
+  }
+  export type CommunitySummary = {
+    did: string
+    space: string
+    handle: string
+    name: string
+    description?: string
+    managingApp: string
+    access: {read: boolean; write: boolean}
+    managedHere: boolean
+    role?: string
+    joinMode?: string
+  }
+  export type CommunityMember = {did: string; handle?: string; role: CommunityRole; state: Exclude<MembershipState, 'none'>; since: string}
+  export type CommunityErrorName = 'CommunityNotFound' | 'NotAllowed' | 'NotAdmitted' | 'JoinClosed' | 'Removed' | 'NoRequest' | 'NoManagingApp' | 'Unknown'
+  export class CommunityError extends Error {
+    reason: CommunityErrorName
+    status?: number
+  }
+  type Opts = {managingApp?: string}
+  export function rememberCommunityManagingApp(community: string, app: string): void
+  export function getCommunityDeclaration(community: string): Promise<{managingApp: string; name?: string; description?: string; avatar?: unknown; createdAt?: string} | undefined>
+  export function getMyCommunities(pds: Client): Promise<CommunitySummary[]>
+  export function getCommunity(pds: Client, community: string, opts?: Opts): Promise<CommunityDetail>
+  export function joinCommunity(pds: Client, community: string, opts?: Opts): Promise<'member' | 'requested'>
+  export function leaveCommunity(pds: Client, community: string, opts?: Opts): Promise<void>
+  export function listCommunityMembers(
+    pds: Client,
+    community: string,
+    opts?: Opts & {state?: Exclude<MembershipState, 'none'>; limit?: number; cursor?: string},
+  ): Promise<{members: CommunityMember[]; cursor?: string}>
+  export function decideCommunityRequest(pds: Client, community: string, did: string, accept: boolean, opts?: Opts): Promise<'member' | 'none'>
+  export function inviteToCommunity(pds: Client, community: string, did: string, opts?: Opts): Promise<'invited' | 'member'>
+  export function removeFromCommunity(pds: Client, community: string, did: string, opts?: Opts): Promise<void>
+}
+
+declare module '#/horizon/umbrae/feeds' {
+  import type {Client} from '@atproto/lex'
+  import type {HiddenFeedPage} from '#/horizon/umbrae/read'
+  export type CommunityFeedInput = {name: string; description?: string; avatar?: unknown; authors: string[]}
+  export type CommunityFeed = {uri: string; cid: string | undefined; feed: {name: string; description: string | undefined; avatar: unknown; authors: string[]; createdAt: string}}
+  export class CommunityFeedError extends Error {}
+  export function createCommunityFeed(pds: Client, space: string, input: CommunityFeedInput): Promise<CommunityFeed>
+  export function updateCommunityFeed(pds: Client, feedUri: string, input: CommunityFeedInput, createdAt: string): Promise<CommunityFeed>
+  export function deleteCommunityFeed(pds: Client, feedUri: string): Promise<void>
+  export function readOwnCommunityFeed(pds: Client, feedUri: string): Promise<CommunityFeed | undefined>
+  export type CommunityFeedView = {
+    uri: string
+    cid: string
+    space: string
+    creator: string
+    name: string
+    description?: string
+    avatar?: string
+    authorCount: number
+    viewer: {author: boolean}
+    indexedAt: string
+  }
+  export function listCommunityFeeds(pds: Client, opts?: {space?: string; asAuthor?: boolean; limit?: number; cursor?: string}): Promise<{feeds: CommunityFeedView[]; cursor?: string}>
+  export function getCommunityFeed(pds: Client, feedUri: string): Promise<{feed: CommunityFeedView; authors: string[]} | undefined>
+  export function getCommunityFeedPosts(pds: Client, feedUri: string, opts?: {limit?: number; cursor?: string}): Promise<HiddenFeedPage>
 }

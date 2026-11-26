@@ -261,8 +261,8 @@ function MemberList(props: {entry: AudienceEntry; onPrism: boolean}) {
  */
 export function ListEditor(props: {
   entry?: Pick<AudienceEntry, 'name' | 'members'>
-  /** `followers`: Umbrae's approved followers, with no name. */
-  noun?: 'list' | 'group' | 'followers'
+  /** `followers`: Umbrae's approved followers, with no name. `feed`: a community feed's authors. */
+  noun?: 'list' | 'group' | 'followers' | 'feed'
   max?: number
   onCancel: () => void
   onSave: (name: string, members: string[]) => Promise<void>
@@ -372,7 +372,7 @@ export function ListEditor(props: {
     >
       <Show when={noun() !== 'followers'}>
         <label for="audience-name" class="field-label">
-          {noun() === 'group' ? 'Group name' : 'List name'}
+          {noun() === 'group' ? 'Group name' : noun() === 'feed' ? 'Feed name' : 'List name'}
         </label>
         <input id="audience-name" class="input" value={name()} onInput={(e) => setName(e.currentTarget.value)} autocomplete="off" />
       </Show>
@@ -419,9 +419,9 @@ export function ListEditor(props: {
         </For>
       </ul>
       <p class="field-label">
-        {noun() === 'followers' ? 'Approved followers' : noun() === 'group' ? 'In this group' : 'On this list'} ({members().length})
+        {noun() === 'followers' ? 'Approved followers' : noun() === 'group' ? 'In this group' : noun() === 'feed' ? 'Can post to this feed' : 'On this list'} ({members().length})
       </p>
-      <ul class="member-list" aria-label={noun() === 'followers' ? 'Your approved followers' : noun() === 'group' ? 'People in this group' : 'People on this list'}>
+      <ul class="member-list" aria-label={noun() === 'followers' ? 'Your approved followers' : noun() === 'group' ? 'People in this group' : noun() === 'feed' ? 'People who can post to this feed' : 'People on this list'}>
         <For each={members()}>
           {(did) => {
             const p = () => known().get(did)
