@@ -1,6 +1,6 @@
 import {type Client} from '@atproto/lex'
 import {QueryClient} from '@tanstack/query-core'
-import {createSignal, type Accessor} from 'solid-js'
+import {createEffect, createRoot, createSignal, on, type Accessor} from 'solid-js'
 
 import {FollowingFeedAPI} from '#/features/followingV2/home/api/following'
 import {type FeedAPI} from '#/features/followingV2/home/api/types'
@@ -30,7 +30,7 @@ import {startGuestModeration, startModeration} from './moderation'
 import {countryKnown} from './country'
 import {startSettingsSync} from './settings-sync'
 import {startMusicSync} from './music-sync'
-import {startUmbrae} from './umbrae'
+import {startUmbrae, umbraeAvailable} from './umbrae'
 
 /*
  * The bridge between Zenith and the shared modules in core/.
@@ -118,11 +118,18 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   /* Horizon Amp's lists between your devices, where prism's operator has the music module on. */
   const stopMusicSync = startMusicSync(did, prismClient)
 
+  let bridgeRef: Bridge | undefined
   /* Umbrae (hidden posts in groups), where the build, prism and the session's grant allow. */
   const stopUmbrae = startUmbrae({
     did,
     pdsClient,
     onLanded: () => void import('../state/home').then((m) => m.refreshHomeFeeds()),
+  })
+  /* Read ahead once Umbrae is on: the account's groups, and its unread count (for the bell's dot). */
+  void import('../state/umbrae-groups')
+  const stopUmbraeUnread = createRoot((dispose) => {
+    createEffect(on(umbraeAvailable, (on) => on && void import('../state/unread').then((m) => m.refreshUnread(bridgeRef!)), {defer: true}))
+    return dispose
   })
 
   /* Labeler headers go on before the first read; options fill in as they load. */
@@ -148,7 +155,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     })
   }, 1000)
 
-  return {
+  const bridge: Bridge = {
     clients,
     chatClient,
     chatAllowed,
@@ -158,6 +165,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     dispose() {
       disposed = true
       stopUmbrae()
+      stopUmbraeUnread()
       stopOutbox()
       stopSystemAccounts()
       stopModeration()
@@ -169,6 +177,8 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
       clearCurrentClients(clients)
     },
   }
+  bridgeRef = bridge
+  return bridge
 }
 
 /**

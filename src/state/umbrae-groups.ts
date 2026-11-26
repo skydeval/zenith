@@ -1,4 +1,4 @@
-import {createRoot, createSignal} from 'solid-js'
+import {createEffect, createRoot, createSignal, on} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {type GroupSummary, listOwnGroups} from '#/horizon/umbrae/groups'
@@ -18,6 +18,19 @@ const store = createRoot(() => {
   const [groups, setGroups] = createSignal<GroupSummary[]>()
   return {groups, setGroups}
 })
+
+/*
+ * Read ahead: the moment Umbrae turns on, so the composer's group menu and
+ * Settings have them at once.
+ */
+createRoot(() =>
+  createEffect(
+    on(umbraeAvailable, (on) => {
+      if (on) void refreshOwnGroups()
+      else store.setGroups(undefined)
+    }),
+  ),
+)
 
 let readAt = 0
 let reading: Promise<GroupSummary[] | undefined> | undefined

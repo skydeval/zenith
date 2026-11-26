@@ -412,6 +412,8 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     setScreenTitle('Notifications')
     /* A moment after it opens, so the shown view's own read goes first. */
     const ahead = setTimeout(readOtherAhead, 1500)
+    /* Umbrae turns on a moment after start (its grant is read from the sign-in): its view is read ahead then. */
+    createEffect(on(umbraeAvailable, (on, was) => on && !was && readOtherAhead(), {defer: true}))
     onCleanup(() => clearTimeout(ahead))
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void load(false), {
       root: scroll.root() ?? null,

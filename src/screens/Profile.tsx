@@ -216,8 +216,9 @@ export function Profile(props: {actor?: string}) {
 
   createEffect(() => {
     const p = loaded()
-    /* Read ahead whenever kryphocron is on: what it finds decides whether the tab shows. */
-    if (p && bridge.source()) untrack(() => profileFeed(api, bridge, p.did, 'kryphocron').start())
+    if (p && tabs().includes('kryphocron')) untrack(() => profileFeed(api, bridge, p.did, 'kryphocron').start())
+    /* Umbrae's tab too, read ahead the same way (once Umbrae is on). */
+    if (p && tabs().includes('hidden')) untrack(() => profileFeed(api, bridge, p.did, 'hidden').start())
   })
 
   const feed = createMemo(() => {
