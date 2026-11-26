@@ -393,7 +393,7 @@ export function PostCard(props: {
                   <AudienceLabel uri={props.post.uri} ownerHandle={props.post.author.handle} />
                 </Show>
                 <Show when={isHidden(props.post.uri)}>
-                  <HiddenGroupLabel uri={props.post.uri} />
+                  <HiddenGroupLabel uri={props.post.uri} post={props.post} />
                 </Show>
               </p>
               <Show when={replyRules()}>{(text) => <p class="who-can-reply muted">{text()}</p>}</Show>
