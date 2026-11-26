@@ -119,9 +119,11 @@ export function PostCard(props: {
     else if (inColumn) inColumn(`${href()}/${of}`)
     else navigate(`${href()}/${of}`)
   }
+  /* A hidden post's (Umbrae) likes, reposts and quotes are counted, but prism doesn't list who: no list to open. */
+  const listsWho = () => !isHidden(props.post.uri)
   const holdFor = (of: Engagement) => ({
     onPointerDown: (e: PointerEvent) => {
-      if (e.pointerType !== 'touch') return
+      if (e.pointerType !== 'touch' || !listsWho()) return
       touching = true
       const x = e.clientX
       const y = e.clientY
@@ -421,10 +423,20 @@ export function PostCard(props: {
                   <RepostIcon />
                   <span class="sr">Repost</span>
                 </button>
-                <A class="act-count" href={`${href()}/reposted-by`}>
-                  {count(shownCount(props.post, 'repost'))}
-                  <span class="sr"> reposts: see who reposted this</span>
-                </A>
+                <Show
+                  when={listsWho()}
+                  fallback={
+                    <span class="act-count">
+                      {count(shownCount(props.post, 'repost'))}
+                      <span class="sr"> reposts</span>
+                    </span>
+                  }
+                >
+                  <A class="act-count" href={`${href()}/reposted-by`}>
+                    {count(shownCount(props.post, 'repost'))}
+                    <span class="sr"> reposts: see who reposted this</span>
+                  </A>
+                </Show>
                 <button
                   type="button"
                   {...holdFor('quotes')}
@@ -448,10 +460,20 @@ export function PostCard(props: {
                     </span>
                   )}
                 </Show>
-                <A class="act-count" href={`${href()}/quotes`}>
-                  {count(freshPost(props.post).quoteCount ?? 0)}
-                  <span class="sr"> quotes: see the quotes</span>
-                </A>
+                <Show
+                  when={listsWho()}
+                  fallback={
+                    <span class="act-count">
+                      {count(freshPost(props.post).quoteCount ?? 0)}
+                      <span class="sr"> quotes</span>
+                    </span>
+                  }
+                >
+                  <A class="act-count" href={`${href()}/quotes`}>
+                    {count(freshPost(props.post).quoteCount ?? 0)}
+                    <span class="sr"> quotes: see the quotes</span>
+                  </A>
+                </Show>
                 <button
                   type="button"
                   {...holdFor('liked-by')}
@@ -462,10 +484,20 @@ export function PostCard(props: {
                   <HeartIcon />
                   <span class="sr">Like</span>
                 </button>
-                <A class="act-count" href={`${href()}/liked-by`}>
-                  {count(shownCount(props.post, 'like'))}
-                  <span class="sr"> likes: see who liked this</span>
-                </A>
+                <Show
+                  when={listsWho()}
+                  fallback={
+                    <span class="act-count">
+                      {count(shownCount(props.post, 'like'))}
+                      <span class="sr"> likes</span>
+                    </span>
+                  }
+                >
+                  <A class="act-count" href={`${href()}/liked-by`}>
+                    {count(shownCount(props.post, 'like'))}
+                    <span class="sr"> likes: see who liked this</span>
+                  </A>
+                </Show>
                 {/* A hidden post (Umbrae) is never saved to Bluesky's bookmarks or shared (design §7.5). */}
                 <Show when={!isHidden(props.post.uri)}>
                   <button
