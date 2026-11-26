@@ -20,6 +20,9 @@ import {showError, showMessage} from '../state/interactions'
 import {addSavedFeed, feedPath, listUri} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
 import {setScreenTitle} from '../state/titles'
+import {umbraeAvailable} from '../horizon/umbrae'
+import {hiddenListPath, makeHiddenList} from '../state/umbrae-lists'
+import {HiddenListRows} from './HiddenList'
 
 /*
  * Lists: your user lists and moderation lists, making new ones, and a list's own
@@ -60,12 +63,24 @@ function ListRow(props: {list: ListView}) {
 }
 
 /** Also used by the composer's New reply list. */
-export function ListEditor(props: {list?: ListView; purpose: string; lockPurpose?: boolean; onClose: () => void; onSaved: (uri: string) => void}) {
+export function ListEditor(props: {
+  list?: ListView
+  purpose: string
+  lockPurpose?: boolean
+  onClose: () => void
+  onSaved: (uri: string) => void
+  /** Offer an Umbrae list too (only you see it), opened at this path once made. */
+  onSavedHidden?: (path: string) => void
+}) {
   const {bridge} = useApp()
   const c = bridge.clients
   const [name, setName] = createSignal(props.list?.name ?? '')
   const [description, setDescription] = createSignal(props.list?.description ?? '')
   const [purpose, setPurpose] = createSignal(props.list?.purpose ?? props.purpose)
+  /* Umbrae: public, or only you (in your Only me group). An Umbrae moderation list mutes or blocks by its own kind. */
+  const [where, setWhere] = createSignal<'public' | 'umbrae'>('public')
+  const [hiddenKind, setHiddenKind] = createSignal<'mute' | 'block'>('mute')
+  const offerHidden = () => !props.list && !!props.onSavedHidden && umbraeAvailable()
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string>()
   /* The name field is the one a missing name points at (WCAG 3.3.1). */
@@ -85,7 +100,10 @@ export function ListEditor(props: {list?: ListView; purpose: string; lockPurpose
     setBusy(true)
     setError(undefined)
     try {
-      if (props.list) {
+      if (offerHidden() && where() === 'umbrae') {
+        const made = await makeHiddenList({purpose: purpose() === MOD ? hiddenKind() : 'curate', name: name().trim(), description: description().trim() || undefined})
+        props.onSavedHidden!(hiddenListPath(made))
+      } else if (props.list) {
         const rkey = props.list.uri.split('/').pop()!
         const got = (await c.pdsClient.call(com.atproto.repo.getRecord, {repo: c.did as never, collection: 'app.bsky.graph.list' as never, rkey})) as unknown as {
           value: Record<string, unknown>
@@ -121,6 +139,30 @@ export function ListEditor(props: {list?: ListView; purpose: string; lockPurpose
             ]}
             onChange={setPurpose}
           />
+        </Show>
+        <Show when={offerHidden()}>
+          <Choice
+            legend="Who can see it"
+            name="list-where"
+            value={where()}
+            options={[
+              {value: 'public', label: 'Everyone (a public list)'},
+              {value: 'umbrae', label: 'Only you (Umbrae)'},
+            ]}
+            onChange={(v) => setWhere(v as 'public' | 'umbrae')}
+          />
+          <Show when={where() === 'umbrae' && purpose() === MOD}>
+            <Choice
+              legend="What it does"
+              name="list-hidden-kind"
+              value={hiddenKind()}
+              options={[
+                {value: 'mute', label: 'Mutes the people on it'},
+                {value: 'block', label: 'Blocks the people on it'},
+              ]}
+              onChange={(v) => setHiddenKind(v as 'mute' | 'block')}
+            />
+          </Show>
         </Show>
         <label for={`${fid}-name`} class="field-label">
           List name
@@ -208,6 +250,7 @@ export function MyLists(props: {kind: 'all' | 'mod'}) {
           </ul>
         </Show>
       </Show>
+      <HiddenListRows purposes={props.kind === 'mod' ? ['mute', 'block'] : ['curate']} label={props.kind === 'mod' ? 'Umbrae moderation lists' : 'Umbrae user lists'} />
       <Show when={creating()}>
         <ListEditor
           purpose={props.kind === 'mod' ? MOD : CURATE}
@@ -216,6 +259,10 @@ export function MyLists(props: {kind: 'all' | 'mod'}) {
             setCreating(false)
             void refetch()
             navigate(feedPath('list', uri))
+          }}
+          onSavedHidden={(path) => {
+            setCreating(false)
+            navigate(path)
           }}
         />
       </Show>

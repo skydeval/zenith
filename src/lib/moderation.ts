@@ -34,10 +34,7 @@ export type Decision = {
  * labeler that gave it. `account`: given to the whole account (so it shows
  * on all its posts). `exp`: when it ends.
  */
-/** One reason a post or its media is covered, and who put it there. */
-export type CoverCause = {name: string; by: 'author' | 'labeler' | 'you'; src?: string}
-
-export type LabelNote = {name: string; src?: string; desc?: string; account?: boolean; exp?: string}
+export type LabelNote = {name: string; src?: string; desc?: string; account?: boolean; exp?: string; val?: string; uri?: string}
 
 /** The viewer's options with the posts they hid on this device. */
 function moderationOpts() {
@@ -137,12 +134,12 @@ function withSources(cs: ModerationCause[]): LabelNote[] {
   const out: LabelNote[] = []
   for (const c of cs) {
     const name = causeName(c)
-    const label = c.type === 'label' ? (c.label as {src?: string; uri?: string; exp?: string}) : undefined
+    const label = c.type === 'label' ? (c.label as {src?: string; uri?: string; exp?: string; val?: string}) : undefined
     const src = label?.src
     const key = `${name}|${src ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
-    out.push({name, src, desc: causeDesc(c), account: label?.uri?.startsWith('did:'), exp: label?.exp})
+    out.push({name, src, desc: causeDesc(c), account: label?.uri?.startsWith('did:'), exp: label?.exp, val: label?.val, uri: label?.uri})
   }
   return orderBySource(
     out,

@@ -1,0 +1,193 @@
+import {type Accessor, createSignal, type Setter} from 'solid-js'
+
+import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {
+  answerFollowRequest,
+  cancelFollowRequest,
+  type IncomingRequest,
+  isFollowRequested,
+  listIncomingRequests,
+  requestToFollow,
+} from '#/horizon/umbrae/follow-requests'
+import {approveFollowers, followsMePrivately, listFollowers, removeFollowers} from '#/horizon/umbrae/followers'
+import {
+  getHiddenProfileImage,
+  getHiddenProfiles,
+  type HiddenProfile,
+  type HiddenProfileInput,
+  readOwnHiddenProfile,
+  saveHiddenProfile,
+} from '#/horizon/umbrae/profile'
+
+import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
+
+/*
+ * Umbrae's people (v0.4.2), as the shared queries in `umbrae/ui/queries.ts`:
+ * your approved followers, follow requests both ways, and followers-only
+ * profiles. Every read is the shared; these keep them in memory only,
+ * per account, each read again once it's stale.
+ *
+ * Reads through prism (followers-only profiles, asking to follow) need only
+ * Umbrae readable; reads of your own followers group need it writable.
+ */
+type Clients = NonNullable<ReturnType<typeof getCurrentClients>>
+type Slot<T> = {value: Accessor<T | undefined>; set: Setter<T | undefined>; at: number; reading?: Promise<unknown>}
+
+/** Per-key values read on demand, for the signed-in account only. */
+function keyed<T>(staleMs: number, read: (c: Clients, key: string) => Promise<T>) {
+  let slots = new Map<string, Slot<T>>()
+  let forDid: string | undefined
+  const slot = (key: string): Slot<T> => {
+    const did = getCurrentClients()?.did
+    if (did !== forDid) {
+      forDid = did
+      slots = new Map()
+    }
+    let s = slots.get(key)
+    if (!s) {
+      const [value, set] = createSignal<T>()
+      s = {value, set, at: 0}
+      slots.set(key, s)
+    }
+    return s
+  }
+  const refresh = (key: string): Promise<unknown> => {
+    const c = getCurrentClients()
+    if (!c) return Promise.resolve()
+    const s = slot(key)
+    s.at = Date.now()
+    const p = read(c, key).then(
+      (v) => {
+        if (getCurrentClients()?.did === c.did) s.set(() => v)
+      },
+      () => {
+        s.at = 0
+      },
+    )
+    s.reading = p
+    void p.finally(() => {
+      if (s.reading === p) s.reading = undefined
+    })
+    return p
+  }
+  return {
+    /** The value; read when it's missing or stale and `enabled`. */
+    get(key: string, enabled: boolean): T | undefined {
+      const s = slot(key)
+      if (enabled && !s.reading && Date.now() - s.at > staleMs) void refresh(key)
+      return s.value()
+    },
+    set(key: string, v: T) {
+      const s = slot(key)
+      s.at = Date.now()
+      s.set(() => v)
+    },
+    refresh,
+  }
+}
+
+/* ---- Your approved followers ---- */
+
+const followers = keyed(60_000, async (c) => (await listFollowers(c.pdsClient, c.did)).map((m) => m.did))
+
+/** Your approved followers, you left out; undefined until read. */
+export function myFollowers(): string[] | undefined {
+  return followers.get('me', umbraeAvailable())
+}
+
+/** Whether `did` is one of your approved followers (never shown across a block). */
+export function followsYouPrivately(did: string | undefined, blocked = false): boolean {
+  const me = getCurrentClients()?.did
+  if (!did || did === me) return false
+  return followsMePrivately(did, me, myFollowers(), blocked)
+}
+
+/** Approve and remove followers; the followers group is made on first use. */
+export async function updateFollowers(before: string[], after: string[]): Promise<void> {
+  const c = getCurrentClients()
+  if (!c) throw new Error('Signed out.')
+  const added = after.filter((d) => !before.includes(d))
+  const removed = before.filter((d) => !after.includes(d))
+  if (added.length) await approveFollowers(c.pdsClient, c.did, added)
+  if (removed.length) await removeFollowers(c.pdsClient, c.did, removed)
+  await followers.refresh('me')
+}
+
+/* ---- Follow requests ---- */
+
+const incoming = keyed(30_000, async (c) => (await listIncomingRequests(c.pdsClient)).items)
+
+/** Requests to see your followers-only posts, newest first; undefined until read. */
+export function incomingRequests(): IncomingRequest[] | undefined {
+  return incoming.get('me', umbraeAvailable())
+}
+
+/** Approve or decline a request. Approving makes them a follower first. */
+export async function answerRequest(requester: string, approved: boolean): Promise<void> {
+  const c = getCurrentClients()
+  if (!c) throw new Error('Signed out.')
+  await answerFollowRequest(c.pdsClient, c.did, requester, approved)
+  incoming.set(
+    'me',
+    (incoming.get('me', false) ?? []).filter((r) => r.requester !== requester),
+  )
+  void incoming.refresh('me')
+  if (approved) void followers.refresh('me')
+}
+
+const requested = keyed(60_000, (c, subject) => isFollowRequested(c.pdsClient, subject))
+
+/** Whether your request to follow `subject` privately is waiting; unknown reads as not. */
+export function followRequested(subject: string): boolean {
+  const me = getCurrentClients()?.did
+  return !!requested.get(subject, umbraeReadable() && subject !== me)
+}
+
+/** Ask to see `subject`'s followers-only posts, or withdraw the request. */
+export async function setFollowRequest(subject: string, on: boolean): Promise<void> {
+  const c = getCurrentClients()
+  if (!c) throw new Error('Signed out.')
+  if (on) await requestToFollow(c.pdsClient, subject)
+  else await cancelFollowRequest(c.pdsClient, subject)
+  requested.set(subject, on)
+}
+
+/* ---- Followers-only profiles ---- */
+
+const profiles = keyed(60_000, async (c, did) => (await getHiddenProfiles(c.pdsClient, [did])).get(did) ?? null)
+
+/** `did`'s followers-only profile as prism shows it to you, null for none; undefined until read. */
+export function hiddenProfile(did: string | undefined): HiddenProfile | null | undefined {
+  return did ? profiles.get(did, umbraeReadable()) : undefined
+}
+
+/* Images as in-memory URLs: a CID never changes, so read once. */
+const images = keyed(Number.POSITIVE_INFINITY, (c, key) => {
+  const [did, cid] = key.split(' ')
+  return getHiddenProfileImage(c.pdsClient, did!, cid!)
+})
+
+/** A followers-only profile's image, once read. */
+export function hiddenProfileImage(did: string, cid: string | undefined): string | undefined {
+  return cid ? images.get(`${did} ${cid}`, true) : undefined
+}
+
+const own = keyed(0, async (c) => (await readOwnHiddenProfile(c.pdsClient, c.did)) ?? null)
+
+/** Your own followers-only profile record, for editing; read each time it's asked for after a save. */
+export function ownHiddenProfile(): Record<string, unknown> | null | undefined {
+  return own.get('me', false)
+}
+
+/** Read your own record again (opening the editor). */
+export function readOwnProfile(): Promise<unknown> {
+  return own.refresh('me')
+}
+
+/** Save your followers-only profile, then show it. */
+export async function saveOwnHiddenProfile(input: HiddenProfileInput): Promise<void> {
+  const c = getCurrentClients()
+  if (!c) throw new Error('Signed out.')
+  await saveHiddenProfile(c.pdsClient, c.did, input)
+  await Promise.all([own.refresh('me'), profiles.refresh(c.did)])
+}

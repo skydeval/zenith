@@ -144,9 +144,11 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
     started = true
     prewarmHiddenTimeline()
     stops.push(startDelegations(delegatorFor(pdsClient), foreground))
-    void loadExemptions(pdsClient, did)
+    void loadExemptions(pdsClient, did).then(() => import('../state/umbrae-exemptions').then((m) => m.exemptionsChanged()))
     /* Only me holds the account's lists, exemptions and bookmarks; prism enforces hidden block lists from it, so it's delegated too. */
     void loadHiddenLists(pdsClient, did).then(() => {
+      /* Lists screens read them through a signal. */
+      void import('../state/umbrae-lists').then((m) => m.hiddenListsChanged())
       const onlyMe = onlyMeSpace(did)
       if (!onlyMe.ok || !live) return
       const delegator = delegatorFor(pdsClient)

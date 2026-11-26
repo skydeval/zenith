@@ -4,6 +4,8 @@ import {createResource, createSignal, For, Show} from 'solid-js'
 import {app, com} from '../lexicons'
 import {useApp} from '../state/api-context'
 import type {ProfileBasic} from '../types'
+import {umbraeAvailable} from '../horizon/umbrae'
+import {HIDDEN_PURPOSE_LABEL, type HiddenList, hiddenLists, setOnHiddenList} from '../state/umbrae-lists'
 import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
 
@@ -55,11 +57,27 @@ export function ListsDialog(props: {profile: ProfileBasic; open: boolean; onClos
     }
   }
   const who = () => props.profile.displayName || `@${props.profile.handle}`
+  /* Umbrae lists, after the public ones: only you see them, or who's on them. */
+  const hidden = () => (umbraeAvailable() ? hiddenLists() : [])
+  const onHidden = (l: HiddenList) => l.items.some((i) => i.subject === props.profile.did)
+  const toggleHidden = async (l: HiddenList) => {
+    const key = `umbrae:${l.rkey}`
+    if (busy().has(key)) return
+    setBusy((b) => (b.add(key), b))
+    setError(undefined)
+    try {
+      await setOnHiddenList(l, props.profile.did, !onHidden(l))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy((b) => (b.delete(key), b))
+    }
+  }
   return (
     <Dialog open={props.open} onClose={props.onClose} title={`Update ${who()} in lists`}>
       <Show when={!rows.error} fallback={<p class="setting-error-inline">Your lists couldn’t be loaded.</p>}>
         <Show when={!rows.loading} fallback={<p class="muted">Loading lists…</p>}>
-          <Show when={rows()?.length} fallback={<p class="muted">You have no lists.</p>}>
+          <Show when={rows()?.length || hidden().length} fallback={<p class="muted">You have no lists.</p>}>
             <ul class="member-list">
               <For each={rows()}>
                 {(r) => (
@@ -75,6 +93,23 @@ export function ListsDialog(props: {profile: ProfileBasic; open: boolean; onClos
                       <span class="sr">
                         {' '}
                         {who()} {itemOf(r) ? 'from' : 'to'} {r.list.name}
+                      </span>
+                    </button>
+                  </li>
+                )}
+              </For>
+              <For each={hidden()}>
+                {(l) => (
+                  <li class="member">
+                    <span class="member-name">
+                      {l.list.name}
+                      <span class="muted"> · {HIDDEN_PURPOSE_LABEL[l.list.purpose]}</span>
+                    </span>
+                    <button type="button" class="btn" aria-disabled={busy().has(`umbrae:${l.rkey}`)} aria-busy={busy().has(`umbrae:${l.rkey}`)} onClick={() => void toggleHidden(l)}>
+                      {onHidden(l) ? 'Remove' : 'Add'}
+                      <span class="sr">
+                        {' '}
+                        {who()} {onHidden(l) ? 'from' : 'to'} {l.list.name}
                       </span>
                     </button>
                   </li>

@@ -37,6 +37,15 @@ describe('report routing', () => {
     expect(supportedLabelers(k, [bsky, kryph], opt('reasonChildSafetyCSAM'), rules).map((l) => l.creator.did)).toEqual(['did:plc:k'])
   })
 
+  it('sends an Umbrae post only to a member labeler or the primary labeler, whatever the reason', () => {
+    const hiddenRules: Rules = {...rules, isHiddenNsid: (n) => n === 'tools.umbrae.post', canReceiveHidden: (did) => did === 'did:plc:primary' || did === 'did:plc:member'}
+    const h = {type: 'post' as const, uri: 'at:space/did:plc:o/tools.umbrae.group/g/did:plc:a/tools.umbrae.post/1', cid: 'c', nsid: 'tools.umbrae.post'}
+    const all = [bsky, spamOnly, kryph, {creator: {did: 'did:plc:primary'}}, {creator: {did: 'did:plc:member'}}]
+    expect(supportedLabelers(h, all, opt('reasonChildSafetyCSAM'), hiddenRules).map((l) => l.creator.did)).toEqual(['did:plc:primary', 'did:plc:member'])
+    /* A public post still goes to every service that takes it. */
+    expect(supportedLabelers(post, all, opt('reasonMisleadingSpam'), hiddenRules).map((l) => l.creator.did)).toContain(BSKY)
+  })
+
   it('builds account and record subjects', () => {
     expect(buildReport({type: 'account', did: 'did:plc:z'}, bsky, opt('reasonOther'), ' hi ')).toEqual({
       reasonType: 'tools.ozone.report.defs#reasonOther',

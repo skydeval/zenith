@@ -1,7 +1,7 @@
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {blockActor, muteActor, unblockActor, unmuteActor} from '@bsky/sdk'
 import {useNavigate} from '@solidjs/router'
-import {createSignal, Show} from 'solid-js'
+import {createResource, createSignal, For, Show} from 'solid-js'
 
 import {forgetBlock} from '#/horizon/blocks/state'
 import {withAccountMuteNoted} from '#/horizon/mutes/track'
@@ -18,6 +18,10 @@ import {Menu, type MenuItem} from './Menu'
 import {ReportDialog} from './ReportDialog'
 import {openActAs} from '../state/act-as-request'
 import {canActAsOthers} from '../state/system-accounts-store'
+import {umbraeReadable} from '../horizon/umbrae'
+import {followRequested, setFollowRequest} from '../state/umbrae-social'
+import {hiddenListAtView, setOnHiddenList} from '../state/umbrae-lists'
+import {exemptionsFor, type KeptExemption, unexempt} from '../state/umbrae-exemptions'
 
 /*
  * The profile's "More options" menu: copy link,
@@ -25,7 +29,7 @@ import {canActAsOthers} from '../state/system-accounts-store'
  * report, and copy the at:// URI or DID. Changes show at once and the
  * profile is read again after each write.
  */
-type Viewer = {muted?: boolean; mutedOnlyReposts?: boolean; blocking?: string; blockedBy?: boolean}
+type Viewer = {muted?: boolean; mutedOnlyReposts?: boolean; blocking?: string; blockedBy?: boolean; mutedByList?: {uri?: string}; blockingByList?: {uri?: string}}
 
 export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => void}) {
   const {bridge} = useApp()
@@ -37,6 +41,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
   const [confirmLoggedOut, setConfirmLoggedOut] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
   const [lists, setLists] = createSignal(false)
+  const [exemptions, setExemptions] = createSignal(false)
   const self = () => props.profile.did === c.did
   const who = () => displayName(props.profile)
   const did = () => props.profile.did as DidString
@@ -61,8 +66,23 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       showError(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
     }
   }
+  /*
+   * Muted or blocked through one of your Umbrae lists: there's no public
+   * record to undo, so Unmute and Unblock take them off that list.
+   */
+  const hiddenMute = () => hiddenListAtView(v().mutedByList?.uri)
+  const hiddenBlock = () => hiddenListAtView(v().blockingByList?.uri ?? v().blocking)
+  const offHiddenList = (which: 'mute' | 'block') => {
+    const list = which === 'mute' ? hiddenMute() : hiddenBlock()
+    if (!list) return
+    void run(
+      which === 'mute' ? {...v(), muted: false, mutedByList: undefined} : {...v(), blocking: undefined, blockingByList: undefined},
+      () => setOnHiddenList(list, props.profile.did, false),
+      which === 'mute' ? `Unmuted: taken off ${list.list.name}` : `Unblocked: taken off ${list.list.name}`,
+    )
+  }
   const toggleMute = () =>
-    v().muted
+    hiddenMute() ? offHiddenList('mute') : v().muted
       ? run({...v(), muted: false}, () => withAccountMuteNoted(did(), false, () => c.appviewClient.call(unmuteActor, {actor: did()})), 'Account unmuted')
       : run({...v(), muted: true}, () => withAccountMuteNoted(did(), true, () => c.appviewClient.call(muteActor, {actor: did()})), 'Account muted')
   const toggleReposts = () =>
@@ -70,6 +90,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       ? run({...v(), mutedOnlyReposts: false}, () => c.appviewClient.call(unmuteActor, {actor: did()}), 'Reposts will be shown in feeds')
       : run({...v(), mutedOnlyReposts: true}, () => c.appviewClient.call(muteActor, {actor: did(), onlyReposts: true}), 'Reposts will be hidden in feeds')
   const toggleBlock = () => {
+    if (hiddenBlock()) return offHiddenList('block')
     const uri = v().blocking
     if (uri) {
       return run(
@@ -85,6 +106,23 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
     return run({...v(), blocking: 'pending'}, () => c.pdsClient.call(blockActor, {did: did()}), 'Account blocked')
   }
 
+  /*
+   * Umbrae: ask to see their followers-only posts, or withdraw the ask. Only
+   * they see it (it goes through Horizon's push service, never a repo), and
+   * it's never offered across a block.
+   */
+  const requestShown = () => umbraeReadable() && !self() && !v().blocking && !v().blockedBy
+  const asked = () => requestShown() && followRequested(props.profile.did)
+  const toggleRequest = async () => {
+    const on = !asked()
+    try {
+      await setFollowRequest(props.profile.did, on)
+      showMessage(on ? 'Request sent. Only they can see it.' : 'Request withdrawn')
+    } catch {
+      showError('That didn’t work. Try again.')
+    }
+  }
+
   const items = (): MenuItem[] => [
     {label: 'Copy link to profile', onSelect: () => (loggedOutHidden() ? setConfirmLoggedOut(true) : shareLink())},
     {label: 'Search posts', onSelect: () => navigate(`/search?q=${encodeURIComponent(`from:${props.profile.handle}`)}`)},
@@ -92,10 +130,13 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
     {needsAccount: true, label: 'Unfollow account', hidden: self() || !isFollowing(props.profile), onSelect: () => toggleFollow(c.pdsClient, props.profile)},
     /* Act as: this account's system accounts follow as themselves. */
     {needsAccount: true, label: 'Follow as…', hidden: self() || !canActAsOthers(c.did, props.profile.did), onSelect: () => openActAs({kind: 'follow', profile: {did: props.profile.did, handle: props.profile.handle}})},
+    {needsAccount: true, label: asked() ? 'Withdraw follow request' : 'Request to follow privately', hidden: !requestShown(), onSelect: () => void toggleRequest()},
     {needsAccount: true, label: 'Add to lists', hidden: self(), onSelect: () => setLists(true)},
     {needsAccount: true, label: v().mutedOnlyReposts ? 'Show reposts' : 'Hide reposts', hidden: self() || !!v().blocking, onSelect: () => void toggleReposts()},
     {needsAccount: true, label: v().muted ? 'Unmute account' : 'Mute account', hidden: self() || !!v().blocking, onSelect: () => void toggleMute()},
     {needsAccount: true, label: v().blocking ? 'Unblock account' : 'Block account', hidden: self(), danger: !v().blocking, onSelect: () => (v().blocking ? void toggleBlock() : setConfirmBlock(true))},
+    /* Umbrae: labels you chose not to apply to this account, each with a way to apply it again. */
+    {needsAccount: true, label: 'Label exemptions', hidden: self() || !exemptionsFor(props.profile.did).length, onSelect: () => setExemptions(true)},
     {needsAccount: true, label: 'Report account', hidden: self(), danger: true, onSelect: () => setReporting(true)},
     'divider',
     {label: 'Copy at:// URI', onSelect: () => copy(`at://${props.profile.did}`, 'Copied to clipboard')},
@@ -152,9 +193,63 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       <Show when={reporting()}>
         <ReportDialog subject={{type: 'account', did: props.profile.did}} label={`Report ${who()}`} open onClose={() => setReporting(false)} />
       </Show>
+      <Dialog
+        open={exemptions()}
+        onClose={() => setExemptions(false)}
+        title="Label exemptions"
+        description="What you’ve chosen not to apply to this account. Only you see the difference."
+      >
+        <Show when={exemptionsFor(props.profile.did).length} fallback={<p class="muted">No exemptions for this account.</p>}>
+          <ul class="member-list">
+            <For each={exemptionsFor(props.profile.did)}>{(item) => <ExemptionRow item={item} />}</For>
+          </ul>
+        </Show>
+        <div class="dialog-actions">
+          <button type="button" class="btn primary" onClick={() => setExemptions(false)}>
+            Done
+          </button>
+        </div>
+      </Dialog>
       <Show when={lists()}>
         <ListsDialog profile={props.profile} open onClose={() => setLists(false)} />
       </Show>
     </>
+  )
+}
+
+/** One exemption: what it ignores, and Apply again. */
+function ExemptionRow(props: {item: KeptExemption}) {
+  const {api} = useApp()
+  const [busy, setBusy] = createSignal(false)
+  const kind = props.item.exemption.kind
+  const labeler = kind.kind === 'list' ? undefined : kind.labeler
+  const [source] = createResource(() => labeler, (did) => api.profile(did).catch(() => undefined))
+  const from = () => {
+    const p = source.state === 'ready' ? source() : undefined
+    return p?.displayName || (p?.handle ? `@${p.handle}` : 'its labeler')
+  }
+  const text = () => (kind.kind === 'label' ? `The “${kind.val}” label from ${from()}` : kind.kind === 'labeler' ? `All labels from ${from()}` : 'A mute list')
+  return (
+    <li class="member">
+      <span class="member-name">{text()}</span>
+      <button
+        type="button"
+        class="btn"
+        aria-busy={busy()}
+        disabled={busy()}
+        onClick={() => {
+          setBusy(true)
+          unexempt(props.item.uri).then(
+            () => showMessage('Applied again. It shows as things load again.'),
+            (e) => {
+              setBusy(false)
+              showError(e instanceof Error ? e.message : String(e))
+            },
+          )
+        }}
+      >
+        Apply again<span class="sr">: {text()}</span>
+      </button>
+    </li>
   )
 }

@@ -35,6 +35,7 @@ import {focusAfter} from '../lib/focus'
 import {didSeenFor} from '../state/post-fresh'
 import {requestSystemAccountsFocus, SYSTEM_ACCOUNTS_EDIT} from '../state/system-accounts-store'
 import {umbraeReadable} from '../horizon/umbrae'
+import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, useHiddenFace} from '../components/UmbraeProfile'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
 type CollectionTab = 'feeds' | 'starterpacks' | 'lists'
@@ -95,6 +96,8 @@ export function Profile(props: {actor?: string}) {
     setEditingNow(next)
   }
   const loaded = () => (profile.error ? undefined : profile())
+  /* Umbrae: the followers-only face, for an approved follower and the account itself. */
+  const face = useHiddenFace(loaded)
   /*
    * The account's plural identity, read once for the whole header: with one
    * or more members fronting (all known), the name shows theirs; with one,
@@ -280,7 +283,7 @@ export function Profile(props: {actor?: string}) {
           <span>Couldn't load this profile.</span>
         </div>
       </Show>
-      <Show when={loaded()}>
+      <Show when={face.shown()}>
         {(p) => (
           <header class="profile-head">
             <Show when={fronterImage(p(), 'banner') ?? p().banner}>
@@ -337,7 +340,7 @@ export function Profile(props: {actor?: string}) {
                 {/* Pronouns (and a plural system's badge) under the handle, lined up with it; then "Follows you", as on hover cards. */}
                 <ProfileIdentity
                   did={p().did}
-                  blueskyPronouns={p().pronouns}
+                  blueskyPronouns={face.pronouns() ?? p().pronouns}
                   identity={identity}
                   onChangeFront={own() ? () => setEditing('front') : undefined}
                   onEditPlurality={own() ? () => setEditing('plurality') : undefined}
@@ -345,6 +348,7 @@ export function Profile(props: {actor?: string}) {
                 <Show when={p().viewer?.followedBy}>
                   <span class="pill profile-follows">Follows you</span>
                 </Show>
+                <FollowsYouPrivately did={p().did} blocked={!!(p().viewer?.blocking || p().viewer?.blockedBy)} />
 
               </div>
             </div>
@@ -366,7 +370,11 @@ export function Profile(props: {actor?: string}) {
                 <b>{count(p().postsCount)}</b> posts
               </li>
             </ul>
+            <Show when={!p().viewer?.blocking && !p().viewer?.blockedBy}>
+              <HiddenFaceSwitch state={face} own={own()} />
+            </Show>
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
+            <HiddenFaceWebsite state={face} />
             <ProfileLinks profile={p()} />
             {/* Labels on the account, lined up at the bottom: press one to see what it means and who gave it. */}
             <Show when={moderateProfileView(p()).labels}>

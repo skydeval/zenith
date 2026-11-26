@@ -7,6 +7,8 @@ import {createDirectReport} from '#/horizon/member-labelers/reports'
 import {getMemberLabelers} from '#/horizon/member-labelers/store'
 import {canReceiveKryphocronReport, isKryphocronReportSubject} from '#/horizon/report/kryphocron-report'
 import {isNonConfigurableModerationAuthority} from '#/state/session/additional-moderation-authorities'
+import {cairnPrimaryLabeler} from '#/horizon/cairn/primary-labeler'
+import {canReceiveHiddenReport, hiddenReportRef, isHiddenReportSubject, namesHiddenPost} from '#/horizon/umbrae/report'
 
 import {app, com} from '../lexicons'
 import {buildReport, type Labeler, REPORT_CATEGORIES, type ReportCategory, type ReportOption, type ReportSubject, supportedLabelers} from '../lib/report'
@@ -24,7 +26,13 @@ import {focusAfter} from '../lib/focus'
  * report is logged, not sent.
  */
 const MAX_DETAILS = 2000
-const RULES = {bskyDid: api.moderation.did, isKryphocronNsid: isKryphocronReportSubject, canReceiveKryphocron: canReceiveKryphocronReport}
+const RULES = {
+  bskyDid: api.moderation.did,
+  isKryphocronNsid: isKryphocronReportSubject,
+  canReceiveKryphocron: canReceiveKryphocronReport,
+  isHiddenNsid: isHiddenReportSubject,
+  canReceiveHidden: (did: string) => canReceiveHiddenReport({did, isMemberLabeler: isMemberLabelerId(did), primaryLabeler: cairnPrimaryLabeler()}),
+}
 
 export function ReportDialog(props: {subject: ReportSubject; label: string; open: boolean; onClose: () => void}) {
   const {bridge} = useApp()
@@ -36,8 +44,16 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
   const [state, setState] = createSignal<'idle' | 'sending' | 'sent'>('idle')
   const [error, setError] = createSignal<string>()
 
+  /* An Umbrae post or repost (never sent through the PDS, whose route would carry its address to a public service). */
+  const hiddenSubject = () => 'nsid' in props.subject && isHiddenReportSubject(props.subject.nsid)
   const [subscribed] = createResource(
-    () => (props.open ? (accountPrefs()?.moderationPrefs.labelers.map((l) => l.did) ?? LexClient.appLabelers).join(' ') : undefined),
+    () => {
+      if (!props.open) return undefined
+      const dids: string[] = accountPrefs()?.moderationPrefs.labelers.map((l) => l.did) ?? [...LexClient.appLabelers]
+      /* An Umbrae post can go to cairn's primary labeler, subscribed or not. */
+      const primary = hiddenSubject() ? cairnPrimaryLabeler() : undefined
+      return (primary && !dids.includes(primary) ? [...dids, primary] : dids).join(' ')
+    },
     async (key) => {
       const dids = key.split(' ').filter((d) => d && !isNonConfigurableModerationAuthority(d))
       if (!dids.length) return [] as Labeler[]
@@ -69,7 +85,14 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
     setState('sending')
     try {
       const report = buildReport(props.subject, l, o, details())
-      if (isMemberLabelerId(l.creator.did)) {
+      const hiddenRef = props.subject.type === 'post' && hiddenSubject() ? hiddenReportRef(props.subject.uri, props.subject.cid) : undefined
+      if (hiddenRef) {
+        /* To a public labeler, the details must not name an Umbrae post (cairn refuses it). */
+        if (!isMemberLabelerId(l.creator.did) && namesHiddenPost(report.reason)) {
+          throw new Error('Please take the link to an Umbrae post out of your details: this service can’t be sent one.')
+        }
+        await createDirectReport(c.pdsClient, {labeler: l.creator.did, subject: hiddenRef as never, reasonType: report.reasonType, ...(report.reason ? {reason: report.reason} : {})})
+      } else if (isMemberLabelerId(l.creator.did)) {
         await createDirectReport(c.pdsClient, {labeler: l.creator.did, subject: report.subject as never, reasonType: report.reasonType, ...(report.reason ? {reason: report.reason} : {})})
       } else if (import.meta.env.DEV) {
         console.info('Submitting report (dry run)', {labeler: l.creator.handle, report})

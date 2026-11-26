@@ -108,19 +108,86 @@ declare module '#/horizon/umbrae/rules/space' {
 
 declare module '#/horizon/umbrae/exemptions' {
   import type {Client} from '@atproto/lex'
+  export type ExemptionKind = {kind: 'label'; labeler: string; val: string} | {kind: 'labeler'; labeler: string} | {kind: 'list'; list: unknown}
+  export type KeptExemption = {uri: string; exemption: {subject: string; kind: ExemptionKind; createdAt: string}}
+  export type NewExemption = {kind: 'label'; labeler: string; val: string} | {kind: 'labeler'; labeler: string} | {kind: 'list'; list: string}
   export function loadExemptions(pds: Client, did: string): Promise<void>
   export function withLabelExemptions<A>(agent: A): A
+  export function getExemptions(did: string | undefined): KeptExemption[]
+  export function addExemption(pds: Client, did: string, subject: string, kind: NewExemption): Promise<void>
+  export function removeExemption(pds: Client, did: string, uri: string): Promise<void>
+  export function subjectAccountOf(uri: string): string | undefined
+  export function isLabelExempt(items: KeptExemption[], subject: string, labeler: string, val: string): boolean
+}
+
+declare module '#/horizon/umbrae/rules/list' {
+  export type Purpose = 'block' | 'mute' | 'curate'
+  export type List = {purpose: Purpose; name: string; description?: string; createdAt: string}
 }
 
 declare module '#/horizon/umbrae/lists' {
   import type {Client} from '@atproto/lex'
+  import type {List, Purpose} from '#/horizon/umbrae/rules/list'
+  export type HiddenList = {uri: string; rkey: string; list: List; items: {subject: string; uri: string}[]}
   export function loadHiddenLists(pds: Client, did: string): Promise<void>
+  export function getHiddenLists(did: string | undefined): HiddenList[]
+  export function createHiddenList(pds: Client, did: string, opts: {purpose: Purpose; name: string; description?: string}): Promise<HiddenList>
+  export function updateHiddenList(pds: Client, did: string, target: HiddenList, opts: {name: string; description?: string}): Promise<void>
+  export function deleteHiddenList(pds: Client, did: string, target: HiddenList): Promise<void>
+  export function addToHiddenList(pds: Client, did: string, target: HiddenList, subject: string): Promise<void>
+  export function removeFromHiddenList(pds: Client, did: string, target: HiddenList, subject: string): Promise<void>
+  export function hiddenListViewUri(list: HiddenList): string
+  export function isHiddenListViewUri(uri: string): boolean
 }
 
 declare module '#/horizon/umbrae/followers' {
   import type {Client} from '@atproto/lex'
+  import type {Member} from '#/horizon/umbrae/groups'
   import type {SpaceRef} from '#/horizon/umbrae/rules/uri'
   export function getFollowersGroup(pdsClient: Client, did: string): Promise<SpaceRef | undefined>
+  export function ensureFollowersGroup(pdsClient: Client, did: string): Promise<SpaceRef>
+  export function listFollowers(pdsClient: Client, did: string): Promise<Member[]>
+  export function followsMePrivately(did: string | undefined, me: string | undefined, followers: string[] | undefined, blocked?: boolean): boolean
+  export function approveFollowers(pdsClient: Client, did: string, followers: string[]): Promise<void>
+  export function removeFollowers(pdsClient: Client, did: string, followers: string[]): Promise<void>
+}
+
+declare module '#/horizon/umbrae/follow-requests' {
+  import type {Client} from '@atproto/lex'
+  export type IncomingRequest = {requester: string; createdAt: string}
+  export function requestToFollow(pdsClient: Client, subject: string): Promise<void>
+  export function cancelFollowRequest(pdsClient: Client, subject: string): Promise<void>
+  export function isFollowRequested(pdsClient: Client, subject: string): Promise<boolean>
+  export function listIncomingRequests(pdsClient: Client, cursor?: string): Promise<{items: IncomingRequest[]; cursor?: string}>
+  export function answerFollowRequest(pdsClient: Client, did: string, requester: string, approved: boolean): Promise<void>
+}
+
+declare module '#/horizon/umbrae/profile' {
+  import type {Client} from '@atproto/lex'
+  export type HiddenProfile = {
+    did: string
+    handle?: string
+    displayName?: string
+    description?: string
+    pronouns?: string
+    website?: string
+    avatar?: string
+    banner?: string
+  }
+  export type Face = 'hidden' | 'public'
+  export type ProfileLike = {did: string; displayName?: string; description?: string; avatar?: string; banner?: string}
+  export function faceProfile<P extends ProfileLike>(profile: P, hidden: HiddenProfile | null, face: Face, images: {avatar?: string; banner?: string}): P
+  export type HiddenProfileInput = {displayName?: string; description?: string; pronouns?: string; website?: string; avatar?: unknown; banner?: unknown}
+  export function getHiddenProfiles(pdsClient: Client, actors: string[]): Promise<Map<string, HiddenProfile>>
+  export function getHiddenProfileImage(pdsClient: Client, actor: string, cid: string): Promise<string>
+  export function readOwnHiddenProfile(pdsClient: Client, did: string): Promise<Record<string, unknown> | undefined>
+  export function saveHiddenProfile(pdsClient: Client, did: string, input: HiddenProfileInput): Promise<void>
+}
+
+declare module '#/horizon/umbrae/rules/validate' {
+  export class Invalid extends Error {
+    readonly rule: string
+  }
 }
 
 declare module '#/horizon/umbrae/timeline' {
@@ -216,4 +283,16 @@ declare module '#/horizon/umbrae/compose' {
 
 declare module '#/horizon/umbrae/support' {
   export function pdsSupportsUmbrae(pdsUrl: string): Promise<boolean>
+}
+
+declare module '#/horizon/umbrae/report' {
+  export type HiddenPostRef = {$type: 'tools.cairn.moderation.defs#hiddenPostRef'; uri: string; cid?: string}
+  export function isHiddenReportSubject(nsid: string | undefined): boolean
+  export function hiddenReportRef(uri: string | undefined, cid?: string): HiddenPostRef | undefined
+  export function canReceiveHiddenReport(input: {did: string; isMemberLabeler: boolean; primaryLabeler: string | undefined}): boolean
+  export function namesHiddenPost(text: string | undefined): boolean
+}
+
+declare module '#/horizon/cairn/primary-labeler' {
+  export function cairnPrimaryLabeler(): string | undefined
 }

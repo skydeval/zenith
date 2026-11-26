@@ -1,6 +1,7 @@
-import {type JSX} from 'solid-js'
+import {type JSX, Show} from 'solid-js'
 
 import {openLabelInfo, warmLabeler} from './LabelInfo'
+import {labelExempt, subjectAccountOf} from '../state/umbrae-exemptions'
 
 import {labelInk} from '../lib/label-ink'
 
@@ -31,7 +32,7 @@ export function inkFor(hex: string) {
  * itself says so. Notes from your own settings (a muted word) aren't
  * pressable; nor is a settings preview.
  */
-export function LabelPill(props: {name: string; src?: string; desc?: string; account?: boolean; exp?: string; subject?: string; as?: 'li' | 'span'; preview?: LabelStyle; plain?: boolean}) {
+export function LabelPill(props: {name: string; src?: string; desc?: string; account?: boolean; exp?: string; val?: string; uri?: string; subject?: string; as?: 'li' | 'span'; preview?: LabelStyle; plain?: boolean}) {
   const style = () => props.preview ?? (props.src ? settings.labelStyles[props.src] : undefined)
   const cls = () => `pill label-pill${style() ? ` label-${style()!.look}` : ''}`
   const body = () =>
@@ -46,7 +47,7 @@ export function LabelPill(props: {name: string; src?: string; desc?: string; acc
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()
-          openLabelInfo({name: props.name, src: props.src!, desc: props.desc, account: props.account, exp: props.exp, subject: props.subject})
+          openLabelInfo({name: props.name, src: props.src!, desc: props.desc, account: props.account, exp: props.exp, subject: props.subject, val: props.val, uri: props.uri})
         }}
       >
         {props.name}
@@ -56,5 +57,7 @@ export function LabelPill(props: {name: string; src?: string; desc?: string; acc
         {props.name}
       </span>
     )
-  return props.as === 'span' ? body() : <li class="label-item">{body()}</li>
+  /* Umbrae: a label you chose not to apply to this account goes at once (its views are read without it after). */
+  const exempted = () => labelExempt(subjectAccountOf(props.uri ?? '') ?? props.subject, props.src, props.val)
+  return <Show when={!exempted()}>{props.as === 'span' ? body() : <li class="label-item">{body()}</li>}</Show>
 }

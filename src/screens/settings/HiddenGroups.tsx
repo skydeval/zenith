@@ -1,4 +1,4 @@
-import {createResource, createSignal, For, Show} from 'solid-js'
+import {createEffect, createResource, createSignal, For, on, Show, untrack} from 'solid-js'
 
 import {addMembers, createGroup, deleteGroup, type GroupSummary, listMembers, removeMembers, renameGroup} from '#/horizon/umbrae/groups'
 import {pdsSupportsUmbrae} from '#/horizon/umbrae/support'
@@ -11,6 +11,11 @@ import {delegatorFor, umbraeAccountsNow, umbraeAvailable, umbraeGrantedNow, umbr
 import {focusAfter, neighbourOf} from '../../lib/focus'
 import {useApp} from '../../state/api-context'
 import {ownGroups, refreshOwnGroups} from '../../state/umbrae-groups'
+import {answerRequest, incomingRequests, myFollowers, updateFollowers} from '../../state/umbrae-social'
+import {app} from '../../lexicons'
+import {Avatar} from '../../components/Avatar'
+import {displayName} from '../../lib/paths'
+import type {ProfileBasic} from '../../types'
 import {ListEditor} from './Audiences'
 
 /*
@@ -28,7 +33,7 @@ export function HiddenGroupsSettings() {
   const {bridge} = useApp()
   const c = bridge.clients
   const groups = () => ownGroups()
-  const [editing, setEditing] = createSignal<GroupSummary | 'new'>()
+  const [editing, setEditing] = createSignal<GroupSummary | 'new' | 'followers'>()
   const [deleting, setDeleting] = createSignal<GroupSummary>()
   const [deleteError, setDeleteError] = createSignal<string>()
   const [consentError, setConsentError] = createSignal<string>()
@@ -41,9 +46,9 @@ export function HiddenGroupsSettings() {
   )
 
   /* The editor opens in place, its name field focused; closing hands focus back to the button that opened it. */
-  const open = (target: GroupSummary | 'new') => {
+  const open = (target: GroupSummary | 'new' | 'followers') => {
     setEditing(target)
-    focusAfter('#audience-name')
+    focusAfter(target === 'followers' ? '#audience-search' : '#audience-name')
   }
   const close = (back: string) => {
     setEditing(undefined)
@@ -73,6 +78,13 @@ export function HiddenGroupsSettings() {
   }
 
   const name = (g: GroupSummary) => g.name || 'Untitled group'
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  const followersNote = () => {
+    const asks = incomingRequests()?.length ?? 0
+    if (asks) return plural(asks, 'request', 'requests')
+    const n = myFollowers()?.length
+    return n === undefined ? 'Your approved followers' : plural(n, 'approved follower', 'approved followers')
+  }
 
   return (
     <SettingsPage title="Hidden posts" back={{href: '/settings', label: 'Settings'}}>
@@ -150,15 +162,37 @@ export function HiddenGroupsSettings() {
                   </span>
                 </li>
                 <Show when={umbraeAccountsNow()}>
-                  <li class="account-row">
+                  <li class="account-row" classList={{editing: editing() === 'followers'}}>
                     <span>
                       <b>Followers</b>
-                      <span class="muted account-value">Your approved followers</span>
+                      <span class="muted account-value">{followersNote()}</span>
                     </span>
+                    <span class="saved-feed-actions">
+                      <button
+                        id="edit-hidden-followers"
+                        type="button"
+                        class="btn"
+                        aria-expanded={editing() === 'followers'}
+                        onClick={() => (editing() === 'followers' ? close('#edit-hidden-followers') : open('followers'))}
+                      >
+                        Edit<span class="sr"> your approved followers</span>
+                      </button>
+                    </span>
+                    {/* Approving and removing open here, under the row. */}
+                    <Show when={editing() === 'followers'}>
+                      <div class="inline-editor" role="group" aria-label="Your approved followers">
+                        <FollowersEditor onDone={() => close('#edit-hidden-followers')} />
+                      </div>
+                    </Show>
                   </li>
                 </Show>
               </ul>
             </Group>
+            <Show when={umbraeAccountsNow() && incomingRequests()?.length}>
+              <Group title="Follow requests" description="Only you see these requests. Someone you decline isn’t told.">
+                <FollowRequests />
+              </Group>
+            </Show>
             <Group title="Your groups">
               <Show when={groups()} fallback={<p class="muted pad">Loading…</p>}>
                 <Show when={groups()!.length} fallback={<p class="muted pad">You haven’t made any groups yet.</p>}>
@@ -268,5 +302,95 @@ function GroupEditor(props: {target: GroupSummary | 'new'; onDone: () => void}) 
         <ListEditor noun="group" max={MAX_GROUP_MEMBERS} entry={existing ? {name: existing.name ?? '', members: before() ?? []} : undefined} onCancel={props.onDone} onSave={save} />
       </Show>
     </Show>
+  )
+}
+
+/**
+ * Your approved followers: they read and reply to your followers-only
+ * posts. Removing someone takes that away, and their replies there go for
+ * everyone, so it asks once more first.
+ */
+function FollowersEditor(props: {onDone: () => void}) {
+  const [confirmed, setConfirmed] = createSignal(false)
+  const before = () => myFollowers()
+  const save = async (_name: string, members: string[]) => {
+    const was = before() ?? []
+    const removing = was.filter((d) => !members.includes(d)).length
+    if (removing && !confirmed()) {
+      setConfirmed(true)
+      throw new Error(
+        `Removing ${removing === 1 ? 'this follower' : `these ${removing} followers`} takes away their access to every followers-only post, and their replies there disappear for everyone. Press Save again to remove them.`,
+      )
+    }
+    await updateFollowers(was, members)
+    props.onDone()
+  }
+  return (
+    <Show when={before()} fallback={<p class="muted">Loading your followers…</p>}>
+      <p class="muted setting-desc">Your followers-only posts are seen only by the people you approve here.</p>
+      <ListEditor noun="followers" max={MAX_GROUP_MEMBERS} entry={{name: '', members: before()!}} onCancel={props.onDone} onSave={save} />
+    </Show>
+  )
+}
+
+/** Requests to see your followers-only posts: Approve makes them a follower at once; Decline only drops the request. */
+function FollowRequests() {
+  const {bridge} = useApp()
+  const [busy, setBusy] = createSignal<string>()
+  const [error, setError] = createSignal<string>()
+  const [people, setPeople] = createSignal(new Map<string, ProfileBasic>(), {equals: false})
+  const dids = () => (incomingRequests() ?? []).map((r) => r.requester)
+  /* Their profiles, looked up as they come (plain signals: nothing here suspends the column). */
+  createEffect(
+    on(dids, (list) => {
+      const missing = list.filter((d) => !untrack(people).has(d))
+      for (let i = 0; i < missing.length; i += 25) {
+        void bridge.clients.appviewClient.call(app.bsky.actor.getProfiles, {actors: missing.slice(i, i + 25) as never}).then(
+          (res) => setPeople((m) => ((res as unknown as {profiles: ProfileBasic[]}).profiles.forEach((p) => m.set(p.did, p)), m)),
+          () => {},
+        )
+      }
+    }),
+  )
+  const answer = async (did: string, approved: boolean, row: Element | null) => {
+    setBusy(did)
+    setError(undefined)
+    try {
+      await answerRequest(did, approved)
+      focusAfter([neighbourOf(row, 'button'), '#edit-hidden-followers'])
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(undefined)
+    }
+  }
+  return (
+    <>
+      <ul class="member-list" aria-label="Follow requests">
+        <For each={dids()}>
+          {(did) => {
+            const p = () => people().get(did)
+            const who = () => (p() ? displayName(p()!) : did)
+            return (
+              <li class="member">
+                <Show when={p()}>{(pp) => <Avatar profile={pp()} size={28} />}</Show>
+                <span class="member-name">{p() ? `${displayName(p()!)} @${p()!.handle}` : did}</span>
+                <button type="button" class="btn primary" disabled={busy() === did} onClick={(e) => void answer(did, true, e.currentTarget.closest('li'))}>
+                  Approve<span class="sr"> {who()} as a follower</span>
+                </button>
+                <button type="button" class="btn" disabled={busy() === did} onClick={(e) => void answer(did, false, e.currentTarget.closest('li'))}>
+                  Decline<span class="sr"> {who()}’s request</span>
+                </button>
+              </li>
+            )
+          }}
+        </For>
+      </ul>
+      <Show when={error()}>
+        <p class="setting-error-inline" role="alert">
+          {error()}
+        </p>
+      </Show>
+    </>
   )
 }

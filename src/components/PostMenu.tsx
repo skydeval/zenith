@@ -169,8 +169,8 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       },
     },
     {needsAccount: true, label: 'Block account', hidden: isAuthor() || !!p().author.viewer?.blocking, danger: true, onSelect: () => setConfirm('block')},
-    /* Reporting a hidden post goes to cairn: not wired here yet. */
-    {needsAccount: true, label: 'Report post', hidden: isAuthor() || isHiddenPost(), danger: true, onSelect: () => setReporting(true)},
+    /* An Umbrae post's report goes straight to cairn, only to labelers that can read it (ReportDialog). */
+    {needsAccount: true, label: 'Report post', hidden: isAuthor(), danger: true, onSelect: () => setReporting(true)},
     {needsAccount: true, label: 'Edit interaction settings', hidden: !isAuthor() || isPrivatePostUri(p().uri) || isHiddenPost(), onSelect: () => setEditing(true)},
     {label: 'Copy at:// URI', hidden: isHiddenPost(), onSelect: () => copy(p().uri)},
     {needsAccount: true, label: 'Delete post', hidden: !isAuthor(), danger: true, onSelect: () => setConfirm('delete')},

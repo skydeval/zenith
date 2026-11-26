@@ -125,6 +125,9 @@ export type Rules = {
   /** horizon/report/kryphocron-report: a kryphocron record goes only to labelers that can read it. */
   isKryphocronNsid: (nsid: string | undefined) => boolean
   canReceiveKryphocron: (input: {did: string; collections: string[] | undefined; nsid: string; bskyModerationDid: string}) => boolean
+  /** horizon/umbrae/report: an Umbrae post or repost goes only to a member labeler or cairn's primary labeler. */
+  isHiddenNsid?: (nsid: string | undefined) => boolean
+  canReceiveHidden?: (did: string) => boolean
 }
 
 /** The services that can take this report. */
@@ -132,6 +135,7 @@ export function supportedLabelers(subject: ReportSubject, labelers: Labeler[], o
   if (!option) return []
   const nsid = 'nsid' in subject ? subject.nsid : undefined
   const kryphocron = rules.isKryphocronNsid(nsid) ? nsid : undefined
+  const hidden = !!rules.isHiddenNsid?.(nsid)
   const bskyOnly = BSKY_ONLY_REASONS.has(option.reason) || BSKY_ONLY_SUBJECTS.has(subject.type)
   return labelers
     .filter((l) => {
@@ -139,13 +143,14 @@ export function supportedLabelers(subject: ReportSubject, labelers: Labeler[], o
       return l.subjectTypes.includes(subject.type === 'account' ? 'account' : 'record')
     })
     .filter((l) => {
+      if (hidden) return !!rules.canReceiveHidden?.(l.creator.did)
       if (kryphocron) return rules.canReceiveKryphocron({did: l.creator.did, collections: l.subjectCollections, nsid: kryphocron, bskyModerationDid: rules.bskyDid})
       if (l.subjectCollections === undefined || subject.type === 'account') return true
       return l.subjectCollections.includes(nsid!)
     })
     .filter((l) => {
       /* Bluesky can't read a kryphocron record, so those reasons stay with its labelers. */
-      if (!kryphocron && bskyOnly) return l.creator.did === rules.bskyDid
+      if (!kryphocron && !hidden && bskyOnly) return l.creator.did === rules.bskyDid
       if (l.reasonTypes === undefined) return true
       return l.reasonTypes.includes(option.reason) || l.reasonTypes.includes(option.old)
     })

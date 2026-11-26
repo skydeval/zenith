@@ -261,7 +261,8 @@ function MemberList(props: {entry: AudienceEntry; onPrism: boolean}) {
  */
 export function ListEditor(props: {
   entry?: Pick<AudienceEntry, 'name' | 'members'>
-  noun?: 'list' | 'group'
+  /** `followers`: Umbrae's approved followers, with no name. */
+  noun?: 'list' | 'group' | 'followers'
   max?: number
   onCancel: () => void
   onSave: (name: string, members: string[]) => Promise<void>
@@ -344,7 +345,7 @@ export function ListEditor(props: {
   const add = (p: ProfileBasic) => {
     if (members().includes(p.did)) return
     if (members().length >= max()) {
-      setError(`A ${noun()} can have at most ${max()} people.`)
+      setError(noun() === 'followers' ? `You can approve at most ${max()} followers.` : `A ${noun()} can have at most ${max()} people.`)
       return
     }
     setAdded((m) => m.set(p.did, p))
@@ -369,12 +370,14 @@ export function ListEditor(props: {
         )
       }}
     >
-      <label for="audience-name" class="field-label">
-        {noun() === 'group' ? 'Group name' : 'List name'}
-      </label>
-      <input id="audience-name" class="input" value={name()} onInput={(e) => setName(e.currentTarget.value)} autocomplete="off" />
+      <Show when={noun() !== 'followers'}>
+        <label for="audience-name" class="field-label">
+          {noun() === 'group' ? 'Group name' : 'List name'}
+        </label>
+        <input id="audience-name" class="input" value={name()} onInput={(e) => setName(e.currentTarget.value)} autocomplete="off" />
+      </Show>
       <label for="audience-search" class="field-label">
-        Add people
+        {noun() === 'followers' ? 'Approve people' : 'Add people'}
       </label>
       <input
         id="audience-search"
@@ -408,7 +411,7 @@ export function ListEditor(props: {
                   add(p)
                 }}
               >
-                {members().includes(p.did) ? 'Added' : 'Add'}
+                {members().includes(p.did) ? (noun() === 'followers' ? 'Approved' : 'Added') : noun() === 'followers' ? 'Approve' : 'Add'}
                 <span class="sr"> {displayName(p)}</span>
               </button>
             </li>
@@ -416,9 +419,9 @@ export function ListEditor(props: {
         </For>
       </ul>
       <p class="field-label">
-        {noun() === 'group' ? 'In this group' : 'On this list'} ({members().length})
+        {noun() === 'followers' ? 'Approved followers' : noun() === 'group' ? 'In this group' : 'On this list'} ({members().length})
       </p>
-      <ul class="member-list" aria-label={noun() === 'group' ? 'People in this group' : 'People on this list'}>
+      <ul class="member-list" aria-label={noun() === 'followers' ? 'Your approved followers' : noun() === 'group' ? 'People in this group' : 'People on this list'}>
         <For each={members()}>
           {(did) => {
             const p = () => known().get(did)

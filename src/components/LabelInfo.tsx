@@ -10,6 +10,10 @@ import {profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {Dialog} from './Dialog'
 import {InfoIcon} from './Icons'
+import {umbraeAvailable} from '../horizon/umbrae'
+import {exempt, subjectAccountOf} from '../state/umbrae-exemptions'
+import {showError, showMessage} from '../state/interactions'
+import {getCurrentClients} from '#/horizon/routing/current-clients'
 
 /*
  * What a label means and who gave it: the label's
@@ -18,7 +22,7 @@ import {InfoIcon} from './Icons'
  * profile) or "applied by the author" for a label an account gave itself.
  * One box for the whole app.
  */
-export type LabelInfoSubject = {name: string; src: string; desc?: string; account?: boolean; exp?: string; subject?: string}
+export type LabelInfoSubject = {name: string; src: string; desc?: string; account?: boolean; exp?: string; subject?: string; val?: string; uri?: string}
 
 const [shown, setShown] = createSignal<LabelInfoSubject>()
 
@@ -111,6 +115,7 @@ export function LabelInfoHost() {
                 <span>This label was applied to the entire user account and will appear on all posts.</span>
               </p>
             </Show>
+            <LabelExemptionButtons label={l()} sourceName={source() ? `@${source()}` : 'this labeler'} onDone={close} />
           </>
         )}
       </Show>
@@ -118,33 +123,50 @@ export function LabelInfoHost() {
   )
 }
 
-/*
- * Who covered a post or its media, in words: "labeled by the author",
- * "labeled by @labeler" (looked up if not yet known; a member labeler by its
- * name), or nothing more for something of your own (a muted word).
- * Reactive: a handle that lands updates the text.
+/**
+ * Umbrae: ignore this label, or every label from its labeler, on this one
+ * account, for you alone. Saved in your Only me group;
+ * undone from the account's profile menu. Not for your own account, nor a
+ * label an account gave itself.
  */
-function labelerName(did: string | undefined): string {
-  if (!did) return 'a labeler'
-  found()
-  if (isMemberLabelerId(did)) {
-    const m = (getMemberLabelers() as unknown as Array<{id: string; name: string}>).find((l) => l.id === did)
-    return m?.name ?? 'a labeler'
+function LabelExemptionButtons(props: {label: LabelInfoSubject; sourceName: string; onDone: () => void}) {
+  const [busy, setBusy] = createSignal(false)
+  const subject = () => subjectAccountOf(props.label.uri ?? '') ?? props.label.subject
+  const offered = () => {
+    const s = subject()
+    return umbraeAvailable() && !!s && s !== getCurrentClients()?.did && props.label.src !== s
   }
-  const h = knownLabelerHandle(did)
-  if (h && h !== 'handle.invalid') return `@${h}`
-  warmLabeler(did)
-  return 'a labeler'
-}
-
-export function coverCauseText(c: CoverCause): string {
-  if (c.by === 'author') return `${c.name}, labeled by the author`
-  if (c.by === 'labeler') return `${c.name}, labeled by ${labelerName(c.src)}`
-  return c.name
-}
-
-/** "Media hidden: Porn, labeled by @labeler" (or several, separated). Falls back to the bare reasons. */
-export function coverText(lead: string, by: CoverCause[] | undefined, reasons?: string[]): string {
-  if (by?.length) return `${lead}: ${by.map(coverCauseText).join('; ')}`
-  return reasons?.length ? `${lead}: ${reasons.join(', ')}` : lead
+  const run = async (kind: Parameters<typeof exempt>[1]) => {
+    const s = subject()
+    if (busy() || !s) return
+    setBusy(true)
+    try {
+      await exempt(s, kind)
+      showMessage('You won’t see this applied to this account.')
+      props.onDone()
+    } catch (e) {
+      showError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Show when={offered()}>
+      <div class="label-exempt" role="group" aria-labelledby="label-exempt-note">
+        <p id="label-exempt-note" class="muted">
+          Ignore this for this account only. Only you see the difference.
+        </p>
+        <Show when={props.label.val}>
+          {(val) => (
+            <button type="button" class="btn" aria-busy={busy()} disabled={busy()} onClick={() => void run({kind: 'label', labeler: props.label.src, val: val()})}>
+              Ignore this label for this account
+            </button>
+          )}
+        </Show>
+        <button type="button" class="btn" aria-busy={busy()} disabled={busy()} onClick={() => void run({kind: 'labeler', labeler: props.label.src})}>
+          Ignore all labels from {props.sourceName} for this account
+        </button>
+      </div>
+    </Show>
+  )
 }
