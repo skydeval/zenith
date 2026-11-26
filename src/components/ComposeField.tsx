@@ -2,6 +2,7 @@ import {createMemo, createSignal, createUniqueId, For, onCleanup, Show, type JSX
 
 import {app} from '../lexicons'
 import {highlightPieces} from '../lib/compose-highlight'
+import {BOLD, CODE, ITALIC, STRIKE} from '../lib/marks'
 import {suggestActors} from '../lib/handle-query'
 import {mentionAt} from '../lib/mention-query'
 import {displayName} from '../lib/paths'
@@ -44,9 +45,17 @@ export function ComposeField(props: {
       <div class="cf-mirror" aria-hidden="true">
         <For each={pieces()}>
           {(p) =>
-            p.kind || p.over ? (
-              <span class={p.kind ? `cf-${p.kind}` : undefined} classList={{'cf-over': !!p.over}}>
-                {p.text}
+            p.kind || p.over || p.style ? (
+              <span
+                class={p.kind ? `cf-${p.kind}` : undefined}
+                classList={{
+                  'cf-over': !!p.over,
+                  'cf-bold': !!(p.style! & BOLD),
+                  'cf-strike': !!(p.style! & STRIKE),
+                  'cf-code': !!(p.style! & CODE),
+                }}
+              >
+                {p.style! & ITALIC ? <Slanted text={p.text} /> : p.text}
               </span>
             ) : (
               p.text
@@ -232,4 +241,14 @@ function mentionBox(props: {value: string; onInput: (value: string) => void}) {
     </span>
   )
   return {listId, shown, activeId: () => (shown() ? optionId(active()) : undefined), check, onKey, close, list, status}
+}
+
+/*
+ * Italic behind the text box: each word slanted on its own (a transform only
+ * works on a box, and a word's box wraps where the text box's word does), so
+ * every letter keeps its width and the caret stays on it. A real italic face
+ * is narrower and would pull the caret off.
+ */
+function Slanted(props: {text: string}): JSX.Element {
+  return <For each={props.text.split(/(\s+)/)}>{(w) => (w && !/^\s+$/.test(w) ? <span class="cf-italic">{w}</span> : w)}</For>
 }

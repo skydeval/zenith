@@ -1457,6 +1457,11 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cf-link, .cf-mention, .cf-tag { color: var(--accent); }
 /* Colour only: a heavier weight would make the markers wider than the text box's, and the caret would drift. */
 .cf-marker { color: var(--muted); }
+/* Formatting behind the text box, none of it changing a letter's width: bold as an outline, italic as a slant, code as a shade (same font). */
+.cf-bold { -webkit-text-stroke: 0.03em currentColor; }
+.cf-italic { display: inline-block; transform: skewX(-11deg); }
+.cf-strike, .cf-strike .cf-italic { text-decoration: line-through; }
+.cf-code { background: var(--surface); border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }
 .cf-over { background: color-mix(in srgb, var(--danger) 28%, transparent); border-radius: 3px; }
 .mention-list { right: auto; width: min(280px, 100%); max-height: 360px; cursor: pointer; }
 /* High-contrast modes draw text in their own colours: the box's own text shows, and the copy behind only keeps the size. */
