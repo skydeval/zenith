@@ -19,14 +19,15 @@ import {Lightbox} from '../components/Lightbox'
 import {LabelInfoHost} from '../components/LabelInfo'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 import {composer, draftKey, openComposer} from '../state/reply'
-import {BellIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
+import {BellIcon, CheckIcon, CloseIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
 import {phone} from '../lib/phone'
 import {PhoneLayout} from './Phone'
-import {profilePath} from '../lib/paths'
+import {postPath, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {loadDeck, openInDeck, openRoute} from '../state/deck'
 import {MusicDropHints, MusicStage, MusicStrip, MusicWindow, musicPlace} from '../components/MusicPlayer'
 import {clearInteractionError, holdToast, interactionError} from '../state/interactions'
+import {clearPosted, holdPosted, posted} from '../state/posted'
 import {settings} from '../state/settings'
 import {askNotificationsRefresh, startUnreadPolling, unreadCount} from '../state/unread'
 import {tabPage, tabTitle} from '../state/titles'
@@ -286,6 +287,33 @@ export function Shell(props: {children?: JSX.Element}) {
         <ActAsRoot />
       </Show>
       <div class="toast-region" role="status" aria-live="polite">
+        <Show when={posted()} keyed>
+          {(p) => (
+            <div class="toast toast-posted" onMouseEnter={() => holdPosted(true)} onMouseLeave={() => holdPosted(false)} onFocusIn={() => holdPosted(true)} onFocusOut={() => holdPosted(false)}>
+              <span class="toast-posted-icon" aria-hidden="true">
+                <CheckIcon />
+              </span>
+              <span class="toast-posted-text">{p.text}</span>
+              <Show when={p.uri}>
+                {(uri) => (
+                  <button
+                    type="button"
+                    class="btn toast-view"
+                    onClick={() => {
+                      clearPosted()
+                      openRoute(postPath(uri()))
+                    }}
+                  >
+                    View<span class="sr"> your post</span>
+                  </button>
+                )}
+              </Show>
+              <button type="button" class="btn toast-close" aria-label="Dismiss" onClick={clearPosted}>
+                <CloseIcon />
+              </button>
+            </div>
+          )}
+        </Show>
         <Show when={interactionError()}>
           {(msg) => (
             <div class="toast" onMouseEnter={() => holdToast(true)} onMouseLeave={() => holdToast(false)} onFocusIn={() => holdToast(true)} onFocusOut={() => holdToast(false)}>

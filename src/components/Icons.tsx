@@ -168,6 +168,7 @@ export const LockIcon = () => strokeIcon('M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0
 export const PeopleIcon = () => strokeIcon('M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5', 'M16 4.5a3.2 3.2 0 0 1 0 6.2M18 14.8c2 .7 3.2 2.5 3.5 5.2')
 export const ChevronDownIcon = () => strokeIcon('M7 10l5 5 5-5')
 export const CloseIcon = () => strokeIcon('M6 6l12 12M18 6L6 18')
+export const CheckIcon = () => strokeIcon('M5 12.5l4.5 4.5L19 7.5')
 export const InfoIcon = () => strokeIcon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 11v5', 'M12 7.5v.5')
 export const PersonIcon = () => strokeIcon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20c.8-3.6 3.8-6 7.5-6s6.7 2.4 7.5 6')
 export const ChainIcon = () => strokeIcon('M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1', 'M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1')

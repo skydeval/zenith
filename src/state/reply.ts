@@ -8,8 +8,9 @@ import {authorOf, isHidden, isKryphocron} from '../lib/paths'
 import {UMBRAE_READ_ONLY_TEXT, umbraeAvailable} from '../horizon/umbrae'
 import type {PostView, StrongRef} from '../types'
 import {focusAfter} from '../lib/focus'
-import {announceDeck, composeColumnFor} from './deck'
+import {composeColumnFor} from './deck'
 import {forgetThread} from './threads'
+import {showPosted} from './posted'
 import {needAccount} from './guest'
 import {markQuoted} from './quoted'
 
@@ -261,7 +262,8 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
   closeCompose(id)
   try {
     const uris = await sendCompose(deps, target, text)
-    announceDeck(parent ? 'Reply sent' : 'Posted')
+    /* Said by the posted toast's own live region, with View to open it. */
+    showPosted(parent ? 'Your reply was sent' : 'Your post was sent', uris[0])
     if (target.quote) markQuoted(deps.clients.did, target.quote.uri)
     if (parent) {
       composer.setLocal((r) => r.key === key, {status: 'sent', uri: uris[0]})

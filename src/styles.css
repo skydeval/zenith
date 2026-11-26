@@ -865,6 +865,14 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .toast-region { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30; width: min(560px, calc(100vw - 32px)); }
 .toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--fg); color: var(--bg); box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); font-size: calc(0.875rem * var(--fs)); }
 .toast .btn { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--bg) 40%, transparent); }
+.toast-region { display: grid; gap: 8px; }
+.toast-posted { justify-content: flex-start; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-left: 4px solid var(--accent); }
+.toast-posted .btn { color: var(--fg); border-color: var(--line); }
+.toast-posted-icon { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.toast-posted-icon svg { width: 16px; height: 16px; }
+.toast-posted-text { flex: 1; font-weight: 600; }
+.toast-posted .toast-close { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; }
+.toast-posted .toast-close svg { width: 16px; height: 16px; }
 
 .images { display: grid; gap: 4px; margin-top: 8px; border-radius: 12px; overflow: hidden; }
 .images[data-count="2"], .images[data-count="4"] { grid-template-columns: 1fr 1fr; }
