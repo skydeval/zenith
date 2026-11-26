@@ -47,33 +47,52 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
   /* The action applies to this kind of placeholder, the grant is held, and the switch is on. */
   const labels = () => (offersAster(props.gap.uri, props.gap.gap) && switches().aster ? switches().asterLabels : undefined)
   const [state, setState] = createSignal<{status: 'idle' | 'loading' | 'error'} | {status: 'done'; view?: PostView}>({status: 'idle'})
-  let abort: AbortController | undefined
-  onCleanup(() => abort?.abort())
-  const run = () => {
+  /*
+   * The read starts once the pointer rests on the action or it takes focus,
+   * so it's usually back by the press. Only then (not for every row shown):
+   * each read counts against the server's limit and is recorded there.
+   */
+  let warm: {c: AbortController; p: Promise<PostView | undefined | 'error'>} | undefined
+  onCleanup(() => warm?.c.abort())
+  const start = () => {
+    if (warm) return warm
     const did = bridge.clients.did
     const clients = getCurrentClients()
-    if (!labels() || !clients || clients.did !== did) return
-    abort?.abort()
-    const c = (abort = new AbortController())
-    setState({status: 'loading'})
-    getAsterPost(clients.prismClient, did, props.gap.uri, c.signal).then(
+    if (!labels() || !clients || clients.did !== did) return undefined
+    const c = new AbortController()
+    const p = getAsterPost(clients.prismClient, did, props.gap.uri, c.signal).then(
       (node) => {
-        if (c.signal.aborted) return
         const out = asterOutcome(node, props.gap.uri)
-        const view = out.kind === 'post' ? (out.view as unknown as PostView) : undefined
-        const hadFocus = document.activeElement === actionBtn
-        setState({status: 'done', view})
-        /* Said through the shared live region (a status made along with its words isn't read). */
-        if (!view) announceDeck('Still unavailable')
-        /* The placeholder became the post: its undo is where the action was. */
-        else if (hadFocus) focusAfter(() => undoBtn)
+        return out.kind === 'post' ? (out.view as unknown as PostView) : undefined
       },
-      () => {
-        if (c.signal.aborted) return
+      () => 'error' as const,
+    )
+    return (warm = {c, p})
+  }
+  const warmUp = () => void (state().status === 'idle' && start())
+  const run = () => {
+    /* A read started early that failed is asked again once, at the press. */
+    const early = !!warm
+    const w = start()
+    if (!w) return
+    setState({status: 'loading'})
+    void w.p.then((view) => {
+      if (w.c.signal.aborted) return
+      /* Read once per press: the next press asks again. */
+      warm = undefined
+      if (view === 'error' && early) return run()
+      if (view === 'error') {
         setState({status: 'error'})
         announceDeck(i18n._(ROW_FAILED))
-      },
-    )
+        return
+      }
+      const hadFocus = document.activeElement === actionBtn
+      setState({status: 'done', view})
+      /* Said through the shared live region (a status made along with its words isn't read). */
+      if (!view) announceDeck('Still unavailable')
+      /* The placeholder became the post: its undo is where the action was. */
+      else if (hadFocus) focusAfter(() => undoBtn)
+    })
   }
   let actionBtn: HTMLButtonElement | undefined
   /* Each row is named by its own words (once), not a copy of them. */
@@ -102,7 +121,7 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
             </Show>
             <Show when={labels()}>
               {(l) => (
-                <button type="button" class="btn" ref={actionBtn} aria-disabled={state().status === 'loading'} aria-busy={state().status === 'loading'} onClick={() => state().status !== 'loading' && run()}>
+                <button type="button" class="btn" ref={actionBtn} aria-disabled={state().status === 'loading'} aria-busy={state().status === 'loading'} onPointerEnter={warmUp} onFocus={warmUp} onClick={() => state().status !== 'loading' && run()}>
                   {l().action}
                 </button>
               )}

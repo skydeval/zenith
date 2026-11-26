@@ -404,32 +404,49 @@ function BlockedQuote(props: {uri: string; depth: number}) {
     return s.aster && offersAsterQuote(props.uri) ? s.asterLabels : undefined
   }
   const [state, setState] = createSignal<{status: 'idle' | 'loading' | 'error'} | {status: 'done'; outcome: AsterOutcome}>({status: 'idle'})
-  let abort: AbortController | undefined
-  onCleanup(() => abort?.abort())
   let actionBtn: HTMLButtonElement | undefined
   let undoBtn: HTMLButtonElement | undefined
-  const run = () => {
+  /*
+   * The read starts once the pointer rests on the action or it takes focus,
+   * so it's usually back by the press. Only then (not for every card shown):
+   * each read counts against the server's limit and is recorded there.
+   */
+  let warm: {c: AbortController; p: Promise<AsterOutcome | 'error'>} | undefined
+  onCleanup(() => warm?.c.abort())
+  const start = () => {
+    if (warm) return warm
     const did = bridge.clients.did
     const clients = getCurrentClients()
-    if (!labels() || !did || !clients || clients.did !== did) return
-    abort?.abort()
-    const c = (abort = new AbortController())
+    if (!labels() || !did || !clients || clients.did !== did) return undefined
+    const c = new AbortController()
+    const p = getAsterPost(clients.prismClient, did, props.uri, c.signal).then(
+      (node) => asterOutcome(node, props.uri),
+      () => 'error' as const,
+    )
+    return (warm = {c, p})
+  }
+  const warmUp = () => void (state().status === 'idle' && start())
+  const run = () => {
+    /* A read started early that failed is asked again once, at the press. */
+    const early = !!warm
+    const w = start()
+    if (!w) return
     setState({status: 'loading'})
-    getAsterPost(clients.prismClient, did, props.uri, c.signal).then(
-      (node) => {
-        if (c.signal.aborted) return
-        const outcome = asterOutcome(node, props.uri)
-        const hadFocus = document.activeElement === actionBtn
-        setState({status: 'done', outcome})
-        if (outcome.kind !== 'post') announceDeck(outcome.kind === 'gap' ? i18n._(GAP_TEXT[outcome.gap] ?? GAP_GENERIC) : i18n._(STILL_UNAVAILABLE))
-        else if (hadFocus) focusAfter(() => undoBtn)
-      },
-      () => {
-        if (c.signal.aborted) return
+    void w.p.then((outcome) => {
+      if (w.c.signal.aborted) return
+      /* Read once per press: the next press asks again. */
+      warm = undefined
+      if (outcome === 'error' && early) return run()
+      if (outcome === 'error') {
         setState({status: 'error'})
         announceDeck(i18n._(ROW_FAILED))
-      },
-    )
+        return
+      }
+      const hadFocus = document.activeElement === actionBtn
+      setState({status: 'done', outcome})
+      if (outcome.kind !== 'post') announceDeck(outcome.kind === 'gap' ? i18n._(GAP_TEXT[outcome.gap] ?? GAP_GENERIC) : i18n._(STILL_UNAVAILABLE))
+      else if (hadFocus) focusAfter(() => undoBtn)
+    })
   }
   const shown = () => {
     const s = state()
@@ -459,6 +476,8 @@ function BlockedQuote(props: {uri: string; depth: number}) {
                   ref={actionBtn}
                   aria-disabled={state().status === 'loading'}
                   aria-busy={state().status === 'loading'}
+                  onPointerEnter={warmUp}
+                  onFocus={warmUp}
                   onClick={(e) => {
                     e.stopPropagation()
                     if (state().status !== 'loading') run()
