@@ -380,7 +380,8 @@ export function Profile(props: {actor?: string}) {
             <ProfileLinks profile={p()} />
             </Show>
             {/* Labels on the account, lined up at the bottom: press one to see what it means and who gave it. */}
-            <Show when={moderateProfileView(p()).labels}>
+            {/* Across a block, no labels either (nor the joined date). */}
+            <Show when={!blockWalled(p()) && moderateProfileView(p()).labels}>
               {(labels) => (
                 <Show when={labels().length}>
                   <ul class="label-notes profile-labels" aria-label="Labels on this account">
