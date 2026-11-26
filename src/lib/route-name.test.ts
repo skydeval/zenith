@@ -25,4 +25,11 @@ describe('page columns', () => {
     expect(sameSection('/hashtag/a', '/hashtag/b')).toBe(false)
     expect(sameSection('/profile/a', '/profile/a/followers')).toBe(false)
   })
+
+  it('names Umbrae community pages', () => {
+    expect(routeName('/communities')).toBe('Communities')
+    expect(routeName('/community/horizon.example')).toBe('@horizon.example')
+    expect(routeName(`/community/horizon.example/feed/${encodeURIComponent('at:space/did:plc:c/tools.umbrae.space/community/did:plc:a/tools.umbrae.feed/3k')}`)).toBe('Community feed')
+    expect(routeName(`/lists/umbrae-shared/${encodeURIComponent('at:space/did:plc:c/x')}`)).toBe('Shared list')
+  })
 })
