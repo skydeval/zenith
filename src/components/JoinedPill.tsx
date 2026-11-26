@@ -1,10 +1,16 @@
 import {Show} from 'solid-js'
 
+import {settings} from '../state/settings'
+import {labelLookStyle} from './LabelPill'
+
 /*
  * When an account joined, from the `createdAt` Bluesky's views carry (no
  * labeler needed): "Joined Apr ’23", with the full date for screen readers
- * and on hover. Nothing for a missing or implausible date.
+ * and on hover. Nothing for a missing or implausible date. Coloured like a
+ * label, under JOINED_STYLE in the label colours (Settings › Label colours).
  */
+export const JOINED_STYLE = 'horizon:joined'
+
 export function joinedDate(createdAt: string | undefined): Date | undefined {
   if (!createdAt) return undefined
   const d = new Date(createdAt)
@@ -21,9 +27,13 @@ export function JoinedPill(props: {createdAt?: string; as?: 'li' | 'span'}) {
   return (
     <Show when={joinedDate(props.createdAt)}>
       {(d) => {
+        const style = () => settings.labelStyles[JOINED_STYLE]
         const full = () => d().toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'})
         const body = () => (
-          <time class="pill joined-pill" datetime={d().toISOString()} title={`Joined ${full()}`}>
+          <time
+            class={`pill label-pill joined-pill${style() ? ` label-${style()!.look}` : ''}`}
+            style={labelLookStyle(style())}
+            datetime={d().toISOString()} title={`Joined ${full()}`}>
             <span aria-hidden="true">{joinedText(d())}</span>
             <span class="sr">Joined {full()}</span>
           </time>

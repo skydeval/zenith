@@ -1,8 +1,10 @@
 import {Client as LexClient} from '@atproto/lex'
-import {createResource, For, Show} from 'solid-js'
+import {createResource, For, type JSX, Show} from 'solid-js'
 
 import {Avatar} from '../../components/Avatar'
 import {LabelPill} from '../../components/LabelPill'
+import {HorizonLogo} from '../../components/Icons'
+import {JOINED_STYLE, joinedText} from '../../components/JoinedPill'
 import {app} from '../../lexicons'
 import {accountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
@@ -47,6 +49,25 @@ export function LabelColours() {
       return res.views as unknown as LabelerView[]
     },
   )
+  return (
+    <ul class="label-colours">
+      {/* Horizon's own: when an account joined (from Bluesky, shown on posts and profiles). */}
+      <LabelColourRow id={JOINED_STYLE} name="Joined date" sample={joinedText(new Date())} icon={<HorizonLogo />} />
+      <Show when={!labelers.error} fallback={<li class="muted">The labelers couldn’t be loaded, so their colours can’t be set right now.</li>}>
+        <Show when={!labelers.loading} fallback={<li class="muted" role="status">Loading…</li>}>
+          <For each={labelers()}>
+            {(l) => <LabelColourRow id={l.creator.did} name={l.creator.displayName || l.creator.handle} icon={<Avatar profile={l.creator} size={28} />} />}
+          </For>
+        </Show>
+      </Show>
+    </ul>
+  )
+}
+
+/* One row: a colour and look for one labeler's labels (or Horizon's Joined date), with a sample. */
+function LabelColourRow(props: {id: string; name: string; icon: JSX.Element; sample?: string}) {
+  const did = props.id
+  const name = () => props.name
   const styleOf = (did: string) => settings.labelStyles[did]
   const setStyle = (did: string, patch: Partial<LabelStyle> | undefined) => {
     touchSynced('labelStyles')
@@ -62,80 +83,66 @@ export function LabelColours() {
     setSettings('labelStyles', did, {color: patch.color ?? cur?.color ?? '#0090FF', look: patch.look ?? cur?.look ?? 'soft'})
   }
   return (
-    <Show when={!labelers.error} fallback={<p class="muted">The labelers couldn’t be loaded, so their colours can’t be set right now.</p>}>
-      <Show when={!labelers.loading} fallback={<p class="muted" role="status">Loading…</p>}>
-        <ul class="label-colours">
-          <For each={labelers()}>
-            {(l) => {
-              const did = l.creator.did
-              const name = () => l.creator.displayName || l.creator.handle
-              return (
-                <li class="label-colour-row">
-                  <div class="label-colour-who">
-                    <Avatar profile={l.creator} size={28} />
-                    <b>{name()}</b>
-                    <LabelPill name="Example label" src={did} as="span" plain />
-                  </div>
-                  {/*
-                    Native radios, hidden inside their swatches (as Choice does): one Tab stop per
-                    group, arrow keys move. The any-colour input sits after the group, not in it.
-                  */}
-                  <div class="label-colour-pick">
-                    <span role="radiogroup" aria-label={`Colour for ${name()}’s labels`}>
-                      <For each={LABEL_COLORS}>
-                        {(c) => (
-                          <label class="me-swatch me-swatch-radio" title={c.name} style={{background: c.value}}>
-                            <input
-                              type="radio"
-                              class="sr"
-                              name={`label-colour-${did}`}
-                              value={c.value}
-                              checked={styleOf(did)?.color.toUpperCase() === c.value}
-                              onChange={() => setStyle(did, {color: c.value})}
-                            />
-                            <span class="sr">{c.name}</span>
-                          </label>
-                        )}
-                      </For>
-                    </span>
-                    <input
-                      type="color"
-                      class="me-color-pick"
-                      aria-label={`Any colour for ${name()}’s labels`}
-                      value={styleOf(did)?.color ?? '#0090ff'}
-                      onInput={(e) => setStyle(did, {color: e.currentTarget.value.toUpperCase()})}
-                    />
-                  </div>
-                  <div class="label-colour-look">
-                    <div class="ep-seg" role="radiogroup" aria-label={`Look of ${name()}’s labels`}>
-                      <For each={LOOKS}>
-                        {(o) => (
-                          <label class="ep-seg-opt ep-seg-radio">
-                            <input
-                              type="radio"
-                              class="sr"
-                              name={`label-look-${did}`}
-                              value={o.value}
-                              checked={(styleOf(did)?.look ?? null) === o.value}
-                              onChange={() => setStyle(did, {look: o.value})}
-                            />
-                            {o.label}
-                          </label>
-                        )}
-                      </For>
-                    </div>
-                    <Show when={styleOf(did)}>
-                      <button type="button" class="linklike" onClick={() => setStyle(did, undefined)}>
-                        Back to plain
-                      </button>
-                    </Show>
-                  </div>
-                </li>
-              )
-            }}
+    <li class="label-colour-row">
+      <div class="label-colour-who">
+        {props.icon}
+        <b>{name()}</b>
+        <LabelPill name={props.sample ?? 'Example label'} src={did} as="span" plain />
+      </div>
+      {/*
+        Native radios, hidden inside their swatches (as Choice does): one Tab stop per
+        group, arrow keys move. The any-colour input sits after the group, not in it.
+      */}
+      <div class="label-colour-pick">
+        <span role="radiogroup" aria-label={`Colour for ${name()}’s labels`}>
+          <For each={LABEL_COLORS}>
+            {(c) => (
+              <label class="me-swatch me-swatch-radio" title={c.name} style={{background: c.value}}>
+                <input
+                  type="radio"
+                  class="sr"
+                  name={`label-colour-${did}`}
+                  value={c.value}
+                  checked={styleOf(did)?.color.toUpperCase() === c.value}
+                  onChange={() => setStyle(did, {color: c.value})}
+                />
+                <span class="sr">{c.name}</span>
+              </label>
+            )}
           </For>
-        </ul>
-      </Show>
-    </Show>
+        </span>
+        <input
+          type="color"
+          class="me-color-pick"
+          aria-label={`Any colour for ${name()}’s labels`}
+          value={styleOf(did)?.color ?? '#0090ff'}
+          onInput={(e) => setStyle(did, {color: e.currentTarget.value.toUpperCase()})}
+        />
+      </div>
+      <div class="label-colour-look">
+        <div class="ep-seg" role="radiogroup" aria-label={`Look of ${name()}’s labels`}>
+          <For each={LOOKS}>
+            {(o) => (
+              <label class="ep-seg-opt ep-seg-radio">
+                <input
+                  type="radio"
+                  class="sr"
+                  name={`label-look-${did}`}
+                  value={o.value}
+                  checked={(styleOf(did)?.look ?? null) === o.value}
+                  onChange={() => setStyle(did, {look: o.value})}
+                />
+                {o.label}
+              </label>
+            )}
+          </For>
+        </div>
+        <Show when={styleOf(did)}>
+          <button type="button" class="linklike" onClick={() => setStyle(did, undefined)}>
+            Back to plain
+          </button>
+        </Show>
+      </div>
+    </li>
   )
 }
