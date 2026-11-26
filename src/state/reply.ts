@@ -4,7 +4,7 @@ import {createStore, produce} from 'solid-js/store'
 
 import {combineVerdicts, readAppviewRelationships} from '#/horizon/private/api/reply-block'
 
-import {isKryphocron} from '../lib/paths'
+import {authorOf, isKryphocron} from '../lib/paths'
 import type {PostView, StrongRef} from '../types'
 import {focusAfter} from '../lib/focus'
 import {announceDeck, composeColumnFor} from './deck'
@@ -35,10 +35,6 @@ export type ReplyClients = {did: string; appviewClient: Client}
 /** The thread root a reply to `parent` belongs to. */
 export function rootOf(parent: PostView): StrongRef {
   return parent.record.reply?.root ?? {uri: parent.uri, cid: parent.cid}
-}
-
-function authorOf(uri: string) {
-  return /^at:\/\/([^/]+)\//.exec(uri)?.[1]
 }
 
 /** Whether a reply to `parent` takes the kryphocron path. */

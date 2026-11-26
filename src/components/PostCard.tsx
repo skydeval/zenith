@@ -6,7 +6,7 @@ import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {moderatePostView, moderateProfileView} from '../lib/moderation'
 import type {AllowSetting} from '../lib/settings-edits'
 import {whoCanReplyText} from '../lib/who-can-reply'
-import {displayName, isKryphocron, postPath, profilePath} from '../lib/paths'
+import {displayName, isHidden, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {isOn, shownCount, toggle} from '../state/interactions'
@@ -22,6 +22,7 @@ import {detachedOverride} from '../state/gates'
 import {withDetachedQuote} from '../lib/detach'
 import type {PostView, ProfileBasic} from '../types'
 import {AudienceLabel} from './AudienceLabel'
+import {HiddenBadge, HiddenGroupLabel} from './HiddenLabel'
 import {Avatar} from './Avatar'
 import {LabelPill} from './LabelPill'
 import {Embed} from './Embed'
@@ -300,6 +301,9 @@ export function PostCard(props: {
                   <span class="sr">. Only its audience can see this post.</span>
                 </span>
               </Show>
+              <Show when={isHidden(props.post.uri)}>
+                <HiddenBadge />
+              </Show>
               <Show when={variant() !== 'focus'}>
                 <span class="dot" aria-hidden="true">
                   ·
@@ -374,6 +378,9 @@ export function PostCard(props: {
                 <time datetime={props.post.record.createdAt}>{fullDate(props.post.record.createdAt)}</time>
                 <Show when={isKryphocron(props.post.uri)}>
                   <AudienceLabel uri={props.post.uri} ownerHandle={props.post.author.handle} />
+                </Show>
+                <Show when={isHidden(props.post.uri)}>
+                  <HiddenGroupLabel uri={props.post.uri} />
                 </Show>
               </p>
               <Show when={replyRules()}>{(text) => <p class="who-can-reply muted">{text()}</p>}</Show>

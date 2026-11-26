@@ -3,7 +3,7 @@ import {batch, createEffect, createMemo, createResource, createSignal, createUni
 
 import {getTrends, type Trend, trendHref} from '../horizon/trends'
 import {type Box, type BoxContent, COL, type Engagement, homeColumn, MENU, reorderShift, type Slot} from '../lib/deck'
-import {displayName, isKryphocron, postUri, profilePath} from '../lib/paths'
+import {displayName, isHidden, isKryphocron, postUri, profilePath} from '../lib/paths'
 import {inSettings, routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
 import {MusicDock, musicPlace, PlaylistsColumn, VideoColumn} from './MusicPlayer'
@@ -751,9 +751,9 @@ function Layer(props: {index: () => number; under: boolean; enter?: boolean; onT
 
 function PostView(props: {uri: string}) {
   return (
-    <Show when={isKryphocron(props.uri)} fallback={<Thread uri={props.uri} />}>
+    <Show when={isKryphocron(props.uri) || isHidden(props.uri)} fallback={<Thread uri={props.uri} />}>
       <Suspense fallback={<p class="muted pad">Loading…</p>}>
-        <KryphocronThread uri={props.uri} />
+        <KryphocronThread uri={props.uri} hidden={isHidden(props.uri)} />
       </Suspense>
     </Show>
   )

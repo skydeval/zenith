@@ -1,4 +1,5 @@
 import {isPrivatePostUri, PP_COLLECTION} from '#/horizon/private/uri'
+import {hiddenPostParts, isHiddenDisplay} from '#/horizon/umbrae/post-uri'
 
 const AT = /^at:\/\/([^/]+)\/([^/]+)\/([^/]+)$/
 
@@ -6,8 +7,14 @@ const AT = /^at:\/\/([^/]+)\/([^/]+)\/([^/]+)$/
  * Post paths carry the author's DID, not the handle, so opening a thread never
  * waits on a handle lookup. Kryphocron posts use the `ppost` segment.
  */
-/** at://did/<collection>/rkey -> /profile/<did>/post/<rkey> (or /ppost/) */
+/**
+ * at://did/<collection>/rkey -> /profile/<did>/post/<rkey> (or /ppost/).
+ * A hidden post (Umbrae, `at:space/…`) -> /profile/<author>/hpost/<rkey>:
+ * the link never names its group.
+ */
 export function postPath(uri: string) {
+  const hidden = isHidden(uri) ? hiddenPostParts(uri) : undefined
+  if (hidden) return `/profile/${encodeURIComponent(hidden.author)}/hpost/${encodeURIComponent(hidden.rkey)}`
   const m = AT.exec(uri)
   if (!m) return '/'
   const segment = m[2] === PP_COLLECTION ? 'ppost' : 'post'
@@ -16,6 +23,27 @@ export function postPath(uri: string) {
 
 export function isKryphocron(uri: string) {
   return isPrivatePostUri(uri)
+}
+
+/** A hidden post: a post in an Umbrae group, in a build that shows them. */
+export function isHidden(uri: string | undefined) {
+  return isHiddenDisplay(uri)
+}
+
+/**
+ * The author's DID in a post's address, either form: `at://<did>/…`, or a
+ * hidden post's `at:space/…` (whose first DID is its group's, not the author's).
+ */
+export function authorOf(uri: string | undefined): string | undefined {
+  if (!uri) return undefined
+  const hidden = hiddenPostParts(uri)
+  if (hidden) return hidden.author
+  return /^at:\/\/([^/]+)\//.exec(uri)?.[1]
+}
+
+/** A post's own record key, either form. */
+export function rkeyOf(uri: string): string {
+  return hiddenPostParts(uri)?.rkey ?? uri.split('/').pop() ?? ''
 }
 
 export function profilePath(actor: string) {

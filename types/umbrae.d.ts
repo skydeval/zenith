@@ -101,6 +101,7 @@ declare module '#/horizon/umbrae/rules/uri' {
 declare module '#/horizon/umbrae/rules/space' {
   import type {Result, SpaceRef, UriError} from '#/horizon/umbrae/rules/uri'
   export function onlyMeSpace(author: string): Result<SpaceRef, UriError>
+  export function isFollowersSpace(space: SpaceRef): boolean
 }
 
 declare module '#/horizon/umbrae/exemptions' {
@@ -133,4 +134,36 @@ declare module '#/horizon/umbrae/post-uri' {
   export function hiddenPostParts(uri: string | undefined): {author: string; rkey: string} | undefined
   export function isHiddenDisplay(uri: string | undefined): boolean
   export function isHiddenPostPath(path: string): boolean
+}
+
+declare module '#/horizon/umbrae/facts' {
+  import type {PostView} from '../src/types'
+  export function findShownHiddenPost(name: string, rkey: string): PostView | undefined
+  export function shownHiddenPostByUri(uri: string): PostView | undefined
+}
+
+declare module '#/horizon/umbrae/thread' {
+  import type {Client} from '@atproto/lex'
+  import type {PrivateThreadResult} from '#/horizon/private/thread/fetch'
+  export function fetchHiddenThreadV2(
+    clients: {pdsClient: Client; appviewClient: Client},
+    anchor: string,
+    opts: {sort?: string},
+  ): Promise<PrivateThreadResult>
+}
+
+declare module '#/horizon/umbrae/post-link' {
+  import type {Client} from '@atproto/lex'
+  /** The hidden post `rkey` by `author` (a DID), from whichever of the reader's groups holds it. */
+  export function findHiddenPostByLink(pdsClient: Client, author: string, rkey: string): Promise<{uri: string} | undefined>
+}
+
+declare module '#/horizon/umbrae/groups' {
+  import type {Client} from '@atproto/lex'
+  import type {SpaceRef} from '#/horizon/umbrae/rules/uri'
+  export type GroupSummary = {space: SpaceRef; name: string | undefined; description: string | undefined}
+  export type Member = {did: string; read: boolean; write: boolean}
+  export class UmbraeMisconfiguredError extends Error {}
+  export function listOwnGroups(pdsClient: Client, did: string): Promise<GroupSummary[]>
+  export function ensureOnlyMe(pdsClient: Client, did: string): Promise<SpaceRef>
 }

@@ -132,6 +132,8 @@ export function AppRoutes() {
           <Route path="/profile/:actor/ppost/:rkey/reposted-by" component={() => <People kind="reposted-by" kryphocron />} />
           <Route path="/profile/:actor/ppost/:rkey/quotes" component={() => <Quotes kryphocron />} />
           <Route path="/profile/:actor/ppost/:rkey" component={() => <KryphocronThread />} />
+          {/* A hidden post (Umbrae): the same thread screen, read from prism. */}
+          <Route path="/profile/:actor/hpost/:rkey" component={() => <KryphocronThread hidden />} />
           <Route path="*" component={NotFound} />
     </>
   )

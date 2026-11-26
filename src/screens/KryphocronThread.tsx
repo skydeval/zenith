@@ -3,6 +3,9 @@ import {createEffect, createMemo, createResource, Match, on, onCleanup, onMount,
 
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
 import {PP_COLLECTION} from '#/horizon/private/uri'
+import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {findShownHiddenPost} from '#/horizon/umbrae/facts'
+import {findHiddenPostByLink} from '#/horizon/umbrae/post-link'
 
 import {KeyedFor} from '../components/KeyedFor'
 import {LocalReplies} from '../components/LocalReplies'
@@ -14,12 +17,13 @@ import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
 import {handlesIn, replyPlace} from '../lib/reply-place'
 import {setScreenTitle} from '../state/titles'
-import {loadKryphocronThread, rememberKryphocronThread} from '../state/threads'
+import {fetchHiddenThread, loadHiddenThread, loadKryphocronThread, rememberHiddenThread, rememberKryphocronThread} from '../state/threads'
 
 /*
- * A kryphocron thread, read through the shared thread fetch. It answers in
- * getPostThreadV2's flat shape: parents with negative depths, the opened post
- * at 0, then replies depth-first.
+ * A kryphocron thread, read through the shared thread fetch, or a hidden
+ * post's thread (Umbrae, `hidden`), read through the shared code's
+ * fetchHiddenThreadV2. Both answer in getPostThreadV2's flat shape: parents
+ * with negative depths, the opened post at 0, then replies depth-first.
  */
 const BELOW = 6
 const MAX_INDENT = 5
@@ -42,23 +46,47 @@ function Unavailable(props: {item: V2Item}) {
   return <div class="post post-hidden">{text()}</div>
 }
 
-/** `uri`: the post to show, when it's in a column rather than at the address. */
-export function KryphocronThread(props: {uri?: string}) {
+/**
+ * A hidden post's address from its link (`/profile/<author>/hpost/<rkey>`),
+ * which never names the post's group: the post shown this session, or else
+ * prism's answer for the reader's groups. Undefined when the reader can't
+ * see it.
+ */
+async function hiddenAnchor(actor: string, rkey: string): Promise<string | undefined> {
+  const shown = findShownHiddenPost(actor, rkey)
+  if (shown) return shown.uri
+  const clients = getCurrentClients()
+  if (!clients || !actor.startsWith('did:')) return undefined
+  return (await findHiddenPostByLink(clients.pdsClient, actor, rkey).catch(() => undefined))?.uri
+}
+
+/**
+ * `uri`: the post to show, when it's in a column rather than at the address.
+ * `hidden`: a hidden post's thread (Umbrae) rather than a kryphocron one.
+ */
+export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
   const params = useParams<{actor: string; rkey: string}>()
-  const anchor = () => props.uri ?? `at://${decodeURIComponent(params.actor)}/${PP_COLLECTION}/${decodeURIComponent(params.rkey)}`
+  const [linked] = createResource(
+    () => (props.hidden && !props.uri ? ([decodeURIComponent(params.actor), decodeURIComponent(params.rkey)] as const) : undefined),
+    ([actor, rkey]) => hiddenAnchor(actor, rkey),
+  )
+  const anchor = () =>
+    props.uri ?? (props.hidden ? linked() : `at://${decodeURIComponent(params.actor)}/${PP_COLLECTION}/${decodeURIComponent(params.rkey)}`)
+  const load = (a: string) => (props.hidden ? loadHiddenThread(a) : loadKryphocronThread(a))
   /* Read ahead (hover, or a moment in view) when it can be: then it's there at once. */
-  const [thread, {mutate}] = createResource(anchor, (a) => loadKryphocronThread(a) as unknown as ReturnType<typeof fetchPrivateThreadV2>)
+  const [thread, {mutate}] = createResource(anchor, (a) => load(a) as unknown as ReturnType<typeof fetchPrivateThreadV2>)
   /* Read again while shown, so new replies come in; unchanged rows stay as they are. */
   let refreshing = false
   const refresh = async () => {
-    if (refreshing || !thread() || thread.loading || document.visibilityState !== 'visible') return
-    refreshing = true
     const a = anchor()
+    if (refreshing || !a || !thread() || thread.loading || document.visibilityState !== 'visible') return
+    refreshing = true
     try {
-      const next = await fetchPrivateThreadV2(a, {below: BELOW})
+      const next = props.hidden ? await fetchHiddenThread(a) : await fetchPrivateThreadV2(a, {below: BELOW})
       if (a === anchor() && !thread.loading) {
-        mutate(share(thread(), next))
-        rememberKryphocronThread(a, next)
+        mutate(share(thread(), next as never))
+        if (props.hidden) rememberHiddenThread(a, next)
+        else rememberKryphocronThread(a, next)
       }
     } catch {
       /* Try again next time. */
@@ -111,8 +139,14 @@ export function KryphocronThread(props: {uri?: string}) {
   }))
 
   return (
-    <section aria-label="Kryphocron thread">
+    <section aria-label={props.hidden ? 'Hidden thread' : 'Kryphocron thread'}>
       <Switch>
+        <Match when={props.hidden && !props.uri && linked.loading}>
+          <p class="muted pad">Looking for this post…</p>
+        </Match>
+        <Match when={props.hidden && !props.uri && !linked.loading && !linked()}>
+          <p class="muted pad">This post was deleted or is not available to you.</p>
+        </Match>
         <Match when={thread.error}>
           <div class="notice" role="alert">
             <span>Couldn't load this thread.</span>

@@ -2,6 +2,9 @@ import {setThreadViewPrefs} from '@bsky/sdk'
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
 import {withPrivateBranches} from '#/horizon/private/thread/replies'
 import {isPrivatePostUri, isPrivateRead} from '#/horizon/private/uri'
+import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {fetchHiddenThreadV2} from '#/horizon/umbrae/thread'
+import {isHiddenDisplay} from '#/horizon/umbrae/post-uri'
 
 import type {Bridge} from '../horizon/bridge'
 import {app} from '../lexicons'
@@ -134,9 +137,38 @@ export function rememberKryphocronThread(uri: string, answer: unknown) {
   kryphCache.set(uri, {at: Date.now(), promise: Promise.resolve(answer as ThreadAnswer)})
 }
 
+/*
+ * A hidden post's thread (Umbrae): prism's thread through the shared code's
+ * fetchHiddenThreadV2, in the same flat shape as a kryphocron thread, so the
+ * same screen shows it. Kept a minute like the others.
+ */
+const hiddenCache = new Map<string, Entry>()
+export function loadHiddenThread(uri: string): Promise<ThreadAnswer> {
+  const sort = threadParams().sort
+  const key = `${uri}|${sort}`
+  const hit = hiddenCache.get(key)
+  if (hit && Date.now() - hit.at < FRESH_MS) return hit.promise
+  const clients = getCurrentClients()
+  if (!clients) return Promise.reject(new Error('Not signed in'))
+  const promise = fetchHiddenThreadV2(clients, uri, {sort}) as unknown as Promise<ThreadAnswer>
+  promise.catch(() => hiddenCache.delete(key))
+  hiddenCache.set(key, {at: Date.now(), promise})
+  return promise
+}
+/** A hidden thread read again while shown: the cache keeps the newest. */
+export function rememberHiddenThread(uri: string, answer: unknown) {
+  hiddenCache.set(`${uri}|${threadParams().sort}`, {at: Date.now(), promise: Promise.resolve(answer as ThreadAnswer)})
+}
+/** Read a hidden thread afresh (a refresh while it's shown), bypassing the cache. */
+export function fetchHiddenThread(uri: string) {
+  const clients = getCurrentClients()
+  if (!clients) return Promise.reject(new Error('Not signed in'))
+  return fetchHiddenThreadV2(clients, uri, {sort: threadParams().sort}) as unknown as Promise<ThreadAnswer>
+}
+
 /** Read a post's thread ahead, the way its screen will read it. */
 export function prewarmThread(bridge: Bridge, uri: string) {
-  const read = isPrivatePostUri(uri) ? loadKryphocronThread(uri) : loadThread(bridge, uri)
+  const read = isHiddenDisplay(uri) ? loadHiddenThread(uri) : isPrivatePostUri(uri) ? loadKryphocronThread(uri) : loadThread(bridge, uri)
   void read.catch(() => {})
   return read
 }

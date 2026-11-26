@@ -769,6 +769,8 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .post-time { font-variant-numeric: tabular-nums; }
 .kryph-badge { font-size: calc(0.8125rem * var(--fs)); font-weight: 600; color: var(--accent); border: 1px solid currentColor; border-radius: 5px; padding: 1px 7px; line-height: 1.45; align-self: center; }
+/* A hidden post (Umbrae): the same pill, dashed, so it isn't told apart by colour alone. */
+.hidden-badge { border-style: dashed; }
 .screen-title { font-family: var(--display); font-size: calc(1.25rem * var(--fs)); margin: 0 0 8px; }
 .post-replyto { font-size: calc(0.8125rem * var(--fs)); color: var(--muted); }
 .post-warn { font-size: calc(0.8125rem * var(--fs)); color: var(--danger); margin-top: 2px; }

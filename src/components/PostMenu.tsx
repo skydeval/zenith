@@ -12,8 +12,7 @@ import {getMaybeDetachedQuoteEmbed} from '#/state/queries/postgate/util'
 
 import {readInteraction, setQuoteDetached, setReplyHidden, writeInteraction} from '../horizon/gates'
 import {allowFrom, type ReplyChoice, replyChoice} from '../lib/settings-edits'
-import {displayName, postPath, readableLink} from '../lib/paths'
-import {textWithFullLinks} from '../lib/richtext'
+import {authorOf, displayName, postPath, readableLink} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} from '../state/gates'
 import {sendFeedback, useFeedFeedback} from '../state/feed-feedback'
@@ -58,7 +57,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
     showMessage('Feedback sent to feed operator')
   }
   const isReply = () => !!p().record.reply
-  const isRootAuthor = () => rootUri().split('/')[2] === c.did
+  const isRootAuthor = () => authorOf(rootUri()) === c.did
   const isPublic = () => !isPrivatePostUri(p().uri) && !isPrivatePostUri(rootUri())
   const canHideReply = () => isPublic() && !isAuthor() && isRootAuthor() && isReply() && !settings.hiddenPosts.includes(p().uri)
   const quote = () => {

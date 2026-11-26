@@ -1,6 +1,6 @@
 import type {Bridge} from '../horizon/bridge'
 import {app} from '../lexicons'
-import {isKryphocron} from '../lib/paths'
+import {isHidden, isKryphocron} from '../lib/paths'
 import type {PostView} from '../types'
 
 /*
@@ -13,7 +13,8 @@ let queue: Array<{uri: string; done: (p: PostView | undefined) => void}> = []
 let flushing = false
 
 export function lookupPost(bridge: Bridge, uri: string): Promise<PostView | undefined> {
-  if (isKryphocron(uri)) return Promise.resolve(undefined)
+  /* prism's posts (kryphocron, hidden) are never the AppView's to look up. */
+  if (isKryphocron(uri) || isHidden(uri)) return Promise.resolve(undefined)
   let p = known.get(uri)
   if (!p) {
     p = new Promise((done) => queue.push({uri, done}))
