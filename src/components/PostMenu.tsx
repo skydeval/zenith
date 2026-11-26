@@ -1,7 +1,7 @@
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {blockActor, muteActor, unmuteActor} from '@bsky/sdk'
 import {useNavigate} from '@solidjs/router'
-import {createSignal, Show} from 'solid-js'
+import {createSignal, Show, useContext} from 'solid-js'
 
 import {getTranslatorLink} from '#/locale/helpers'
 import {withAccountMuteNoted} from '#/horizon/mutes/track'
@@ -14,7 +14,11 @@ import {readHiddenInteraction, readInteraction, setQuoteDetached, setReplyHidden
 import {allowFrom, keepListsWhere, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {umbraeAvailable} from '../horizon/umbrae'
 import {hiddenLists, hiddenListViewUri, isHiddenListViewUri} from '../state/umbrae-lists'
-import {authorOf, displayName, isHidden, postPath, readableLink} from '../lib/paths'
+import {authorOf, displayName, isHidden, postPath, profilePath, readableLink} from '../lib/paths'
+import {phone} from '../lib/phone'
+import {segments} from '../lib/richtext'
+import {openPostNext, openRoute} from '../state/deck'
+import {ColumnBox} from '../state/open-post'
 import {useApp} from '../state/api-context'
 import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} from '../state/gates'
 import {sendFeedback, useFeedFeedback} from '../state/feed-feedback'
@@ -37,7 +41,9 @@ import {canActAsOthers} from '../state/system-accounts-store'
  * Muting a kryphocron thread waits for prism's thread mutes.
  * In your threads: hide a reply for everyone; on a quote of your post:
  * detach it; on your own post: edit its interaction settings. Those three
- * are for public posts only (kryphocron gates are prism's).
+ * are for public posts only (kryphocron gates are prism's). On the wide
+ * layout: open the post, its author or anyone it mentions in a new column,
+ * right after the one it's in.
  */
 export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: string}) {
   const {bridge} = useApp()
@@ -104,6 +110,30 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
     )
   }
 
+  /* The column the post is in, for opening others right after it (none on the phone layout). */
+  const box = useContext(ColumnBox)
+  const inColumn = () => !!box && !phone()
+  /* The people the post mentions, once each, as written (the author's own column has its own item). */
+  const mentioned = () => {
+    const seen = new Set<string>([p().author.did])
+    const out: {did: string; text: string}[] = []
+    for (const s of segments(p().record.text ?? '', p().record.facets)) {
+      if (s.kind !== 'mention' || seen.has(s.did)) continue
+      seen.add(s.did)
+      out.push({did: s.did, text: s.text.trim()})
+    }
+    return out.slice(0, 8)
+  }
+  const columnItems = (): MenuItem[] =>
+    inColumn()
+      ? [
+          {label: 'Open post in new column', onSelect: () => openPostNext(box!, p().uri)},
+          {label: `Open @${p().author.handle} in new column`, onSelect: () => openRoute(profilePath(p().author.did), box)},
+          ...mentioned().map((m): MenuItem => ({label: `Open ${m.text.startsWith('@') ? m.text : `@${m.text}`} in new column`, onSelect: () => openRoute(profilePath(m.did), box)})),
+          'divider',
+        ]
+      : []
+
   const say = (done: string) => () => showMessage(done)
   const fail = (e: unknown) => showError(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
   const copy = (text: string) => void navigator.clipboard?.writeText(text).then(say('Copied to clipboard'), fail)
@@ -111,6 +141,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
   /* Act as: this account's system accounts like or repost it as themselves (the shared code's, at the top). */
   const actAs = () => canActAsOthers(c.did) && !isHiddenPost()
   const items = (): MenuItem[] => [
+    ...columnItems(),
     {needsAccount: true, label: 'Like as…', hidden: !actAs(), onSelect: () => openActAs({kind: 'like', post: {uri: p().uri, cid: p().cid}})},
     {needsAccount: true, label: 'Repost as…', hidden: !actAs(), onSelect: () => openActAs({kind: 'repost', post: {uri: p().uri, cid: p().cid}})},
     ...(actAs() ? (['divider'] as MenuItem[]) : []),

@@ -4,6 +4,8 @@ import {Portal} from 'solid-js/web'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 
 import {readableLink} from '../lib/paths'
+import {phone} from '../lib/phone'
+import {openRoute} from '../state/deck'
 import {leaveToBrowser, providerOf} from '../state/context-menu'
 import {showError, showMessage} from '../state/interactions'
 import {MenuList, type MenuItem} from './Menu'
@@ -13,6 +15,7 @@ import {MenuList, type MenuItem} from './Menu'
  * opens Horizon's menu for whatever was clicked: the nearest thing that
  * registered one, or for a plain link, Open, Open in a new tab and Copy
  * link. Anything else, and anything with Shift held, gets the browser's.
+ * An app link inside a column can also open in a new column, right after it.
  */
 const PROFILE = /^\/profile\/([^/?#]+)$/
 
@@ -33,8 +36,10 @@ function linkItems(a: HTMLAnchorElement): MenuItem[] {
   const inApp = url.origin === location.origin
   const profile = inApp ? PROFILE.exec(url.pathname)?.[1] : undefined
   const handle = profile && !decodeURIComponent(profile).startsWith('did:') ? decodeURIComponent(profile) : undefined
+  const box = inApp && !phone() ? a.closest<HTMLElement>('[data-box-id]')?.dataset.boxId : undefined
   return [
     {label: profile ? 'Open profile' : 'Open', onSelect: () => a.click()},
+    {label: 'Open in new column', hidden: !box, onSelect: () => openRoute(url.pathname + url.search, box)},
     {label: 'Open in a new tab', onSelect: () => window.open(url.href, '_blank', 'noopener')},
     'divider',
     {label: 'Copy link', onSelect: () => copy(inApp ? readableLink(toShareUrl(url.pathname + url.search)) : url.href)},
