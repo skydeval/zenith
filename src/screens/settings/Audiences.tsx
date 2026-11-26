@@ -255,8 +255,19 @@ function MemberList(props: {entry: AudienceEntry; onPrism: boolean}) {
   )
 }
 
-/** Also used by the composer's New list. */
-export function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; onSave: (name: string, members: string[]) => Promise<void>}) {
+/**
+ * Also used by the composer's New list, and for Umbrae groups (`noun`
+ * 'group', `max` its member limit).
+ */
+export function ListEditor(props: {
+  entry?: Pick<AudienceEntry, 'name' | 'members'>
+  noun?: 'list' | 'group'
+  max?: number
+  onCancel: () => void
+  onSave: (name: string, members: string[]) => Promise<void>
+}) {
+  const noun = () => props.noun ?? 'list'
+  const max = () => props.max ?? MAX_MEMBERS
   const {bridge} = useApp()
   const [name, setName] = createSignal(props.entry?.name ?? '')
   const [members, setMembers] = createSignal<string[]>([...(props.entry?.members ?? [])])
@@ -281,8 +292,8 @@ export function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; 
   }
   const add = (p: ProfileBasic) => {
     if (members().includes(p.did)) return
-    if (members().length >= MAX_MEMBERS) {
-      setError(`A list can have at most ${MAX_MEMBERS} people.`)
+    if (members().length >= max()) {
+      setError(`A ${noun()} can have at most ${max()} people.`)
       return
     }
     setAdded((m) => m.set(p.did, p))
@@ -312,7 +323,7 @@ export function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; 
       }}
     >
       <label for="audience-name" class="field-label">
-        List name
+        {noun() === 'group' ? 'Group name' : 'List name'}
       </label>
       <input id="audience-name" class="input" value={name()} onInput={(e) => setName(e.currentTarget.value)} autocomplete="off" />
       <label for="audience-search" class="field-label">
@@ -358,9 +369,9 @@ export function ListEditor(props: {entry?: AudienceEntry; onCancel: () => void; 
         </For>
       </ul>
       <p class="field-label">
-        On this list ({members().length})
+        {noun() === 'group' ? 'In this group' : 'On this list'} ({members().length})
       </p>
-      <ul class="member-list" aria-label="People on this list">
+      <ul class="member-list" aria-label={noun() === 'group' ? 'People in this group' : 'People on this list'}>
         <For each={members()}>
           {(did) => {
             const p = () => known().get(did)

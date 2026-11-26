@@ -10,13 +10,15 @@ import {profilePath} from '../lib/paths'
 import {isGuest, setSignInOpen} from '../state/guest'
 import {useApp} from '../state/api-context'
 import {setScreenTitle} from '../state/titles'
+import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
+import {umbraePrism} from '../horizon/umbrae'
 
 /*
  * The settings hub: the main Settings page. Rows appear as their pages are
  * built.
  */
-/** `device`: kept on this device, so shown signed out too. */
-type Row = {href: string; label: string; detail?: string; device?: boolean}
+/** `device`: kept on this device, so shown signed out too. `shown`: only while it says so. */
+type Row = {href: string; label: string; detail?: string; device?: boolean; shown?: () => boolean}
 
 /* Alphabetical, with Help and About last. */
 const ROWS: Row[] = [
@@ -26,6 +28,8 @@ const ROWS: Row[] = [
   {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
   {href: '/messages/settings', label: 'Chat', detail: 'Who can message you, chat notifications'},
   {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
+  /* Umbrae: where the build carries it and prism serves it to the account. */
+  {href: '/settings/hidden-posts', label: 'Hidden posts', detail: 'Groups, and posts only their members see', shown: () => UMBRAE_BUILD && umbraePrism()},
   {href: '/moderation/interaction-settings', label: 'Interaction settings', detail: 'Who can reply and quote, kryphocron defaults'},
   {href: '/settings/language', label: 'Languages', detail: 'App, translation, posts, feeds', device: true},
   {href: '/moderation', label: 'Moderation tools', detail: 'Content filters, muted words, blocks, moderation services'},
@@ -92,7 +96,7 @@ export function Settings() {
       </Show>
       <nav aria-label="Settings sections">
         <ul class="settings-rows">
-          <For each={guest ? ROWS.filter((r) => r.device) : ROWS}>
+          <For each={(guest ? ROWS.filter((r) => r.device) : ROWS).filter((r) => !r.shown || r.shown())}>
             {(r) => (
               <li>
                 <A href={r.href} class="settings-row">

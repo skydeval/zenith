@@ -7,7 +7,7 @@ import {
   TokenRevokedError,
 } from '@atproto/oauth-client-browser'
 import {createRoot, createSignal} from 'solid-js'
-import {withUmbraeScopes} from '#/horizon/umbrae/scopes'
+import {hasUmbraeScopes, withUmbraeScopes} from '#/horizon/umbrae/scopes'
 import {signInScope} from '#/horizon/umbrae/sign-in'
 import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 
@@ -244,6 +244,20 @@ export async function signIn(handle: string): Promise<never> {
    */
   const scope = UMBRAE_BUILD ? await signInScope(handle).catch(() => BASE_SCOPE) : BASE_SCOPE
   return c.signInRedirect(handle, {scope})
+}
+
+/**
+ * Turn on hidden posts (Umbrae) for the signed-in account
+ * requestUmbraeConsent: a fresh sign-in that also asks for Umbrae's
+ * permissions. Nothing is forced: the session keeps working until the user
+ * agrees. By DID, so a handle that doesn't resolve can't read as "no
+ * Umbrae". Throws when the account's server doesn't support it.
+ */
+export async function requestUmbraePermissions(did: string): Promise<never> {
+  const c = await getClient()
+  const scope = await signInScope(did)
+  if (!hasUmbraeScopes(scope)) throw new Error('Hidden posts aren’t available on your server yet.')
+  return c.signInRedirect(did, {scope})
 }
 
 /**

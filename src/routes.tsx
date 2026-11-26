@@ -46,6 +46,7 @@ const Support = lazy(() => aboutPages().then((m) => ({default: m.Support})))
 const AppViewSettings = lazy(() => aboutPages().then((m) => ({default: m.AppViewSettings})))
 const ChatSettings = lazy(() => import('./screens/settings/Chat').then((m) => ({default: m.ChatSettings})))
 const AudiencesSettings = lazy(() => import('./screens/settings/Audiences').then((m) => ({default: m.AudiencesSettings})))
+const HiddenGroupsSettings = lazy(() => import('./screens/settings/HiddenGroups').then((m) => ({default: m.HiddenGroupsSettings})))
 const Topic = lazy(() => import('./screens/Topic').then((m) => ({default: m.Topic})))
 const StarterPack = lazy(() => import('./screens/StarterPack').then((m) => ({default: m.StarterPack})))
 const ActivityFromSettings = lazy(() => import('./screens/settings/ActivityFrom').then((m) => ({default: m.ActivityFromSettings})))
@@ -110,6 +111,7 @@ export function AppRoutes() {
           <Route path="/moderation/muted-words" component={MutedWordsSettings} />
           <Route path="/moderation/interaction-settings" component={InteractionSettings} />
           <Route path="/settings/audiences" component={AudiencesSettings} />
+          <Route path="/settings/hidden-posts" component={HiddenGroupsSettings} />
           <Route path="/settings/unsent" component={UnsentSettings} />
           <Route path="/moderation/muted-accounts" component={MutedAccounts} />
           <Route path="/moderation/blocked-accounts" component={BlockedAccounts} />

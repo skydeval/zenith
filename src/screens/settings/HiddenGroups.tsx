@@ -1,0 +1,228 @@
+import {createResource, createSignal, For, Show} from 'solid-js'
+
+import {addMembers, createGroup, deleteGroup, type GroupSummary, listMembers, removeMembers, renameGroup} from '#/horizon/umbrae/groups'
+import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
+
+import {requestUmbraePermissions} from '../../auth'
+import {Dialog} from '../../components/Dialog'
+import {Group, SettingsPage} from '../../components/settings'
+import {delegatorFor, umbraeAccountsNow, umbraeAvailable, umbraeGrantedNow, umbraePrism} from '../../horizon/umbrae'
+import {focusAfter, neighbourOf} from '../../lib/focus'
+import {useApp} from '../../state/api-context'
+import {ownGroups, refreshOwnGroups} from '../../state/umbrae-groups'
+import {ListEditor} from './Audiences'
+
+/*
+ * Hidden posts (Umbrae): turning them on for this sign-in, and your groups,
+ * as the shared HiddenGroupsScreen and GroupEditorDialog. Every write is
+ * the shared (createGroup, renameGroup, addMembers, removeMembers,
+ * deleteGroup); a new group is handed to prism at once, so its posts show.
+ *
+ * Only me and Followers are always there and aren't edited here: Only me is
+ * just you, and Followers is your approved followers.
+ */
+const MAX_GROUP_MEMBERS = 5000
+
+export function HiddenGroupsSettings() {
+  const {bridge} = useApp()
+  const c = bridge.clients
+  const groups = () => ownGroups()
+  const [editing, setEditing] = createSignal<GroupSummary | 'new'>()
+  const [deleting, setDeleting] = createSignal<GroupSummary>()
+  const [deleteError, setDeleteError] = createSignal<string>()
+  const [consentError, setConsentError] = createSignal<string>()
+  const [asking, setAsking] = createSignal(false)
+  let deleteRow: Element | null = null
+
+  const ask = () => {
+    if (asking()) return
+    setAsking(true)
+    setConsentError(undefined)
+    requestUmbraePermissions(c.did).catch((e) => {
+      setAsking(false)
+      setConsentError(e instanceof Error ? e.message : String(e))
+    })
+  }
+
+  const remove = async (g: GroupSummary) => {
+    setDeleteError(undefined)
+    try {
+      await deleteGroup(c.pdsClient, g.space)
+      focusAfter([neighbourOf(deleteRow, 'button.danger'), '#new-hidden-group', 'section.settings h1'])
+      setDeleting(undefined)
+      void refreshOwnGroups()
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const name = (g: GroupSummary) => g.name || 'Untitled group'
+
+  return (
+    <SettingsPage title="Hidden posts" back={{href: '/settings', label: 'Settings'}}>
+      <Show when={UMBRAE_BUILD} fallback={<p class="setting-tip">Hidden posts aren’t in this build.</p>}>
+        <Show when={umbraePrism()} fallback={<p class="setting-tip">Hidden posts aren’t available on your account right now.</p>}>
+          {/* A sign-in without Umbrae's permissions: ask for them, nothing forced. */}
+          <Show when={umbraeGrantedNow() === false}>
+            <div class="settings-group">
+              <p class="setting-desc">
+                Hidden posts are seen only by the people in a group you choose. To use them, Horizon needs your server’s permission to read and write your groups.
+              </p>
+              <button type="button" class="btn primary" aria-busy={asking()} onClick={ask}>
+                {asking() ? 'Opening your server…' : 'Turn on hidden posts'}
+              </button>
+              <Show when={consentError()}>
+                <p class="setting-error-inline" role="alert">
+                  {consentError()}
+                </p>
+              </Show>
+            </div>
+          </Show>
+          <Show when={umbraeGrantedNow() === undefined}>
+            <p class="muted pad">Checking…</p>
+          </Show>
+          <Show when={umbraeAvailable()}>
+            {/* Granted before v0.4.2's permissions: followers-only features need them. */}
+            <Show when={umbraeAccountsNow() === false}>
+              <div class="settings-group">
+                <p class="setting-desc">Followers-only posts need one more permission from your server.</p>
+                <button type="button" class="btn" aria-busy={asking()} onClick={ask}>
+                  Allow followers-only posts
+                </button>
+                <Show when={consentError()}>
+                  <p class="setting-error-inline" role="alert">
+                    {consentError()}
+                  </p>
+                </Show>
+              </div>
+            </Show>
+            <div class="settings-group">
+              <p class="muted setting-desc">
+                A hidden post is seen only by the people in its group. Only me and Followers are always here; make a group to share with just the people you add.
+              </p>
+              <button id="new-hidden-group" type="button" class="btn primary" onClick={() => setEditing('new')}>
+                New group
+              </button>
+            </div>
+            <Group title="Always here">
+              <ul class="account-rows">
+                <li class="account-row">
+                  <span>
+                    <b>Only me</b>
+                    <span class="muted account-value">Just you</span>
+                  </span>
+                </li>
+                <Show when={umbraeAccountsNow()}>
+                  <li class="account-row">
+                    <span>
+                      <b>Followers</b>
+                      <span class="muted account-value">Your approved followers</span>
+                    </span>
+                  </li>
+                </Show>
+              </ul>
+            </Group>
+            <Group title="Your groups">
+              <Show when={groups()} fallback={<p class="muted pad">Loading…</p>}>
+                <Show when={groups()!.length} fallback={<p class="muted pad">You haven’t made any groups yet.</p>}>
+                  <ul class="account-rows">
+                    <For each={groups()}>
+                      {(g) => (
+                        <li class="account-row">
+                          <span>
+                            <b>{name(g)}</b>
+                          </span>
+                          <span class="saved-feed-actions">
+                            <button type="button" class="btn" onClick={() => setEditing(g)}>
+                              Edit<span class="sr"> {name(g)}</span>
+                            </button>
+                            <button
+                              type="button"
+                              class="btn danger"
+                              onClick={(e) => {
+                                deleteRow = e.currentTarget.closest('li')
+                                setDeleteError(undefined)
+                                setDeleting(g)
+                              }}
+                            >
+                              Delete<span class="sr"> {name(g)}</span>
+                            </button>
+                          </span>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
+              </Show>
+            </Group>
+          </Show>
+        </Show>
+      </Show>
+
+      <Dialog
+        open={!!deleting()}
+        onClose={() => setDeleting(undefined)}
+        title={`Delete ${deleting() ? name(deleting()!) : ''}?`}
+        description="Its posts stay in their authors’ accounts, but no one will be able to read them any more. This can’t be undone."
+      >
+        <Show when={deleteError()}>
+          <p class="setting-error-inline" role="alert">
+            {deleteError()}
+          </p>
+        </Show>
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setDeleting(undefined)}>
+            Cancel
+          </button>
+          <button type="button" class="btn danger" onClick={() => void remove(deleting()!)}>
+            Delete
+          </button>
+        </div>
+      </Dialog>
+
+      <Dialog open={!!editing()} onClose={() => setEditing(undefined)} title={editing() === 'new' ? 'New group' : 'Edit group'}>
+        <Show when={editing()} keyed>
+          {(target) => <GroupEditor target={target} onDone={() => setEditing(undefined)} />}
+        </Show>
+      </Dialog>
+    </SettingsPage>
+  )
+}
+
+/** A group's name and people: a new group, or one of yours with its members read first. */
+function GroupEditor(props: {target: GroupSummary | 'new'; onDone: () => void}) {
+  const {bridge} = useApp()
+  const c = bridge.clients
+  const existing = props.target === 'new' ? undefined : props.target
+  /* Its members as its PDS lists them, without you (you're always in your own group). */
+  const [before] = createResource(
+    () => existing,
+    async (g) => (await listMembers(c.pdsClient, g.space)).map((m) => m.did).filter((d) => d !== c.did),
+  )
+  const save = async (name: string, members: string[]) => {
+    if (!name.trim()) throw new Error('Give the group a name.')
+    if (!existing) {
+      const space = await createGroup(c.pdsClient, c.did, {name, members})
+      /* Handed to prism at once, so its posts show. */
+      const delegator = delegatorFor(c.pdsClient)
+      delegator.needs(space.toString())
+      void delegator.run()
+    } else {
+      const was = before() ?? []
+      if (name.trim() !== (existing.name ?? '')) await renameGroup(c.pdsClient, existing.space, {name, description: existing.description})
+      const added = members.filter((d) => !was.includes(d))
+      const removed = was.filter((d) => !members.includes(d))
+      if (added.length) await addMembers(c.pdsClient, existing.space, added)
+      if (removed.length) await removeMembers(c.pdsClient, existing.space, removed)
+    }
+    void refreshOwnGroups()
+    props.onDone()
+  }
+  return (
+    <Show when={!existing || before.state === 'ready' || before.error} fallback={<p class="muted">Loading the group…</p>}>
+      <Show when={!before.error} fallback={<p class="setting-error-inline" role="alert">Couldn’t read this group’s people.</p>}>
+        <ListEditor noun="group" max={MAX_GROUP_MEMBERS} entry={existing ? {name: existing.name ?? '', members: before() ?? []} : undefined} onCancel={props.onDone} onSave={save} />
+      </Show>
+    </Show>
+  )
+}

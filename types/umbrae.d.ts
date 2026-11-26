@@ -165,6 +165,12 @@ declare module '#/horizon/umbrae/groups' {
   export type Member = {did: string; read: boolean; write: boolean}
   export class UmbraeMisconfiguredError extends Error {}
   export function listOwnGroups(pdsClient: Client, did: string): Promise<GroupSummary[]>
+  export function createGroup(pdsClient: Client, did: string, opts: {name: string; description?: string; members: string[]}): Promise<SpaceRef>
+  export function renameGroup(pdsClient: Client, space: SpaceRef, opts: {name: string; description?: string}): Promise<void>
+  export function listMembers(pdsClient: Client, space: SpaceRef): Promise<Member[]>
+  export function addMembers(pdsClient: Client, space: SpaceRef, dids: string[]): Promise<void>
+  export function removeMembers(pdsClient: Client, space: SpaceRef, dids: string[]): Promise<void>
+  export function deleteGroup(pdsClient: Client, space: SpaceRef): Promise<void>
   export function ensureOnlyMe(pdsClient: Client, did: string): Promise<SpaceRef>
 }
 
