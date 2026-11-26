@@ -1887,6 +1887,7 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .label-colour-row:last-child { border-bottom: 0; }
 .label-colour-who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .label-colour-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.label-colour-pick [role="radiogroup"] { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; }
 .label-colour-look { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* The note after adding a playlist: kept in the page (a live region), taking no room while empty. */
 .music-note:empty { margin: 0; padding: 0; }
