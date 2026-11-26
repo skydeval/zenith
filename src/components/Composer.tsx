@@ -31,6 +31,7 @@ import {displayName, isHidden, profilePath} from '../lib/paths'
 import {FOLLOWERS, ONLY_ME} from '#/horizon/umbrae/compose'
 import {umbraeAccountsNow, umbraeAvailable} from '../horizon/umbrae'
 import {groupName, ownGroups} from '../state/umbrae-groups'
+import {myAuthorFeeds, postableCommunities} from '../state/umbrae-communities'
 import type {Api} from '../api'
 import type {ProfileBasic} from '../types'
 import {useApp} from '../state/api-context'
@@ -580,11 +581,37 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     for (const g of ownGroups() ?? []) out.push({value: g.space.toString(), label: g.name || 'Untitled group'})
     return out
   }
+  /* Communities you can post in (v0.7.0), after your own groups. */
+  const communities = () => postableCommunities().map((c) => ({value: c.space, label: c.name}))
   const hiddenGroupName = () => {
     const g = hid().group
     if (!g) return 'Choose group'
-    return hiddenGroups().find((x) => x.value === g)?.label ?? groupName(g)
+    return hiddenGroups().find((x) => x.value === g)?.label ?? communities().find((x) => x.value === g)?.label ?? groupName(g)
   }
+  /* A community post can go to up to 3 of that community's feeds you're an author of. */
+  const MAX_POST_FEEDS = 3
+  const feedChoices = () => {
+    const g = hid().group
+    if (!g || hiddenLocked() || !communities().some((c) => c.value === g)) return []
+    return (myAuthorFeeds() ?? []).filter((f) => f.space === g)
+  }
+  const chosenFeeds = () => hid().feeds ?? []
+  const feedsLabel = () => (chosenFeeds().length ? `Feeds: ${chosenFeeds().length}` : 'No feed')
+  const feedItems = (): MenuItem[] => [
+    {section: `Also send to (up to ${MAX_POST_FEEDS})`},
+    ...feedChoices().map((f): MenuItem => {
+      const on = chosenFeeds().some((x) => x.uri === f.uri)
+      return {
+        label: f.name,
+        checked: on,
+        keepOpen: true,
+        onSelect: () => {
+          if (!on && chosenFeeds().length >= MAX_POST_FEEDS) return
+          setHid((h) => ({...h, feeds: on ? chosenFeeds().filter((x) => x.uri !== f.uri) : [...chosenFeeds(), {uri: f.uri, cid: f.cid}]}))
+        },
+      }
+    }),
+  ]
   const [audiences, {refetch: refetchAudiences}] = createResource(
     () => (member() ? true : undefined),
     () => listAudiences(bridge).catch(() => [] as AudienceEntry[]),
@@ -671,8 +698,15 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             : {label: `Start new posts as ${isKryph() ? 'Kryphocron' : 'Public'}`, onSelect: () => setSettings('postingDefaults', 'startAs', startAs())},
         ] as MenuItem[])),
   ]
-  const hiddenGroupItems = (): MenuItem[] =>
-    hiddenGroups().map((g) => ({label: g.label, radio: true, checked: hid().group === g.value, onSelect: () => setHid({on: true, group: g.value})}))
+  const hiddenGroupItems = (): MenuItem[] => [
+    ...hiddenGroups().map((g): MenuItem => ({label: g.label, radio: true, checked: hid().group === g.value, onSelect: () => setHid({on: true, group: g.value})})),
+    ...(communities().length
+      ? [
+          {section: 'Communities'} as MenuItem,
+          ...communities().map((g): MenuItem => ({label: g.label, radio: true, checked: hid().group === g.value, onSelect: () => setHid({on: true, group: g.value})})),
+        ]
+      : []),
+  ]
   const audienceItems = (): MenuItem[] => {
     const cur = audienceValue(vis().audience)
     return [
@@ -772,7 +806,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     }
     const c = bridge.clients
     /* the shared store gets this editor's compose, and nothing else may change it until this send is through. */
-    applyCompose(t, vis(), isHid() ? {on: true, group: hiddenLocked() ? undefined : hid().group} : undefined)
+    applyCompose(t, vis(), isHid() ? {on: true, group: hiddenLocked() ? undefined : hid().group, feeds: hiddenLocked() ? undefined : chosenFeeds()} : undefined)
     composer.setSending(true)
     sending = true
     const wasEditing = editing
@@ -1025,6 +1059,20 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                         </span>
                       }
                       items={hiddenGroupItems()}
+                    />
+                  </Show>
+                  {/* A community post's feeds: its own menu, when you can send to any. */}
+                  <Show when={isHid() && feedChoices().length}>
+                    <Menu
+                      label={`Feeds: ${chosenFeeds().length ? chosenFeeds().length + ' chosen' : 'none'}`}
+                      class="hdr-menu"
+                      button={
+                        <span class="hdr-dd hdr-text" title="Community feeds">
+                          <span>{feedsLabel()}</span>
+                          <ChevronDownIcon />
+                        </span>
+                      }
+                      items={feedItems()}
                     />
                   </Show>
                   {/* A kryphocron post's audience: its own menu. */}

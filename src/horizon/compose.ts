@@ -20,7 +20,7 @@ import {isPrivatePostUri, privatePostPath, privateShareUrl} from '#/horizon/priv
 import {createPostgateRecord} from '#/state/queries/postgate/util'
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {PRIVATE_POSTING} from '#/horizon/switches'
-import {chooseHiddenGroup, resetHiddenCompose, setHidden} from '#/horizon/umbrae/compose'
+import {chooseHiddenFeeds, chooseHiddenGroup, type FeedRef, resetHiddenCompose, setHidden} from '#/horizon/umbrae/compose'
 
 import {accountPrefs} from '../state/account-prefs'
 import {settings} from '../state/settings'
@@ -45,7 +45,8 @@ export type ComposeTarget = {replyTo?: PostView; quote?: PostView}
  * group's ref, or the shared ONLY_ME / FOLLOWERS), undefined while none is
  * chosen.
  */
-export type HiddenChoice = {on: boolean; group?: string}
+/** `feeds`: community feeds the post is sent to too (a community post only, at most 3). */
+export type HiddenChoice = {on: boolean; group?: string; feeds?: FeedRef[]}
 
 export type {AudienceEntry, ComposeAudience, ComposeVisibility}
 
@@ -82,8 +83,10 @@ export function applyCompose(target: ComposeTarget, vis: Pick<ComposeVisibility,
    */
   if (hidden?.on) {
     chooseComposeVisibility({visibility: 'public', audience: vis.audience})
-    if (hidden.group) chooseHiddenGroup(hidden.group)
-    else setHidden(true)
+    if (hidden.group) {
+      chooseHiddenGroup(hidden.group)
+      if (hidden.feeds?.length) chooseHiddenFeeds(hidden.feeds)
+    } else setHidden(true)
     return
   }
   resetHiddenCompose()

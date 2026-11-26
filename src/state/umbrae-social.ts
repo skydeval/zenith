@@ -1,5 +1,5 @@
 import {type BlobRef, getBlobCidString} from '@atproto/lex'
-import {type Accessor, createRoot, createSignal, type Setter} from 'solid-js'
+import {type Accessor, createRoot, createSignal, type Setter, untrack} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {
@@ -18,10 +18,11 @@ import {
   type HiddenProfile,
   type HiddenProfileInput,
 } from '#/horizon/umbrae/profile'
-import {type ProfileCopy, type ProfileScope, profileScopeKey, readOwnProfileScopes, saveHiddenProfileScopes} from '#/horizon/umbrae/profile-scopes'
+import {type ProfileCopy, type ProfileScope, profileScopeKey, readOwnProfileScopes, saveHiddenProfileScopes, servingManagingApp} from '#/horizon/umbrae/profile-scopes'
 import {uploadBlob} from '#/lib/api/upload-blob'
 
 import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
+import {myCommunities} from './umbrae-communities'
 
 /*
  * Umbrae's people (v0.4.2), as the shared queries in `umbrae/ui/queries.ts`:
@@ -212,7 +213,26 @@ export function hiddenProfileImage(did: string, cid: string | undefined): string
 }
 
 /* Your Umbrae profile's copies, one per audience (v0.7.0), read from your server. */
-const own = keyed(60_000, (c) => readOwnProfileScopes(c.pdsClient, c.did))
+const own = keyed(60_000, (c) => readOwnProfileScopes(c.pdsClient, c.did, {communities: untrack(myCommunities)?.map((x) => x.space) ?? []}))
+
+/* The managing app for "everyone with Umbrae", once the serving app says it offers one. */
+const everyoneApp = createRoot(() => {
+  const [app, setApp] = createSignal<string | null>()
+  return {app, setApp}
+})
+let everyoneAsked = false
+/** Whether a profile for everyone with Umbrae can be made here; undefined while asked. */
+export function everyoneAvailable(): boolean | undefined {
+  if (!everyoneAsked && umbraeAvailable()) {
+    everyoneAsked = true
+    void servingManagingApp().then(
+      (a) => everyoneApp.setApp(a ?? null),
+      () => everyoneApp.setApp(null),
+    )
+  }
+  const a = everyoneApp.app()
+  return a === undefined ? undefined : !!a
+}
 
 const stamp = (r: Record<string, unknown>) => String(r.updatedAt ?? r.createdAt ?? '')
 

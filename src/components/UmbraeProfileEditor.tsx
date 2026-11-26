@@ -17,8 +17,10 @@ import {focusAfter} from '../lib/focus'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {showMessage} from '../state/interactions'
 import {ownGroups} from '../state/umbrae-groups'
+import {myCommunities} from '../state/umbrae-communities'
 import {
   deleteOwnHiddenProfile,
+  everyoneAvailable,
   hiddenProfile,
   hiddenProfileImage,
   ownHiddenProfile,
@@ -79,14 +81,16 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
   const [links, setLinks] = createSignal<ProfileLink[]>()
   const [alts, setAlts] = createSignal<Partial<Record<Slot, string>>>({})
   /*
-   * Who sees it (v0.7.0): a copy for each audience chosen. Your followers and
-   * your own groups today; communities and everyone with Umbrae once their
-   * managing service can be asked (nothing lists them yet).
+   * Who sees it (v0.7.0): a copy for each audience chosen: your followers,
+   * your own groups, the communities you're in, and everyone with Umbrae
+   * once the serving app offers it.
    */
   const [chosen, setChosen] = createSignal<ProfileScope[]>()
   const scopeOptions = (): {scope: ProfileScope; label: string}[] => [
     {scope: {kind: 'followers'}, label: 'Your approved followers'},
     ...(ownGroups() ?? []).map((g) => ({scope: {kind: 'group' as const, space: g.space.toString()}, label: g.name?.trim() || 'Unnamed group'})),
+    ...(myCommunities() ?? []).filter((c) => c.access.write).map((c) => ({scope: {kind: 'community' as const, space: c.space}, label: `Community: ${c.name}`})),
+    ...(everyoneAvailable() ? [{scope: {kind: 'everyone' as const}, label: 'Everyone with Umbrae'}] : []),
   ]
   const keptScopes = (): ProfileScope[] => {
     const copies = ownProfileScopes() ?? []
@@ -382,7 +386,7 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
 
             <fieldset class="ep-section">
               <legend>Who can see it</legend>
-              <p class="ep-help">Each audience you choose gets its own copy. Someone in more than one sees the one for the smallest: a group, then your followers.</p>
+              <p class="ep-help">Each audience you choose gets its own copy. Someone in more than one sees the one for the smallest: a group, then your followers, then a community, then everyone.</p>
               <For each={scopeOptions()}>
                 {(o) => (
                   <label class="ep-check">
