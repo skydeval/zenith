@@ -1,8 +1,11 @@
 import {RichText} from '@bsky/sdk/richtext'
 
+import {mayHaveMarks, parseMarks} from './marks'
+
 /*
  * What the composer colours as you type: links, mentions and hashtags (found
- * as they'll be when posted), the `||` spoiler markers, and anything past the
+ * as they'll be when posted), the `||` spoiler markers and the formatting
+ * markers, and anything past the
  * character limit. The text box stays a plain text box; these pieces are
  * drawn behind it, letter for letter, so the colours line up with the text.
  */
@@ -37,6 +40,35 @@ function detected(text: string): Piece[] {
       const parts = seg.text.split(/(\|\|)/)
       for (const p of parts) if (p) out.push(p === '||' ? {text: p, kind: 'marker'} : {text: p})
     }
+  }
+  return withFormatMarkers(out)
+}
+
+/* The formatting markers (`*`, `~~`, `` ` ``) in plain stretches, coloured as markers too. */
+function withFormatMarkers(pieces: Piece[]): Piece[] {
+  const text = pieces.map((p) => p.text).join('')
+  if (!mayHaveMarks(text)) return pieces
+  const opaque = new Uint8Array(text.length)
+  let at = 0
+  for (const p of pieces) {
+    if (p.kind) opaque.fill(1, at, at + p.text.length)
+    at += p.text.length
+  }
+  const {hidden} = parseMarks(text, opaque)
+  const out: Piece[] = []
+  at = 0
+  for (const p of pieces) {
+    if (p.kind) out.push(p)
+    else {
+      let from = 0
+      for (let i = 1; i <= p.text.length; i++) {
+        if (i === p.text.length || hidden[at + i] !== hidden[at + from]) {
+          out.push(hidden[at + from] ? {text: p.text.slice(from, i), kind: 'marker'} : {text: p.text.slice(from, i)})
+          from = i
+        }
+      }
+    }
+    at += p.text.length
   }
   return out
 }

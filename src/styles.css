@@ -955,6 +955,7 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .quote-marker { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); font-weight: 600; font-size: calc(0.875rem * var(--fs)); }
 .quote-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 5px; font-size: calc(0.875rem * var(--fs)); min-width: 0; }
 .quote-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(0.875rem * var(--fs)); }
+.post-code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; padding: 1px 4px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); }
 /* The quote's own link covers the box; links inside it sit above. */
 .quote-open { position: absolute; inset: 0; border-radius: 12px; font-size: 0; color: transparent; }
 .quote a:not(.quote-open), .quote button { position: relative; z-index: 1; }

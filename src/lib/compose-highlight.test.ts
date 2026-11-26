@@ -35,4 +35,15 @@ describe('composer highlighting', () => {
       ['mple.com', 'link', true],
     ])
   })
+
+  it('colours formatting markers, not loose ones', () => {
+    const ps = highlightPieces('a **b** 2 * 3', 300)
+    expect(ps.map((p) => [p.text, p.kind ?? ''])).toEqual([
+      ['a ', ''],
+      ['**', 'marker'],
+      ['b', ''],
+      ['**', 'marker'],
+      [' 2 * 3', ''],
+    ])
+  })
 })

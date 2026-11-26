@@ -1,0 +1,44 @@
+import {describe, expect, it} from 'vitest'
+
+import {BOLD, CODE, ITALIC, markRuns, parseMarks, STRIKE} from './marks'
+
+const runs = (text: string, opaque?: Uint8Array) => markRuns(text, parseMarks(text, opaque), 0, text.length)
+
+describe('text formatting', () => {
+  it('reads each marker', () => {
+    expect(runs('a *b* c')).toEqual([{text: 'a ', style: 0}, {text: 'b', style: ITALIC}, {text: ' c', style: 0}])
+    expect(runs('**b**')).toEqual([{text: 'b', style: BOLD}])
+    expect(runs('***b***')).toEqual([{text: 'b', style: BOLD | ITALIC}])
+    expect(runs('~~b~~')).toEqual([{text: 'b', style: STRIKE}])
+    expect(runs('`b`')).toEqual([{text: 'b', style: CODE}])
+  })
+
+  it('nests', () => {
+    expect(runs('**a *b***')).toEqual([{text: 'a ', style: BOLD}, {text: 'b', style: BOLD | ITALIC}])
+    expect(runs('*a **b***')).toEqual([{text: 'a ', style: ITALIC}, {text: 'b', style: BOLD | ITALIC}])
+    expect(runs('~~a **b**~~')).toEqual([{text: 'a ', style: STRIKE}, {text: 'b', style: STRIKE | BOLD}])
+  })
+
+  it('keeps code as typed inside', () => {
+    expect(runs('`*a*`')).toEqual([{text: '*a*', style: CODE}])
+  })
+
+  it('leaves loose markers as typed', () => {
+    expect(runs('2 * 3 * 4')).toEqual([{text: '2 * 3 * 4', style: 0}])
+    expect(runs('**open')).toEqual([{text: '**open', style: 0}])
+    expect(runs('a ~ b ~~')).toEqual([{text: 'a ~ b ~~', style: 0}])
+    expect(runs('``')).toEqual([{text: '``', style: 0}])
+    expect(runs('`a\nb`')).toEqual([{text: '`a\nb`', style: 0}])
+  })
+
+  it('shows escaped markers as typed', () => {
+    expect(runs('\\*a\\*')).toEqual([{text: '*a*', style: 0}])
+  })
+
+  it('finds no markers inside links', () => {
+    const text = '*x.com/~~a~~*'
+    const opaque = new Uint8Array(text.length)
+    opaque.fill(1, 1, text.length - 1)
+    expect(runs(text, opaque)).toEqual([{text: 'x.com/~~a~~', style: ITALIC}])
+  })
+})

@@ -359,7 +359,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean})
           {/* Spoilers in a quoted post are covered too (its own, or ||text|| from another app). */}
           <Show
             when={hasSpoilers(r().value.text ?? '', quoteFacets())}
-            fallback={<RichText text={r().value.text ?? ''} facets={r().value.facets} class="quote-text" />}
+            fallback={<RichText text={r().value.text ?? ''} facets={r().value.facets} class="quote-text" marks />}
           >
             <SpoilerText text={r().value.text ?? ''} facets={quoteFacets()} class="quote-text" compact />
           </Show>

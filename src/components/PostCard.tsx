@@ -374,7 +374,7 @@ export function PostCard(props: {
             <Show when={props.post.record.text}>
               <Show
                 when={hasSpoilers(props.post.record.text, textFacets())}
-                fallback={<RichText text={props.post.record.text} facets={props.post.record.facets} />}
+                fallback={<RichText text={props.post.record.text} facets={props.post.record.facets} marks />}
               >
                 <SpoilerText text={props.post.record.text} facets={textFacets()} class="post-text" />
               </Show>

@@ -51,11 +51,11 @@ export function SpoilerText(props: {text: string; facets?: Facet[]; class?: stri
           <b>
             CW:<span class="sr"> Content warning:</span>
           </b>{' '}
-          <RichText text={p.part.richText.text} facets={p.part.richText.facets as never} inline />
+          <RichText text={p.part.richText.text} facets={p.part.richText.facets as never} inline marks />
         </span>
       </Match>
       <Match when={p.part.kind === 'plain'}>
-        <RichText text={p.part.richText.text} facets={p.part.richText.facets as never} inline />
+        <RichText text={p.part.richText.text} facets={p.part.richText.facets as never} inline marks />
       </Match>
       <Match when={p.part.kind === 'spoiler' && (p.part as Extract<SpoilerPart, {kind: 'spoiler'}>)}>
         {(s) => (
@@ -79,7 +79,7 @@ export function SpoilerText(props: {text: string; facets?: Facet[]; class?: stri
             }
           >
             <span class="spoiler-shown" data-spoiler={s().id}>
-              <RichText text={s().richText.text} facets={s().richText.facets as never} inline />
+              <RichText text={s().richText.text} facets={s().richText.facets as never} inline marks />
             </span>
           </Show>
         )}
