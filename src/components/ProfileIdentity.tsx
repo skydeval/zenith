@@ -59,6 +59,8 @@ export function ProfileIdentity(props: {
   identity?: Resource<Identity>
   /** In a hover card: the badge isn't a button. */
   card?: boolean
+  /** Across a block: the pronouns and nothing else (no system badge, front or members). */
+  pronounsOnly?: boolean
   /** Your own profile: the front indicator opens the front switcher, the member list can edit. */
   onChangeFront?: () => void
   onEditPlurality?: () => void
@@ -89,7 +91,7 @@ export function ProfileIdentity(props: {
           </span>
         )}
       </Show>
-      <Show when={id()?.system}>
+      <Show when={!props.pronounsOnly && id()?.system}>
         {(sys) => (
           <>
             <Show when={!props.card} fallback={<span class="pill identity-badge">{badgeText()}</span>}>

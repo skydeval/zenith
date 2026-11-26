@@ -2,6 +2,7 @@ import {A} from '@solidjs/router'
 import {createEffect, createResource, createSignal, type JSX, onCleanup, Show, Suspense} from 'solid-js'
 import {Portal} from 'solid-js/web'
 
+import {blockWalled} from '../lib/moderation'
 import {displayName, profilePath} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
@@ -83,7 +84,7 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
               {(pr) => (
                 <>
                   {/* Follow (Subscribe, for a labeler) on a row of its own in the top-right corner, so it never squeezes the name, handle or pronouns. */}
-                  <Show when={pr().did !== bridge.clients.did && !pr().viewer?.blocking && !pr().viewer?.blockedBy}>
+                  <Show when={pr().did !== bridge.clients.did && !blockWalled(pr())}>
                     <div class="hover-card-bar">
                       <FollowButton profile={pr()} tabIndex={-1} />
                     </div>
@@ -94,25 +95,30 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
                     </A>
                     {/* Name, handle and pronouns, beside the picture. */}
                     <div class="hover-card-who">
-                      <A href={profilePath(pr().handle)} class="hover-card-name" tabIndex={-1}>
-                        <b>{displayName(pr())}</b>
-                        <NameBadges profile={pr()} />
-                      </A>
+                      {/* Across a block: the handle and pronouns only. */}
+                      <Show when={!blockWalled(pr())}>
+                        <A href={profilePath(pr().handle)} class="hover-card-name" tabIndex={-1}>
+                          <b>{displayName(pr())}</b>
+                          <NameBadges profile={pr()} />
+                        </A>
+                      </Show>
                       <span class="hover-card-handle">
                         <span class="handle">@{pr().handle}</span>
                       </span>
-                      <ProfileIdentity did={pr().did} blueskyPronouns={pr().pronouns} card />
+                      <ProfileIdentity did={pr().did} blueskyPronouns={pr().pronouns} card pronounsOnly={blockWalled(pr())} />
                       {/* After the pronouns. */}
                       <Show when={pr().viewer?.followedBy}>
                         <span class="pill hover-card-follows">Follows you</span>
                       </Show>
                     </div>
                   </div>
+                  <Show when={!blockWalled(pr())}>
                   <p class="hover-card-stats">
                     <b>{count(followerCount(pr()))}</b> followers · <b>{count(pr().followsCount)}</b> following
                   </p>
                   <Show when={pr().description}>
                     <p class="hover-card-bio">{pr().description}</p>
+                  </Show>
                   </Show>
                 </>
               )}
