@@ -775,3 +775,32 @@ export function SharedListScreen() {
     </section>
   )
 }
+
+/** Lists `did` shared with audiences you're in, for their profile's Lists tab. */
+export function ProfileSharedLists(props: {lists: ServedHiddenList[]; name: string}) {
+  return (
+    <Show when={props.lists.length}>
+      <h3 class="pad list-section-title">Umbrae lists</h3>
+      <p class="muted pad">Shared with groups or communities you’re in. They’re off the public network.</p>
+      <ul class="people" aria-label={`Umbrae lists by ${props.name}`}>
+        <For each={props.lists}>
+          {(l) => (
+            <li class="person">
+              <A href={sharedListPath(l.uri)} class="person-link">
+                <span class="person-names">
+                  <b>{l.name}</b>
+                  <span class="handle">
+                    {HIDDEN_PURPOSE_LABEL[l.purpose]}
+                    {l.itemCount !== undefined ? ` · ${l.itemCount} ${l.itemCount === 1 ? 'person' : 'people'}` : ''}
+                  </span>
+                  <Show when={l.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
+                </span>
+              </A>
+              <SubscribeButton list={l} />
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
+  )
+}

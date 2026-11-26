@@ -35,6 +35,9 @@ import {focusAfter} from '../lib/focus'
 import {didSeenFor} from '../state/post-fresh'
 import {requestSystemAccountsFocus, SYSTEM_ACCOUNTS_EDIT} from '../state/system-accounts-store'
 import {umbraeReadable} from '../horizon/umbrae'
+import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {getServedHiddenLists, type ServedHiddenList} from '#/horizon/umbrae/list-subscriptions'
+import {ProfileSharedLists} from './Community'
 import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, useHiddenFace} from '../components/UmbraeProfile'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
@@ -160,24 +163,24 @@ export function Profile(props: {actor?: string}) {
   /* The tab shown: the chosen one while it's still offered, else Posts (so one tab always takes focus). */
   const selected = () => (tabs().includes(tab()) ? tab() : 'posts')
 
-  /* The usual order, with Kryphocron after Posts; Feeds, Starter Packs and Lists only when the account has some. */
-  /*
-   * The Kryphocron tab shows only once its read-ahead finds a post you can
-   * see (always on your own profile), so an account with none hasn't one.
-   * Once shown it stays for that profile, so a refresh that empties it for a
-   * moment never pulls it out from under you.
-   */
-  const [hasKryphocron, setHasKryphocron] = createSignal<string>()
-  const kryphocronTab = () => {
-    const p = loaded()
-    if (!p || !bridge.source()) return false
-    return p.did === bridge.clients.did || hasKryphocron() === p.did
-  }
-  createEffect(() => {
-    const p = loaded()
-    if (p && bridge.source() && profileFeed(api, bridge, p.did, 'kryphocron').items().length) untrack(() => setHasKryphocron(p.did))
-  })
+  /* Umbrae lists this account shared with audiences you're in (v0.7.0): they bring the Lists tab too. */
+  const [sharedLists, setSharedLists] = createSignal<ServedHiddenList[]>([])
+  createEffect(
+    on(
+      () => (umbraeReadable() ? loaded()?.did : undefined),
+      (did) => {
+        setSharedLists([])
+        const c = getCurrentClients()
+        if (!did || !c || did === c.did) return
+        void getServedHiddenLists(c.pdsClient, {actor: did}).then(
+          (l) => loaded()?.did === did && setSharedLists(l),
+          () => {},
+        )
+      },
+    ),
+  )
 
+  /* the shared order, with Kryphocron after Posts; Feeds, Starter Packs and Lists only when the account has some. */
   const tabs = createMemo<Tab[]>(() => {
     const p = loaded()
     /* Kryphocron sits between Posts and Replies. */
@@ -190,10 +193,7 @@ export function Profile(props: {actor?: string}) {
     const a = (p?.associated ?? {}) as {feedgens?: number; starterPacks?: number; lists?: number}
     if (a.feedgens) out.push('feeds')
     if (a.starterPacks) out.push('starterpacks')
-    if (a.lists) out.push('lists')
-    if (bridge.source()) out.push('kryphocron')
-    /* Hidden posts (Umbrae) shows wherever Umbrae is on: whether the owner posts any isn't knowable. */
-    if (umbraeAvailable()) out.push('hidden')
+    if (a.lists || sharedLists().length) out.push('lists')
     return out
   })
 
@@ -416,7 +416,16 @@ export function Profile(props: {actor?: string}) {
         </div>
         <div id={panelId} role="tabpanel" aria-labelledby={tabId(selected())}>
           <Show when={isCollection(selected()) && loaded()}>
-            {(p) => <ProfileCollection kind={selected() as CollectionTab} did={p().did} />}
+            {(p) => (
+              <>
+                <Show when={selected() !== 'lists' || ((p().associated ?? {}) as {lists?: number}).lists}>
+                  <ProfileCollection kind={selected() as CollectionTab} did={p().did} />
+                </Show>
+                <Show when={selected() === 'lists'}>
+                  <ProfileSharedLists lists={sharedLists()} name={displayName(p())} />
+                </Show>
+              </>
+            )}
           </Show>
           <Show when={feed() && (selected() === 'media' || selected() === 'videos') && feed()} keyed>
             {(f) => (
