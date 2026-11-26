@@ -466,16 +466,19 @@ export function PostCard(props: {
                   {count(shownCount(props.post, 'like'))}
                   <span class="sr"> likes: see who liked this</span>
                 </A>
-                <button
-                  type="button"
-                  class="act save"
-                  aria-pressed={isSaved(props.post)}
-                  onClick={() => toggleSaved(bridge, props.post)}
-                >
-                  <BookmarkIcon />
-                  <span class="sr">Save post</span>
-                </button>
-                <ShareMenu post={props.post} />
+                {/* A hidden post (Umbrae) is never saved to Bluesky's bookmarks or shared (design §7.5). */}
+                <Show when={!isHidden(props.post.uri)}>
+                  <button
+                    type="button"
+                    class="act save"
+                    aria-pressed={isSaved(props.post)}
+                    onClick={() => toggleSaved(bridge, props.post)}
+                  >
+                    <BookmarkIcon />
+                    <span class="sr">Save post</span>
+                  </button>
+                  <ShareMenu post={props.post} />
+                </Show>
                 <PostMenu post={props.post} feedContext={props.feedContext} reqId={props.reqId} />
               </div>
               }

@@ -12,7 +12,7 @@ import {getMaybeDetachedQuoteEmbed} from '#/state/queries/postgate/util'
 
 import {readInteraction, setQuoteDetached, setReplyHidden, writeInteraction} from '../horizon/gates'
 import {allowFrom, type ReplyChoice, replyChoice} from '../lib/settings-edits'
-import {authorOf, displayName, postPath, readableLink} from '../lib/paths'
+import {authorOf, displayName, isHidden, postPath, readableLink} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} from '../state/gates'
 import {sendFeedback, useFeedFeedback} from '../state/feed-feedback'
@@ -58,11 +58,16 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
   }
   const isReply = () => !!p().record.reply
   const isRootAuthor = () => authorOf(rootUri()) === c.did
-  const isPublic = () => !isPrivatePostUri(p().uri) && !isPrivatePostUri(rootUri())
+  /*
+   * A hidden post (Umbrae), or one in a hidden thread: nothing that would
+   * make it public or send its address anywhere but prism (design §7.5).
+   */
+  const isHiddenPost = () => isHidden(p().uri) || isHidden(rootUri())
+  const isPublic = () => !isPrivatePostUri(p().uri) && !isPrivatePostUri(rootUri()) && !isHiddenPost()
   const canHideReply = () => isPublic() && !isAuthor() && isRootAuthor() && isReply() && !settings.hiddenPosts.includes(p().uri)
   const quote = () => {
     const q = getMaybeDetachedQuoteEmbed({viewerDid: c.did, post: p() as never}) as {uri: string; isOwnedByViewer: boolean; isDetached: boolean} | undefined
-    if (!q || !q.isOwnedByViewer || isPrivatePostUri(q.uri) || isPrivatePostUri(p().uri)) return undefined
+    if (!q || !q.isOwnedByViewer || isPrivatePostUri(q.uri) || isPrivatePostUri(p().uri) || isHiddenPost()) return undefined
     return {...q, isDetached: detachedOverride(p().uri) ?? q.isDetached}
   }
 
@@ -101,8 +106,8 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
   const fail = (e: unknown) => showError(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
   const copy = (text: string) => void navigator.clipboard?.writeText(text).then(say('Copied to clipboard'), fail)
 
-  /* Act as: this account's system accounts like or repost it as themselves (at the top of the menu). */
-  const actAs = () => canActAsOthers(c.did)
+  /* Act as: this account's system accounts like or repost it as themselves (the shared code's, at the top). */
+  const actAs = () => canActAsOthers(c.did) && !isHiddenPost()
   const items = (): MenuItem[] => [
     {needsAccount: true, label: 'Like as…', hidden: !actAs(), onSelect: () => openActAs({kind: 'like', post: {uri: p().uri, cid: p().cid}})},
     {needsAccount: true, label: 'Repost as…', hidden: !actAs(), onSelect: () => openActAs({kind: 'repost', post: {uri: p().uri, cid: p().cid}})},
@@ -110,7 +115,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
     {
       needsAccount: true,
       label: isPinned(p()) ? 'Unpin from profile' : 'Pin to your profile',
-      hidden: !isAuthor() || isPrivatePostUri(p().uri),
+      hidden: !isAuthor() || isPrivatePostUri(p().uri) || isHiddenPost(),
       onSelect: () => void setPinned(c.pdsClient, p(), !isPinned(p())).then(say(isPinned(p()) ? 'Post pinned' : 'Post unpinned'), fail),
     },
     {
@@ -118,15 +123,15 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       hidden: !p().record.text,
       onSelect: () => window.open(getTranslatorLink(p().record.text, settings.languages.primaryLanguage, (p().record as {langs?: string[]}).langs?.[0]), '_blank', 'noopener'),
     },
-    {label: 'Copy post text', hidden: !p().record.text, onSelect: () => copy(textWithFullLinks(p().record.text, p().record.facets))},
-    {label: 'Copy link to post', onSelect: () => copy(readableLink(toShareUrl(postPath(p().uri))))},
+    {label: 'Copy post text', hidden: !p().record.text, onSelect: () => copy(p().record.text)},
+    {label: 'Copy link to post', hidden: isHiddenPost(), onSelect: () => copy(readableLink(toShareUrl(postPath(p().uri))))},
     'divider',
     {needsAccount: true, label: 'Show more like this', hidden: !feedback(), onSelect: () => tellFeed('app.bsky.feed.defs#requestMore')},
     {needsAccount: true, label: 'Show less like this', hidden: !feedback(), onSelect: () => tellFeed('app.bsky.feed.defs#requestLess')},
     {
       needsAccount: true,
       label: isThreadMuted(p(), rootUri()) ? 'Unmute thread' : 'Mute thread',
-      hidden: isPrivateRead(rootUri()),
+      hidden: isPrivateRead(rootUri()) || isHiddenPost(),
       onSelect: () => {
         const mute = !isThreadMuted(p(), rootUri())
         void setThreadMute(c.appviewClient, p(), rootUri(), mute).then(
@@ -164,9 +169,10 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       },
     },
     {needsAccount: true, label: 'Block account', hidden: isAuthor() || !!p().author.viewer?.blocking, danger: true, onSelect: () => setConfirm('block')},
-    {needsAccount: true, label: 'Report post', hidden: isAuthor(), danger: true, onSelect: () => setReporting(true)},
-    {needsAccount: true, label: 'Edit interaction settings', hidden: !isAuthor() || isPrivatePostUri(p().uri), onSelect: () => setEditing(true)},
-    {label: 'Copy at:// URI', onSelect: () => copy(p().uri)},
+    /* Reporting a hidden post goes to cairn: not wired here yet. */
+    {needsAccount: true, label: 'Report post', hidden: isAuthor() || isHiddenPost(), danger: true, onSelect: () => setReporting(true)},
+    {needsAccount: true, label: 'Edit interaction settings', hidden: !isAuthor() || isPrivatePostUri(p().uri) || isHiddenPost(), onSelect: () => setEditing(true)},
+    {label: 'Copy at:// URI', hidden: isHiddenPost(), onSelect: () => copy(p().uri)},
     {needsAccount: true, label: 'Delete post', hidden: !isAuthor(), danger: true, onSelect: () => setConfirm('delete')},
   ]
 
