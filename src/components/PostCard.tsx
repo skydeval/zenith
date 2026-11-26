@@ -30,6 +30,7 @@ import {LabelPill} from './LabelPill'
 import {Embed} from './Embed'
 import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
 import {HoverCard} from './HoverCard'
+import {joinedDate, JoinedPill} from './JoinedPill'
 import {NameBadges} from './NameBadges'
 import {PostMenu} from './PostMenu'
 import {ShareMenu} from './ShareMenu'
@@ -366,8 +367,10 @@ export function PostCard(props: {
                 </A>
               )}
             </Show>
-            <Show when={mod().labels.length}>
+            {/* Labels, and when the author joined (from Bluesky, not a labeler). */}
+            <Show when={mod().labels.length || joinedDate(props.post.author.createdAt)}>
               <ul class="label-notes" aria-label="Labels">
+                <JoinedPill createdAt={props.post.author.createdAt} />
                 <For each={mod().labels}>{(l) => <LabelPill {...l} subject={props.post.author.did} />}</For>
               </ul>
             </Show>

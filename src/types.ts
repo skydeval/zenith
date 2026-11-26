@@ -10,6 +10,8 @@ export type ProfileBasic = {
   handle: string
   displayName?: string
   avatar?: string
+  /** When the account joined, as Bluesky's views carry it. */
+  createdAt?: string
   labels?: Label[]
   viewer?: {following?: string; followedBy?: string; muted?: boolean; blocking?: string; blockedBy?: boolean}
   verification?: {verifiedStatus?: string; trustedVerifierStatus?: string}

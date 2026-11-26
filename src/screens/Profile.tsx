@@ -21,6 +21,7 @@ import {NameBadges} from '../components/NameBadges'
 import {ProfileActions} from '../components/ProfileActions'
 import {ProfileMenu} from '../components/ProfileMenu'
 import {RichText} from '../components/RichText'
+import {joinedDate, JoinedPill} from '../components/JoinedPill'
 import type {ProfileTab} from '../horizon/feeds'
 import type {ProfileDetailed} from '../types'
 import {altForImage} from '#/horizon/profile-alt/parse'
@@ -427,8 +428,12 @@ export function Profile(props: {actor?: string}) {
             {/* Labels on the account, lined up at the bottom: press one to see what it means and who gave it. */}
             <Show when={moderateProfileView(p()).labels}>
               {(labels) => (
-                <Show when={labels().length}>
+                <Show when={labels().length || (!blockWalled(p()) && joinedDate(p().createdAt))}>
                   <ul class="label-notes profile-labels" aria-label="Labels on this account">
+                    {/* When they joined, from Bluesky (not across a block). */}
+                    <Show when={!blockWalled(p())}>
+                      <JoinedPill createdAt={p().createdAt} />
+                    </Show>
                     <For each={labels()}>{(l) => <LabelPill {...l} subject={p().did} />}</For>
                   </ul>
                 </Show>
