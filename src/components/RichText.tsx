@@ -55,15 +55,7 @@ type Item = ReturnType<typeof segments>[number] & {start: number}
  * `inline` draws a span inside other text (spoiler parts) instead of a paragraph.
  * `marks`: post text, where *italic*, **bold**, ~~strikethrough~~, `code` and ```code blocks``` are shown styled.
  */
-export function RichText(props: {
-  text: string
-  facets?: Facet[]
-  class?: string
-  inline?: boolean
-  marks?: boolean
-  /** In a small preview: code blocks drawn as inline code, no copy button. */
-  flatBlocks?: boolean
-}) {
+export function RichText(props: {text: string; facets?: Facet[]; class?: string; inline?: boolean; marks?: boolean}) {
   const read = createMemo(() => {
     const parts = segments(props.text, props.facets)
     const whole = parts.map((p) => p.text).join('')
@@ -117,7 +109,7 @@ export function RichText(props: {
         {(s) => (
           <Switch fallback={shown(s)}>
             <Match when={s.kind === 'codeblock'}>
-              {props.flatBlocks ? <code class="post-code">{s.text}</code> : <CodeBlock text={s.text} />}
+              <CodeBlock text={s.text} />
             </Match>
             <Match when={s.kind === 'link' && safeHref((s as {uri: string}).uri)}>
               {(href) => (
