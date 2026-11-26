@@ -180,14 +180,39 @@ export function Profile(props: {actor?: string}) {
     ),
   )
 
+  /*
+   * The Kryphocron and Umbrae tabs show only once their read-ahead finds a
+   * post you can see (always on your own profile), so an account with none
+   * has neither. Once shown, a tab stays for that profile, so a refresh that
+   * empties it for a moment never pulls it out from under you.
+   */
+  const [hasOwnPosts, setHasOwnPosts] = createSignal<{did?: string; kryphocron?: boolean; hidden?: boolean}>({})
+  const extraTab = (t: 'kryphocron' | 'hidden') => {
+    const p = loaded()
+    if (!p) return false
+    if (t === 'kryphocron' ? !bridge.source() : !umbraeReadable()) return false
+    if (p.did === bridge.clients.did) return true
+    const seen = hasOwnPosts()
+    return seen.did === p.did && !!seen[t]
+  }
+  createEffect(() => {
+    const p = loaded()
+    if (!p) return
+    for (const t of ['kryphocron', 'hidden'] as const) {
+      if (t === 'kryphocron' ? !bridge.source() : !umbraeReadable()) continue
+      if (profileFeed(api, bridge, p.did, t).items().length) {
+        untrack(() => setHasOwnPosts((s) => (s.did === p.did ? {...s, [t]: true} : {did: p.did, [t]: true})))
+      }
+    }
+  })
+
   /* the shared order, with Kryphocron after Posts; Feeds, Starter Packs and Lists only when the account has some. */
   const tabs = createMemo<Tab[]>(() => {
     const p = loaded()
     /* Kryphocron sits between Posts and Replies. */
     const out: Tab[] = ['posts']
-    if (bridge.source()) out.push('kryphocron')
-    /* Umbrae's tab shows wherever Umbrae is on: whether the owner posts any isn't knowable. */
-    if (umbraeReadable()) out.push('hidden')
+    if (extraTab('kryphocron')) out.push('kryphocron')
+    if (extraTab('hidden')) out.push('hidden')
     out.push('replies', 'media', 'videos')
     if (p && p.did === bridge.clients.did) out.push('likes')
     const a = (p?.associated ?? {}) as {feedgens?: number; starterPacks?: number; lists?: number}
@@ -221,9 +246,10 @@ export function Profile(props: {actor?: string}) {
 
   createEffect(() => {
     const p = loaded()
-    if (p && tabs().includes('kryphocron')) untrack(() => profileFeed(api, bridge, p.did, 'kryphocron').start())
-    /* Umbrae's tab too, read ahead the same way (once Umbrae is on). */
-    if (p && tabs().includes('hidden')) untrack(() => profileFeed(api, bridge, p.did, 'hidden').start())
+    /* Read ahead whenever each is on: what it finds decides whether its tab shows. */
+    if (p && bridge.source()) untrack(() => profileFeed(api, bridge, p.did, 'kryphocron').start())
+    /* Umbrae's too, the same way (once Umbrae is on). */
+    if (p && umbraeReadable()) untrack(() => profileFeed(api, bridge, p.did, 'hidden').start())
   })
 
   const feed = createMemo(() => {
