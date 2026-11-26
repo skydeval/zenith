@@ -89,6 +89,18 @@ export function toggleReplyGroup(choice: ReplyChoice, value: string, on: boolean
   return some.length ? {mode: 'some', some} : {mode: 'everybody', some: []}
 }
 
+/**
+ * Umbrae: replies to an Umbrae post can be limited only to your Umbrae
+ * lists, so any other list is left out. Leaving one out never opens the
+ * replies: a choice of public lists alone becomes Nobody.
+ */
+export function keepListsWhere(choice: ReplyChoice, ok: (listUri: string) => boolean): ReplyChoice {
+  if (choice.mode !== 'some') return choice
+  const some = choice.some.filter((v) => !v.startsWith('list:') || ok(v.slice(5)))
+  if (some.length === choice.some.length) return choice
+  return some.length ? {mode: 'some', some} : {mode: 'nobody', some: []}
+}
+
 export const QUOTES_DISABLED = 'app.bsky.feed.postgate#disableRule'
 
 /* ---------- Email codes ---------- */

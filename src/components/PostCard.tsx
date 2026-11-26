@@ -2,10 +2,12 @@ import {A, useNavigate} from '@solidjs/router'
 import {createEffect, createMemo, createSignal, For, Show, useContext, onCleanup} from 'solid-js'
 
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
+import {shownReplyRules} from '#/horizon/umbrae/gates'
 
 import {moderatePostView, moderateProfileView} from '../lib/moderation'
 import type {AllowSetting} from '../lib/settings-edits'
 import {whoCanReplyText} from '../lib/who-can-reply'
+import {umbraeAvailable} from '../horizon/umbrae'
 import {displayName, isHidden, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
@@ -174,7 +176,16 @@ export function PostCard(props: {
     const gate = (props.post as {threadgate?: {record?: unknown; lists?: Array<{uri: string; name: string}>}}).threadgate
     const noQuotes = !!(props.post.viewer as {embeddingDisabled?: boolean} | undefined)?.embeddingDisabled
     const parts: string[] = []
-    if (gate?.record) {
+    if (isHidden(props.post.uri)) {
+      /* An Umbrae thread's gate, as prism shows it (its lists cut to their kind). */
+      const rules = shownReplyRules(props.post as never)
+      if (rules) {
+        const allow: AllowSetting[] = rules.length
+          ? rules.map((r) => (r === 'list' ? ({type: 'list', list: ''} as AllowSetting) : ({type: r === 'follower' ? 'followers' : r} as AllowSetting)))
+          : [{type: 'nobody'} as AllowSetting]
+        parts.push(whoCanReplyText(allow, props.post.author.handle))
+      }
+    } else if (gate?.record) {
       const allow = threadgateRecordToAllowUISetting(gate.record) as AllowSetting[]
       parts.push(whoCanReplyText(allow, props.post.author.handle, gate.lists))
     }
@@ -498,8 +509,8 @@ export function PostCard(props: {
                     <span class="sr"> likes: see who liked this</span>
                   </A>
                 </Show>
-                {/* A hidden post (Umbrae) is never saved to Bluesky's bookmarks or shared (design §7.5). */}
-                <Show when={!isHidden(props.post.uri)}>
+                {/* An Umbrae post is saved in your Only me group (never Bluesky's bookmarks), and never shared (design §7.5). */}
+                <Show when={!isHidden(props.post.uri) || umbraeAvailable()}>
                   <button
                     type="button"
                     class="act save"
@@ -509,6 +520,8 @@ export function PostCard(props: {
                     <BookmarkIcon />
                     <span class="sr">Save post</span>
                   </button>
+                </Show>
+                <Show when={!isHidden(props.post.uri)}>
                   <ShareMenu post={props.post} />
                 </Show>
                 <PostMenu post={props.post} feedContext={props.feedContext} reqId={props.reqId} />

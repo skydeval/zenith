@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {SavedFeed} from '../types'
-import {allowFrom, editSaved, moveSavedTo, stepSaved, formatCode, knownFollowersLine, withSelfLabel, expiryFor, normalizeSort, replyChoice, toggleReplyGroup} from './settings-edits'
+import {allowFrom, editSaved, moveSavedTo, stepSaved, formatCode, knownFollowersLine, withSelfLabel, expiryFor, normalizeSort, replyChoice, toggleReplyGroup, keepListsWhere} from './settings-edits'
 
 const f = (id: string, pinned: boolean): SavedFeed => ({id, type: 'feed', value: `at://x/app.bsky.feed.generator/${id}`, pinned}) as SavedFeed
 const ids = (l: SavedFeed[]) => l.map((s) => `${s.id}${s.pinned ? '*' : ''}`).join(' ')
@@ -59,6 +59,18 @@ describe('who can reply', () => {
     expect(allowFrom(two)).toEqual([{type: 'mention'}, {type: 'list', list: 'at://l'}])
     const back = toggleReplyGroup(toggleReplyGroup(two, 'mention', false), 'list:at://l', false)
     expect(allowFrom(back)).toEqual([{type: 'everybody'}])
+  })
+})
+
+describe('Umbrae reply lists', () => {
+  const hidden = (u: string) => u.includes('/tools.umbrae.list/')
+  it('keeps groups and Umbrae lists, leaves other lists out', () => {
+    const c = {mode: 'some' as const, some: ['following', 'list:at://me/app.bsky.graph.list/1', 'list:at://me/tools.umbrae.list/2']}
+    expect(keepListsWhere(c, hidden)).toEqual({mode: 'some', some: ['following', 'list:at://me/tools.umbrae.list/2']})
+  })
+  it('never opens replies by leaving a list out', () => {
+    expect(keepListsWhere({mode: 'some', some: ['list:at://me/app.bsky.graph.list/1']}, hidden)).toEqual({mode: 'nobody', some: []})
+    expect(keepListsWhere({mode: 'everybody', some: []}, hidden)).toEqual({mode: 'everybody', some: []})
   })
 })
 

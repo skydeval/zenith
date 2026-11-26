@@ -1,7 +1,8 @@
 import {createMemo, createSignal, createUniqueId, For, onMount, Show} from 'solid-js'
 
 import {FeedList} from '../components/FeedList'
-import {savedKryphocron, savedPublic} from '../horizon/extras'
+import {savedHidden, savedKryphocron, savedPublic} from '../horizon/extras'
+import {umbraeAvailable} from '../horizon/umbrae'
 import {useApp} from '../state/api-context'
 import {createFeed} from '../state/feed'
 import {setScreenTitle} from '../state/titles'
@@ -10,14 +11,15 @@ import {setScreenTitle} from '../state/titles'
 /** `inColumn`: shown as a column of the deck, which has its own title. */
 export function Saved(props: {inColumn?: boolean}) {
   const {bridge} = useApp()
-  const [mode, setMode] = createSignal<'public' | 'kryphocron'>('public')
-  const modes = () => (bridge.source() ? (['public', 'kryphocron'] as const) : (['public'] as const))
+  type Mode = 'public' | 'kryphocron' | 'umbrae'
+  const [mode, setMode] = createSignal<Mode>('public')
+  const modes = (): Mode[] => ['public', ...(bridge.source() ? (['kryphocron'] as const) : []), ...(umbraeAvailable() ? (['umbrae'] as const) : [])]
   onMount(() => {
     setScreenTitle('Saved posts')
   })
   const feed = createMemo(() => {
     const m = mode()
-    return createFeed((cursor) => (m === 'kryphocron' ? savedKryphocron(bridge, cursor) : savedPublic(bridge, cursor)))
+    return createFeed((cursor) => (m === 'umbrae' ? savedHidden(bridge, cursor) : m === 'kryphocron' ? savedKryphocron(bridge, cursor) : savedPublic(bridge, cursor)))
   })
   /* Under the column's own title heading. */
   const titleId = createUniqueId()
@@ -33,7 +35,7 @@ export function Saved(props: {inColumn?: boolean}) {
           <For each={modes()}>
             {(m) => (
               <button type="button" class="feed-tab" classList={{active: mode() === m}} aria-pressed={mode() === m} onClick={() => setMode(m)}>
-                {m === 'public' ? 'Public' : 'Kryphocron'}
+                {m === 'public' ? 'Public' : m === 'kryphocron' ? 'Kryphocron' : 'Umbrae'}
               </button>
             )}
           </For>

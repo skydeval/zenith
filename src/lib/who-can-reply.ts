@@ -16,7 +16,8 @@ export function whoCanReplyText(settings: AllowSetting[], authorHandle: string, 
       if (r.type === 'following') return `users followed by @${authorHandle}`
       if (r.type === 'list') {
         const list = lists.find((l) => l.uri === r.list)
-        return list ? `${list.name} members` : undefined
+        /* No address: an Umbrae thread's list, which prism doesn't name. */
+        return list ? `${list.name} members` : r.list ? undefined : 'people on one of their lists'
       }
       return undefined
     })

@@ -18,8 +18,8 @@ import {Menu, type MenuItem} from './Menu'
 import {ReportDialog} from './ReportDialog'
 import {openActAs} from '../state/act-as-request'
 import {canActAsOthers} from '../state/system-accounts-store'
-import {umbraeReadable} from '../horizon/umbrae'
-import {followRequested, setFollowRequest} from '../state/umbrae-social'
+import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
+import {followRequested, followsPrivately, setFollowPrivately, setFollowRequest} from '../state/umbrae-social'
 import {hiddenListAtView, setOnHiddenList} from '../state/umbrae-lists'
 import {exemptionsFor, type KeptExemption, unexempt} from '../state/umbrae-exemptions'
 
@@ -123,6 +123,18 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
     }
   }
 
+  /* Umbrae: follow privately. Only you know; their public posts join your Following. */
+  const privateFollowShown = () => umbraeAvailable() && !self() && !v().blocking && !v().blockedBy && followsPrivately(props.profile.did) !== undefined
+  const togglePrivateFollow = async () => {
+    const on = !followsPrivately(props.profile.did)
+    try {
+      await setFollowPrivately(props.profile.did, on)
+      showMessage(on ? 'Following privately. Only you know.' : 'No longer following privately')
+    } catch (e) {
+      showError(e instanceof Error ? e.message : 'That didn’t work. Try again.')
+    }
+  }
+
   const items = (): MenuItem[] => [
     {label: 'Copy link to profile', onSelect: () => (loggedOutHidden() ? setConfirmLoggedOut(true) : shareLink())},
     {label: 'Search posts', onSelect: () => navigate(`/search?q=${encodeURIComponent(`from:${props.profile.handle}`)}`)},
@@ -130,6 +142,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
     {needsAccount: true, label: 'Unfollow account', hidden: self() || !isFollowing(props.profile), onSelect: () => toggleFollow(c.pdsClient, props.profile)},
     /* Act as: this account's system accounts follow as themselves. */
     {needsAccount: true, label: 'Follow as…', hidden: self() || !canActAsOthers(c.did, props.profile.did), onSelect: () => openActAs({kind: 'follow', profile: {did: props.profile.did, handle: props.profile.handle}})},
+    {needsAccount: true, label: followsPrivately(props.profile.did) ? 'Unfollow privately' : 'Follow privately', hidden: !privateFollowShown(), onSelect: () => void togglePrivateFollow()},
     {needsAccount: true, label: asked() ? 'Withdraw follow request' : 'Request to follow privately', hidden: !requestShown(), onSelect: () => void toggleRequest()},
     {needsAccount: true, label: 'Add to lists', hidden: self(), onSelect: () => setLists(true)},
     {needsAccount: true, label: v().mutedOnlyReposts ? 'Show reposts' : 'Hide reposts', hidden: self() || !!v().blocking, onSelect: () => void toggleReposts()},

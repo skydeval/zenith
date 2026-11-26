@@ -1,4 +1,8 @@
-import {createRoot} from 'solid-js'
+import {createRoot, createSignal} from 'solid-js'
+
+import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {isHiddenBookmarked, subscribeHiddenBookmarks} from '#/horizon/umbrae/bookmarks'
+import {isHiddenPostUri} from '#/horizon/umbrae/post-uri'
 import {createStore} from 'solid-js/store'
 
 import type {Bridge} from '../horizon/bridge'
@@ -19,7 +23,20 @@ const state = createRoot(() => {
   return {entries, setEntries}
 })
 
-const base = (post: PostView) => !!(post.viewer as {bookmarked?: boolean} | undefined)?.bookmarked
+/* Umbrae posts carry no "saved" mark: it's read from the shared store of your Umbrae bookmarks. */
+const hiddenVersion = createRoot(() => {
+  const [v, setV] = createSignal(0)
+  subscribeHiddenBookmarks(() => setV((n) => n + 1))
+  return v
+})
+
+const base = (post: PostView) => {
+  if (isHiddenPostUri(post.uri)) {
+    hiddenVersion()
+    return !!isHiddenBookmarked(getCurrentClients()?.did, post.uri)
+  }
+  return !!(post.viewer as {bookmarked?: boolean} | undefined)?.bookmarked
+}
 
 export function isSaved(post: PostView) {
   return state.entries[post.uri]?.want ?? base(post)

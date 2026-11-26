@@ -8,6 +8,9 @@ import {
 import {fetchPrivateLikesPage, fetchPrivateQuotesPage, fetchPrivateRepostedByPage} from '#/horizon/private/api/interactions'
 import {fetchPrivateSearchLoad} from '#/horizon/private/search/fetch'
 import {isPrivatePostUri} from '#/horizon/private/uri'
+import {toStockPostViews} from '#/horizon/umbrae/adapt'
+import {bookmarkHidden, listHiddenBookmarks, unbookmarkHidden} from '#/horizon/umbrae/bookmarks'
+import {isHiddenPostUri} from '#/horizon/umbrae/post-uri'
 
 import {app} from '../lexicons'
 import type {FeedItem, PostView, ProfileDetailed} from '../types'
@@ -89,6 +92,14 @@ export async function savedPublic(bridge: Bridge, cursor?: string) {
   return {feed: asFeed(posts), cursor: r.cursor}
 }
 
+/** Your saved Umbrae posts, from prism, as stock posts. */
+export async function savedHidden(bridge: Bridge, cursor?: string) {
+  const c = bridge.clients
+  const r = await listHiddenBookmarks(c.pdsClient, {cursor, limit: 30})
+  const posts = (await toStockPostViews(c.pdsClient, c.appviewClient, r.bookmarks.map((b) => b.post))) as unknown as PostView[]
+  return {feed: asFeed(posts), cursor: r.cursor}
+}
+
 export async function savedKryphocron(bridge: Bridge, cursor?: string) {
   const source = bridge.source()
   if (!source) return {feed: [] as FeedItem[]}
@@ -102,6 +113,13 @@ export async function savedKryphocron(bridge: Bridge, cursor?: string) {
  * send a kryphocron post to the public AppView.
  */
 export async function setSaved(bridge: Bridge, post: PostView, saved: boolean) {
+  /* An Umbrae post is saved in your Only me group, never with Bluesky. */
+  if (isHiddenPostUri(post.uri)) {
+    const pds = bridge.clients.pdsClient
+    if (saved) await bookmarkHidden(pds, {uri: post.uri, cid: post.cid})
+    else await unbookmarkHidden(pds, post.uri)
+    return
+  }
   if (isPrivatePostUri(post.uri)) {
     const prism = bridge.clients.prismClient
     if (saved) await createPrivateBookmark(prism, {uri: post.uri, cid: post.cid})

@@ -18,10 +18,12 @@ export function InteractionForm(props: {
   onQuotes: (on: boolean) => void
   /** A reply: the thread's author chose who can reply. */
   replyLocked?: boolean
+  /** The lists to offer in place of your public ones (an Umbrae post: your Umbrae lists). */
+  lists?: Array<{uri: string; name: string}>
 }) {
   const {bridge} = useApp()
   const groupsId = createUniqueId()
-  const [lists] = createResource(async () => {
+  const [publicLists] = createResource(() => (props.lists ? undefined : true), async () => {
     const res = await bridge.clients.appviewClient.call(app.bsky.graph.getLists, {
       actor: bridge.clients.did as never,
       limit: 100,
@@ -29,6 +31,7 @@ export function InteractionForm(props: {
     } as never)
     return (res as unknown as {lists: Array<{uri: string; name: string}>}).lists
   })
+  const lists = () => props.lists ?? (publicLists.error ? undefined : publicLists())
   const has = (v: string) => props.reply.mode === 'some' && props.reply.some.includes(v)
   const group = (value: string, label: string) => (
     <label class="lang-opt">
@@ -60,8 +63,8 @@ export function InteractionForm(props: {
           {group('followers', 'Your followers')}
           {group('following', 'People you follow')}
           {group('mention', 'People you mention')}
-          <Show when={!lists.loading} fallback={<span class="muted">Loading lists...</span>}>
-            <Show when={!lists.error} fallback={<span class="muted">Your lists could not be loaded.</span>}>
+          <Show when={props.lists || !publicLists.loading} fallback={<span class="muted">Loading lists...</span>}>
+            <Show when={props.lists || !publicLists.error} fallback={<span class="muted">Your lists could not be loaded.</span>}>
               <Show when={lists()?.length} fallback={<span class="muted">You don't have any lists yet.</span>}>
                 <For each={lists()}>{(l) => group(`list:${l.uri}`, l.name)}</For>
               </Show>

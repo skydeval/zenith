@@ -35,7 +35,8 @@ import type {Api} from '../api'
 import type {ProfileBasic} from '../types'
 import {useApp} from '../state/api-context'
 import {showError, showMessage} from '../state/interactions'
-import {type AllowSetting, allowFrom, QUOTES_DISABLED, type ReplyChoice, replyChoice, toggleReplyGroup} from '../lib/settings-edits'
+import {type AllowSetting, allowFrom, keepListsWhere, QUOTES_DISABLED, type ReplyChoice, replyChoice, toggleReplyGroup} from '../lib/settings-edits'
+import {hiddenLists, hiddenListViewUri, isHiddenListViewUri} from '../state/umbrae-lists'
 import {app} from '../lexicons'
 import {accountPrefs, changeAccountPrefs} from '../state/account-prefs'
 import {setPostInteractionSettings} from '@bsky/sdk'
@@ -410,8 +411,13 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       quotes: !(pi?.postgateEmbeddingRules ?? []).some((r) => r.$type === QUOTES_DISABLED),
     }
   }
-  const gateLabel = () => {
+  /* Who can reply as it will be sent: an Umbrae post keeps only your Umbrae lists. */
+  const shownGate = (): ReplyChoice => {
     const g = gate() ?? defaultGate().reply
+    return isHid() ? keepListsWhere(g, isHiddenListViewUri) : g
+  }
+  const gateLabel = () => {
+    const g = shownGate()
     const q = quotes() ?? defaultGate().quotes
     const who = g.mode === 'everybody' ? 'Anyone can interact' : g.mode === 'nobody' ? 'Replies disabled' : 'Some people can reply'
     return q ? who : `${who}, quotes off`
@@ -692,7 +698,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     },
   )
   const gateItems = (): MenuItem[] => {
-    const g = gate() ?? defaultGate().reply
+    const g = shownGate()
     const q = quotes() ?? defaultGate().quotes
     const has = (v: string) => g.mode === 'some' && g.some.includes(v)
     const group = (value: string, label: string): MenuItem => ({label, checked: has(value), keepOpen: true, onSelect: () => setGate(toggleReplyGroup(g, value, !has(value)))})
@@ -704,14 +710,20 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       group('followers', 'Your followers'),
       group('following', 'People you follow'),
       group('mention', 'People you mention'),
-      ...(replyLists.error ? [] : (replyLists() ?? [])).map((l) => group(`list:${l.uri}`, `List: ${l.name}`)),
-      {label: 'New reply list…', icon: () => <PlusIcon />, onSelect: () => setNewReplyList(true)},
+      ...(isHid()
+        ? hiddenLists()
+            .filter((l) => l.list.purpose === 'curate')
+            .map((l) => group(`list:${hiddenListViewUri(l)}`, `Umbrae list: ${l.list.name}`))
+        : [
+            ...(replyLists.error ? [] : (replyLists() ?? [])).map((l) => group(`list:${l.uri}`, `List: ${l.name}`)),
+            {label: 'New reply list…', icon: () => <PlusIcon />, onSelect: () => setNewReplyList(true)} as MenuItem,
+          ]),
       'divider',
       {label: 'Allow quote posts', checked: q, keepOpen: true, onSelect: () => setQuotes(!q)},
-      'divider',
-      isDefaultGate()
-        ? {section: 'These are your defaults'}
-        : {label: 'Save as my defaults', onSelect: saveGateDefaults},
+      /* Defaults are public settings: an Umbrae post's choice (its lists) is never saved there. */
+      ...(isHid()
+        ? []
+        : (['divider', isDefaultGate() ? {section: 'These are your defaults'} : {label: 'Save as my defaults', onSelect: saveGateDefaults}] as MenuItem[])),
     ]
   }
   const [newReplyList, setNewReplyList] = createSignal(false)
@@ -790,7 +802,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             firstCarousel: asCarousel(),
             firstVideo: videoDone() ? video() : undefined,
             more: more().map((p) => ({...p, labels: p.images.length ? imageLabels : []})),
-            threadgate: t.replyTo || !gate() ? undefined : (allowFrom(gate()!) as unknown[]),
+            /* An Umbrae post always sends its effective choice, so a default naming a public list never reaches it. */
+            threadgate: t.replyTo || (!gate() && !isHid()) ? undefined : (allowFrom(shownGate()) as unknown[]),
             quotes: t.replyTo ? undefined : quotes(),
             langs: lang() ? lang().split(',').filter(Boolean) : undefined,
           }).then((uris) => {
@@ -1030,8 +1043,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   </Show>
                 </Show>
               </Show>
-              {/* Who can reply and quote: new public and kryphocron posts only (a hidden post's group decides). */}
-              <Show when={!t().replyTo && !isHid()}>
+              {/* Who can reply and quote: new posts, Umbrae ones too, but not Only me (no one else can reply there). */}
+              <Show when={!t().replyTo && !(isHid() && !hiddenLocked() && hid().group === ONLY_ME)}>
                 <Menu
                   label={`Who can interact: ${gateLabel()}`}
                   class="hdr-menu"

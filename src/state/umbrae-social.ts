@@ -1,4 +1,4 @@
-import {type Accessor, createSignal, type Setter} from 'solid-js'
+import {type Accessor, createRoot, createSignal, type Setter} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {
@@ -10,6 +10,7 @@ import {
   requestToFollow,
 } from '#/horizon/umbrae/follow-requests'
 import {approveFollowers, followsMePrivately, listFollowers, removeFollowers} from '#/horizon/umbrae/followers'
+import {followHidden, isFollowingHidden, subscribeHiddenFollows, unfollowHidden} from '#/horizon/umbrae/follows'
 import {
   getHiddenProfileImage,
   getHiddenProfiles,
@@ -190,4 +191,30 @@ export async function saveOwnHiddenProfile(input: HiddenProfileInput): Promise<v
   if (!c) throw new Error('Signed out.')
   await saveHiddenProfile(c.pdsClient, c.did, input)
   await Promise.all([own.refresh('me'), profiles.refresh(c.did)])
+}
+
+/* ---- Following privately ---- */
+
+/*
+ * Following someone privately (a `tools.umbrae.follow` in your Only me
+ * group): only you know, and their public posts join your Following feed.
+ * the shared `umbrae/follows.ts` keeps them; this tells the views when they change.
+ */
+const followsVersion = createRoot(() => {
+  const [v, setV] = createSignal(0)
+  subscribeHiddenFollows(() => setV((n) => n + 1))
+  return v
+})
+
+/** Whether you follow `did` privately; undefined until your follows are read. */
+export function followsPrivately(did: string): boolean | undefined {
+  followsVersion()
+  return isFollowingHidden(getCurrentClients()?.did, did)
+}
+
+export async function setFollowPrivately(did: string, on: boolean): Promise<void> {
+  const c = getCurrentClients()
+  if (!c) throw new Error('Signed out.')
+  if (on) await followHidden(c.pdsClient, did)
+  else await unfollowHidden(c.pdsClient, did)
 }

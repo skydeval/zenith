@@ -10,8 +10,10 @@ import {reportPostCollection} from '#/horizon/report/kryphocron-report'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 import {getMaybeDetachedQuoteEmbed} from '#/state/queries/postgate/util'
 
-import {readInteraction, setQuoteDetached, setReplyHidden, writeInteraction} from '../horizon/gates'
-import {allowFrom, type ReplyChoice, replyChoice} from '../lib/settings-edits'
+import {readHiddenInteraction, readInteraction, setQuoteDetached, setReplyHidden, writeHiddenInteraction, writeInteraction} from '../horizon/gates'
+import {allowFrom, keepListsWhere, type ReplyChoice, replyChoice} from '../lib/settings-edits'
+import {umbraeAvailable} from '../horizon/umbrae'
+import {hiddenLists, hiddenListViewUri, isHiddenListViewUri} from '../state/umbrae-lists'
 import {authorOf, displayName, isHidden, postPath, readableLink} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} from '../state/gates'
@@ -171,7 +173,8 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
     {needsAccount: true, label: 'Block account', hidden: isAuthor() || !!p().author.viewer?.blocking, danger: true, onSelect: () => setConfirm('block')},
     /* An Umbrae post's report goes straight to cairn, only to labelers that can read it (ReportDialog). */
     {needsAccount: true, label: 'Report post', hidden: isAuthor(), danger: true, onSelect: () => setReporting(true)},
-    {needsAccount: true, label: 'Edit interaction settings', hidden: !isAuthor() || isPrivatePostUri(p().uri) || isHiddenPost(), onSelect: () => setEditing(true)},
+    /* An Umbrae post's settings live in its group; Only me has none (no one else can reply or quote). */
+    {needsAccount: true, label: 'Edit interaction settings', hidden: !isAuthor() || isPrivatePostUri(p().uri) || (isHiddenPost() && (!isHidden(p().uri) || inOnlyMe(p().uri) || !umbraeAvailable())), onSelect: () => setEditing(true)},
     {label: 'Copy at:// URI', hidden: isHiddenPost(), onSelect: () => copy(p().uri)},
     {needsAccount: true, label: 'Delete post', hidden: !isAuthor(), danger: true, onSelect: () => setConfirm('delete')},
   ]
@@ -245,7 +248,8 @@ function PostInteractionDialog(props: {post: PostView; replyLocked: boolean; onC
   const [ready, setReady] = createSignal(false)
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string>()
-  void readInteraction(c.pdsClient, props.post.uri).then(
+  const hidden = isHidden(props.post.uri)
+  void (hidden ? readHiddenInteraction(c.pdsClient, c.did, props.post.uri) : readInteraction(c.pdsClient, props.post.uri)).then(
     (r) => {
       setReply(replyChoice(r.allow))
       setQuotes(r.quotes)
@@ -256,21 +260,29 @@ function PostInteractionDialog(props: {post: PostView; replyLocked: boolean; onC
   const save = () => {
     setSaving(true)
     setError(undefined)
-    void writeInteraction(c.pdsClient, c.did, props.post.uri, props.replyLocked ? undefined : allowFrom(reply()), quotes()).then(
+    const allow = props.replyLocked ? undefined : allowFrom(hidden ? keepListsWhere(reply(), isHiddenListViewUri) : reply())
+    void (hidden ? writeHiddenInteraction(c.pdsClient, props.post.uri, allow, quotes()) : writeInteraction(c.pdsClient, c.did, props.post.uri, allow, quotes())).then(
       () => {
         forgetThread(props.post.uri)
         props.onClose()
       },
-      () => {
+      (e) => {
         setSaving(false)
-        setError('There was an issue. Please check your internet connection and try again.')
+        setError(hidden && e instanceof Error && e.name === 'HiddenGateError' ? e.message : 'There was an issue. Please check your internet connection and try again.')
       },
     )
   }
   return (
     <Dialog open onClose={props.onClose} title="Post interaction settings">
       <Show when={ready()} fallback={<p class="muted">{error() ?? 'Loading…'}</p>}>
-        <InteractionForm reply={reply()} onReply={setReply} quotes={quotes()} onQuotes={setQuotes} replyLocked={props.replyLocked} />
+        <InteractionForm
+          reply={reply()}
+          onReply={setReply}
+          quotes={quotes()}
+          onQuotes={setQuotes}
+          replyLocked={props.replyLocked}
+          lists={hidden ? hiddenLists().filter((l) => l.list.purpose === 'curate').map((l) => ({uri: hiddenListViewUri(l), name: l.list.name})) : undefined}
+        />
         <Show when={error()}>
           <p class="error" role="alert">
             {error()}
@@ -287,4 +299,9 @@ function PostInteractionDialog(props: {post: PostView; replyLocked: boolean; onC
       </Show>
     </Dialog>
   )
+}
+
+/** Whether an Umbrae post is in Only me (its group key is `self`): `at:space/<did>/<type>/self/…`. */
+function inOnlyMe(uri: string): boolean {
+  return uri.startsWith('at:space/') && uri.split('/')[3] === 'self'
 }

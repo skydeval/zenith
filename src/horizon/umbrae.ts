@@ -8,6 +8,8 @@ import {getFollowersGroup} from '#/horizon/umbrae/followers'
 import {prismServesUmbrae, setUmbraeReadWithoutGrant, umbraeAccountsGranted, umbraeGranted} from '#/horizon/umbrae/gate'
 import {connectHandoff, handToPrism} from '#/horizon/umbrae/handoff'
 import {loadHiddenLists} from '#/horizon/umbrae/lists'
+import {loadHiddenBookmarks} from '#/horizon/umbrae/bookmarks'
+import {loadHiddenFollows} from '#/horizon/umbrae/follows'
 import {UMBRAE_METHODS, umbraeCall} from '#/horizon/umbrae/prism'
 import {getDelegationToken} from '#/horizon/umbrae/protocol'
 import {onlyMeSpace} from '#/horizon/umbrae/rules/space'
@@ -144,6 +146,9 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
     started = true
     prewarmHiddenTimeline()
     stops.push(startDelegations(delegatorFor(pdsClient), foreground))
+    /* Your Umbrae bookmarks and follows (Following reads the follows' public posts in). */
+    void loadHiddenBookmarks(pdsClient, did)
+    void loadHiddenFollows(pdsClient, did)
     void loadExemptions(pdsClient, did).then(() => import('../state/umbrae-exemptions').then((m) => m.exemptionsChanged()))
     /* Only me holds the account's lists, exemptions and bookmarks; prism enforces hidden block lists from it, so it's delegated too. */
     void loadHiddenLists(pdsClient, did).then(() => {

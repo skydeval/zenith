@@ -296,3 +296,44 @@ declare module '#/horizon/umbrae/report' {
 declare module '#/horizon/cairn/primary-labeler' {
   export function cairnPrimaryLabeler(): string | undefined
 }
+
+declare module '#/horizon/umbrae/bookmarks' {
+  import type {Client} from '@atproto/lex'
+  export type HiddenBookmark = {uri: string; createdAt: string; subject: {uri: string; cid: string}; post: unknown}
+  export function listHiddenBookmarks(pds: Client, opts?: {cursor?: string; limit?: number}): Promise<{bookmarks: HiddenBookmark[]; cursor?: string}>
+  export function bookmarkHidden(pds: Client, subject: {uri: string; cid: string}): Promise<string>
+  export function unbookmarkHidden(pds: Client, postUri: string): Promise<void>
+  export function loadHiddenBookmarks(pds: Client, did: string): Promise<void>
+  export function isHiddenBookmarked(did: string | undefined, postUri: string): boolean | undefined
+  export function subscribeHiddenBookmarks(listener: () => void): () => void
+}
+
+declare module '#/horizon/umbrae/follows' {
+  import type {Client} from '@atproto/lex'
+  export function followHidden(pds: Client, subject: string): Promise<string>
+  export function unfollowHidden(pds: Client, subject: string): Promise<void>
+  export function loadHiddenFollows(pds: Client, did: string): Promise<void>
+  export function isFollowingHidden(did: string | undefined, subject: string): boolean | undefined
+  export function hiddenFollowSubjects(did: string | undefined): string[]
+  export function subscribeHiddenFollows(listener: () => void): () => void
+}
+
+declare module '#/horizon/umbrae/gates' {
+  import type {Client} from '@atproto/lex'
+  type Setting = {type: string; list?: string}
+  type ReplyRule = {kind: 'mention'} | {kind: 'following'} | {kind: 'follower'} | {kind: 'list'; list: string}
+  export type ShownReplyRule = 'mention' | 'following' | 'follower' | 'list'
+  export function readOwnHiddenGates(
+    pds: Client,
+    postUri: string,
+  ): Promise<{threadgate?: {allow: ReplyRule[] | undefined; hiddenReplies: unknown[]}; postgate?: {disableQuotes: boolean; detachedEmbeddingUris: unknown[]}}>
+  export function replySettings(allow: ReplyRule[] | undefined, ownerDid: string): Setting[]
+  export function setHiddenThreadgate(pds: Client, postUri: string, settings: Setting[], hiddenReplies?: string[]): Promise<void>
+  export function setHiddenPostgate(pds: Client, postUri: string, opts: {disableQuotes: boolean; detachedEmbeddingUris?: string[]}): Promise<void>
+  export function shownReplyRules(view: {threadgate?: unknown}): ShownReplyRule[] | undefined
+}
+
+declare module '#/horizon/umbrae/adapt' {
+  import type {Client} from '@atproto/lex'
+  export function toStockPostViews(pdsClient: Client, appview: Client, views: unknown[], withQuotes?: boolean): Promise<unknown[]>
+}

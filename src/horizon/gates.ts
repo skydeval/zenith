@@ -114,3 +114,21 @@ export async function writeInteraction(pds: Client, did: string, postUri: string
     } as never),
   )
 }
+
+/*
+ * Umbrae: an Umbrae post's own reply and quote settings, read from and
+ * written to its group on your server by the shared `umbrae/gates.ts`. Replies
+ * can be limited only to your Umbrae lists; a post in Only me has no gates.
+ */
+export async function readHiddenInteraction(pds: Client, did: string, postUri: string): Promise<{allow: AllowSetting[]; quotes: boolean}> {
+  const {readOwnHiddenGates, replySettings} = await import('#/horizon/umbrae/gates')
+  const {threadgate, postgate} = await readOwnHiddenGates(pds, postUri)
+  return {allow: replySettings(threadgate?.allow, did) as AllowSetting[], quotes: !postgate?.disableQuotes}
+}
+
+export async function writeHiddenInteraction(pds: Client, postUri: string, allow: AllowSetting[] | undefined, quotes: boolean) {
+  const {readOwnHiddenGates, setHiddenPostgate, setHiddenThreadgate} = await import('#/horizon/umbrae/gates')
+  const {threadgate, postgate} = await readOwnHiddenGates(pds, postUri)
+  if (allow) await setHiddenThreadgate(pds, postUri, allow as never, (threadgate?.hiddenReplies ?? []).map(String))
+  await setHiddenPostgate(pds, postUri, {disableQuotes: !quotes, detachedEmbeddingUris: (postgate?.detachedEmbeddingUris ?? []).map(String)})
+}
