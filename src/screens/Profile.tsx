@@ -426,14 +426,13 @@ export function Profile(props: {actor?: string}) {
             </Show>
             </Show>
             {/* Labels on the account, lined up at the bottom: press one to see what it means and who gave it. */}
-            <Show when={moderateProfileView(p()).labels}>
+            {/* Across a block, no labels either (nor the joined date). */}
+            <Show when={!blockWalled(p()) && moderateProfileView(p()).labels}>
               {(labels) => (
-                <Show when={labels().length || (!blockWalled(p()) && joinedDate(p().createdAt))}>
+                <Show when={labels().length || joinedDate(p().createdAt)}>
                   <ul class="label-notes profile-labels" aria-label="Labels on this account">
-                    {/* When they joined, from Bluesky (not across a block). */}
-                    <Show when={!blockWalled(p())}>
-                      <JoinedPill createdAt={p().createdAt} />
-                    </Show>
+                    {/* When they joined, from Bluesky. */}
+                    <JoinedPill createdAt={p().createdAt} />
                     <For each={labels()}>{(l) => <LabelPill {...l} subject={p().did} />}</For>
                   </ul>
                 </Show>
