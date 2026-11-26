@@ -1134,7 +1134,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     @{p().author.handle}
                     <AuthorPronouns did={p().author.did} fallback={(p().author as {pronouns?: string}).pronouns} fronters={fronters()} />
                   </span>
-                  <RichText text={p().record.text} class="composer-parent-text" inline marks />
+                  <RichText text={p().record.text} class="composer-parent-text" inline marks flatBlocks />
                 </blockquote>
                 )
               }}
