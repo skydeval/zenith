@@ -34,6 +34,7 @@ import {setScreenTitle} from '../state/titles'
 import {focusAfter} from '../lib/focus'
 import {didSeenFor} from '../state/post-fresh'
 import {requestSystemAccountsFocus, SYSTEM_ACCOUNTS_EDIT} from '../state/system-accounts-store'
+import {umbraeAvailable} from '../horizon/umbrae'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
 type CollectionTab = 'feeds' | 'starterpacks' | 'lists'
@@ -50,6 +51,7 @@ const TAB_LABEL: Record<Tab, string> = {
   starterpacks: 'Starter Packs',
   lists: 'Lists',
   kryphocron: 'Kryphocron',
+  hidden: 'Hidden',
 }
 
 /*
@@ -184,6 +186,9 @@ export function Profile(props: {actor?: string}) {
     if (a.feedgens) out.push('feeds')
     if (a.starterPacks) out.push('starterpacks')
     if (a.lists) out.push('lists')
+    if (bridge.source()) out.push('kryphocron')
+    /* Hidden posts (Umbrae) shows wherever Umbrae is on: whether the owner posts any isn't knowable. */
+    if (umbraeAvailable()) out.push('hidden')
     return out
   })
 
@@ -414,7 +419,7 @@ export function Profile(props: {actor?: string}) {
               <FeedList
                 feed={f}
                 label={`${TAB_LABEL[selected()]} by ${loaded() ? displayName(loaded()!) : actor()}`}
-                empty={selected() === 'kryphocron' ? 'No kryphocron posts you can see.' : 'Nothing here yet.'}
+                empty={selected() === 'kryphocron' ? 'No kryphocron posts you can see.' : selected() === 'hidden' ? 'No hidden posts you can see.' : 'Nothing here yet.'}
               />
             )}
           </Show>

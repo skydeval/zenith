@@ -63,7 +63,7 @@ export function profileFeed(api: Api, bridge: Bridge, did: string, tab: ProfileT
     createFeed(
       wrappedFeed(bridge, desc, (cursor, limit, signal) => {
         if (tab === 'likes') return api.actorLikes(did, cursor, limit, signal)
-        if (tab === 'kryphocron') return Promise.resolve({feed: []})
+        if (tab === 'kryphocron' || tab === 'hidden') return Promise.resolve({feed: []})
         return api.authorFeed(did, desc.split('|')[2]!, cursor, limit, signal)
       }),
     ),

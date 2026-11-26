@@ -1,6 +1,7 @@
 import {type FeedAPI, type FeedAPIResponse} from '#/features/followingV2/home/api/types'
 import {horizonFeedApi} from '#/horizon/private/feed/legacy'
 import {privateTabDescriptor} from '#/horizon/private/feed/keys'
+import {hiddenTabDescriptor, withHiddenAuthorFeed} from '#/horizon/umbrae/author-feed'
 
 import type {FeedItem} from '../types'
 import type {Bridge} from './bridge'
@@ -35,7 +36,8 @@ export function wrappedFeed(
   desc: string,
   page: (cursor: string | undefined, limit: number, signal?: AbortSignal) => Promise<Page>,
 ) {
-  const api = horizonFeedApi(desc, bridge.source(), new PlainFeedAPI(page))
+  /* As the shared post feed: a profile's Hidden tab (Umbrae) reads prism's hidden author feed. */
+  const api = withHiddenAuthorFeed(desc, horizonFeedApi(desc, bridge.source(), new PlainFeedAPI(page)))
   return async (cursor?: string): Promise<Page> => {
     const res = await api.fetch({cursor, limit: 30})
     return {feed: res.feed as unknown as FeedItem[], cursor: res.cursor}
@@ -44,9 +46,9 @@ export function wrappedFeed(
 
 export const kryphocronTabDesc = privateTabDescriptor
 
-export type ProfileTab = 'posts' | 'replies' | 'media' | 'videos' | 'likes' | 'kryphocron'
+export type ProfileTab = 'posts' | 'replies' | 'media' | 'videos' | 'likes' | 'kryphocron' | 'hidden'
 
-export const AUTHOR_FILTER: Record<Exclude<ProfileTab, 'likes' | 'kryphocron'>, string> = {
+export const AUTHOR_FILTER: Record<Exclude<ProfileTab, 'likes' | 'kryphocron' | 'hidden'>, string> = {
   posts: 'posts_and_author_threads',
   replies: 'posts_with_replies',
   media: 'posts_with_media',
@@ -55,6 +57,7 @@ export const AUTHOR_FILTER: Record<Exclude<ProfileTab, 'likes' | 'kryphocron'>, 
 
 export function profileTabDesc(did: string, tab: ProfileTab) {
   if (tab === 'kryphocron') return privateTabDescriptor(did)
+  if (tab === 'hidden') return hiddenTabDescriptor(did)
   if (tab === 'likes') return `likes|${did}`
   return `author|${did}|${AUTHOR_FILTER[tab]}`
 }

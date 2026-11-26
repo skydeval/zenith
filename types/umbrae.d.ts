@@ -167,3 +167,20 @@ declare module '#/horizon/umbrae/groups' {
   export function listOwnGroups(pdsClient: Client, did: string): Promise<GroupSummary[]>
   export function ensureOnlyMe(pdsClient: Client, did: string): Promise<SpaceRef>
 }
+
+declare module '#/horizon/umbrae/author-feed' {
+  import type {FeedAPI} from '#/features/followingV2/home/api/types'
+  export function hiddenTabDescriptor(did: string): string
+  export function hiddenTabDid(feedDesc: string): string | undefined
+  export function withHiddenAuthorFeed(feedDesc: string, api: FeedAPI): FeedAPI
+}
+
+declare module '#/horizon/umbrae/notifications-page' {
+  export function fetchHiddenNotificationsPage(opts: {cursor: string | undefined; viewerDid: string | undefined; requestedAt: number}): Promise<unknown>
+}
+
+declare module '#/horizon/umbrae/read' {
+  import type {Client} from '@atproto/lex'
+  export function getHiddenUnreadCount(pdsClient: Client): Promise<number>
+  export function updateHiddenSeen(pdsClient: Client, seenAt: string): Promise<void>
+}

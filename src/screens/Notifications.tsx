@@ -31,6 +31,7 @@ import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
 import {setScreenTitle} from '../state/titles'
 import {focusAfter} from '../lib/focus'
+import {umbraeAvailable} from '../horizon/umbrae'
 
 /* How often a shown list checks for new notifications. */
 const CHECK_EVERY_MS = 30_000
@@ -181,8 +182,11 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
   )
 }
 
+const MODE_LABEL: Record<NotificationsMode, string> = {public: 'Public', kryphocron: 'Kryphocron', hidden: 'Hidden'}
+
 /*
- * Notifications, Public and (for a member) Kryphocron:
+ * Notifications, Public and (for a member) Kryphocron, and Hidden where
+ * Umbrae is on, as the shared code shows them:
  * grouped likes, reposts and follows; replies, quotes and mentions as posts.
  * Opening a mode marks it seen up to the first page's request time.
  *
@@ -221,7 +225,9 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const [filter, setFilter] = createSignal<NotificationsFilter>('all')
   const features = useTick(subscribePrismFeatures)
   const activityShown = () => (features(), servesFeature(ACTIVITY_FEATURE, bridge.clients.did))
-  const filters = (): Array<{key: NotificationsFilter; label: string}> => (mode() === 'public' ? PUBLIC_FILTERS : kryphocronFilters(activityShown()))
+  /* Hidden (Umbrae) has one list: no pills. */
+  const filters = (): Array<{key: NotificationsFilter; label: string}> =>
+    mode() === 'public' ? PUBLIC_FILTERS : mode() === 'hidden' ? [{key: 'all', label: 'All'}] : kryphocronFilters(activityShown())
   const [items, setItems] = createSignal<NotificationView[]>([])
   /* On backdrops that step through their colors, each new "Show N new" takes the next one. */
   createEffect(on(() => pending() > 0, (shown, was) => shown && !was && nextShowNewColour(), {defer: true}))
@@ -415,7 +421,17 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     onCleanup(() => io.disconnect())
   })
 
-  const modes = () => (bridge.source() ? (['public', 'kryphocron'] as const) : (['public'] as const))
+  /* Public, then Kryphocron for a member, then Hidden where Umbrae is on. */
+  const modes = (): NotificationsMode[] => {
+    const out: NotificationsMode[] = ['public']
+    if (bridge.source()) out.push('kryphocron')
+    if (umbraeAvailable()) out.push('hidden')
+    return out
+  }
+  /* Hidden went (signed out of Umbrae, prism's switch off): back to Public. */
+  createEffect(() => {
+    if (!modes().includes(mode())) setMode('public')
+  })
 
   return (
     <section ref={rootEl} aria-labelledby={props.inColumn ? undefined : 'notif-title'} aria-label={props.inColumn ? 'Notifications' : undefined}>
@@ -438,7 +454,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
                 aria-pressed={mode() === m}
                 onClick={() => (mode() === m ? void refreshNow() : setMode(m))}
               >
-                {m === 'public' ? 'Public' : 'Kryphocron'}
+                {MODE_LABEL[m]}
                 {/* Something new on the other side: a dot on its tab (and said), so it's not missed. */}
                 <Show when={mode() !== m && unreadByKind()[m] > 0}>
                   <span class="feed-tab-dot" aria-hidden="true" />
@@ -449,7 +465,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
           </For>
         </div>
       </Show>
-      <div class="pills" role="group" aria-label="Show">
+      <div class="pills" role="group" aria-label="Show" hidden={filters().length < 2}>
         <For each={filters()}>
           {(f) => (
             <button type="button" class="pill-btn" classList={{active: filter() === f.key}} aria-pressed={filter() === f.key} onClick={() => (filter() === f.key ? void refreshNow() : setFilter(f.key))}>
@@ -476,7 +492,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       <ol
         ref={listEl}
         class="notif-list"
-        aria-label={`${mode() === 'public' ? 'Public' : 'Kryphocron'} notifications: ${filters().find((f) => f.key === filter())?.label ?? 'All'}`}
+        aria-label={`${MODE_LABEL[mode()]} notifications: ${filters().find((f) => f.key === filter())?.label ?? 'All'}`}
         aria-busy={loading()}
       >
         <KeyedFor each={items()} by={(n) => n.id}>

@@ -1,10 +1,13 @@
 import {fetchFallbackPage} from '#/horizon/notifications/grouped-fallback'
 import {fetchPrivateNotificationsPage} from '#/horizon/private/notifications/page'
 import {countPrivateOnlyUnread, markPrivateNotificationsSeen} from '#/horizon/private/notifications/unread'
+import {fetchHiddenNotificationsPage} from '#/horizon/umbrae/notifications-page'
+import {getHiddenUnreadCount, updateHiddenSeen} from '#/horizon/umbrae/read'
 
 import {app} from '../lexicons'
 import type {PostView, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
+import {umbraeAvailable} from './umbrae'
 
 /*
  * Notifications, read two ways, both in the core grouped shape:
@@ -12,7 +15,10 @@ import type {Bridge} from './bridge'
  *   groups and hydrates on the client with the stock grouping.
  * - Kryphocron: the core `fetchPrivateNotificationsPage` from prism (replies,
  *   quotes, mentions on kryphocron posts, and likes and reposts of them).
- * Marking seen and the unread count use the core code too.
+ * - Hidden (Umbrae): the shared `fetchHiddenNotificationsPage` from prism
+ *   (replies, quotes, mentions, likes and reposts in the reader's groups),
+ *   in-app only: hidden activity never goes to a phone push.
+ * Marking seen and the unread count follow the shared code too.
  */
 export type ParentPost = {type: 'post'; post: PostView} | {type: 'blocked'} | {type: 'notFound'}
 
@@ -34,7 +40,7 @@ export type NotificationView = {
 
 export type NotificationsPage = {notifications: NotificationView[]; cursor?: string; seenAt?: string; requestedAt: number}
 
-export type NotificationsMode = 'public' | 'kryphocron'
+export type NotificationsMode = 'public' | 'kryphocron' | 'hidden'
 
 /** The pills: the public grouped feeds, and the kryphocron view's tabs. */
 export type PublicFilter = 'all' | 'people-i-follow' | 'conversations' | 'followers' | 'activity'
@@ -67,6 +73,11 @@ export async function fetchNotificationsPage(
 ): Promise<NotificationsPage> {
   const requestedAt = Date.now()
   const viewerDid = bridge.clients.did
+  if (mode === 'hidden') {
+    if (!umbraeAvailable()) return {notifications: [], requestedAt}
+    const page = await fetchHiddenNotificationsPage({cursor, viewerDid, requestedAt})
+    return page as unknown as NotificationsPage
+  }
   if (mode === 'kryphocron') {
     const source = bridge.source()
     if (!source) return {notifications: [], requestedAt}
@@ -88,7 +99,11 @@ export async function fetchNotificationsPage(
 
 /** Mark notifications seen up to a first page's request time. */
 export async function markSeen(bridge: Bridge, mode: NotificationsMode, requestedAt: number) {
-  const {appviewClient, prismClient, did, queryClient} = bridge.clients
+  const {appviewClient, pdsClient, prismClient, did, queryClient} = bridge.clients
+  if (mode === 'hidden') {
+    await updateHiddenSeen(pdsClient, new Date(requestedAt).toISOString()).catch(() => {})
+    return
+  }
   if (mode === 'kryphocron') {
     await markPrivateNotificationsSeen(queryClient as never, {prism: prismClient, did, requestedAt})
     return
@@ -100,10 +115,10 @@ export async function markSeen(bridge: Bridge, mode: NotificationsMode, requeste
   }
 }
 
-/** Unread counts for the nav badge: public from the AppView, kryphocron-only from prism. */
-export async function unreadCounts(bridge: Bridge): Promise<{public: number; kryphocron: number}> {
-  const {appviewClient} = bridge.clients
-  const [pub, kryph] = await Promise.all([
+/** Unread counts for the nav badge: public from the AppView, kryphocron-only and hidden from prism. */
+export async function unreadCounts(bridge: Bridge): Promise<{public: number; kryphocron: number; hidden: number}> {
+  const {appviewClient, pdsClient} = bridge.clients
+  const [pub, kryph, hidden] = await Promise.all([
     appviewClient
       .call(app.bsky.notification.getUnreadCount, {})
       .then((r) => (r as {count: number}).count)
@@ -113,6 +128,7 @@ export async function unreadCounts(bridge: Bridge): Promise<{public: number; kry
           .then((items) => items.length)
           .catch(() => 0)
       : Promise.resolve(0),
+    umbraeAvailable() ? getHiddenUnreadCount(pdsClient).catch(() => 0) : Promise.resolve(0),
   ])
-  return {public: pub, kryphocron: kryph}
+  return {public: pub, kryphocron: kryph, hidden}
 }
