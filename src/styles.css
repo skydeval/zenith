@@ -506,8 +506,9 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .reply-note { margin: 6px 16px 0; font-size: calc(0.8125rem * var(--fs)); }
 .other-replies { border-top: 1px solid var(--line); }
 .who-can-reply { font-size: calc(0.8125rem * var(--fs)); margin: 4px 0 0; }
-.badge-verified { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: calc(0.6875rem * var(--fs)); font-weight: 700; vertical-align: middle; }
-.badge-verified.verifier { border-radius: 4px; }
+/* Bluesky's badge keeps its own blue and white check in every theme (the colours are in the SVG). */
+.badge-verified { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 4px; vertical-align: middle; flex-shrink: 0; }
+.badge-verified svg { width: 100%; height: 100%; display: block; }
 .badge-bot { margin-left: 4px; font-size: calc(0.8125rem * var(--fs)); vertical-align: middle; }
 .post-pronouns { font-size: calc(0.8125rem * var(--fs)); white-space: nowrap; }
 .hover-trigger { display: inline; }
