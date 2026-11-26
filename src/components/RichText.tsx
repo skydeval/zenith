@@ -4,10 +4,12 @@ import {Dynamic} from 'solid-js/web'
 
 import {linkRequiresWarning} from '#/lib/strings/url-helpers'
 
-import {BOLD, CODE, ITALIC, markRuns, type Marks, mayHaveMarks, parseMarks, type Run, STRIKE} from '../lib/marks'
+import {BOLD, CODE, codeBlocks, ITALIC, markRuns, type Marks, mayHaveMarks, parseMarks, type Run, STRIKE} from '../lib/marks'
 import {safeHref, segments} from '../lib/richtext'
 import {profilePath} from '../lib/paths'
+import {showError, showMessage} from '../state/interactions'
 import {HoverCard} from './HoverCard'
+import {CopyIcon} from './Icons'
 import type {Facet} from '../types'
 import {warnBeforeOpening} from './LinkWarning'
 
@@ -22,9 +24,36 @@ function Styled(props: {run: Run}): JSX.Element {
   return out
 }
 
+/* A code block, as its own block, with a button to copy it. */
+function CodeBlock(props: {text: string}): JSX.Element {
+  return (
+    <span class="post-codeblock">
+      <button
+        type="button"
+        class="post-codeblock-copy"
+        aria-label="Copy code"
+        title="Copy code"
+        onClick={(e) => {
+          e.stopPropagation()
+          e.preventDefault()
+          void navigator.clipboard?.writeText(props.text).then(
+            () => showMessage('Copied to clipboard'),
+            () => showError('Couldn’t copy'),
+          )
+        }}
+      >
+        <CopyIcon />
+      </button>
+      <code>{props.text}</code>
+    </span>
+  )
+}
+
+type Item = ReturnType<typeof segments>[number] & {start: number}
+
 /**
  * `inline` draws a span inside other text (spoiler parts) instead of a paragraph.
- * `marks`: post text, where *italic*, **bold**, ~~strikethrough~~ and `code` are shown styled.
+ * `marks`: post text, where *italic*, **bold**, ~~strikethrough~~, `code` and ```code blocks``` are shown styled.
  */
 export function RichText(props: {text: string; facets?: Facet[]; class?: string; inline?: boolean; marks?: boolean}) {
   const read = createMemo(() => {
@@ -43,7 +72,30 @@ export function RichText(props: {text: string; facets?: Facet[]; class?: string;
       parts.forEach((p, i) => p.kind !== 'text' && opaque.fill(1, starts[i]!, starts[i]! + p.text.length))
       marks = parseMarks(whole, opaque)
     }
-    return {parts: parts.map((p, i) => ({...p, start: starts[i]!})), whole, marks}
+    /* Code blocks are cut out of the parts and drawn whole, links inside them left as text. */
+    const blocks = marks ? codeBlocks(marks) : []
+    const items: (Item | {kind: 'codeblock'; text: string; start: number})[] = []
+    const drawn = new Set<number>()
+    parts.forEach((p, i) => {
+      const end = starts[i]! + p.text.length
+      let a = starts[i]!
+      while (a < end) {
+        const b = blocks.findIndex(([f, t]) => f <= a && a < t)
+        if (b >= 0) {
+          if (!drawn.has(b)) {
+            drawn.add(b)
+            items.push({kind: 'codeblock', text: whole.slice(blocks[b]![0], blocks[b]![1]), start: blocks[b]![0]})
+          }
+          a = Math.min(blocks[b]![1], end)
+          continue
+        }
+        const next = blocks.find(([f]) => f > a && f < end)
+        const to = next ? next[0] : end
+        items.push({...p, text: whole.slice(a, to), start: a} as Item)
+        a = to
+      }
+    })
+    return {parts: items, whole, marks}
   })
   /* A part's text, styled where marked. */
   const shown = (p: {text: string; start: number}): JSX.Element => {
@@ -56,6 +108,9 @@ export function RichText(props: {text: string; facets?: Facet[]; class?: string;
       <For each={read().parts}>
         {(s) => (
           <Switch fallback={shown(s)}>
+            <Match when={s.kind === 'codeblock'}>
+              <CodeBlock text={s.text} />
+            </Match>
             <Match when={s.kind === 'link' && safeHref((s as {uri: string}).uri)}>
               {(href) => (
                 <a

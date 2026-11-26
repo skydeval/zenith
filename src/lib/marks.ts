@@ -1,6 +1,8 @@
 /*
  * Text formatting written into a post's text, read as it's shown:
- * *italic*, **bold**, ***bold italic***, ~~strikethrough~~ and `code`.
+ * *italic*, **bold**, ***bold italic***, ~~strikethrough~~, `code`, and
+ * code blocks between ``` (a language word may follow the opening ```, on
+ * its line, and isn't shown).
  * The markers stay in the post (other apps show them as typed); here they're
  * hidden and the text between them is styled. Formatting nests (`**a *b***`
  * aside); code holds no formatting inside it. A `\` before a marker shows it
@@ -11,6 +13,8 @@ export const ITALIC = 1
 export const BOLD = 2
 export const STRIKE = 4
 export const CODE = 8
+/** A code block (```); its own block, with nothing else inside. */
+export const CODEBLOCK = 16
 
 export type Marks = {
   /** Per UTF-16 unit: the styles on it. */
@@ -62,6 +66,23 @@ export function parseMarks(text: string, opaque?: Uint8Array): Marks {
         } else i++
         continue
       }
+      if (c === '`' && runAt(i, '`', hi) >= 3) {
+        const block = findFence(i, hi)
+        if (block) {
+          const [contentFrom, contentTo, end] = block
+          for (let k = i; k < contentFrom; k++) hidden[k] = 1
+          for (let k = contentTo; k < end; k++) hidden[k] = 1
+          /* A line break just before the block isn't shown: the block starts its own line. */
+          if (i > lo && text[i - 1] === '\n') hidden[i - 1] = 1
+          apply(contentFrom, contentTo, CODEBLOCK)
+          i = end
+        } else i += runAt(i, '`', hi)
+        continue
+      }
+      if (c === '`' && runAt(i, '`', hi) === 2) {
+        i += 2
+        continue
+      }
       if (c === '`') {
         const close = findCode(i + 1, hi)
         if (close !== undefined) {
@@ -88,6 +109,26 @@ export function parseMarks(text: string, opaque?: Uint8Array): Marks {
       }
       if (!matched) i += run
     }
+  }
+
+  /*
+   * A code block from the ``` at `at`: [content from, content to, end], where
+   * end is past the closing ``` and one line break after it. The opening line
+   * may carry a language word; the line breaks next to the markers aren't
+   * content. Undefined when it's never closed or holds nothing.
+   */
+  function findFence(at: number, hi: number): [number, number, number] | undefined {
+    let from = at + 3
+    const lang = /^[\w+#.-]*\n/.exec(text.slice(from, Math.min(hi, from + 40)))
+    if (lang) from += lang[0].length
+    const close = text.indexOf('```', from)
+    if (close < 0 || close + 3 > hi || !free(close)) return undefined
+    let to = close
+    if (to > from && text[to - 1] === '\n') to--
+    if (!text.slice(from, to).trim()) return undefined
+    let end = close + 3
+    if (end < hi && text[end] === '\n') end++
+    return [from, to, end]
   }
 
   /* The closing backtick on the same line, with something between. */
@@ -119,6 +160,11 @@ export function parseMarks(text: string, opaque?: Uint8Array): Marks {
         continue
       }
       if (c === '`') {
+        const fence = runAt(k, '`', hi) >= 3 ? findFence(k, hi) : undefined
+        if (fence) {
+          k = fence[2]
+          continue
+        }
         const close = findCode(k + 1, hi)
         k = close !== undefined ? close + 1 : k + 1
         continue
@@ -151,6 +197,21 @@ export function markRuns(text: string, marks: Marks, from: number, to: number): 
     const s = marks.style[i]!
     if (cur && cur.style === s) cur.text += text[i]
     else out.push((cur = {text: text[i]!, style: s}))
+  }
+  return out
+}
+
+/** The code blocks' spans in the text, [from, to) over their shown content. */
+export function codeBlocks(marks: Marks, from = 0, to = marks.style.length): [number, number][] {
+  const out: [number, number][] = []
+  let start = -1
+  for (let i = from; i <= to; i++) {
+    const inBlock = i < to && !!(marks.style[i]! & CODEBLOCK)
+    if (inBlock && start < 0) start = i
+    else if (!inBlock && start >= 0) {
+      out.push([start, i])
+      start = -1
+    }
   }
   return out
 }

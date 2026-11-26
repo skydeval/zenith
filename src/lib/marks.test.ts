@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {BOLD, CODE, ITALIC, markRuns, parseMarks, STRIKE} from './marks'
+import {BOLD, CODE, CODEBLOCK, codeBlocks, ITALIC, markRuns, parseMarks, STRIKE} from './marks'
 
 const runs = (text: string, opaque?: Uint8Array) => markRuns(text, parseMarks(text, opaque), 0, text.length)
 
@@ -41,4 +41,23 @@ describe('text formatting', () => {
     opaque.fill(1, 1, text.length - 1)
     expect(runs(text, opaque)).toEqual([{text: 'x.com/~~a~~', style: ITALIC}])
   })
+
+  it('reads code blocks, with or without a language', () => {
+    expect(runs('a\n```js\nlet x = *1*\n```\nb')).toEqual([
+      {text: 'a', style: 0},
+      {text: 'let x = *1*', style: CODEBLOCK},
+      {text: 'b', style: 0},
+    ])
+    expect(runs('```one line```')).toEqual([{text: 'one line', style: CODEBLOCK}])
+    expect(codeBlocks(parseMarks('x ```a``` y ```b```'))).toEqual([
+      [5, 6],
+      [15, 16],
+    ])
+  })
+
+  it('leaves an unclosed or empty block as typed', () => {
+    expect(runs('```open')).toEqual([{text: '```open', style: 0}])
+    expect(runs('``````')).toEqual([{text: '``````', style: 0}])
+  })
 })
+
