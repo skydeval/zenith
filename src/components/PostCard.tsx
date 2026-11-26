@@ -335,7 +335,11 @@ export function PostCard(props: {
               when={props.replyParent}
               fallback={
                 <Show when={props.replyTo}>
-                  {(to) => <div class="post-replyto">Replying to {displayName(to())}</div>}
+                  {(to) => (
+                    <div class="post-replyto">
+                      Replying to <HoverCard actor={to().did}>{displayName(to())}</HoverCard>
+                    </div>
+                  )}
                 </Show>
               }
             >
@@ -347,7 +351,11 @@ export function PostCard(props: {
                   aria-label={`Replying to @${parent().author.handle}`}
                   aria-describedby={parent().record.text?.trim() ? `rp-${nameId()}` : undefined}
                 >
-                  <span class="reply-parent-who">Replying to @{parent().author.handle}</span>
+                  {/* The handle shows their profile card on hover, to see who they're answering. */}
+                  <span class="reply-parent-who">
+                    Replying to{' '}
+                    <HoverCard actor={parent().author.did}>@{parent().author.handle}</HoverCard>
+                  </span>
                   <Show when={parent().record.text?.trim()}>
                     {(text) => (
                       <span class="reply-parent-text" id={`rp-${nameId()}`}>
