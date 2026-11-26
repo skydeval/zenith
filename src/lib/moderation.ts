@@ -202,3 +202,12 @@ export function moderateProfileView(p: ProfileBasic): {blurAvatar: boolean; blur
     labels: withSources([...view.alerts, ...view.informs].filter((c) => c.type === 'label')),
   }
 }
+
+/**
+ * A block stands between you and this account, either way. Across it you see
+ * their handle and pronouns only: no name, bio, counts or links, and their
+ * pictures blurred.
+ */
+export function blockWalled(p: {viewer?: {blocking?: string; blockedBy?: boolean}} | undefined): boolean {
+  return !!(p?.viewer?.blocking || p?.viewer?.blockedBy)
+}

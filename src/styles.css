@@ -961,6 +961,8 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .lightbox-controls { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
 .banner-btn, .avatar-btn { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; }
 .banner-btn { width: 100%; }
+.banner-walled { cursor: default; overflow: hidden; }
+.banner-walled img { filter: blur(16px); transform: scale(1.1); }
 .avatar-btn { border-radius: 50%; }
 .lightbox-close { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); }
 

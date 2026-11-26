@@ -13,7 +13,7 @@ import {FrontPage} from '../components/PluralityEditor'
 import {memberImageUrl} from '../components/PostIdentity'
 import {formatFronterNames} from '#/horizon/identity/format'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
-import {moderateProfileView} from '../lib/moderation'
+import {blockWalled, moderateProfileView} from '../lib/moderation'
 import {FollowButton} from '../components/FollowButton'
 import {LabelPill} from '../components/LabelPill'
 import {ProfileLinks} from '../components/ProfileLinks'
@@ -275,7 +275,15 @@ export function Profile(props: {actor?: string}) {
       <Show when={loaded()}>
         {(p) => (
           <header class="profile-head">
-            <Show when={fronterImage(p(), 'banner') ?? p().banner}>
+            {/* Across a block: the banner blurred, not openable. */}
+            <Show when={blockWalled(p()) && p().banner}>
+              {(b) => (
+                <div class="banner-btn banner-walled" aria-hidden="true">
+                  <img class="banner" src={b()} alt="" />
+                </div>
+              )}
+            </Show>
+            <Show when={!blockWalled(p()) && (fronterImage(p(), 'banner') ?? p().banner)}>
               {(b) => (
                 <button
                   type="button"
@@ -305,7 +313,7 @@ export function Profile(props: {actor?: string}) {
               </Show>
             </div>
             <div class="profile-id">
-              <Show when={fronterImage(p(), 'avatar') ?? p().avatar} fallback={<Avatar profile={p()} size={72} noCard />}>
+              <Show when={!blockWalled(p()) && (fronterImage(p(), 'avatar') ?? p().avatar)} fallback={<Avatar profile={p()} size={72} noCard />}>
                 {(src) => (
                   <button
                     type="button"
@@ -318,6 +326,14 @@ export function Profile(props: {actor?: string}) {
                 )}
               </Show>
               <div class="profile-names">
+                {/* Across a block: the handle and pronouns only. */}
+                <Show when={blockWalled(p())}>
+                  <h1 id={nameId}>
+                    <bdi>@{p().handle}</bdi>
+                  </h1>
+                  <ProfileIdentity did={p().did} blueskyPronouns={p().pronouns} pronounsOnly />
+                </Show>
+                <Show when={!blockWalled(p())}>
                 <h1 id={nameId}>
                   <bdi>{shownName(p())}</bdi>
                   <Show when={headerFronters()}>
@@ -337,12 +353,14 @@ export function Profile(props: {actor?: string}) {
                 <Show when={p().viewer?.followedBy}>
                   <span class="pill profile-follows">Follows you</span>
                 </Show>
+                </Show>
 
               </div>
             </div>
             <Show when={p().viewer?.blocking || p().viewer?.blockedBy}>
               <p class="profile-block-note">{p().viewer?.blocking ? 'You blocked this account.' : 'This account blocked you.'}</p>
             </Show>
+            <Show when={!blockWalled(p())}>
             <ul class="profile-stats">
               <li>
                 <A href={`${profilePath(p().handle)}/followers`}>
@@ -360,6 +378,7 @@ export function Profile(props: {actor?: string}) {
             </ul>
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
             <ProfileLinks profile={p()} />
+            </Show>
             {/* Labels on the account, lined up at the bottom: press one to see what it means and who gave it. */}
             <Show when={moderateProfileView(p()).labels}>
               {(labels) => (

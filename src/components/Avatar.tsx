@@ -1,6 +1,6 @@
 import {createSignal, Show} from 'solid-js'
 
-import {moderateProfileView} from '../lib/moderation'
+import {blockWalled, moderateProfileView} from '../lib/moderation'
 import type {ProfileBasic} from '../types'
 import {HoverCard} from './HoverCard'
 
@@ -8,7 +8,7 @@ import {HoverCard} from './HoverCard'
  * Decorative: the author's name is always shown beside it. Blurred when
  * moderation says so. A person's avatar (not a feed's or a list's) shows
  * their profile card when the pointer rests on it; `noCard` for the places
- * that already are the profile.
+ * that already are the profile. Always blurred across a block, either way.
  */
 /** `image`: a picture to show in place of the account's (a post's single fronter's); the account's is used if it fails. */
 export function Avatar(props: {profile: ProfileBasic; size?: number; noCard?: boolean; image?: string}) {
@@ -26,11 +26,11 @@ function AvatarImage(props: {profile: ProfileBasic; size?: number; image?: strin
   const [failed, setFailed] = createSignal<string>()
   const src = () => (props.image && failed() !== props.image ? props.image : props.profile.avatar)
   const size = () => props.size ?? 40
-  const initial = () => (props.profile.displayName?.trim() || props.profile.handle).slice(0, 1).toUpperCase()
+  const initial = () => ((!blockWalled(props.profile) && props.profile.displayName?.trim()) || props.profile.handle).slice(0, 1).toUpperCase()
   return (
     <span
       class="avatar"
-      classList={{'avatar-blur': moderateProfileView(props.profile).blurAvatar}}
+      classList={{'avatar-blur': blockWalled(props.profile) || moderateProfileView(props.profile).blurAvatar}}
       style={{width: `${size()}px`, height: `${size()}px`}}
       aria-hidden="true"
     >

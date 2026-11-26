@@ -6,6 +6,7 @@ import {createSignal, For, type JSX, onCleanup, onMount, Show} from 'solid-js'
 import {forgetBlock} from '#/horizon/blocks/state'
 import {withAccountMuteNoted} from '#/horizon/mutes/track'
 
+import {blockWalled} from '../lib/moderation'
 import {displayName, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {isFollowing, toggleFollow} from '../state/follows'
@@ -67,9 +68,12 @@ export function PeopleList(props: {
               <A href={profilePath(p.handle)} class="person-link">
                 <Avatar profile={p} size={40} />
                 <span class="person-names">
-                  <b>{displayName(p)}</b>
-                  <span class="handle">@{p.handle}</span>
-                  <Show when={p.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
+                  {/* Across a block: the handle only, no name or bio. */}
+                  <Show when={!blockWalled(p)} fallback={<b>@{p.handle}</b>}>
+                    <b>{displayName(p)}</b>
+                    <span class="handle">@{p.handle}</span>
+                    <Show when={p.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
+                  </Show>
                 </span>
               </A>
               <Show when={props.action} fallback={<PersonActions p={p} moderate={!!props.moderate} />}>
