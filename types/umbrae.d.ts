@@ -363,3 +363,21 @@ declare module '#/horizon/umbrae/adapt' {
   import type {Client} from '@atproto/lex'
   export function toStockPostViews(pdsClient: Client, appview: Client, views: unknown[], withQuotes?: boolean): Promise<unknown[]>
 }
+
+declare module '#/horizon/umbrae/profile-scopes' {
+  import type {Client} from '@atproto/lex'
+  import type {HiddenProfileInput} from '#/horizon/umbrae/profile'
+  export const EVERYONE_MANAGING_APP: string | undefined
+  export type ProfileScope = {kind: 'followers'} | {kind: 'group'; space: string} | {kind: 'community'; space: string} | {kind: 'everyone'}
+  export class ProfileScopeError extends Error {}
+  export function profileScopeKey(scope: ProfileScope): string
+  export type ProfileCopy = {scope: ProfileScope; record: Record<string, unknown>}
+  export function readOwnProfileScopes(pds: Client, did: string, opts?: {communities?: string[]}): Promise<ProfileCopy[]>
+  export function saveHiddenProfileScopes(
+    pds: Client,
+    did: string,
+    input: HiddenProfileInput,
+    scopes: {on: ProfileScope[]; off?: ProfileScope[]},
+    opts?: {now?: () => string; managingApp?: string},
+  ): Promise<void>
+}

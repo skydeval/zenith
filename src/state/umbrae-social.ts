@@ -10,18 +10,15 @@ import {
   listIncomingRequests,
   requestToFollow,
 } from '#/horizon/umbrae/follow-requests'
-import {approveFollowers, followsMePrivately, getFollowersGroup, listFollowers, removeFollowers} from '#/horizon/umbrae/followers'
+import {approveFollowers, followsMePrivately, listFollowers, removeFollowers} from '#/horizon/umbrae/followers'
 import {followHidden, isFollowingHidden, subscribeHiddenFollows, unfollowHidden} from '#/horizon/umbrae/follows'
 import {
   getHiddenProfileImage,
   getHiddenProfiles,
   type HiddenProfile,
   type HiddenProfileInput,
-  readOwnHiddenProfile,
-  saveHiddenProfile,
 } from '#/horizon/umbrae/profile'
-import {deleteSpaceRecord} from '#/horizon/umbrae/protocol'
-import {PROFILE, SELF_RKEY} from '#/horizon/umbrae/rules/lexicons'
+import {type ProfileCopy, type ProfileScope, profileScopeKey, readOwnProfileScopes, saveHiddenProfileScopes} from '#/horizon/umbrae/profile-scopes'
 import {uploadBlob} from '#/lib/api/upload-blob'
 
 import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
@@ -169,7 +166,7 @@ const profiles = keyed(60_000, async (c, did) => (await getHiddenProfiles(c.pdsC
 export function hiddenProfile(did: string | undefined): HiddenProfile | null | undefined {
   if (!did) return undefined
   if (did === getCurrentClients()?.did && umbraeAvailable()) {
-    const r = own.get('me', true)
+    const r = ownHiddenProfile()
     if (r !== undefined) return r ? fromRecord(did, r) : (profiles.get(did, umbraeReadable()) ?? null)
   }
   return profiles.get(did, umbraeReadable())
@@ -214,23 +211,38 @@ export function hiddenProfileImage(did: string, cid: string | undefined): string
   return cid ? images.get(`${did} ${cid}`, true) : undefined
 }
 
-const own = keyed(60_000, async (c) => (await readOwnHiddenProfile(c.pdsClient, c.did)) ?? null)
+/* Your Umbrae profile's copies, one per audience (v0.7.0), read from your server. */
+const own = keyed(60_000, (c) => readOwnProfileScopes(c.pdsClient, c.did))
 
-/** Your own followers-only profile record, for editing; read each time it's asked for after a save. */
-export function ownHiddenProfile(): Record<string, unknown> | null | undefined {
-  return own.get('me', false)
+const stamp = (r: Record<string, unknown>) => String(r.updatedAt ?? r.createdAt ?? '')
+
+/** Your Umbrae profile's copies; undefined until read. */
+export function ownProfileScopes(): ProfileCopy[] | undefined {
+  return own.get('me', umbraeAvailable())
 }
 
-/** Read your own record again (opening the editor). */
+/** Your Umbrae profile as last saved (the newest copy; every copy holds the same), null for none. */
+export function ownHiddenProfile(): Record<string, unknown> | null | undefined {
+  const copies = ownProfileScopes()
+  if (!copies) return copies
+  return copies.reduce<Record<string, unknown> | null>((best, c) => (!best || stamp(c.record) > stamp(best) ? c.record : best), null)
+}
+
+/** Read your own copies again (opening the editor). */
 export function readOwnProfile(): Promise<unknown> {
   return own.refresh('me')
 }
 
-/** Save your followers-only profile, then show it. */
-export async function saveOwnHiddenProfile(input: HiddenProfileInput): Promise<void> {
+export type {ProfileScope}
+export {profileScopeKey}
+
+/** Save your Umbrae profile to each audience in `on`, deleting the copy in each one you turned off; then show it. */
+export async function saveOwnHiddenProfile(input: HiddenProfileInput, on: ProfileScope[]): Promise<void> {
   const c = getCurrentClients()
   if (!c) throw new Error('Signed out.')
-  await saveHiddenProfile(c.pdsClient, c.did, input)
+  const keys = new Set(on.map(profileScopeKey))
+  const off = (ownProfileScopes() ?? []).map((x) => x.scope).filter((x) => !keys.has(profileScopeKey(x)))
+  await saveHiddenProfileScopes(c.pdsClient, c.did, input, {on, off})
   await own.refresh('me')
   /* prism takes the change at its next sync: read its view again then. */
   void profiles.refresh(c.did)
@@ -248,13 +260,12 @@ export async function uploadHiddenProfileImage(path: string, mime: string): Prom
   return blob
 }
 
-/** Turn the Umbrae profile off: its record is deleted, so no one sees it. */
+/** Turn the Umbrae profile off: every copy is deleted, so no one sees it. */
 export async function deleteOwnHiddenProfile(): Promise<void> {
   const c = getCurrentClients()
   if (!c) throw new Error('Signed out.')
-  const space = await getFollowersGroup(c.pdsClient, c.did)
-  if (space) await deleteSpaceRecord(c.pdsClient, {space: space.toString(), repo: c.did, collection: PROFILE, rkey: SELF_RKEY})
-  own.set('me', null)
+  await saveHiddenProfileScopes(c.pdsClient, c.did, {}, {on: [], off: (ownProfileScopes() ?? []).map((x) => x.scope)})
+  own.set('me', [])
   profiles.set(c.did, null)
 }
 

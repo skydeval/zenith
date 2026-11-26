@@ -424,6 +424,8 @@ button.ep-icon-btn[aria-disabled="true"]:hover { background: none; }
 .ep-section { margin: 0; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 10px; }
 .ep-section legend { font-weight: 700; padding: 0 6px; }
 .ep-help { margin: 0; color: var(--muted); font-size: calc(0.8125rem * var(--fs)); }
+.ep-check { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.ep-check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .ep-sets { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ep-set { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .ep-set .input { flex: 1; min-width: 10ch; margin-right: 4px; border-radius: 10px; }

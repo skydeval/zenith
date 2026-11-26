@@ -16,12 +16,25 @@ import {AVATAR, BANNER, drawFrame, type Frame, loadImage} from '../lib/crop'
 import {focusAfter} from '../lib/focus'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {showMessage} from '../state/interactions'
-import {deleteOwnHiddenProfile, hiddenProfile, hiddenProfileImage, ownHiddenProfile, readOwnProfile, saveOwnHiddenProfile, uploadHiddenProfileImage} from '../state/umbrae-social'
+import {ownGroups} from '../state/umbrae-groups'
+import {
+  deleteOwnHiddenProfile,
+  hiddenProfile,
+  hiddenProfileImage,
+  ownHiddenProfile,
+  ownProfileScopes,
+  type ProfileScope,
+  profileScopeKey,
+  readOwnProfile,
+  saveOwnHiddenProfile,
+  uploadHiddenProfileImage,
+} from '../state/umbrae-social'
 import {FrameControls} from './EditProfile'
 import {CameraIcon, TrashIcon} from './Icons'
 import {ProfileLinksEditor} from './ProfileLinksEditor'
 import {PronounSets} from './PronounSets'
 import {Choice, Toggle} from './settings'
+import {ProfileScopeError} from '#/horizon/umbrae/profile-scopes'
 
 /*
  * Edit profile's Umbrae tab: a second profile, kept off atproto in Umbrae.
@@ -44,8 +57,6 @@ const MAX_ALT = 2000
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
 type FieldKey = (typeof FIELDS)[number]['key']
 
-/* Who can see it: one choice today, more as the protocol gains them. */
-const SCOPES = [{value: 'followers', label: 'Your approved followers'}] as const
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
@@ -67,6 +78,29 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
   const [mode, setMode] = createSignal<DisplayMode>()
   const [links, setLinks] = createSignal<ProfileLink[]>()
   const [alts, setAlts] = createSignal<Partial<Record<Slot, string>>>({})
+  /*
+   * Who sees it (v0.7.0): a copy for each audience chosen. Your followers and
+   * your own groups today; communities and everyone with Umbrae once their
+   * managing service can be asked (nothing lists them yet).
+   */
+  const [chosen, setChosen] = createSignal<ProfileScope[]>()
+  const scopeOptions = (): {scope: ProfileScope; label: string}[] => [
+    {scope: {kind: 'followers'}, label: 'Your approved followers'},
+    ...(ownGroups() ?? []).map((g) => ({scope: {kind: 'group' as const, space: g.space.toString()}, label: g.name?.trim() || 'Unnamed group'})),
+  ]
+  const keptScopes = (): ProfileScope[] => {
+    const copies = ownProfileScopes() ?? []
+    return copies.length ? copies.map((c) => c.scope) : [{kind: 'followers'}]
+  }
+  const shownScopes = () => chosen() ?? keptScopes()
+  const scopeOn = (x: ProfileScope) => shownScopes().some((y) => profileScopeKey(y) === profileScopeKey(x))
+  const toggleScope = (x: ProfileScope, on: boolean) =>
+    setChosen([...shownScopes().filter((y) => profileScopeKey(y) !== profileScopeKey(x)), ...(on ? [x] : [])])
+  const scopesDirty = () => {
+    const a = new Set(shownScopes().map(profileScopeKey))
+    const b = new Set(keptScopes().map(profileScopeKey))
+    return chosen() !== undefined && (a.size !== b.size || [...a].some((k) => !b.has(k)))
+  }
 
   type Kept = {pronounSets?: {forms: string[]}[]; pronounDisplayMode?: string; links?: {url: string; title?: string; icon?: BlobRef}[]; avatarAlt?: string; bannerAlt?: string; website?: string}
   const kept = () => (record() ?? {}) as Kept
@@ -135,6 +169,7 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
     setMode(undefined)
     setLinks(undefined)
     setAlts({})
+    setChosen(undefined)
     setOn(undefined)
   }
 
@@ -163,14 +198,15 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
           banner,
           avatarAlt: avatar ? altText('avatar').trim() || undefined : undefined,
           bannerAlt: banner ? altText('banner').trim() || undefined : undefined,
-        })
+        }, shownScopes())
         reset()
         showMessage('Umbrae profile saved')
       }
       props.onSaved?.()
       focusAfter(`#${id}-switch`)
     } catch (e) {
-      if (e instanceof Invalid) setError(e.rule.includes('website') ? 'The website must start with https://' : 'Something there is too long.')
+      if (e instanceof ProfileScopeError) setError(e.message)
+      else if (e instanceof Invalid) setError(e.rule.includes('website') ? 'The website must start with https://' : 'Something there is too long.')
       else setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
@@ -184,12 +220,13 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
         (Object.keys(edits()).length > 0 ||
           Object.keys(picked()).length > 0 ||
           rows() !== undefined ||
+          scopesDirty() ||
           mode() !== undefined ||
           (links() !== undefined && !sameProfileLinks(links()!, keptLinks())) ||
           (['avatar', 'banner'] as Slot[]).some((x) => altText(x) !== altKept(x)))
   const pronounsBad = () => !rowsValid(shownRows(), ACCOUNT_PRONOUN_LIMITS)
   const altLong = () => (['avatar', 'banner'] as Slot[]).some((x) => altText(x).length > MAX_ALT)
-  const blocked = () => (pronounsBad() ? 'Check your pronoun sets.' : altLong() ? 'An image description is too long.' : '')
+  const blocked = () => (enabled() && !shownScopes().length ? 'Choose who can see it.' : pronounsBad() ? 'Check your pronoun sets.' : altLong() ? 'An image description is too long.' : '')
 
   const imageButtons = (slot: Slot) => (
     <span class={`ep-img-btns ep-${slot}-btns`}>
@@ -343,15 +380,18 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
               <ProfileLinksEditor links={shownLinks()} onChange={setLinks} />
             </fieldset>
 
-            <Choice
-              legend="Who can see it"
-              name={`${id}-scope`}
-              value="followers"
-              stacked
-              description="Followers you approve in Settings › Umbrae."
-              options={SCOPES.map((x) => ({value: x.value, label: x.label}))}
-              onChange={() => {}}
-            />
+            <fieldset class="ep-section">
+              <legend>Who can see it</legend>
+              <p class="ep-help">Each audience you choose gets its own copy. Someone in more than one sees the one for the smallest: a group, then your followers.</p>
+              <For each={scopeOptions()}>
+                {(o) => (
+                  <label class="ep-check">
+                    <input type="checkbox" checked={scopeOn(o.scope)} onChange={(e) => toggleScope(o.scope, e.currentTarget.checked)} />
+                    <span>{o.label}</span>
+                  </label>
+                )}
+              </For>
+            </fieldset>
           </div>
         </Show>
 
