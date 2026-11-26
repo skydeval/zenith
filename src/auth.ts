@@ -7,6 +7,9 @@ import {
   TokenRevokedError,
 } from '@atproto/oauth-client-browser'
 import {createRoot, createSignal} from 'solid-js'
+import {withUmbraeScopes} from '#/horizon/umbrae/scopes'
+import {signInScope} from '#/horizon/umbrae/sign-in'
+import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 
 /*
  * A sign-in that ended while the app was open: the server refused to renew
@@ -26,8 +29,10 @@ let started = false
  * `transition:generic` is what the home timeline, threads and profiles need.
  * Narrower scopes can come later.
  */
-/* The same scopes as horizon/session/oauth-metadata.ts: chat and the account's email need their own permissions. */
-const SCOPE = 'atproto transition:generic transition:email transition:chat.bsky'
+/* As the shared code asks (horizon/session/oauth-metadata.ts): chat and the account's email need their own permissions. */
+/* In an Umbrae build, Umbrae's group permissions too. */
+const BASE_SCOPE = 'atproto transition:generic transition:email transition:chat.bsky'
+const SCOPE = UMBRAE_BUILD ? withUmbraeScopes(BASE_SCOPE) : BASE_SCOPE
 export const CHAT_SCOPE = 'transition:chat.bsky'
 
 const HANDLE_RESOLVER = 'https://bsky.social'
@@ -232,7 +237,13 @@ export function switchAccount(did: string) {
 /** Sends the browser to the account's sign-in page. Does not return. */
 export async function signIn(handle: string): Promise<never> {
   const c = await getClient()
-  return c.signInRedirect(handle, {scope: SCOPE})
+  /*
+   * Umbrae's permissions only where the account's server supports them and
+   * this client's document declares them; otherwise
+   * the plain scope.
+   */
+  const scope = UMBRAE_BUILD ? await signInScope(handle).catch(() => BASE_SCOPE) : BASE_SCOPE
+  return c.signInRedirect(handle, {scope})
 }
 
 /**
@@ -241,7 +252,7 @@ export async function signIn(handle: string): Promise<never> {
  */
 export async function signUp(server = 'https://bsky.social'): Promise<never> {
   const c = await getClient()
-  return c.signInRedirect(server, {scope: SCOPE, prompt: 'create'})
+  return c.signInRedirect(server, {scope: BASE_SCOPE, prompt: 'create'})
 }
 
 /** Sign this account out; another signed-in account, if any, opens next. */

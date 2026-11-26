@@ -20,6 +20,8 @@ import {BLUESKY_PROXY_HEADER, CHAT_PROXY_SERVICE, PUBLIC_BSKY_SERVICE} from '#/l
 import {withBlockState} from '#/horizon/blocks/state'
 import {withMemberLabels} from '#/horizon/member-labelers/labels'
 import {getPublicAppviewService} from '#/horizon/routing/public-appview'
+import {withLabelExemptions} from '#/horizon/umbrae/exemptions'
+import {withHiddenTimeline} from '#/horizon/umbrae/timeline'
 
 import {CHAT_SCOPE, type OAuthSession} from '../auth'
 import {showMessage} from '../state/interactions'
@@ -28,6 +30,7 @@ import {startGuestModeration, startModeration} from './moderation'
 import {countryKnown} from './country'
 import {startSettingsSync} from './settings-sync'
 import {startMusicSync} from './music-sync'
+import {startUmbrae} from './umbrae'
 
 /*
  * The bridge between Zenith and the shared modules in core/.
@@ -57,11 +60,12 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   }
   const pdsClient: Client = createLexClient(agent, {appLabelers: null})
   /*
-   * A member's labelers' labels and prism's
-   * block state are added to AppView answers, and reads go to the public
-   * AppView the account chose.
+   * a member's labelers' labels are added
+   * to AppView answers, then the member's label exemptions (Umbrae) taken
+   * off, and prism's block state added; reads go to the public AppView the
+   * account chose.
    */
-  const appviewAgent = withBlockState(withMemberLabels(agent))
+  const appviewAgent = withBlockState(withLabelExemptions(withMemberLabels(agent)))
   const appviewService = getPublicAppviewService(BLUESKY_PROXY_HEADER.get())
   const appviewClient: Client = createLexClient(appviewAgent, {service: appviewService})
   const prismClient = getPrismClient(pdsClient)
@@ -114,6 +118,13 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   /* Horizon Amp's lists between your devices, where prism's operator has the music module on. */
   const stopMusicSync = startMusicSync(did, prismClient)
 
+  /* Umbrae (hidden posts in groups), where the build, prism and the session's grant allow. */
+  const stopUmbrae = startUmbrae({
+    did,
+    pdsClient,
+    onLanded: () => void import('../state/home').then((m) => m.refreshHomeFeeds()),
+  })
+
   /* Labeler headers go on before the first read; options fill in as they load. */
   /* Only your own country's legal labelers (all of them while it's unknown). */
   await countryKnown()
@@ -142,9 +153,11 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     chatClient,
     chatAllowed,
     source,
-    followingApi: () => withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient})),
+    /* kryphocron posts merged in, and the reader's hidden posts outside them. */
+    followingApi: () => withHiddenTimeline('following', withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient}))),
     dispose() {
       disposed = true
+      stopUmbrae()
       stopOutbox()
       stopSystemAccounts()
       stopModeration()

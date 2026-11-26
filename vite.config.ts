@@ -135,7 +135,14 @@ export default defineConfig(({mode}) => {
       __DEV__: JSON.stringify(dev),
       /* Shown in Settings > About, so a report says which build it came from. */
       __ZENITH_BUILD__: JSON.stringify(dev ? 'dev' : `build ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`),
-      'process.env': JSON.stringify({EXPO_PUBLIC_ENV: dev ? 'development' : 'production'}),
+      /*
+       * Umbrae (hidden posts in groups): on for the dev server, and for a
+       * build only when HORIZON_UMBRAE=1 asks for it.
+       */
+      'process.env': JSON.stringify({
+        EXPO_PUBLIC_ENV: dev ? 'development' : 'production',
+        EXPO_PUBLIC_UMBRAE: dev || process.env.HORIZON_UMBRAE === '1' ? '1' : '0',
+      }),
     },
     server: {
       host: '127.0.0.1',

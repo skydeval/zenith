@@ -1,0 +1,167 @@
+import {type Client} from '@atproto/lex'
+import {createRoot, createSignal} from 'solid-js'
+
+import {subscribePrismFeatures} from '#/horizon/routing/features'
+import {Delegator, type PutDelegationsOutput, startDelegations} from '#/horizon/umbrae/delegations'
+import {loadExemptions} from '#/horizon/umbrae/exemptions'
+import {getFollowersGroup} from '#/horizon/umbrae/followers'
+import {prismServesUmbrae, umbraeAccountsGranted, umbraeGranted} from '#/horizon/umbrae/gate'
+import {connectHandoff, handToPrism} from '#/horizon/umbrae/handoff'
+import {loadHiddenLists} from '#/horizon/umbrae/lists'
+import {UMBRAE_METHODS, umbraeCall} from '#/horizon/umbrae/prism'
+import {getDelegationToken} from '#/horizon/umbrae/protocol'
+import {onlyMeSpace} from '#/horizon/umbrae/rules/space'
+import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
+import {onHiddenTimelineLanded, prewarmHiddenTimeline, resetHiddenTimeline} from '#/horizon/umbrae/timeline'
+
+/*
+ * Umbrae (hidden posts in groups) for Zenith: the shared code's
+ * `UmbraeHost` and `useUmbraeGate`, as signals and a start function.
+ *
+ * Umbrae shows, and its background work runs, only when all of these hold
+ *:
+ * - this is an Umbrae build;
+ * - prism lists `umbrae.read` for the account;
+ * - the session was granted Umbrae's permissions (read from the stored
+ *   token, never from what was asked for).
+ *
+ * While they hold: the account's groups are handed to prism (delegations),
+ * its exemptions, hidden lists and followers group are loaded, and
+ * Following's hidden posts are kept warm.
+ */
+const gate = createRoot(() => {
+  const [prism, setPrism] = createSignal(false)
+  /* undefined while the grant is being read. */
+  const [granted, setGranted] = createSignal<boolean>()
+  const [accounts, setAccounts] = createSignal<boolean>()
+  return {prism, setPrism, granted, setGranted, accounts, setAccounts}
+})
+
+/** Whether prism serves Umbrae for the account. */
+export const umbraePrism = gate.prism
+/** Whether the session carries Umbrae's permissions; undefined while being read. */
+export const umbraeGrantedNow = gate.granted
+/** Whether it carries v0.4.2's too (private accounts, hidden profile, follows, gates). */
+export const umbraeAccountsNow = gate.accounts
+/** Umbrae is on for this account: the build, prism and the grant. */
+export const umbraeAvailable = () => UMBRAE_BUILD && gate.prism() && gate.granted() === true
+
+/** How soon, and how often, a grant read that found nothing is tried again (a session still restoring). */
+const GRANT_RETRY_MS = 3100
+const GRANT_RETRIES = 5
+
+/*
+ * Keyed by the session's PDS client, not the DID: a new sign-in replaces the
+ * client, and a delegator must never call through a disposed session.
+ */
+const delegators = new WeakMap<Client, Delegator>()
+
+/** The session's delegator, made on first use. */
+export function delegatorFor(pdsClient: Client): Delegator {
+  let delegator = delegators.get(pdsClient)
+  if (!delegator) {
+    delegator = new Delegator({
+      putDelegations: (delegations) =>
+        umbraeCall<PutDelegationsOutput>(pdsClient, UMBRAE_METHODS.putDelegations, {method: 'POST', body: {delegations}}),
+      getDelegationToken: (space) => getDelegationToken(pdsClient, space),
+      now: Date.now,
+    })
+    delegators.set(pdsClient, delegator)
+  }
+  return delegator
+}
+
+/* A group made anywhere is handed to prism at once. */
+if (UMBRAE_BUILD) {
+  connectHandoff((pdsClient, space) => {
+    const delegator = delegatorFor(pdsClient)
+    delegator.needs(space)
+    void delegator.run()
+  })
+}
+
+/* The page's visibility: delegation cycles run only while it's shown. */
+const foreground = {
+  isForeground: () => document.visibilityState === 'visible',
+  subscribe: (listener: () => void) => {
+    document.addEventListener('visibilitychange', listener)
+    return () => document.removeEventListener('visibilitychange', listener)
+  },
+}
+
+/**
+ * Start Umbrae for the signed-in account. `onLanded` is called when hidden
+ * posts arrive after Following's first page (a cold start), so Following
+ * reads its top again. Returns the stop.
+ */
+export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient: Client; onLanded: () => void}): () => void {
+  if (!UMBRAE_BUILD) return () => {}
+  let live = true
+  const stops: Array<() => void> = []
+  resetHiddenTimeline()
+
+  /* prism's switch, read again whenever its feature list changes. */
+  const readPrism = () => {
+    const was = gate.prism()
+    gate.setPrism(prismServesUmbrae(did))
+    /* Following's hidden posts warm before its first page, as soon as prism serves them. */
+    if (gate.prism() && !was) prewarmHiddenTimeline()
+  }
+  readPrism()
+  stops.push(subscribePrismFeatures(readPrism))
+
+  /* The grant, read from the stored token, again a few times if the session wasn't restored yet. */
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let started = false
+  const readGrant = (retries: number) => {
+    void Promise.all([umbraeGranted(did, pdsClient), umbraeAccountsGranted(did, pdsClient)]).then(([core, more]) => {
+      if (!live) return
+      gate.setGranted(core)
+      gate.setAccounts(more)
+      if (core) begin()
+      else if (retries > 0) timer = setTimeout(() => readGrant(retries - 1), GRANT_RETRY_MS)
+    })
+  }
+  readGrant(GRANT_RETRIES)
+
+  /* The background work, once the grant is found (prism's switch is checked by each piece itself). */
+  function begin() {
+    if (started || !live) return
+    started = true
+    prewarmHiddenTimeline()
+    stops.push(startDelegations(delegatorFor(pdsClient), foreground))
+    void loadExemptions(pdsClient, did)
+    /* Only me holds the account's lists, exemptions and bookmarks; prism enforces hidden block lists from it, so it's delegated too. */
+    void loadHiddenLists(pdsClient, did).then(() => {
+      const onlyMe = onlyMeSpace(did)
+      if (!onlyMe.ok || !live) return
+      const delegator = delegatorFor(pdsClient)
+      delegator.needs(onlyMe.value.toString())
+      void delegator.run()
+    })
+    /* A private account's followers group, kept in sync like a group. */
+    void getFollowersGroup(pdsClient, did).then(
+      (space) => {
+        if (space && live) handToPrism(pdsClient, space.toString())
+      },
+      () => {},
+    )
+  }
+
+  /* Back to the page: Following's hidden posts warm again. */
+  const onVisible = () => {
+    if (document.visibilityState === 'visible' && gate.prism()) prewarmHiddenTimeline()
+  }
+  document.addEventListener('visibilitychange', onVisible)
+  stops.push(() => document.removeEventListener('visibilitychange', onVisible))
+  stops.push(onHiddenTimelineLanded(onLanded))
+
+  return () => {
+    live = false
+    clearTimeout(timer)
+    stops.forEach((s) => s())
+    gate.setPrism(false)
+    gate.setGranted(undefined)
+    gate.setAccounts(undefined)
+  }
+}
