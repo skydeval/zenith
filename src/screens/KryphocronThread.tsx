@@ -121,6 +121,27 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
     const i = all().find((x) => x.uri === u)
     return i && isPost(i) ? i.value.post : undefined
   }
+  /*
+   * An Umbrae reply is sent without its address coming back, so once the
+   * thread is read again it's found by what it is: yours, answering the same
+   * post, with the same words. Then it takes its stand-in's place, as any
+   * sent reply does.
+   */
+  createEffect(
+    on(all, (list) => {
+      const me = getCurrentClients()?.did
+      for (const r of composer.local) {
+        if (r.uri || r.status !== 'sent') continue
+        const hit = list.find((i) => {
+          if (!isPost(i) || composer.local.some((x) => x.uri === i.uri)) return false
+          const p = i.value.post
+          const rec = p.record as {text?: string; reply?: {parent?: {uri?: string}}}
+          return p.author.did === me && rec.reply?.parent?.uri === r.parentUri && (rec.text ?? '').trim() === r.text
+        })
+        if (hit) composer.setLocal((x) => x.key === r.key, {uri: hit.uri})
+      }
+    }),
+  )
   const main = () => items().find((i) => i.depth === 0)
   /* Who each reply answers, for its place said to screen readers. */
   const handleOf = createMemo(() => handlesIn(all().filter(isPost).map((i) => i.value.post)))

@@ -1,4 +1,5 @@
 import {routeName} from '../lib/route-name'
+import {isHidden, postPath} from '../lib/paths'
 import {createRoot, createSignal} from 'solid-js'
 
 import {
@@ -80,10 +81,21 @@ function commit(next: Slot[]) {
   persist()
 }
 
+/*
+ * An Umbrae thread's column is kept as its link (`/profile/<author>/hpost/<rkey>`),
+ * never its hidden address, so it comes back on reload without its group
+ * being written to the device.
+ */
+function keepable(s: Slot): Slot {
+  if (s.kind !== 'post' || !isHidden(s.uri)) return s
+  const {uri, ...rest} = s
+  return {...rest, kind: 'route', path: postPath(uri)} as Slot
+}
+
 function persist() {
   if (!did) return
   try {
-    localStorage.setItem(key(did), JSON.stringify(toSaved(store.slots(), store.menuWidth(), store.closed())))
+    localStorage.setItem(key(did), JSON.stringify(toSaved(store.slots().map(keepable), store.menuWidth(), store.closed())))
   } catch {
     /* Storage full or blocked: the layout still works for this visit. */
   }
