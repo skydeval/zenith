@@ -1,4 +1,4 @@
-import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
+import {createEffect, createResource, createSignal, For, on, onCleanup, Show, untrack} from 'solid-js'
 
 import {
   audienceEditAvailable,
@@ -274,20 +274,71 @@ export function ListEditor(props: {
   const [query, setQuery] = createSignal('')
   const [error, setError] = createSignal<string>()
   const [busy, setBusy] = createSignal(false)
-  const people = useProfiles(members)
-  /* People added from search are already known, so they show by name at once. */
+  /*
+   * Lookups here are plain signals filled by a fetch, never resources: a
+   * resource loading suspends the nearest boundary, which in a column is
+   * the whole column (it flashed at every letter typed).
+   */
+  /* Everyone known by profile: those added from search at once, the list's people as they're looked up. */
   const [added, setAdded] = createSignal(new Map<string, ProfileBasic>(), {equals: false})
-  const [results] = createResource(
-    () => query().trim() || undefined,
-    async (q) => {
-      const res = (await bridge.clients.appviewClient.call(app.bsky.actor.searchActorsTypeahead, {q, limit: 8})) as unknown as {actors: ProfileBasic[]}
-      return res.actors.filter((a) => a.did !== bridge.clients.did)
-    },
+  createEffect(
+    on(members, (list) => {
+      const missing = list.filter((d) => !untrack(added).has(d))
+      for (let i = 0; i < missing.length; i += 25) {
+        void bridge.clients.appviewClient
+          .call(app.bsky.actor.getProfiles, {actors: missing.slice(i, i + 25) as never})
+          .then(
+            (res) => setAdded((m) => ((res as unknown as {profiles: ProfileBasic[]}).profiles.forEach((p) => m.set(p.did, p)), m)),
+            () => {},
+          )
+      }
+    }),
+  )
+  /* Search as you type, a moment after the last letter; only the newest search's answer is shown. */
+  const [results, setResults] = createSignal<ProfileBasic[]>([])
+  const [searching, setSearching] = createSignal(false)
+  const [searchFailed, setSearchFailed] = createSignal(false)
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  let searchSeq = 0
+  onCleanup(() => clearTimeout(searchTimer))
+  createEffect(
+    on(
+      query,
+      (raw) => {
+        clearTimeout(searchTimer)
+        const q = raw.trim()
+        const n = ++searchSeq
+        if (!q) {
+          setResults([])
+          setSearching(false)
+          setSearchFailed(false)
+          return
+        }
+        setSearching(true)
+        searchTimer = setTimeout(() => {
+          bridge.clients.appviewClient.call(app.bsky.actor.searchActorsTypeahead, {q, limit: 8}).then(
+            (res) => {
+              if (n !== searchSeq) return
+              setResults((res as unknown as {actors: ProfileBasic[]}).actors.filter((a) => a.did !== bridge.clients.did))
+              setSearchFailed(false)
+              setSearching(false)
+            },
+            () => {
+              if (n !== searchSeq) return
+              setResults([])
+              setSearchFailed(true)
+              setSearching(false)
+            },
+          )
+        }, 150)
+      },
+      {defer: true},
+    ),
   )
   const found = () => {
-    if (!query().trim() || results.loading) return ''
-    if (results.error) return 'Couldn’t search right now.'
-    const n = results.latest?.length ?? 0
+    if (!query().trim() || searching()) return ''
+    if (searchFailed()) return 'Couldn’t search right now.'
+    const n = results().length
     return n === 0 ? 'No people found' : n === 1 ? '1 person found' : `${n} people found`
   }
   const add = (p: ProfileBasic) => {
@@ -300,12 +351,7 @@ export function ListEditor(props: {
     setMembers((m) => [...m, p.did])
     setQuery('')
   }
-  const known = () => {
-    const map = new Map(added())
-    /* `latest`: a lookup running never suspends the page (in a column that flashed it whole at each person added). */
-    for (const p of people.error ? [] : (people.latest ?? [])) map.set(p.did, p)
-    return map
-  }
+  const known = added
   return (
     <form
       class="dialog-form"
@@ -344,7 +390,7 @@ export function ListEditor(props: {
         {found()}
       </span>
       <ul id="audience-results" class="member-list" aria-label="Search results">
-        <For each={results.error ? [] : (results.latest ?? [])}>
+        <For each={results()}>
           {(p) => (
             <li class="member">
               <Avatar profile={p} size={28} />
