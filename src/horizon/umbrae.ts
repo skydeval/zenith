@@ -2,6 +2,7 @@ import {type Client} from '@atproto/lex'
 import {createRoot, createSignal} from 'solid-js'
 
 import {subscribePrismFeatures} from '#/horizon/routing/features'
+import {getMembership, subscribeMembership} from '#/horizon/routing/membership'
 import {Delegator, type PutDelegationsOutput, startDelegations} from '#/horizon/umbrae/delegations'
 import {loadExemptions} from '#/horizon/umbrae/exemptions'
 import {getFollowersGroup} from '#/horizon/umbrae/followers'
@@ -23,7 +24,9 @@ import {onHiddenTimelineLanded, prewarmHiddenTimeline, resetHiddenTimeline} from
  * Umbrae shows, and its background work runs, only when all of these hold
  *:
  * - this is an Umbrae build;
- * - prism lists `umbrae.read` for the account;
+ * - prism lists `umbrae.read` for the account, and the account is one of
+ *   prism's members (prism lists the feature to everyone, but answers a
+ *   non-member's Umbrae calls with `NotEnrolled`);
  * - the session was granted Umbrae's permissions (read from the stored
  *   token, never from what was asked for).
  *
@@ -116,15 +119,18 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
   const stops: Array<() => void> = []
   resetHiddenTimeline()
 
-  /* prism's switch, read again whenever its feature list changes. */
+  /* prism's switch, read again whenever its feature list or the account's membership changes. */
   const readPrism = () => {
     const was = gate.prism()
-    gate.setPrism(prismServesUmbrae(did))
+    gate.setPrism(prismServesUmbrae(did) && getMembership(did) === 'member')
     /* Following's hidden posts warm before its first page, as soon as prism serves them. */
-    if (gate.prism() && !was) prewarmHiddenTimeline()
+    if (gate.prism() && !was) {
+      prewarmHiddenTimeline()
+      if (gate.granted()) begin()
+    }
   }
   readPrism()
-  stops.push(subscribePrismFeatures(readPrism))
+  stops.push(subscribePrismFeatures(readPrism), subscribeMembership(readPrism))
 
   /* The grant, read from the stored token, again a few times if the session wasn't restored yet. */
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -140,9 +146,9 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
   }
   readGrant(GRANT_RETRIES)
 
-  /* The background work, once the grant is found (prism's switch is checked by each piece itself). */
+  /* The background work, once the grant is found and prism serves Umbrae to a member. */
   function begin() {
-    if (started || !live) return
+    if (started || !live || !gate.prism()) return
     started = true
     prewarmHiddenTimeline()
     stops.push(startDelegations(delegatorFor(pdsClient), foreground))

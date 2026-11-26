@@ -69,6 +69,7 @@ declare module '#/horizon/routing/features' {
 
 declare module '#/horizon/routing/membership' {
   import type {Client} from '@atproto/lex'
+  export function getMembership(did: string | undefined): 'unknown' | 'indexing' | 'member' | 'not-member'
   export function isPrivateMember(did: string | undefined): did is string
   export function subscribeMembership(listener: () => void): () => void
   export function startMembershipProbe(did: string, prismClient: Client): () => void
