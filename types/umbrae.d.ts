@@ -211,3 +211,7 @@ declare module '#/horizon/umbrae/compose' {
   export function chooseHiddenGroup(group: string): void
   export function resetHiddenCompose(): void
 }
+
+declare module '#/horizon/umbrae/support' {
+  export function pdsSupportsUmbrae(pdsUrl: string): Promise<boolean>
+}

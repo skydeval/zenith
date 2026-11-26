@@ -1,6 +1,7 @@
 import {createResource, createSignal, For, Show} from 'solid-js'
 
 import {addMembers, createGroup, deleteGroup, type GroupSummary, listMembers, removeMembers, renameGroup} from '#/horizon/umbrae/groups'
+import {pdsSupportsUmbrae} from '#/horizon/umbrae/support'
 import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 
 import {requestUmbraePermissions} from '../../auth'
@@ -33,6 +34,11 @@ export function HiddenGroupsSettings() {
   const [consentError, setConsentError] = createSignal<string>()
   const [asking, setAsking] = createSignal(false)
   let deleteRow: Element | null = null
+  /* Whether the account's server supports spaces at all: without it there's nothing to ask for. */
+  const [serverReady] = createResource(
+    () => (umbraeGrantedNow() === false && c.pdsUrl ? c.pdsUrl : undefined),
+    (pds) => pdsSupportsUmbrae(pds),
+  )
 
   const ask = () => {
     if (asking()) return
@@ -63,7 +69,14 @@ export function HiddenGroupsSettings() {
       <Show when={UMBRAE_BUILD} fallback={<p class="setting-tip">Hidden posts aren’t in this build.</p>}>
         <Show when={umbraePrism()} fallback={<p class="setting-tip">Hidden posts aren’t available on your account right now.</p>}>
           {/* A sign-in without Umbrae's permissions: ask for them, nothing forced. */}
-          <Show when={umbraeGrantedNow() === false}>
+          <Show when={umbraeGrantedNow() === false && serverReady() === false}>
+            <div class="settings-group">
+              <p class="setting-desc">
+                Hidden posts need your account’s server to support them, and yours doesn’t yet. Bluesky’s servers get support when it reaches them; nothing needs doing until then.
+              </p>
+            </div>
+          </Show>
+          <Show when={umbraeGrantedNow() === false && serverReady() !== false}>
             <div class="settings-group">
               <p class="setting-desc">
                 Hidden posts are seen only by the people in a group you choose. To use them, Horizon needs your server’s permission to read and write your groups.
