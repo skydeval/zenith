@@ -65,6 +65,13 @@ declare module '#/horizon/umbrae/prism' {
 declare module '#/horizon/umbrae/protocol' {
   import type {Client} from '@atproto/lex'
   export function getDelegationToken(pds: Client, space: string): Promise<string>
+  export type SpaceRecordRef = {space: string; repo: string; collection: string; rkey: string}
+  export function deleteSpaceRecord(pds: Client, ref: SpaceRecordRef): Promise<unknown>
+}
+
+declare module '#/horizon/umbrae/rules/lexicons' {
+  export const PROFILE: 'tools.umbrae.profile'
+  export const SELF_RKEY: 'self'
 }
 
 declare module '#/horizon/umbrae/rules/uri' {

@@ -9,7 +9,7 @@ import {
   listIncomingRequests,
   requestToFollow,
 } from '#/horizon/umbrae/follow-requests'
-import {approveFollowers, followsMePrivately, listFollowers, removeFollowers} from '#/horizon/umbrae/followers'
+import {approveFollowers, followsMePrivately, getFollowersGroup, listFollowers, removeFollowers} from '#/horizon/umbrae/followers'
 import {followHidden, isFollowingHidden, subscribeHiddenFollows, unfollowHidden} from '#/horizon/umbrae/follows'
 import {
   getHiddenProfileImage,
@@ -19,6 +19,9 @@ import {
   readOwnHiddenProfile,
   saveHiddenProfile,
 } from '#/horizon/umbrae/profile'
+import {deleteSpaceRecord} from '#/horizon/umbrae/protocol'
+import {PROFILE, SELF_RKEY} from '#/horizon/umbrae/rules/lexicons'
+import {uploadBlob} from '#/lib/api/upload-blob'
 
 import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
 
@@ -191,6 +194,23 @@ export async function saveOwnHiddenProfile(input: HiddenProfileInput): Promise<v
   if (!c) throw new Error('Signed out.')
   await saveHiddenProfile(c.pdsClient, c.did, input)
   await Promise.all([own.refresh('me'), profiles.refresh(c.did)])
+}
+
+/** Upload a picture for the Umbrae profile: an ordinary blob, referenced only from the hidden record. */
+export async function uploadHiddenProfileImage(path: string, mime: string): Promise<unknown> {
+  const c = getCurrentClients()
+  if (!c) throw new Error('Signed out.')
+  return (await uploadBlob(c.pdsClient, path, mime)).blob
+}
+
+/** Turn the Umbrae profile off: its record is deleted, so no one sees it. */
+export async function deleteOwnHiddenProfile(): Promise<void> {
+  const c = getCurrentClients()
+  if (!c) throw new Error('Signed out.')
+  const space = await getFollowersGroup(c.pdsClient, c.did)
+  if (space) await deleteSpaceRecord(c.pdsClient, {space: space.toString(), repo: c.did, collection: PROFILE, rkey: SELF_RKEY})
+  own.set('me', null)
+  profiles.set(c.did, null)
 }
 
 /* ---- Following privately ---- */

@@ -24,6 +24,8 @@ import {useScrollRoot} from '../state/scroll-root'
 import {Avatar} from './Avatar'
 import {CameraIcon, CloseIcon, TrashIcon} from './Icons'
 import {PluralityEditor} from './PluralityEditor'
+import {UmbraeProfileEditor} from './UmbraeProfileEditor'
+import {umbraeAvailable} from '../horizon/umbrae'
 import {PronounSets} from './PronounSets'
 import {ProfileLinksEditor} from './ProfileLinksEditor'
 import {sameProfileLinks} from '#/features/profileLinks/record'
@@ -78,8 +80,13 @@ export function FrameControls(props: {slot: Slot; frame: Frame; onFrame: (f: Fra
 }
 
 /** `guardRoute`: the page is the route's own (not a column under the app's router), so leaving the route leaves it. */
-export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' | 'plurality' | 'front'; guardRoute?: boolean; onClose: () => void; onSaved: () => void}) {
-  const [tab, setTab] = createSignal<'profile' | 'plurality'>(props.start === 'profile' || !props.start ? 'profile' : 'plurality')
+export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' | 'plurality' | 'front' | 'umbrae'; guardRoute?: boolean; onClose: () => void; onSaved: () => void}) {
+  type Tab = 'profile' | 'plurality' | 'umbrae'
+  const [tab, setTab] = createSignal<Tab>(props.start === 'profile' || !props.start ? 'profile' : props.start === 'umbrae' ? 'umbrae' : 'plurality')
+  /* Umbrae's tab, once opened, stays in place so nothing typed there is lost. */
+  const tabs = (): Tab[] => ['profile', 'plurality', ...(umbraeAvailable() ? (['umbrae'] as const) : [])]
+  const [umbraeOpened, setUmbraeOpened] = createSignal(false)
+  const TAB_LABEL: Record<Tab, string> = {profile: 'Profile', plurality: 'Plurality', umbrae: 'Umbrae'}
   const {bridge} = useApp()
   const c = bridge.clients
   const id = createUniqueId()
@@ -357,7 +364,8 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
   const tabKeys = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
-    const next = tab() === 'profile' ? 'plurality' : 'profile'
+    const all = tabs()
+    const next = all[(all.indexOf(tab()) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]!
     setTab(next)
     document.getElementById(`${id}-tab-${next}`)?.focus()
   }
@@ -399,7 +407,7 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
         </Show>
       </div>
       <div class="ep-tabs" role="tablist" aria-label="Edit profile sections">
-        <For each={['profile', 'plurality'] as const}>
+        <For each={tabs()}>
           {(t) => (
             <button
               type="button"
@@ -412,7 +420,7 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
               onClick={() => setTab(t)}
               onKeyDown={tabKeys}
             >
-              {t === 'profile' ? 'Profile' : 'Plurality'}
+              {TAB_LABEL[t]}
             </button>
           )}
         </For>
@@ -438,6 +446,11 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
       <Show when={tab() === 'plurality'}>
         <div id={`${id}-panel-plurality`} role="tabpanel" aria-labelledby={`${id}-tab-plurality`}>
           <PluralityEditor startAt={props.start === 'front' ? 'front' : undefined} />
+        </div>
+      </Show>
+      <Show when={umbraeAvailable() && (tab() === 'umbrae' || umbraeOpened())}>
+        <div id={`${id}-panel-umbrae`} role="tabpanel" aria-labelledby={`${id}-tab-umbrae`} hidden={tab() !== 'umbrae'} ref={() => setUmbraeOpened(true)}>
+          <UmbraeProfileEditor onSaved={props.onSaved} />
         </div>
       </Show>
       {/* Kept while the Plurality tab shows, so nothing typed here is lost. */}

@@ -77,7 +77,7 @@ export function Profile(props: {actor?: string}) {
     }
   })
   /* Editing in place: which part it opens on. */
-  const [editing, setEditingNow] = createSignal<false | 'profile' | 'plurality' | 'front'>(false)
+  const [editing, setEditingNow] = createSignal<false | 'profile' | 'plurality' | 'front' | 'umbrae'>(false)
   /* Ids unique to this profile (a deck can show several). */
   const uid = createUniqueId()
   const nameId = `${uid}-name`
@@ -86,7 +86,7 @@ export function Profile(props: {actor?: string}) {
   let section: HTMLElement | undefined
   /* What opened the editor or the front page, to hand focus back to when it closes (WCAG 2.4.3). */
   let opener: Element | null = null
-  const setEditing = (next: false | 'profile' | 'plurality' | 'front') => {
+  const setEditing = (next: false | 'profile' | 'plurality' | 'front' | 'umbrae') => {
     if (next && !editing()) opener = document.activeElement
     if (!next && editing()) {
       const back = opener
@@ -371,7 +371,7 @@ export function Profile(props: {actor?: string}) {
               </li>
             </ul>
             <Show when={!p().viewer?.blocking && !p().viewer?.blockedBy}>
-              <HiddenFaceSwitch state={face} own={own()} />
+              <HiddenFaceSwitch state={face} own={own()} onEdit={() => setEditing('umbrae')} />
             </Show>
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
             <HiddenFaceWebsite state={face} />
