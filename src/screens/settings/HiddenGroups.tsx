@@ -40,6 +40,16 @@ export function HiddenGroupsSettings() {
     (pds) => pdsSupportsUmbrae(pds),
   )
 
+  /* The editor opens in place, its name field focused; closing hands focus back to the button that opened it. */
+  const open = (target: GroupSummary | 'new') => {
+    setEditing(target)
+    focusAfter('#audience-name')
+  }
+  const close = (back: string) => {
+    setEditing(undefined)
+    focusAfter(back)
+  }
+
   const ask = () => {
     if (asking()) return
     setAsking(true)
@@ -113,9 +123,23 @@ export function HiddenGroupsSettings() {
               <p class="muted setting-desc">
                 A hidden post is seen only by the people in its group. Only me and Followers are always here; make a group to share with just the people you add.
               </p>
-              <button id="new-hidden-group" type="button" class="btn primary" onClick={() => setEditing('new')}>
+              <button
+                id="new-hidden-group"
+                type="button"
+                class="btn primary"
+                aria-expanded={editing() === 'new'}
+                aria-controls="new-hidden-group-editor"
+                onClick={() => open('new')}
+              >
                 New group
               </button>
+              {/* Opens here in the column, not over it. */}
+              <Show when={editing() === 'new'}>
+                <div id="new-hidden-group-editor" class="inline-editor" role="group" aria-labelledby="new-hidden-group-title">
+                  <h3 id="new-hidden-group-title">New group</h3>
+                  <GroupEditor target="new" onDone={() => close('#new-hidden-group')} />
+                </div>
+              </Show>
             </div>
             <Group title="Always here">
               <ul class="account-rows">
@@ -140,13 +164,19 @@ export function HiddenGroupsSettings() {
                 <Show when={groups()!.length} fallback={<p class="muted pad">You haven’t made any groups yet.</p>}>
                   <ul class="account-rows">
                     <For each={groups()}>
-                      {(g) => (
-                        <li class="account-row">
+                      {(g, i) => (
+                        <li class="account-row" classList={{editing: editing() === g}}>
                           <span>
                             <b>{name(g)}</b>
                           </span>
                           <span class="saved-feed-actions">
-                            <button type="button" class="btn" onClick={() => setEditing(g)}>
+                            <button
+                              id={`edit-hidden-group-${i()}`}
+                              type="button"
+                              class="btn"
+                              aria-expanded={editing() === g}
+                              onClick={() => (editing() === g ? close(`#edit-hidden-group-${i()}`) : open(g))}
+                            >
                               Edit<span class="sr"> {name(g)}</span>
                             </button>
                             <button
@@ -161,6 +191,12 @@ export function HiddenGroupsSettings() {
                               Delete<span class="sr"> {name(g)}</span>
                             </button>
                           </span>
+                          {/* Editing opens under its row, in the column. */}
+                          <Show when={editing() === g}>
+                            <div class="inline-editor" role="group" aria-label={`Edit ${name(g)}`}>
+                              <GroupEditor target={g} onDone={() => close(`#edit-hidden-group-${i()}`)} />
+                            </div>
+                          </Show>
                         </li>
                       )}
                     </For>
@@ -193,11 +229,6 @@ export function HiddenGroupsSettings() {
         </div>
       </Dialog>
 
-      <Dialog open={!!editing()} onClose={() => setEditing(undefined)} title={editing() === 'new' ? 'New group' : 'Edit group'}>
-        <Show when={editing()} keyed>
-          {(target) => <GroupEditor target={target} onDone={() => setEditing(undefined)} />}
-        </Show>
-      </Dialog>
     </SettingsPage>
   )
 }

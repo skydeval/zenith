@@ -353,6 +353,9 @@ main:focus { outline: none; }
 .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
 .account-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .account-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 0; }
+/* An editor opened in place (a new group, or one being edited): the full width under what opened it. */
+.inline-editor { flex-basis: 100%; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.inline-editor h3 { margin: 0 0 8px; font-size: calc(1rem * var(--fs)); }
 /* The name side takes the room and breaks long names, so at 320px the buttons wrap under it, not off the edge. */
 .account-row > span:first-child { flex: 1 1 12ch; min-width: 0; overflow-wrap: anywhere; }
 .account-value { display: block; font-size: calc(0.8125rem * var(--fs)); overflow-wrap: anywhere; }

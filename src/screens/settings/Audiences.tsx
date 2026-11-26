@@ -287,7 +287,7 @@ export function ListEditor(props: {
   const found = () => {
     if (!query().trim() || results.loading) return ''
     if (results.error) return 'Couldn’t search right now.'
-    const n = results()?.length ?? 0
+    const n = results.latest?.length ?? 0
     return n === 0 ? 'No people found' : n === 1 ? '1 person found' : `${n} people found`
   }
   const add = (p: ProfileBasic) => {
@@ -302,7 +302,8 @@ export function ListEditor(props: {
   }
   const known = () => {
     const map = new Map(added())
-    for (const p of people.error ? [] : (people() ?? [])) map.set(p.did, p)
+    /* `latest`: a lookup running never suspends the page (in a column that flashed it whole at each person added). */
+    for (const p of people.error ? [] : (people.latest ?? [])) map.set(p.did, p)
     return map
   }
   return (
@@ -343,7 +344,7 @@ export function ListEditor(props: {
         {found()}
       </span>
       <ul id="audience-results" class="member-list" aria-label="Search results">
-        <For each={results.error ? [] : (results() ?? [])}>
+        <For each={results.error ? [] : (results.latest ?? [])}>
           {(p) => (
             <li class="member">
               <Avatar profile={p} size={28} />
