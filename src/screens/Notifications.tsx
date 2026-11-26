@@ -31,7 +31,7 @@ import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
 import {setScreenTitle} from '../state/titles'
 import {focusAfter} from '../lib/focus'
-import {umbraeAvailable} from '../horizon/umbrae'
+import {umbraeReadable} from '../horizon/umbrae'
 
 /* How often a shown list checks for new notifications. */
 const CHECK_EVERY_MS = 30_000
@@ -413,7 +413,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     /* A moment after it opens, so the shown view's own read goes first. */
     const ahead = setTimeout(readOtherAhead, 1500)
     /* Umbrae turns on a moment after start (its grant is read from the sign-in): its view is read ahead then. */
-    createEffect(on(umbraeAvailable, (on, was) => on && !was && readOtherAhead(), {defer: true}))
+    createEffect(on(umbraeReadable, (on, was) => on && !was && readOtherAhead(), {defer: true}))
     onCleanup(() => clearTimeout(ahead))
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void load(false), {
       root: scroll.root() ?? null,
@@ -427,7 +427,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const modes = (): NotificationsMode[] => {
     const out: NotificationsMode[] = ['public']
     if (bridge.source()) out.push('kryphocron')
-    if (umbraeAvailable()) out.push('hidden')
+    if (umbraeReadable()) out.push('hidden')
     return out
   }
   /* Hidden went (signed out of Umbrae, prism's switch off): back to Public. */

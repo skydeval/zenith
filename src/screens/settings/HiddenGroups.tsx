@@ -82,7 +82,7 @@ export function HiddenGroupsSettings() {
           <Show when={umbraeGrantedNow() === false && serverReady() === false}>
             <div class="settings-group">
               <p class="setting-desc">
-                Hidden posts need your account’s server to support them, and yours doesn’t yet. Bluesky’s servers get support when it reaches them; nothing needs doing until then.
+                Your account’s server doesn’t support Umbrae yet, so for now you can read the Umbrae posts of groups you’re in, but not post or make groups. Bluesky’s servers get support when it reaches them; nothing needs doing until then.
               </p>
             </div>
           </Show>

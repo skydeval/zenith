@@ -24,6 +24,8 @@ declare module '#/horizon/umbrae/gate' {
   export function umbraeGranted(did: string, pdsClient: Client): Promise<boolean>
   export function umbraeAccountsGranted(did: string, pdsClient: Client): Promise<boolean>
   export function prismServesUmbrae(did: string | undefined): boolean
+  export function setUmbraeReadWithoutGrant(on: boolean): void
+  export function umbraeReadable(did: string, pdsClient: Client): Promise<boolean>
 }
 
 declare module '#/horizon/umbrae/delegations' {

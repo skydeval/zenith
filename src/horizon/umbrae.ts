@@ -5,7 +5,7 @@ import {subscribePrismFeatures} from '#/horizon/routing/features'
 import {Delegator, type PutDelegationsOutput, startDelegations} from '#/horizon/umbrae/delegations'
 import {loadExemptions} from '#/horizon/umbrae/exemptions'
 import {getFollowersGroup} from '#/horizon/umbrae/followers'
-import {prismServesUmbrae, umbraeAccountsGranted, umbraeGranted} from '#/horizon/umbrae/gate'
+import {prismServesUmbrae, setUmbraeReadWithoutGrant, umbraeAccountsGranted, umbraeGranted} from '#/horizon/umbrae/gate'
 import {connectHandoff, handToPrism} from '#/horizon/umbrae/handoff'
 import {loadHiddenLists} from '#/horizon/umbrae/lists'
 import {UMBRAE_METHODS, umbraeCall} from '#/horizon/umbrae/prism'
@@ -43,8 +43,20 @@ export const umbraePrism = gate.prism
 export const umbraeGrantedNow = gate.granted
 /** Whether it carries v0.4.2's too (private accounts, hidden profile, follows, gates). */
 export const umbraeAccountsNow = gate.accounts
-/** Umbrae is on for this account: the build, prism and the grant. */
+/**
+ * Umbrae can be written for this account: the build, prism and the grant
+ * (which needs the account's server to support spaces).
+ */
 export const umbraeAvailable = () => UMBRAE_BUILD && gate.prism() && gate.granted() === true
+/**
+ * Umbrae can be read: the build and prism, nothing from the account's own
+ * server (reads go straight to prism with a token any server issues). So a
+ * reader whose server doesn't support spaces yet still reads the groups
+ * they're in.
+ */
+export const umbraeReadable = () => UMBRAE_BUILD && gate.prism()
+/** Why Umbrae can't be written here, when it can be read: said where writing is offered. */
+export const UMBRAE_READ_ONLY_TEXT = 'Your account’s server doesn’t support Umbrae yet, so you can read Umbrae posts but not post, reply, like or repost them.'
 
 /** How soon, and how often, a grant read that found nothing is tried again (a session still restoring). */
 const GRANT_RETRY_MS = 3100
@@ -96,6 +108,8 @@ const foreground = {
  */
 export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient: Client; onLanded: () => void}): () => void {
   if (!UMBRAE_BUILD) return () => {}
+  /* the shared reads go ahead without the grant here (writes still need it). */
+  setUmbraeReadWithoutGrant(true)
   let live = true
   const stops: Array<() => void> = []
   resetHiddenTimeline()

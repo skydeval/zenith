@@ -34,7 +34,7 @@ import {setScreenTitle} from '../state/titles'
 import {focusAfter} from '../lib/focus'
 import {didSeenFor} from '../state/post-fresh'
 import {requestSystemAccountsFocus, SYSTEM_ACCOUNTS_EDIT} from '../state/system-accounts-store'
-import {umbraeAvailable} from '../horizon/umbrae'
+import {umbraeReadable} from '../horizon/umbrae'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
 type CollectionTab = 'feeds' | 'starterpacks' | 'lists'
@@ -179,7 +179,9 @@ export function Profile(props: {actor?: string}) {
     const p = loaded()
     /* Kryphocron sits between Posts and Replies. */
     const out: Tab[] = ['posts']
-    if (kryphocronTab()) out.push('kryphocron')
+    if (bridge.source()) out.push('kryphocron')
+    /* Umbrae's tab shows wherever Umbrae is on: whether the owner posts any isn't knowable. */
+    if (umbraeReadable()) out.push('hidden')
     out.push('replies', 'media', 'videos')
     if (p && p.did === bridge.clients.did) out.push('likes')
     const a = (p?.associated ?? {}) as {feedgens?: number; starterPacks?: number; lists?: number}

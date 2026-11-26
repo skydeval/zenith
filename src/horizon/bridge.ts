@@ -30,7 +30,7 @@ import {startGuestModeration, startModeration} from './moderation'
 import {countryKnown} from './country'
 import {startSettingsSync} from './settings-sync'
 import {startMusicSync} from './music-sync'
-import {startUmbrae, umbraeAvailable} from './umbrae'
+import {startUmbrae, umbraeReadable} from './umbrae'
 
 /*
  * The bridge between Zenith and the shared modules in core/.
@@ -128,7 +128,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   /* Read ahead once Umbrae is on: the account's groups, and its unread count (for the bell's dot). */
   void import('../state/umbrae-groups')
   const stopUmbraeUnread = createRoot((dispose) => {
-    createEffect(on(umbraeAvailable, (on) => on && void import('../state/unread').then((m) => m.refreshUnread(bridgeRef!)), {defer: true}))
+    createEffect(on(umbraeReadable, (on) => on && void import('../state/unread').then((m) => m.refreshUnread(bridgeRef!)), {defer: true}))
     return dispose
   })
 

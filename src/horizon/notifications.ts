@@ -7,7 +7,7 @@ import {getHiddenUnreadCount, updateHiddenSeen} from '#/horizon/umbrae/read'
 import {app} from '../lexicons'
 import type {PostView, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
-import {umbraeAvailable} from './umbrae'
+import {umbraeReadable} from './umbrae'
 
 /*
  * Notifications, read two ways, both in the core grouped shape:
@@ -74,7 +74,7 @@ export async function fetchNotificationsPage(
   const requestedAt = Date.now()
   const viewerDid = bridge.clients.did
   if (mode === 'hidden') {
-    if (!umbraeAvailable()) return {notifications: [], requestedAt}
+    if (!umbraeReadable()) return {notifications: [], requestedAt}
     const page = await fetchHiddenNotificationsPage({cursor, viewerDid, requestedAt})
     return page as unknown as NotificationsPage
   }
@@ -128,7 +128,7 @@ export async function unreadCounts(bridge: Bridge): Promise<{public: number; kry
           .then((items) => items.length)
           .catch(() => 0)
       : Promise.resolve(0),
-    umbraeAvailable() ? getHiddenUnreadCount(pdsClient).catch(() => 0) : Promise.resolve(0),
+    umbraeReadable() ? getHiddenUnreadCount(pdsClient).catch(() => 0) : Promise.resolve(0),
   ])
   return {public: pub, kryphocron: kryph, hidden}
 }

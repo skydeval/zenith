@@ -7,6 +7,8 @@ import {createStore, produce} from 'solid-js/store'
 import {isHiddenDisplay} from '#/horizon/umbrae/post-uri'
 import {likeHidden, repostHidden, unlikeHidden, unrepostHidden} from '#/horizon/umbrae/writes'
 
+import {UMBRAE_READ_ONLY_TEXT, umbraeAvailable} from '../horizon/umbrae'
+
 import type {PostView} from '../types'
 import {needAccount} from './guest'
 import {freshPost} from './post-fresh'
@@ -182,6 +184,11 @@ async function sync(client: Client, post: PostView, kind: Kind) {
 /** Flip like or repost on a post, optimistically. */
 export function toggle(client: Client, post: PostView, kind: Kind) {
   if (!needAccount()) return
+  /* An Umbrae like or repost is written on your own server: read-only until it supports spaces. */
+  if (isHiddenDisplay(post.uri) && !umbraeAvailable()) {
+    showMessage(UMBRAE_READ_ONLY_TEXT)
+    return
+  }
   const uri = post.uri
   if (!state.overrides[uri]?.[kind]) {
     state.setOverrides(

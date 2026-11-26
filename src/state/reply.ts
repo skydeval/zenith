@@ -4,7 +4,8 @@ import {createStore, produce} from 'solid-js/store'
 
 import {combineVerdicts, readAppviewRelationships} from '#/horizon/private/api/reply-block'
 
-import {authorOf, isKryphocron} from '../lib/paths'
+import {authorOf, isHidden, isKryphocron} from '../lib/paths'
+import {UMBRAE_READ_ONLY_TEXT, umbraeAvailable} from '../horizon/umbrae'
 import type {PostView, StrongRef} from '../types'
 import {focusAfter} from '../lib/focus'
 import {announceDeck, composeColumnFor} from './deck'
@@ -45,6 +46,8 @@ export function repliesKryphocron(parent: PostView) {
 /** Why replying to `parent` isn't possible, or undefined when it is. */
 export function replyBlockedReason(parent: PostView, canKryphocron: boolean): string | undefined {
   if (repliesKryphocron(parent) && !canKryphocron) return KRYPHOCRON_TEXT
+  /* An Umbrae reply is written on your own server: read-only until it supports spaces. */
+  if ((isHidden(parent.uri) || isHidden(rootOf(parent).uri)) && !umbraeAvailable()) return UMBRAE_READ_ONLY_TEXT
   if (parent.viewer?.replyDisabled) return 'The author limits who can reply to this post.'
   /* Horizon doesn't send a reply across a block with the post's author. */
   const v = parent.author.viewer as {blocking?: string; blockedBy?: boolean} | undefined
@@ -55,6 +58,7 @@ export function replyBlockedReason(parent: PostView, canKryphocron: boolean): st
 
 /** Why the viewer can't quote this post, if they can't: its author turned quotes off. */
 export function quoteBlockedReason(post: PostView): string | undefined {
+  if (isHidden(post.uri) && !umbraeAvailable()) return UMBRAE_READ_ONLY_TEXT
   if ((post.viewer as {embeddingDisabled?: boolean} | undefined)?.embeddingDisabled) return 'The author has turned off quotes for this post.'
   return undefined
 }
