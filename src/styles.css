@@ -452,11 +452,6 @@ button.ep-icon-btn[aria-disabled="true"]:hover { background: none; }
 .profile-follows { display: inline-block; margin-top: 6px; }
 .profile-follows + .profile-follows { margin-left: 6px; }
 /* Umbrae: the followers-only face's switch, and its website under the bio. */
-.profile-face { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.profile-face-icon { display: inline-flex; color: var(--muted); }
-.profile-face-options { display: inline-flex; gap: 4px; }
-.profile-face-options .pill-btn { padding: 2px 10px; }
-.profile-face-add { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0; }
 .btn.small { padding: 3px 10px; font-size: calc(0.8125rem * var(--fs)); }
 .profile-hidden-website { margin: 4px 0 0; }
 .profile-head > .inline-editor { margin: 8px 0; }

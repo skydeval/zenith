@@ -286,6 +286,9 @@ export function Profile(props: {actor?: string}) {
       <Show when={face.shown()}>
         {(p) => (
           <header class="profile-head">
+            <Show when={!p().viewer?.blocking && !p().viewer?.blockedBy}>
+              <HiddenFaceSwitch state={face} own={own()} />
+            </Show>
             <Show when={fronterImage(p(), 'banner') ?? p().banner}>
               {(b) => (
                 <button
@@ -371,9 +374,6 @@ export function Profile(props: {actor?: string}) {
                 <b>{count(p().postsCount)}</b> posts
               </li>
             </ul>
-            <Show when={!p().viewer?.blocking && !p().viewer?.blockedBy}>
-              <HiddenFaceSwitch state={face} own={own()} onEdit={() => setEditing('umbrae')} />
-            </Show>
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
             <HiddenFaceWebsite state={face} />
             <Show when={face.links()} fallback={<ProfileLinks profile={p()} />}>

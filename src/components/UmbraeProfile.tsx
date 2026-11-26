@@ -1,14 +1,12 @@
-import {createSignal, createUniqueId, Show} from 'solid-js'
+import {createSignal, Show} from 'solid-js'
 
 import {isInsecureLink, isShortenerLink, normalizeProfileLinkUrl} from '#/features/profileLinks/providers'
 import {type ProfileLink} from '#/features/profileLinks/types'
 import {formatSets} from '#/horizon/identity/format'
 import {faceProfile, type Face, type HiddenProfile} from '#/horizon/umbrae/profile'
 
-import {umbraeAvailable} from '../horizon/umbrae'
 import {followsYouPrivately, hiddenProfile, hiddenProfileImage} from '../state/umbrae-social'
 import type {ProfileDetailed} from '../types'
-import {EyeOffIcon} from './Icons'
 
 /*
  * Umbrae's people on a profile (v0.4.2),
@@ -17,7 +15,6 @@ import {EyeOffIcon} from './Icons'
  *   itself, the header shows the followers-only name, bio, pronouns,
  *   website, picture and banner, with a switch back to the public face.
  *   Anyone else sees the public profile, and nothing says another exists;
- * - on your own profile, Add or Edit it (Edit profile's Umbrae tab);
  * - "Follows you privately", shown only to you.
  */
 
@@ -92,63 +89,22 @@ export function HiddenFaceWebsite(props: {state: FaceState}) {
 }
 
 /**
- * The switch between the two faces, with Add or Edit on your own profile
- * (Edit profile's Umbrae tab). Nothing for someone whose Umbrae profile you
- * can't see.
+ * Tabs above the banner, as Notifications' and Saved's: the Umbrae profile
+ * or the public one. Nothing for someone whose Umbrae profile you can't see
+ * (or, on your own, while you have none: Edit profile's Umbrae tab adds it).
  */
-export function HiddenFaceSwitch(props: {state: FaceState; own: boolean; onEdit: () => void}) {
-  const id = createUniqueId()
-  const canEdit = () => props.own && umbraeAvailable()
-  const option = (value: Face, label: string) => (
-    <button
-      type="button"
-      role="radio"
-      class="pill-btn"
-      classList={{active: props.state.face() === value}}
-      aria-checked={props.state.face() === value}
-      tabIndex={props.state.face() === value ? 0 : -1}
-      onClick={() => props.state.setFace(value)}
-      onKeyDown={(e) => {
-        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
-          e.preventDefault()
-          const next = props.state.face() === 'hidden' ? 'public' : 'hidden'
-          props.state.setFace(next)
-          ;(e.currentTarget.parentElement?.querySelector(`[data-face="${next}"]`) as HTMLElement | null)?.focus()
-        }
-      }}
-      data-face={value}
-    >
+export function HiddenFaceSwitch(props: {state: FaceState; own: boolean}) {
+  const tab = (value: Face, label: string) => (
+    <button type="button" class="feed-tab" classList={{active: props.state.face() === value}} aria-pressed={props.state.face() === value} onClick={() => props.state.setFace(value)}>
       {label}
     </button>
   )
   return (
-    <Show
-      when={props.state.hidden()}
-      fallback={
-        <Show when={canEdit() && props.state.hidden() === null}>
-          <button type="button" class="btn small profile-face-add" onClick={() => props.onEdit()}>
-            <EyeOffIcon /> Add an Umbrae profile
-          </button>
-        </Show>
-      }
-    >
-      <div class="profile-face">
-        <span class="profile-face-icon" aria-hidden="true">
-          <EyeOffIcon />
-        </span>
-        <div role="radiogroup" aria-label="Which profile to show" aria-describedby={`${id}-hint`} class="profile-face-options">
-          {option('hidden', 'Umbrae')}
-          {option('public', 'Public')}
-        </div>
-        <span id={`${id}-hint`} class="sr">
-          {props.own ? 'The people you chose see your Umbrae profile.' : 'Shown to you through Umbrae.'}
-        </span>
-        <Show when={canEdit()}>
-          <button type="button" class="btn small" onClick={() => props.onEdit()}>
-            Edit<span class="sr"> your Umbrae profile</span>
-          </button>
-        </Show>
-      </div>
+    <Show when={props.state.hidden()}>
+      <nav class="feed-tabs profile-face-tabs" aria-label={props.own ? 'Which of your profiles to show' : 'Which profile to show'}>
+        {tab('hidden', 'Umbrae')}
+        {tab('public', 'Public')}
+      </nav>
     </Show>
   )
 }

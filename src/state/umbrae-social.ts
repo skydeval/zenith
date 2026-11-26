@@ -1,3 +1,4 @@
+import {type BlobRef, getBlobCidString} from '@atproto/lex'
 import {type Accessor, createRoot, createSignal, type Setter} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
@@ -160,9 +161,46 @@ export async function setFollowRequest(subject: string, on: boolean): Promise<vo
 
 const profiles = keyed(60_000, async (c, did) => (await getHiddenProfiles(c.pdsClient, [did])).get(did) ?? null)
 
-/** `did`'s followers-only profile as prism shows it to you, null for none; undefined until read. */
+/**
+ * `did`'s Umbrae profile as prism shows it to you, null for none; undefined
+ * until read. Your own is read from your server instead, so a save shows at
+ * once (prism has it only after its next sync of your followers group).
+ */
 export function hiddenProfile(did: string | undefined): HiddenProfile | null | undefined {
-  return did ? profiles.get(did, umbraeReadable()) : undefined
+  if (!did) return undefined
+  if (did === getCurrentClients()?.did && umbraeAvailable()) {
+    const r = own.get('me', true)
+    if (r !== undefined) return r ? fromRecord(did, r) : (profiles.get(did, umbraeReadable()) ?? null)
+  }
+  return profiles.get(did, umbraeReadable())
+}
+
+const cidOf = (v: unknown) => {
+  try {
+    return v && typeof v === 'object' ? getBlobCidString(v as BlobRef) : undefined
+  } catch {
+    return undefined
+  }
+}
+const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
+
+/** Your own record in prism's shape (images as CIDs). */
+function fromRecord(did: string, r: Record<string, unknown>): HiddenProfile {
+  const links = Array.isArray(r.links) ? (r.links as {url?: unknown; title?: unknown; icon?: unknown}[]) : undefined
+  return {
+    did,
+    displayName: text(r.displayName),
+    description: text(r.description),
+    pronouns: text(r.pronouns),
+    website: text(r.website),
+    avatar: cidOf(r.avatar),
+    banner: cidOf(r.banner),
+    pronounSets: Array.isArray(r.pronounSets) ? (r.pronounSets as {forms: string[]}[]) : undefined,
+    pronounDisplayMode: text(r.pronounDisplayMode),
+    links: links?.flatMap((l) => (typeof l.url === 'string' ? [{url: l.url, title: text(l.title), icon: cidOf(l.icon)}] : [])),
+    avatarAlt: text(r.avatarAlt),
+    bannerAlt: text(r.bannerAlt),
+  }
 }
 
 /* Images as in-memory URLs: a CID never changes, so read once. */
@@ -176,7 +214,7 @@ export function hiddenProfileImage(did: string, cid: string | undefined): string
   return cid ? images.get(`${did} ${cid}`, true) : undefined
 }
 
-const own = keyed(0, async (c) => (await readOwnHiddenProfile(c.pdsClient, c.did)) ?? null)
+const own = keyed(60_000, async (c) => (await readOwnHiddenProfile(c.pdsClient, c.did)) ?? null)
 
 /** Your own followers-only profile record, for editing; read each time it's asked for after a save. */
 export function ownHiddenProfile(): Record<string, unknown> | null | undefined {
@@ -193,14 +231,21 @@ export async function saveOwnHiddenProfile(input: HiddenProfileInput): Promise<v
   const c = getCurrentClients()
   if (!c) throw new Error('Signed out.')
   await saveHiddenProfile(c.pdsClient, c.did, input)
-  await Promise.all([own.refresh('me'), profiles.refresh(c.did)])
+  await own.refresh('me')
+  /* prism takes the change at its next sync: read its view again then. */
+  void profiles.refresh(c.did)
+  for (const ms of [5_000, 20_000, 60_000]) setTimeout(() => void profiles.refresh(c.did), ms)
 }
 
 /** Upload a picture for the Umbrae profile: an ordinary blob, referenced only from the hidden record. */
 export async function uploadHiddenProfileImage(path: string, mime: string): Promise<unknown> {
   const c = getCurrentClients()
   if (!c) throw new Error('Signed out.')
-  return (await uploadBlob(c.pdsClient, path, mime)).blob
+  const {blob} = await uploadBlob(c.pdsClient, path, mime)
+  /* Shown from here at once, rather than waiting for prism to serve it. */
+  const cid = cidOf(blob)
+  if (cid) images.set(`${c.did} ${cid}`, path)
+  return blob
 }
 
 /** Turn the Umbrae profile off: its record is deleted, so no one sees it. */
