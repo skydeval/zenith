@@ -4,6 +4,9 @@ import {deleteLike, deleteRepost, like, repost} from '@bsky/sdk'
 import {createRoot, createSignal} from 'solid-js'
 import {createStore, produce} from 'solid-js/store'
 
+import {isHiddenDisplay} from '#/horizon/umbrae/post-uri'
+import {likeHidden, repostHidden, unlikeHidden, unrepostHidden} from '#/horizon/umbrae/writes'
+
 import type {PostView} from '../types'
 import {needAccount} from './guest'
 import {freshPost} from './post-fresh'
@@ -16,7 +19,8 @@ import {freshPost} from './post-fresh'
  * last tapped state. A failed write rolls back to what the server holds.
  *
  * Kryphocron posts are liked and reposted with the same records as public
- * ones; prism indexes them.
+ * ones; prism indexes them. A hidden post's (Umbrae) like
+ * and repost are written into its group, as the shared post mutations do.
  */
 
 type Kind = 'like' | 'repost'
@@ -139,16 +143,22 @@ async function sync(client: Client, post: PostView, kind: Kind) {
       x.busy = true
     })
     try {
+      const hidden = isHiddenDisplay(post.uri)
       if (wanted) {
         const subject = {uri: post.uri as AtUriString, cid: post.cid}
-        const res = kind === 'like' ? await client.call(like, subject) : await client.call(repost, subject)
+        const made = hidden
+          ? kind === 'like'
+            ? await likeHidden(client, subject)
+            : await repostHidden(client, subject)
+          : (kind === 'like' ? await client.call(like, subject) : await client.call(repost, subject)).uri
         set(uri, kind, (x) => {
-          x.record = res.uri
+          x.record = made
           x.busy = false
         })
       } else {
         const rec = record as AtUriString
-        if (kind === 'like') await client.call(deleteLike, rec)
+        if (hidden) await (kind === 'like' ? unlikeHidden(client, rec) : unrepostHidden(client, rec))
+        else if (kind === 'like') await client.call(deleteLike, rec)
         else await client.call(deleteRepost, rec)
         set(uri, kind, (x) => {
           x.record = undefined

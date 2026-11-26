@@ -184,3 +184,24 @@ declare module '#/horizon/umbrae/read' {
   export function getHiddenUnreadCount(pdsClient: Client): Promise<number>
   export function updateHiddenSeen(pdsClient: Client, seenAt: string): Promise<void>
 }
+
+declare module '#/horizon/umbrae/writes' {
+  import type {Client} from '@atproto/lex'
+  export class HiddenComposeError extends Error {}
+  export function likeHidden(pdsClient: Client, subject: {uri: string; cid: string}): Promise<string>
+  export function unlikeHidden(pdsClient: Client, likeUri: string): Promise<void>
+  export function repostHidden(pdsClient: Client, subject: {uri: string; cid: string}): Promise<string>
+  export function unrepostHidden(pdsClient: Client, repostUri: string): Promise<void>
+  export function deleteHidden(pdsClient: Client, uri: string): Promise<void>
+}
+
+declare module '#/horizon/umbrae/compose' {
+  export const ONLY_ME: 'only-me'
+  export const FOLLOWERS: 'followers'
+  export type HiddenCompose = {hidden: boolean; group: string | undefined}
+  export function getHiddenCompose(): HiddenCompose
+  export function isHiddenCompose(): boolean
+  export function setHidden(hidden: boolean): void
+  export function chooseHiddenGroup(group: string): void
+  export function resetHiddenCompose(): void
+}

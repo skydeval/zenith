@@ -18,6 +18,7 @@ import {
   endCompose,
   type ComposeImage,
   type DraftPost,
+  type HiddenChoice,
   imageFromFile,
   listAudiences,
   GRID_MAX_IMAGES,
@@ -26,7 +27,10 @@ import {
   sendCompose as coreSend,
   startCompose,
 } from '../horizon/compose'
-import {displayName, profilePath} from '../lib/paths'
+import {displayName, isHidden, profilePath} from '../lib/paths'
+import {FOLLOWERS, ONLY_ME} from '#/horizon/umbrae/compose'
+import {umbraeAccountsNow, umbraeAvailable} from '../horizon/umbrae'
+import {groupName, ownGroups} from '../state/umbrae-groups'
 import type {Api} from '../api'
 import type {ProfileBasic} from '../types'
 import {useApp} from '../state/api-context'
@@ -553,7 +557,28 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     })
   }
   const member = () => canPostKryphocron(bridge)
-  const isKryph = () => vis().visibility === 'private'
+  /*
+   * Hidden (Umbrae): this editor's own choice, beside Public and Kryphocron.
+   * A reply to a hidden post, or a quote of one, is Hidden and locked: it
+   * goes into that post's group (the shared post() routes it there).
+   */
+  const umbrae = () => umbraeAvailable()
+  const [hid, setHid] = createSignal<HiddenChoice>({on: false})
+  const hiddenLocked = () => isHidden(target().replyTo?.uri) || isHidden(target().quote?.uri)
+  const isHid = () => hiddenLocked() || hid().on
+  const isKryph = () => !isHid() && vis().visibility === 'private'
+  /* Who can see a Hidden post: Only me, Followers (with v0.4.2's permissions), and your own groups. */
+  const hiddenGroups = () => {
+    const out: Array<{value: string; label: string}> = [{value: ONLY_ME, label: 'Only me'}]
+    if (umbraeAccountsNow()) out.push({value: FOLLOWERS, label: 'Followers'})
+    for (const g of ownGroups() ?? []) out.push({value: g.space.toString(), label: g.name || 'Untitled group'})
+    return out
+  }
+  const hiddenGroupName = () => {
+    const g = hid().group
+    if (!g) return 'Choose group'
+    return hiddenGroups().find((x) => x.value === g)?.label ?? groupName(g)
+  }
   const [audiences, {refetch: refetchAudiences}] = createResource(
     () => (member() ? true : undefined),
     () => listAudiences(bridge).catch(() => [] as AudienceEntry[]),
@@ -608,24 +633,40 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* Change who can see this post: from this editor's own choice, never another editor's. */
   const choose = (change: Parameters<typeof chooseVisibility>[0]) => {
     if (composer.sending()) return
+    if (change.visibility) setHid((h) => ({...h, on: false}))
     applyCompose(target(), vis())
     chooseVisibility(change)
     setVis(currentVisibility())
+  }
+  /* Hidden: Public underneath (so no kryphocron machinery runs), the group kept if one was chosen. */
+  const chooseHidden = () => {
+    if (composer.sending()) return
+    applyCompose(target(), vis())
+    chooseVisibility({visibility: 'public'})
+    setVis(currentVisibility())
+    setHid((h) => ({...h, on: true}))
   }
 
   /* Who can see: Public or Kryphocron, nothing else (the audience has its own menu). */
   const audienceName = (a: ComposeAudience) =>
     a.kind === 'mode' ? (STANDING.find((x) => x.mode === a.mode)?.label ?? 'Kryphocron') : a.kind === 'list' ? `List: ${lists().find((l) => l.uri === a.uri)?.name ?? 'a list'}` : 'Choose who'
-  const visLabel = () => (isKryph() ? 'Kryphocron' : 'Public')
+  const visLabel = () => (isHid() ? 'Hidden' : isKryph() ? 'Kryphocron' : 'Public')
   const startAs = () => (isKryph() ? 'private' : 'public')
   const visItems = (): MenuItem[] => [
-    {label: 'Public', icon: () => <GlobeIcon />, radio: true, checked: !isKryph(), onSelect: () => choose({visibility: 'public'})},
-    {label: 'Kryphocron', icon: () => <LockIcon />, radio: true, checked: isKryph(), onSelect: () => choose({visibility: 'private'})},
-    'divider',
-    settings.postingDefaults.startAs === startAs()
-      ? {section: 'New posts start this way'}
-      : {label: `Start new posts as ${isKryph() ? 'Kryphocron' : 'Public'}`, onSelect: () => setSettings('postingDefaults', 'startAs', startAs())},
+    {label: 'Public', icon: () => <GlobeIcon />, radio: true, checked: !isKryph() && !isHid(), onSelect: () => choose({visibility: 'public'})},
+    ...(member() ? [{label: 'Kryphocron', icon: () => <LockIcon />, radio: true, checked: isKryph(), onSelect: () => choose({visibility: 'private'})} as MenuItem] : []),
+    ...(umbrae() ? [{label: 'Hidden', icon: () => <EyeOffIcon />, radio: true, checked: isHid(), onSelect: chooseHidden} as MenuItem] : []),
+    ...(isHid() || !member()
+      ? []
+      : ([
+          'divider',
+          settings.postingDefaults.startAs === startAs()
+            ? {section: 'New posts start this way'}
+            : {label: `Start new posts as ${isKryph() ? 'Kryphocron' : 'Public'}`, onSelect: () => setSettings('postingDefaults', 'startAs', startAs())},
+        ] as MenuItem[])),
   ]
+  const hiddenGroupItems = (): MenuItem[] =>
+    hiddenGroups().map((g) => ({label: g.label, radio: true, checked: hid().group === g.value, onSelect: () => setHid({on: true, group: g.value})}))
   const audienceItems = (): MenuItem[] => {
     const cur = audienceValue(vis().audience)
     return [
@@ -713,9 +754,13 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       setError('Choose who can see this post.')
       return
     }
+    if (isHid() && !hiddenLocked() && !hid().group) {
+      setError('Choose the group this post is for.')
+      return
+    }
     const c = bridge.clients
-    /* The compose store gets this editor's compose, and nothing else may change it until this send is through. */
-    applyCompose(t, vis())
+    /* the shared store gets this editor's compose, and nothing else may change it until this send is through. */
+    applyCompose(t, vis(), isHid() ? {on: true, group: hiddenLocked() ? undefined : hid().group} : undefined)
     composer.setSending(true)
     sending = true
     const wasEditing = editing
@@ -914,8 +959,18 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   {draftNote()}
                 </span>
               </Show>
-              {/* Who can see it: Public, or Kryphocron with its audience (members only). */}
-              <Show when={member()}>
+              {/* A reply to (or quote of) a hidden post: Hidden, in that post's group, and nothing to change. */}
+              <Show when={hiddenLocked()}>
+                <span class="hdr-dd hdr-static" title="Hidden, in the same group as the post it answers">
+                  <EyeOffIcon />
+                  <span class="hdr-dd-name" aria-hidden="true">
+                    Hidden
+                  </span>
+                  <span class="sr">Who can see: Hidden, the same group as the post it answers</span>
+                </span>
+              </Show>
+              {/* Who can see it: Public, Kryphocron with its audience (members only), or Hidden with its group (where Umbrae is on). */}
+              <Show when={(member() || umbrae()) && !hiddenLocked()}>
                 <Show
                   when={!vis().locked}
                   fallback={
@@ -933,18 +988,32 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     class="hdr-menu"
                     button={
                       <span class="hdr-dd" title={`Who can see: ${visLabel()}`}>
-                        <Show when={isKryph()} fallback={<GlobeIcon />}>
-                          <LockIcon />
+                        <Show when={isHid()} fallback={<Show when={isKryph()} fallback={<GlobeIcon />}><LockIcon /></Show>}>
+                          <EyeOffIcon />
                         </Show>
                         {/* Spelled out beside its icon (the Menu names it for screen readers). */}
                         <span class="hdr-dd-name" aria-hidden="true">
-                          {isKryph() ? 'Kryphocron' : 'Public'}
+                          {visLabel()}
                         </span>
                         <ChevronDownIcon />
                       </span>
                     }
                     items={visItems()}
                   />
+                  {/* A hidden post's group: its own menu. */}
+                  <Show when={isHid()}>
+                    <Menu
+                      label={`Group: ${hiddenGroupName()}`}
+                      class="hdr-menu"
+                      button={
+                        <span class="hdr-dd hdr-text" classList={{warn: !hid().group}} title={`Group: ${hiddenGroupName()}`}>
+                          <span>{hiddenGroupName()}</span>
+                          <ChevronDownIcon />
+                        </span>
+                      }
+                      items={hiddenGroupItems()}
+                    />
+                  </Show>
                   {/* A kryphocron post's audience: its own menu. */}
                   <Show when={isKryph()}>
                     <Menu
@@ -961,8 +1030,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   </Show>
                 </Show>
               </Show>
-              {/* Who can reply and quote: new posts only. */}
-              <Show when={!t().replyTo}>
+              {/* Who can reply and quote: new public and kryphocron posts only (a hidden post's group decides). */}
+              <Show when={!t().replyTo && !isHid()}>
                 <Menu
                   label={`Who can interact: ${gateLabel()}`}
                   class="hdr-menu"

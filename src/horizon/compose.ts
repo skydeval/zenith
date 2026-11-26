@@ -20,6 +20,7 @@ import {isPrivatePostUri, privatePostPath, privateShareUrl} from '#/horizon/priv
 import {createPostgateRecord} from '#/state/queries/postgate/util'
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {PRIVATE_POSTING} from '#/horizon/switches'
+import {chooseHiddenGroup, resetHiddenCompose, setHidden} from '#/horizon/umbrae/compose'
 
 import {accountPrefs} from '../state/account-prefs'
 import {settings} from '../state/settings'
@@ -38,6 +39,13 @@ import {showMessage} from '../state/interactions'
  * audience live in the core compose-visibility store.
  */
 export type ComposeTarget = {replyTo?: PostView; quote?: PostView}
+
+/**
+ * An editor's Hidden choice (Umbrae): on, and the group it goes to (a
+ * group's ref, or the shared ONLY_ME / FOLLOWERS), undefined while none is
+ * chosen.
+ */
+export type HiddenChoice = {on: boolean; group?: string}
 
 export type {AudienceEntry, ComposeAudience, ComposeVisibility}
 
@@ -65,8 +73,20 @@ function setReplyRefFor(target: ComposeTarget) {
  * to, who can see it), as several editors share that store: right before
  * that editor sends, and before it changes who can see it.
  */
-export function applyCompose(target: ComposeTarget, vis: Pick<ComposeVisibility, 'visibility' | 'audience'>) {
+export function applyCompose(target: ComposeTarget, vis: Pick<ComposeVisibility, 'visibility' | 'audience'>, hidden?: HiddenChoice) {
   setReplyRefFor(target)
+  /*
+   * Hidden (Umbrae) lives in its own record beside Public/Kryphocron, as in
+   * the shared code: Public underneath, so no kryphocron machinery runs, and
+   * the shared post() sends it to its group.
+   */
+  if (hidden?.on) {
+    chooseComposeVisibility({visibility: 'public', audience: vis.audience})
+    if (hidden.group) chooseHiddenGroup(hidden.group)
+    else setHidden(true)
+    return
+  }
+  resetHiddenCompose()
   chooseComposeVisibility({visibility: vis.visibility, audience: vis.audience})
 }
 
@@ -84,6 +104,7 @@ export async function startCompose(bridge: Bridge, target: ComposeTarget): Promi
 
 export function endCompose() {
   setComposeReplyRef(undefined)
+  resetHiddenCompose()
 }
 
 export function chooseVisibility(change: Partial<Pick<ComposeVisibility, 'visibility' | 'audience'>>) {
