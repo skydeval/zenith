@@ -9,6 +9,10 @@ import {getFollowersGroup} from '#/horizon/umbrae/followers'
 import {prismServesUmbrae, setUmbraeReadWithoutGrant, umbraeAccountsGranted, umbraeGranted} from '#/horizon/umbrae/gate'
 import {connectHandoff, handToPrism} from '#/horizon/umbrae/handoff'
 import {loadHiddenLists} from '#/horizon/umbrae/lists'
+import {listOwnGroups} from '#/horizon/umbrae/groups'
+import {getMyCommunities} from '#/horizon/umbrae/communities'
+import {applySubscribedHiddenLists} from '#/horizon/umbrae/list-subscriptions'
+import {SpaceRef} from '#/horizon/umbrae/rules/uri'
 import {loadHiddenBookmarks} from '#/horizon/umbrae/bookmarks'
 import {loadHiddenFollows} from '#/horizon/umbrae/follows'
 import {UMBRAE_METHODS, umbraeCall} from '#/horizon/umbrae/prism'
@@ -106,6 +110,19 @@ const foreground = {
   },
 }
 
+/** The spaces besides Only me where your lists can live: your groups, and your communities once they're served. */
+async function listSpacesForLists(pdsClient: Client, did: string): Promise<SpaceRef[]> {
+  const groups = await listOwnGroups(pdsClient, did).catch(() => [])
+  const communities = await getMyCommunities(pdsClient).catch(() => [])
+  return [
+    ...groups.map((g) => g.space),
+    ...communities.flatMap((c) => {
+      const r = SpaceRef.parse(c.space)
+      return r.ok ? [r.value] : []
+    }),
+  ]
+}
+
 /**
  * Start Umbrae for the signed-in account. `onLanded` is called when hidden
  * posts arrive after Following's first page (a cold start), so Following
@@ -157,7 +174,10 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
     void loadHiddenFollows(pdsClient, did)
     void loadExemptions(pdsClient, did).then(() => import('../state/umbrae-exemptions').then((m) => m.exemptionsChanged()))
     /* Only me holds the account's lists, exemptions and bookmarks; prism enforces hidden block lists from it, so it's delegated too. */
-    void loadHiddenLists(pdsClient, did).then(() => {
+    /* Lists live in Only me, and (v0.7.0) in your groups and communities too: read them all. */
+    void listSpacesForLists(pdsClient, did)
+      .then((spaces) => loadHiddenLists(pdsClient, did, spaces))
+      .then(() => {
       /* Lists screens read them through a signal. */
       void import('../state/umbrae-lists').then((m) => m.hiddenListsChanged())
       const onlyMe = onlyMeSpace(did)
@@ -165,7 +185,11 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
       const delegator = delegatorFor(pdsClient)
       delegator.needs(onlyMe.value.toString())
       void delegator.run()
-    })
+      })
+    /* Lists you subscribe to: their mutes and blocks apply as your own lists' do. Nothing until it's served. */
+    void applySubscribedHiddenLists(pdsClient, did)
+      .catch(() => undefined)
+      .then(() => import('../state/umbrae-lists').then((m) => m.hiddenListsChanged()))
     /* A private account's followers group, kept in sync like a group. */
     void getFollowersGroup(pdsClient, did).then(
       (space) => {

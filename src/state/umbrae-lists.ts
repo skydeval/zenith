@@ -1,5 +1,9 @@
-import {createSignal} from 'solid-js'
+import {createRoot, createSignal} from 'solid-js'
 
+import {SpaceRef} from '#/horizon/umbrae/rules/uri'
+import {applySubscribedHiddenLists, isSubscribedToHiddenList, subscribeHiddenListSubscriptions, subscribeToHiddenList, unsubscribeFromHiddenList} from '#/horizon/umbrae/list-subscriptions'
+import {groupName} from './umbrae-groups'
+import {myCommunity} from './umbrae-communities'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {
   addToHiddenList,
@@ -76,9 +80,12 @@ export async function reloadHiddenLists(): Promise<void> {
 /** Signal a load that happened elsewhere (the host's first read). */
 export const hiddenListsChanged = bump
 
-export async function makeHiddenList(opts: {purpose: Purpose; name: string; description?: string; members?: string[]}): Promise<HiddenList> {
+/** `space`: a group or community to share it with (v0.7.0); Only me without one. */
+export async function makeHiddenList(opts: {purpose: Purpose; name: string; description?: string; members?: string[]; space?: string}): Promise<HiddenList> {
   const c = need()
-  const made = await createHiddenList(c.pdsClient, c.did, opts)
+  const ref = opts.space ? SpaceRef.parse(opts.space) : undefined
+  if (ref && !ref.ok) throw new Error('That group can’t hold a list.')
+  const made = await createHiddenList(c.pdsClient, c.did, {purpose: opts.purpose, name: opts.name, description: opts.description, space: ref?.value})
   for (const did of opts.members ?? []) await addToHiddenList(c.pdsClient, c.did, fresh(made), did)
   bump()
   return fresh(made)
@@ -109,4 +116,38 @@ export async function setOnHiddenList(list: HiddenList, did: string, on: boolean
   if (on) await addToHiddenList(c.pdsClient, c.did, fresh(list), did)
   else await removeFromHiddenList(c.pdsClient, c.did, fresh(list), did)
   bump()
+}
+
+/* ---- Lists you subscribe to (v0.7.0) ---- */
+
+const subs = createRoot(() => {
+  const [v, setV] = createSignal(0)
+  subscribeHiddenListSubscriptions(() => setV((n) => n + 1))
+  return v
+})
+
+/** Whether you subscribe to `listUri`; undefined until your subscriptions are read. */
+export function subscribedTo(listUri: string): boolean | undefined {
+  subs()
+  return isSubscribedToHiddenList(getCurrentClients()?.did, listUri)
+}
+
+/** Subscribe or unsubscribe; a subscribed mute or block list applies at once. */
+export async function setSubscribed(list: {uri: string; cid?: string}, on: boolean): Promise<void> {
+  const c = need()
+  if (on) {
+    if (!list.cid) throw new Error('This list can’t be subscribed to yet.')
+    await subscribeToHiddenList(c.pdsClient, {uri: list.uri, cid: list.cid})
+  } else await unsubscribeFromHiddenList(c.pdsClient, list.uri)
+  await applySubscribedHiddenLists(c.pdsClient, c.did).catch(() => undefined)
+  bump()
+}
+
+/** Who can see one of your lists, in words: only you, or the group or community it's shared with. */
+export function hiddenListAudience(l: HiddenList): string {
+  if (!l.space) return 'only you can see it'
+  const name = groupName(l.space)
+  if (name === 'Only me') return 'only you can see it'
+  const community = myCommunity(l.space)
+  return community ? `shared with everyone in ${community.name}` : `shared with ${name}`
 }

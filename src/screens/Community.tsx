@@ -27,6 +27,9 @@ import {setScreenTitle} from '../state/titles'
 import {communityErrorText, join, leave, myCommunities, readCommunity, refreshAuthorFeeds} from '../state/umbrae-communities'
 import type {ProfileBasic} from '../types'
 import {ListEditor as PeopleEditor} from './settings/Audiences'
+import {ListPeople} from './HiddenList'
+import {getServedHiddenList, getServedHiddenLists, type ServedHiddenList} from '#/horizon/umbrae/list-subscriptions'
+import {HIDDEN_PURPOSE_LABEL, setSubscribed, subscribedTo} from '../state/umbrae-lists'
 
 /*
  * Umbrae communities: a community's own account, whose posts live off the
@@ -117,7 +120,7 @@ export function CommunitiesScreen() {
 
 /* ---- One community ---- */
 
-type Tab = 'posts' | 'feeds' | 'members'
+type Tab = 'posts' | 'feeds' | 'lists' | 'members'
 
 export function CommunityScreen() {
   const params = useParams<{actor: string}>()
@@ -156,7 +159,7 @@ export function CommunityScreen() {
 
   const member = () => detail()?.viewer.state === 'member'
   const moderator = () => member() && detail()?.viewer.role === 'moderator'
-  const tabs = (): Tab[] => (member() ? ['posts', 'feeds', ...(moderator() ? (['members'] as const) : [])] : [])
+  const tabs = (): Tab[] => (member() ? ['posts', 'feeds', 'lists', ...(moderator() ? (['members'] as const) : [])] : [])
 
   const act = async (what: () => Promise<unknown>, done: string) => {
     if (busy()) return
@@ -249,7 +252,7 @@ export function CommunityScreen() {
                 <For each={tabs()}>
                   {(t) => (
                     <button type="button" class="feed-tab" classList={{active: tab() === t}} aria-pressed={tab() === t} onClick={() => setTab(t)}>
-                      {t === 'posts' ? 'Posts' : t === 'feeds' ? 'Feeds' : 'Members'}
+                      {t === 'posts' ? 'Posts' : t === 'feeds' ? 'Feeds' : t === 'lists' ? 'Lists' : 'Members'}
                     </button>
                   )}
                 </For>
@@ -260,6 +263,9 @@ export function CommunityScreen() {
             </Show>
             <Show when={member() && tab() === 'feeds'}>
               <CommunityFeeds community={d()} handle={actor()} />
+            </Show>
+            <Show when={member() && tab() === 'lists'}>
+              <SharedLists space={d().space} label={`Lists shared with ${d().name}`} />
             </Show>
             <Show when={moderator() && tab() === 'members'}>
               <CommunityMembers community={d()} />
@@ -644,5 +650,128 @@ function CommunityMembers(props: {community: CommunityDetail}) {
         </div>
       </Dialog>
     </div>
+  )
+}
+
+/* ---- Lists shared with a community (or any audience) ---- */
+
+export const sharedListPath = (uri: string) => `/lists/umbrae-shared/${encodeURIComponent(uri)}`
+
+/** A shared list's Subscribe button: a subscribed mute or block list applies as your own does. */
+function SubscribeButton(props: {list: {uri: string; cid?: string; name: string; creator: string}}) {
+  const [busy, setBusy] = createSignal(false)
+  const on = () => subscribedTo(props.list.uri)
+  return (
+    <Show when={props.list.creator !== getCurrentClients()?.did && on() !== undefined}>
+      <button
+        type="button"
+        class="btn"
+        classList={{primary: !on()}}
+        aria-pressed={!!on()}
+        aria-busy={busy()}
+        onClick={async () => {
+          if (busy()) return
+          setBusy(true)
+          try {
+            await setSubscribed(props.list, !on())
+            showMessage(on() ? `Subscribed to ${props.list.name}` : `Unsubscribed from ${props.list.name}`)
+          } catch (e) {
+            showError(e instanceof Error ? e.message : String(e))
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        {on() ? 'Subscribed' : 'Subscribe'}
+        <span class="sr"> to {props.list.name}</span>
+      </button>
+    </Show>
+  )
+}
+
+function SharedLists(props: {space: string; label: string}) {
+  const [lists, setLists] = createSignal<ServedHiddenList[]>()
+  const c = getCurrentClients()
+  if (c)
+    void getServedHiddenLists(c.pdsClient, {space: props.space}).then(
+      (l) => setLists(l),
+      () => setLists([]),
+    )
+  return (
+    <Show when={lists()} fallback={<p class="muted pad">Loading…</p>}>
+      {(list) => (
+        <Show when={list().length} fallback={<p class="muted pad">No lists shared here yet. Make one in Lists and choose this community under “Who can see it”.</p>}>
+          <ul class="people" aria-label={props.label}>
+            <For each={list()}>
+              {(l) => (
+                <li class="person">
+                  <A href={sharedListPath(l.uri)} class="person-link">
+                    <span class="person-names">
+                      <b>{l.name}</b>
+                      <span class="handle">
+                        {HIDDEN_PURPOSE_LABEL[l.purpose]}
+                        {l.itemCount !== undefined ? ` · ${l.itemCount} ${l.itemCount === 1 ? 'person' : 'people'}` : ''}
+                      </span>
+                      <Show when={l.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
+                    </span>
+                  </A>
+                  <SubscribeButton list={l} />
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+      )}
+    </Show>
+  )
+}
+
+/** A list someone shared with an audience you're in: its people, and Subscribe. */
+export function SharedListScreen() {
+  const params = useParams<{uri: string}>()
+  const id = createUniqueId()
+  const uri = () => decodeURIComponent(params.uri)
+  const [got, setGot] = createSignal<{list: ServedHiddenList; items: {subject: string}[]} | null>()
+  createEffect(
+    on(uri, (u) => {
+      setGot(undefined)
+      const c = getCurrentClients()
+      if (!c) return
+      void getServedHiddenList(c.pdsClient, u, {limit: 100}).then(
+        (r) => setGot(r ?? null),
+        () => setGot(null),
+      )
+    }),
+  )
+  createEffect(() => {
+    const g = got()
+    if (g) setScreenTitle(g.list.name)
+  })
+  return (
+    <section aria-labelledby={`${id}-title`}>
+      <Show when={got() !== undefined} fallback={<p class="muted pad">Loading…</p>}>
+        <Show when={got()} fallback={<p class="muted pad">This list was deleted or isn’t shared with you.</p>}>
+          {(g) => (
+            <>
+              <header class="list-head">
+                <div>
+                  <h1 id={`${id}-title`}>{g().list.name}</h1>
+                  <p class="muted">
+                    <span class="kryph-badge hidden-badge">Umbrae</span> {HIDDEN_PURPOSE_LABEL[g().list.purpose]} · shared with you
+                  </p>
+                  <Show when={g().list.description}>
+                    <p class="profile-bio">{g().list.description}</p>
+                  </Show>
+                </div>
+                <div class="profile-actions">
+                  <SubscribeButton list={g().list} />
+                </div>
+              </header>
+              <ListPeople dids={g().items.map((i) => i.subject)} label={`People on ${g().list.name}`} />
+            </>
+          )}
+        </Show>
+      </Show>
+    </section>
   )
 }

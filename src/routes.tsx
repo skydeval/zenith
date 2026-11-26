@@ -59,6 +59,7 @@ const MyLists = lazy(() => listPages().then((m) => ({default: m.MyLists})))
 const HiddenListScreen = lazy(() => import('./screens/HiddenList').then((m) => ({default: m.HiddenListScreen})))
 const CommunitiesScreen = lazy(() => import('./screens/Community').then((m) => ({default: m.CommunitiesScreen})))
 const CommunityScreen = lazy(() => import('./screens/Community').then((m) => ({default: m.CommunityScreen})))
+const SharedListScreen = lazy(() => import('./screens/Community').then((m) => ({default: m.SharedListScreen})))
 const CommunityFeedScreen = lazy(() => import('./screens/Community').then((m) => ({default: m.CommunityFeedScreen})))
 const chatPages = () => import('./screens/Messages')
 const Messages = lazy(() => chatPages().then((m) => ({default: m.Messages})))
@@ -130,6 +131,7 @@ export function AppRoutes() {
           <Route path="/list/:did/:rkey" component={ListScreen} />
           <Route path="/lists/umbrae/:rkey" component={HiddenListScreen} />
           <Route path="/communities" component={CommunitiesScreen} />
+          <Route path="/lists/umbrae-shared/:uri" component={SharedListScreen} />
           <Route path="/community/:actor/feed/:feed" component={CommunityFeedScreen} />
           <Route path="/community/:actor" component={CommunityScreen} />
           <Route path="/lists" component={() => <MyLists kind="all" />} />

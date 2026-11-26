@@ -10,7 +10,7 @@ import {displayName, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {showError, showMessage} from '../state/interactions'
 import {setScreenTitle} from '../state/titles'
-import {editHiddenList, HIDDEN_PURPOSE_LABEL, type HiddenList, hiddenListByKey, hiddenListPath, hiddenLists, removeHiddenList} from '../state/umbrae-lists'
+import {editHiddenList, HIDDEN_PURPOSE_LABEL, hiddenListAudience, type HiddenList, hiddenListByKey, hiddenListPath, hiddenLists, removeHiddenList} from '../state/umbrae-lists'
 import type {ProfileBasic} from '../types'
 import {ListEditor as PeopleEditor} from './settings/Audiences'
 
@@ -63,7 +63,7 @@ export function HiddenListScreen() {
               <div>
                 <h1 id={titleId}>{l().list.name}</h1>
                 <p class="muted">
-                  <span class="kryph-badge hidden-badge">Umbrae</span> {HIDDEN_PURPOSE_LABEL[l().list.purpose]} · only you can see it
+                  <span class="kryph-badge hidden-badge">Umbrae</span> {HIDDEN_PURPOSE_LABEL[l().list.purpose]} · {hiddenListAudience(l())}
                 </p>
                 <Show when={l().list.description}>
                   <p class="profile-bio">{l().list.description}</p>
@@ -129,7 +129,7 @@ export function HiddenListScreen() {
 }
 
 /** The people on a list, their profiles looked up as plain signals (nothing suspends the column). */
-function ListPeople(props: {dids: string[]; label: string}) {
+export function ListPeople(props: {dids: string[]; label: string}) {
   const {bridge} = useApp()
   const [people, setPeople] = createSignal(new Map<string, ProfileBasic>(), {equals: false})
   createEffect(
@@ -176,7 +176,7 @@ export function HiddenListRows(props: {purposes: HiddenList['list']['purpose'][]
   return (
     <Show when={shown().length}>
       <h2 class="pad list-section-title">Umbrae lists</h2>
-      <p class="muted pad">Only you can see these, or who’s on them.</p>
+      <p class="muted pad">Kept off the public network: only you, or the group or community you shared one with, can see it.</p>
       <ul class="people" aria-label={props.label}>
         <For each={shown()}>
           {(l) => (
@@ -185,7 +185,7 @@ export function HiddenListRows(props: {purposes: HiddenList['list']['purpose'][]
                 <span class="person-names">
                   <b>{l.list.name}</b>
                   <span class="handle">
-                    {HIDDEN_PURPOSE_LABEL[l.list.purpose]} · {l.items.length} {l.items.length === 1 ? 'person' : 'people'}
+                    {HIDDEN_PURPOSE_LABEL[l.list.purpose]} · {l.items.length} {l.items.length === 1 ? 'person' : 'people'} · {hiddenListAudience(l)}
                   </span>
                   <Show when={l.list.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
                 </span>

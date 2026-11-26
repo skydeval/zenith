@@ -135,10 +135,10 @@ declare module '#/horizon/umbrae/rules/list' {
 declare module '#/horizon/umbrae/lists' {
   import type {Client} from '@atproto/lex'
   import type {List, Purpose} from '#/horizon/umbrae/rules/list'
-  export type HiddenList = {uri: string; rkey: string; list: List; items: {subject: string; uri: string}[]}
-  export function loadHiddenLists(pds: Client, did: string): Promise<void>
+  export type HiddenList = {uri: string; space?: string; rkey: string; list: List; items: {subject: string; uri: string}[]}
+  export function loadHiddenLists(pds: Client, did: string, spaces?: import('#/horizon/umbrae/rules/uri').SpaceRef[]): Promise<void>
   export function getHiddenLists(did: string | undefined): HiddenList[]
-  export function createHiddenList(pds: Client, did: string, opts: {purpose: Purpose; name: string; description?: string}): Promise<HiddenList>
+  export function createHiddenList(pds: Client, did: string, opts: {purpose: Purpose; name: string; description?: string; space?: import('#/horizon/umbrae/rules/uri').SpaceRef}): Promise<HiddenList>
   export function updateHiddenList(pds: Client, did: string, target: HiddenList, opts: {name: string; description?: string}): Promise<void>
   export function deleteHiddenList(pds: Client, did: string, target: HiddenList): Promise<void>
   export function addToHiddenList(pds: Client, did: string, target: HiddenList, subject: string): Promise<void>
@@ -462,4 +462,35 @@ declare module '#/horizon/umbrae/feeds' {
   export function listCommunityFeeds(pds: Client, opts?: {space?: string; asAuthor?: boolean; limit?: number; cursor?: string}): Promise<{feeds: CommunityFeedView[]; cursor?: string}>
   export function getCommunityFeed(pds: Client, feedUri: string): Promise<{feed: CommunityFeedView; authors: string[]} | undefined>
   export function getCommunityFeedPosts(pds: Client, feedUri: string, opts?: {limit?: number; cursor?: string}): Promise<HiddenFeedPage>
+}
+
+declare module '#/horizon/umbrae/list-subscriptions' {
+  import type {Client} from '@atproto/lex'
+  export type HiddenListSubscription = {uri: string; list: {uri: string; cid: string}; createdAt: string}
+  export class HiddenListSubscriptionError extends Error {}
+  export function subscribeHiddenListSubscriptions(listener: () => void): () => void
+  export function getHiddenListSubscriptions(did: string | undefined): HiddenListSubscription[]
+  export function isSubscribedToHiddenList(did: string | undefined, listUri: string): boolean | undefined
+  export function loadHiddenListSubscriptions(pds: Client, did: string): Promise<void>
+  export function subscribeToHiddenList(pds: Client, list: {uri: string; cid: string}): Promise<HiddenListSubscription>
+  export function unsubscribeFromHiddenList(pds: Client, listUri: string): Promise<void>
+  export type ServedHiddenList = {
+    uri: string
+    cid?: string
+    space: string
+    audience?: string
+    creator: string
+    purpose: 'block' | 'mute' | 'curate'
+    name: string
+    description?: string
+    itemCount?: number
+    indexedAt?: string
+  }
+  export function getServedHiddenLists(pds: Client, opts?: {space?: string; actor?: string}): Promise<ServedHiddenList[]>
+  export function getServedHiddenList(
+    pds: Client,
+    listUri: string,
+    opts?: {limit?: number; cursor?: string},
+  ): Promise<{list: ServedHiddenList; items: {subject: string; uri: string}[]; cursor?: string} | undefined>
+  export function applySubscribedHiddenLists(pds: Client, did: string): Promise<unknown>
 }

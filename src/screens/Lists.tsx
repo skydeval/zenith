@@ -1,3 +1,5 @@
+import {ownGroups} from '../state/umbrae-groups'
+import {myCommunities} from '../state/umbrae-communities'
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {blockActorList, muteActorList, unblockActorList, unmuteActorList} from '@bsky/sdk'
 import {A, useNavigate, useParams} from '@solidjs/router'
@@ -78,7 +80,12 @@ export function ListEditor(props: {
   const [description, setDescription] = createSignal(props.list?.description ?? '')
   const [purpose, setPurpose] = createSignal(props.list?.purpose ?? props.purpose)
   /* Umbrae: public, or only you (in your Only me group). An Umbrae moderation list mutes or blocks by its own kind. */
-  const [where, setWhere] = createSignal<'public' | 'umbrae'>('public')
+  /* 'public', 'umbrae' (Only me), or a group's or community's space to share it with (v0.7.0). */
+  const [where, setWhere] = createSignal<string>('public')
+  const shareWith = () => [
+    ...(ownGroups() ?? []).map((g) => ({value: g.space.toString(), label: `Umbrae: ${g.name?.trim() || 'Unnamed group'}`})),
+    ...(myCommunities() ?? []).filter((c) => c.access.write).map((c) => ({value: c.space, label: `Umbrae: everyone in ${c.name}`})),
+  ]
   const [hiddenKind, setHiddenKind] = createSignal<'mute' | 'block'>('mute')
   const offerHidden = () => !props.list && !!props.onSavedHidden && umbraeAvailable()
   const [busy, setBusy] = createSignal(false)
@@ -100,8 +107,13 @@ export function ListEditor(props: {
     setBusy(true)
     setError(undefined)
     try {
-      if (offerHidden() && where() === 'umbrae') {
-        const made = await makeHiddenList({purpose: purpose() === MOD ? hiddenKind() : 'curate', name: name().trim(), description: description().trim() || undefined})
+      if (offerHidden() && where() !== 'public') {
+        const made = await makeHiddenList({
+          purpose: purpose() === MOD ? hiddenKind() : 'curate',
+          name: name().trim(),
+          description: description().trim() || undefined,
+          space: where() === 'umbrae' ? undefined : where(),
+        })
         props.onSavedHidden!(hiddenListPath(made))
       } else if (props.list) {
         const rkey = props.list.uri.split('/').pop()!
@@ -143,15 +155,17 @@ export function ListEditor(props: {
         <Show when={offerHidden()}>
           <Choice
             legend="Who can see it"
+            stacked
             name="list-where"
             value={where()}
             options={[
               {value: 'public', label: 'Everyone (a public list)'},
               {value: 'umbrae', label: 'Only you (Umbrae)'},
+              ...shareWith(),
             ]}
-            onChange={(v) => setWhere(v as 'public' | 'umbrae')}
+            onChange={(v) => setWhere(v)}
           />
-          <Show when={where() === 'umbrae' && purpose() === MOD}>
+          <Show when={where() !== 'public' && purpose() === MOD}>
             <Choice
               legend="What it does"
               name="list-hidden-kind"
