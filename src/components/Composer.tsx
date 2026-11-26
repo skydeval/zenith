@@ -49,6 +49,7 @@ import {type Alphabet, ALPHABETS, plainLetters, toAlphabet} from '../lib/fancy-l
 import {Avatar} from './Avatar'
 import {fronterChoice, frontAfterPost, holdPostingSession, postingState, toggleMember} from '../horizon/posting-as'
 import {AuthorPronouns, FronterNames, fronterLabel, memberImageUrl, usePostFronters} from './PostIdentity'
+import {RichText} from './RichText'
 import {formatSets} from '#/horizon/identity/format'
 import {ComposeField, insertAtCaret} from './ComposeField'
 import {focusAfter, neighbourOf} from '../lib/focus'
@@ -1133,7 +1134,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     @{p().author.handle}
                     <AuthorPronouns did={p().author.did} fallback={(p().author as {pronouns?: string}).pronouns} fronters={fronters()} />
                   </span>
-                  <span class="composer-parent-text">{p().record.text}</span>
+                  <RichText text={p().record.text} class="composer-parent-text" inline marks />
                 </blockquote>
                 )
               }}
