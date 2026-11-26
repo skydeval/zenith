@@ -1,5 +1,6 @@
 import {createEffect, createRoot, createSignal, on} from 'solid-js'
 
+import {myCommunity} from './umbrae-communities'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {type GroupSummary, listOwnGroups} from '#/horizon/umbrae/groups'
 import {isFollowersSpace, onlyMeSpace} from '#/horizon/umbrae/rules/space'
@@ -83,5 +84,7 @@ export function groupName(ref: string): string {
   const parsed = SpaceRef.parse(ref)
   if (parsed.ok && isFollowersSpace(parsed.value)) return 'Followers'
   const own = ownGroups()?.find((g) => g.space.toString() === ref)
-  return own ? own.name || 'Untitled group' : 'A group'
+  if (own) return own.name || 'Untitled group'
+  const community = myCommunity(ref)
+  return community ? community.name : 'A group'
 }
