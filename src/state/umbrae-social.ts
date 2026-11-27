@@ -201,11 +201,28 @@ function fromRecord(did: string, r: Record<string, unknown>): HiddenProfile {
   }
 }
 
-/* Images as in-memory URLs: a CID never changes, so read once. */
-const images = keyed(Number.POSITIVE_INFINITY, (c, key) => {
+/*
+ * Images as in-memory URLs: a CID never changes, so read once. Through
+ * prism; your own also straight from your PDS when prism doesn't serve it
+ * (not synced yet, or the copy's audience isn't served there yet).
+ */
+const images = keyed(Number.POSITIVE_INFINITY, async (c, key) => {
   const [did, cid] = key.split(' ')
-  return getHiddenProfileImage(c.pdsClient, did!, cid!)
+  try {
+    return await getHiddenProfileImage(c.pdsClient, did!, cid!)
+  } catch (e) {
+    if (did !== c.did) throw e
+    return ownBlobUrl(c, cid!)
+  }
 })
+
+/* One of your own blobs, read from your PDS with your session. */
+async function ownBlobUrl(c: Clients, cid: string): Promise<string> {
+  const q = new URLSearchParams({did: c.did, cid})
+  const res = await c.pdsClient.agent.fetchHandler(`/xrpc/com.atproto.sync.getBlob?${q}`, {method: 'GET'})
+  if (!res.ok) throw new Error(`Your PDS didn’t return the picture (${res.status}).`)
+  return URL.createObjectURL(await res.blob())
+}
 
 /** A followers-only profile's image, once read. */
 export function hiddenProfileImage(did: string, cid: string | undefined): string | undefined {
