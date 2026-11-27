@@ -97,6 +97,16 @@ export async function startPrivate(rules: PrivateRule[]): Promise<{moved: number
   if (store.running()) throw new Error('A move is already running.')
   const servingApp = await servingManagingApp()
   if (!servingApp) throw new PrivateAccountError('NoServingApp')
+  /*
+   * Ask the Umbrae service first, before anything changes: one without
+   * Private accounts would leave the account half-switched (gated and
+   * declared, with nothing able to serve it).
+   */
+  try {
+    await getPrivateAccess(c.pdsClient, c.did)
+  } catch (e) {
+    if (e instanceof Error && /MethodNotImplemented|\b501\b/.test(e.message)) throw e
+  }
   return run('private', (signal) =>
     turnPrivate(c.pdsClient, c.did, {servingApp, rules, onProgress: (p) => store.setProgress(p), signal}),
   )
