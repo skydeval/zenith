@@ -112,8 +112,9 @@ export function PostCard(props: {
     return was
   }
   const showWho = (of: Engagement) => {
-    if (inColumn) inColumn(`${href()}/${of}`)
-    else if (columnBox) openEngagementNext(columnBox, of, props.post.uri)
+    /* A column of its own beside this one, even from a post column. */
+    if (columnBox) openEngagementNext(columnBox, of, props.post.uri)
+    else if (inColumn) inColumn(`${href()}/${of}`)
     else navigate(`${href()}/${of}`)
   }
   const holdFor = (of: Engagement) => ({

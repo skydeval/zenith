@@ -871,7 +871,9 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
     e.preventDefault()
     e.stopPropagation()
     const eng = engagementFromHref(href)
-    if (keepIn) return push(eng ? {kind: 'route', path} : (viewFromHref(href) ?? {kind: 'route', path}))
+    /* Liked by, Reposted by and Quotes always open a column of their own beside this one, even from a post column. */
+    if (eng) return openEngagementNext(props.slot.id, eng.of, eng.uri)
+    if (keepIn) return push(viewFromHref(href) ?? {kind: 'route', path})
     /* The page column showing Settings moves along its own Settings pages, as an address change (Back returns). */
     if (isPage && inSettings(location.pathname) && inSettings(u.pathname)) return navigate(path)
     if (settingsHome && inSettings(u.pathname)) {
@@ -879,7 +881,6 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
       if (path === settingsHome) return stack().length && setStack([])
       return push({kind: 'route', path})
     }
-    if (eng) return openEngagementNext(props.slot.id, eng.of, eng.uri)
     const v = viewFromHref(href)
     if (v?.kind === 'post') return openPost(v.uri)
     openRoute(path, props.slot.id)
