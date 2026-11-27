@@ -6,6 +6,7 @@ import {getMembership, subscribeMembership} from '#/horizon/routing/membership'
 import {Delegator, type PutDelegationsOutput, startDelegations} from '#/horizon/umbrae/delegations'
 import {loadExemptions} from '#/horizon/umbrae/exemptions'
 import {getFollowersGroup} from '#/horizon/umbrae/followers'
+import {communitySpace} from '#/horizon/umbrae/rules/space'
 import {getProfileSpace} from '#/horizon/umbrae/own-profile'
 import {prismServesUmbrae, setUmbraeReadWithoutGrant, umbraeAccountsGranted, umbraeGranted} from '#/horizon/umbrae/gate'
 import {connectHandoff, handToPrism} from '#/horizon/umbrae/handoff'
@@ -117,8 +118,9 @@ async function listSpacesForLists(pdsClient: Client, did: string): Promise<Space
   const communities = await getMyCommunities(pdsClient).catch(() => [])
   return [
     ...groups.map((g) => g.space),
+    /* v0.8.0: your own space for each community. */
     ...communities.flatMap((c) => {
-      const r = SpaceRef.parse(c.space)
+      const r = communitySpace(did, c.community)
       return r.ok ? [r.value] : []
     }),
   ]

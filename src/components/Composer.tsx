@@ -29,9 +29,10 @@ import {
 } from '../horizon/compose'
 import {displayName, isHidden, profilePath} from '../lib/paths'
 import {FOLLOWERS, ONLY_ME} from '#/horizon/umbrae/compose'
+import {SpaceRef} from '#/horizon/umbrae/rules/uri'
 import {umbraeAccountsNow, umbraeAvailable} from '../horizon/umbrae'
 import {groupName, ownGroups} from '../state/umbrae-groups'
-import {myAuthorFeeds, postableCommunities} from '../state/umbrae-communities'
+import {myAuthorFeeds, myCommunity, postableCommunities} from '../state/umbrae-communities'
 import type {Api} from '../api'
 import type {ProfileBasic} from '../types'
 import {useApp} from '../state/api-context'
@@ -594,7 +595,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const feedChoices = () => {
     const g = hid().group
     if (!g || hiddenLocked() || !communities().some((c) => c.value === g)) return []
-    return (myAuthorFeeds() ?? []).filter((f) => f.space === g)
+    /* A community's feeds sit in their makers' spaces: the same community has the same space key. */
+    const key = SpaceRef.parse(g)
+    return (myAuthorFeeds() ?? []).filter((f) => {
+      const fk = SpaceRef.parse(f.space)
+      return key.ok && fk.ok && fk.value.skey === key.value.skey
+    })
   }
   const chosenFeeds = () => hid().feeds ?? []
   const feedsLabel = () => (chosenFeeds().length ? `Feeds: ${chosenFeeds().length}` : 'No feed')
@@ -732,6 +738,19 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       return (res as unknown as {lists: Array<{uri: string; name: string}>}).lists
     },
   )
+  /*
+   * A community post (v0.8.0): replies can be limited only to people you
+   * mention or follow; followers and lists admit nobody there, so they're not
+   * offered, and a choice of them is dropped when the audience becomes one.
+   */
+  const inCommunity = () => isHid() && !!myCommunity(hid().group)
+  createEffect(() => {
+    if (!inCommunity()) return
+    const g = untrack(shownGate)
+    if (g.mode !== 'some') return
+    const kept = g.some.filter((v) => v !== 'followers' && !v.startsWith('list:'))
+    if (kept.length !== g.some.length) untrack(() => setGate(kept.length ? {mode: 'some', some: kept} : {mode: 'everybody', some: []}))
+  })
   const gateItems = (): MenuItem[] => {
     const g = shownGate()
     const q = quotes() ?? defaultGate().quotes
@@ -742,10 +761,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       {label: 'Anyone', radio: true, checked: g.mode === 'everybody', keepOpen: true, onSelect: () => setGate({mode: 'everybody', some: []})},
       {label: 'Nobody', radio: true, checked: g.mode === 'nobody', keepOpen: true, onSelect: () => setGate({mode: 'nobody', some: []})},
       {section: 'Or only these'},
-      group('followers', 'Your followers'),
+      ...(inCommunity() ? [] : [group('followers', 'Your followers')]),
       group('following', 'People you follow'),
       group('mention', 'People you mention'),
-      ...(isHid()
+      ...(inCommunity()
+        ? []
+        : isHid()
         ? hiddenLists()
             .filter((l) => l.list.purpose === 'curate')
             .map((l) => group(`list:${hiddenListViewUri(l)}`, `Umbrae list: ${l.list.name}`))

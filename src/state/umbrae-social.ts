@@ -33,7 +33,6 @@ import {uploadBlob} from '#/lib/api/upload-blob'
 
 import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
 import {blobCidOf} from '../lib/blob-cid'
-import {myCommunities} from './umbrae-communities'
 
 /*
  * Umbrae's people (v0.4.2), as the shared queries in `umbrae/ui/queries.ts`:
@@ -231,7 +230,7 @@ const images = keyed(Number.POSITIVE_INFINITY, async (c, key) => {
 async function ownBlobUrl(c: Clients, cid: string): Promise<string> {
   /* The one record: its pictures are in your profile space. */
   if (SINGLE_PROFILE) return getOwnProfileImage(c.pdsClient, c.did, cid)
-  const copies = await readOwnProfileScopes(c.pdsClient, c.did, {communities: untrack(myCommunities)?.map((x) => x.space) ?? []})
+  const copies = await readOwnProfileScopes(c.pdsClient, c.did)
   const refers = (copy: ProfileCopy) => {
     const r = copy.record as {avatar?: unknown; banner?: unknown; links?: {icon?: unknown}[]}
     return [r.avatar, r.banner, ...(Array.isArray(r.links) ? r.links.map((l) => l?.icon) : [])].some((b) => cidOf(b) === cid)
@@ -263,8 +262,6 @@ export function hiddenProfileImage(did: string, cid: string | undefined): string
  */
 export const SINGLE_PROFILE = true
 
-const communitySpaces = () => untrack(myCommunities)?.map((x) => x.space) ?? []
-
 /* The copies, as one profile: the newest copy, shown to every audience that has one (the save writes them all alike). */
 function fromCopies(copies: ProfileCopy[]): OwnProfile | undefined {
   if (!copies.length) return undefined
@@ -274,8 +271,8 @@ function fromCopies(copies: ProfileCopy[]): OwnProfile | undefined {
 
 const own = keyed(60_000, async (c): Promise<OwnProfile | null> =>
   SINGLE_PROFILE
-    ? ((await readOwnProfile_(c.pdsClient, c.did, {communities: communitySpaces()})) ?? null)
-    : (fromCopies(await readOwnProfileScopes(c.pdsClient, c.did, {communities: communitySpaces()})) ?? null),
+    ? ((await readOwnProfile_(c.pdsClient, c.did)) ?? null)
+    : (fromCopies(await readOwnProfileScopes(c.pdsClient, c.did)) ?? null),
 )
 
 /* The managing app for "everyone with Umbrae", once the serving app says it offers one. */
@@ -334,7 +331,7 @@ export async function saveOwnHiddenProfile(input: HiddenProfileInput, audiences:
   const c = getCurrentClients()
   if (!c) throw new Error('Signed out.')
   if (SINGLE_PROFILE) {
-    const {noLongerShown} = await saveOwnProfile(c.pdsClient, c.did, input, audiences, {communities: communitySpaces()})
+    const {noLongerShown} = await saveOwnProfile(c.pdsClient, c.did, input, audiences)
     await afterSave(c)
     return noLongerShown
   }
@@ -349,14 +346,14 @@ export async function saveOwnHiddenProfile(input: HiddenProfileInput, audiences:
 export async function legacyCopies(): Promise<Audience[]> {
   const c = getCurrentClients()
   if (!c || !SINGLE_PROFILE) return []
-  return listLegacyCopies(c.pdsClient, c.did, {communities: communitySpaces()})
+  return listLegacyCopies(c.pdsClient, c.did)
 }
 
 /** Delete the old copies, once you've confirmed. Returns those that couldn't be deleted yet. */
 export async function removeLegacyCopies(): Promise<Audience[]> {
   const c = getCurrentClients()
   if (!c) throw new Error('Signed out.')
-  const {left} = await deleteLegacyCopies(c.pdsClient, c.did, {communities: communitySpaces()})
+  const {left} = await deleteLegacyCopies(c.pdsClient, c.did)
   return left
 }
 
@@ -376,7 +373,7 @@ export async function deleteOwnHiddenProfile(): Promise<Audience[]> {
   const c = getCurrentClients()
   if (!c) throw new Error('Signed out.')
   let left: Audience[] = []
-  if (SINGLE_PROFILE) ({left} = await deleteOwnProfile(c.pdsClient, c.did, {communities: communitySpaces()}))
+  if (SINGLE_PROFILE) ({left} = await deleteOwnProfile(c.pdsClient, c.did))
   else await saveHiddenProfileScopes(c.pdsClient, c.did, {}, {on: [], off: ownProfile()?.audiences ?? []})
   own.set('me', null)
   profiles.set(c.did, null)

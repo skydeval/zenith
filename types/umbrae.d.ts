@@ -111,6 +111,10 @@ declare module '#/horizon/umbrae/rules/space' {
   import type {Result, SpaceRef, UriError} from '#/horizon/umbrae/rules/uri'
   export function onlyMeSpace(author: string): Result<SpaceRef, UriError>
   export function isFollowersSpace(space: SpaceRef): boolean
+  /** Your own space for a community (v0.8.0). */
+  export function communitySpace(author: string, community: {app: string; key: string}): Result<SpaceRef, UriError>
+  /** Whether a space has a community space's shape (a `c-` key). */
+  export function isCommunitySpace(space: SpaceRef): boolean
 }
 
 declare module '#/horizon/umbrae/exemptions' {
@@ -373,13 +377,13 @@ declare module '#/horizon/umbrae/profile-scopes' {
   import type {Client} from '@atproto/lex'
   import type {HiddenProfileInput} from '#/horizon/umbrae/profile'
   export function servingManagingApp(): Promise<string | undefined>
-  export type ProfileScope = {kind: 'followers'} | {kind: 'group'; space: string} | {kind: 'community'; space: string} | {kind: 'everyone'}
+  export type ProfileScope = {kind: 'followers'} | {kind: 'group'; space: string} | {kind: 'community'; community: {app: string; key: string}} | {kind: 'everyone'}
   export class ProfileScopeError extends Error {}
   export function profileScopeKey(scope: ProfileScope): string
   /** The space a scope's copy lives in. Throws ProfileScopeError for one that can't have a profile. */
   export function profileScopeSpace(did: string, scope: ProfileScope): {toString(): string}
   export type ProfileCopy = {scope: ProfileScope; record: Record<string, unknown>}
-  export function readOwnProfileScopes(pds: Client, did: string, opts?: {communities?: string[]}): Promise<ProfileCopy[]>
+  export function readOwnProfileScopes(pds: Client, did: string, opts?: Record<string, never>): Promise<ProfileCopy[]>
   export function saveHiddenProfileScopes(
     pds: Client,
     did: string,
@@ -391,52 +395,55 @@ declare module '#/horizon/umbrae/profile-scopes' {
 
 declare module '#/horizon/umbrae/communities' {
   import type {Client} from '@atproto/lex'
+  import type {SpaceRef} from '#/horizon/umbrae/rules/uri'
+  import type {CommunityRef} from '#/horizon/umbrae/rules/community-key'
+  export type {CommunityRef}
   export type JoinMode = 'open' | 'request' | 'invite'
   export type MembershipState = 'none' | 'requested' | 'invited' | 'member' | 'removed'
-  export type CommunityRole = 'member' | 'moderator'
+  export type CommunityRole = 'reader' | 'writer'
   export type CommunityDetail = {
-    did: string
-    space: string
-    handle: string
+    community: CommunityRef
     name: string
     description?: string
-    managingApp: string
     joinMode: JoinMode
-    viewer: {state: MembershipState; role?: CommunityRole}
+    listed: boolean
+    labeler?: string
+    appClientId: string
+    viewer: {state: MembershipState; role?: CommunityRole; moderator: boolean}
   }
-  export type CommunitySummary = {
-    did: string
-    space: string
-    handle: string
-    name: string
-    description?: string
-    managingApp: string
-    access: {read: boolean; write: boolean}
-    managedHere: boolean
-    role?: string
-    joinMode?: string
-  }
-  export type CommunityMember = {did: string; handle?: string; role: CommunityRole; state: Exclude<MembershipState, 'none'>; since: string}
-  export type CommunityErrorName = 'CommunityNotFound' | 'NotAllowed' | 'NotAdmitted' | 'JoinClosed' | 'Removed' | 'NoRequest' | 'NoManagingApp' | 'Unknown'
+  export type CommunityMembership = {community: CommunityRef; name: string; role: CommunityRole; moderator: boolean}
+  export type CommunityMember = {did: string; handle?: string; role?: CommunityRole; moderator: boolean; state: Exclude<MembershipState, 'none'>; since: string}
+  export type CommunityErrorName = 'CommunityNotFound' | 'NotAllowed' | 'NotAdmitted' | 'JoinClosed' | 'Removed' | 'NoRequest' | 'SpaceNotFound' | 'ProfileNotFound'
   export class CommunityError extends Error {
-    reason: CommunityErrorName
-    status?: number
+    readonly reason: CommunityErrorName | 'BadRef' | 'Unknown'
+    readonly status?: number
   }
-  type Opts = {managingApp?: string}
-  export function rememberCommunityManagingApp(community: string, app: string): void
-  export function getCommunityDeclaration(community: string): Promise<{managingApp: string; name?: string; description?: string; avatar?: unknown; createdAt?: string} | undefined>
-  export function getMyCommunities(pds: Client): Promise<CommunitySummary[]>
-  export function getCommunity(pds: Client, community: string, opts?: Opts): Promise<CommunityDetail>
-  export function joinCommunity(pds: Client, community: string, opts?: Opts): Promise<'member' | 'requested'>
-  export function leaveCommunity(pds: Client, community: string, opts?: Opts): Promise<void>
+  export function rememberCommunity(ref: CommunityRef): void
+  export function listMyCommunities(pds: Client, opts?: {app?: string}): Promise<CommunityMembership[]>
+  export function getMyCommunities(pds: Client, opts?: {apps?: string[]}): Promise<CommunityMembership[]>
+  export function communityForSpace(pds: Client, space: SpaceRef, opts?: {apps?: string[]}): Promise<CommunityRef | undefined>
+  export function getCommunity(pds: Client, ref: CommunityRef): Promise<CommunityDetail>
+  export function joinCommunity(pds: Client, ref: CommunityRef): Promise<'member' | 'requested'>
+  export function leaveCommunity(pds: Client, ref: CommunityRef): Promise<void>
   export function listCommunityMembers(
     pds: Client,
-    community: string,
-    opts?: Opts & {state?: Exclude<MembershipState, 'none'>; limit?: number; cursor?: string},
+    ref: CommunityRef,
+    opts?: {state?: Exclude<MembershipState, 'none'>; limit?: number; cursor?: string},
   ): Promise<{members: CommunityMember[]; cursor?: string}>
-  export function decideCommunityRequest(pds: Client, community: string, did: string, accept: boolean, opts?: Opts): Promise<'member' | 'none'>
-  export function inviteToCommunity(pds: Client, community: string, did: string, opts?: Opts): Promise<'invited' | 'member'>
-  export function removeFromCommunity(pds: Client, community: string, did: string, opts?: Opts): Promise<void>
+  export function decideCommunityRequest(pds: Client, ref: CommunityRef, did: string, accept: boolean): Promise<'member' | 'none'>
+  export function inviteToCommunity(pds: Client, ref: CommunityRef, did: string, opts?: {role?: CommunityRole}): Promise<'invited' | 'member'>
+  export function removeFromCommunity(pds: Client, ref: CommunityRef, did: string): Promise<void>
+  export function ensureOwnCommunitySpace(pds: Client, did: string, ref: CommunityRef): Promise<SpaceRef>
+}
+
+declare module '#/horizon/umbrae/rules/community-key' {
+  export type CommunityRef = {app: string; key: string}
+  export function communityRef(app: string, key: string): CommunityRef
+  export function readCommunityRef(v: unknown): CommunityRef
+  export function sameCommunity(a: CommunityRef, b: CommunityRef): boolean
+  export function communitySkey(community: CommunityRef): string
+  export function isCommunityKey(s: string): boolean
+  export function isServiceRef(s: string): boolean
 }
 
 declare module '#/horizon/umbrae/feeds' {
@@ -445,7 +452,8 @@ declare module '#/horizon/umbrae/feeds' {
   export type CommunityFeedInput = {name: string; description?: string; avatar?: unknown; authors: string[]}
   export type CommunityFeed = {uri: string; cid: string | undefined; feed: {name: string; description: string | undefined; avatar: unknown; authors: string[]; createdAt: string}}
   export class CommunityFeedError extends Error {}
-  export function createCommunityFeed(pds: Client, space: string, input: CommunityFeedInput): Promise<CommunityFeed>
+  export function createCommunityFeed(pds: Client, community: import('#/horizon/umbrae/rules/community-key').CommunityRef, input: CommunityFeedInput): Promise<CommunityFeed>
+  export function listOwnCommunityFeeds(pds: Client, community: import('#/horizon/umbrae/rules/community-key').CommunityRef): Promise<CommunityFeed[]>
   export function updateCommunityFeed(pds: Client, feedUri: string, input: CommunityFeedInput, createdAt: string): Promise<CommunityFeed>
   export function deleteCommunityFeed(pds: Client, feedUri: string): Promise<void>
   export function readOwnCommunityFeed(pds: Client, feedUri: string): Promise<CommunityFeed | undefined>
@@ -504,11 +512,11 @@ declare module '#/horizon/umbrae/own-profile' {
   export type Audience = ProfileScope
   export function audienceKey(audience: Audience): string
   export type OwnProfile = {record: Record<string, unknown>; audiences: Audience[]; fromCopies: boolean; droppedAudiences: Audience[]}
-  export function readOwnProfile(pds: Client, did: string, opts?: {communities?: string[]}): Promise<OwnProfile | undefined>
-  export function saveOwnProfile(pds: Client, did: string, input: HiddenProfileInput, audiences: Audience[], opts?: {communities?: string[]; now?: () => string}): Promise<{noLongerShown: Audience[]}>
-  export function listLegacyCopies(pds: Client, did: string, opts?: {communities?: string[]}): Promise<Audience[]>
-  export function deleteLegacyCopies(pds: Client, did: string, opts?: {communities?: string[]; attempts?: number}): Promise<{left: Audience[]}>
-  export function deleteOwnProfile(pds: Client, did: string, opts?: {communities?: string[]}): Promise<{left: Audience[]}>
+  export function readOwnProfile(pds: Client, did: string, opts?: Record<string, never>): Promise<OwnProfile | undefined>
+  export function saveOwnProfile(pds: Client, did: string, input: HiddenProfileInput, audiences: Audience[], opts?: {now?: () => string}): Promise<{noLongerShown: Audience[]; unregistered?: {app: string; key: string}[]}>
+  export function listLegacyCopies(pds: Client, did: string, opts?: Record<string, never>): Promise<Audience[]>
+  export function deleteLegacyCopies(pds: Client, did: string, opts?: {attempts?: number}): Promise<{left: Audience[]}>
+  export function deleteOwnProfile(pds: Client, did: string, opts?: Record<string, never>): Promise<{left: Audience[]}>
   export function getOwnProfileImage(pds: Client, did: string, cid: string): Promise<string>
   /** Your profile space when it's sound; undefined when there's none. */
   export function getProfileSpace(pds: Client, did: string): Promise<{toString(): string} | undefined>

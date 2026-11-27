@@ -84,7 +84,7 @@ export function ListEditor(props: {
   const [where, setWhere] = createSignal<string>('public')
   const shareWith = () => [
     ...(ownGroups() ?? []).map((g) => ({value: g.space.toString(), label: `Umbrae: ${g.name?.trim() || 'Unnamed group'}`})),
-    ...(myCommunities() ?? []).filter((c) => c.access.write).map((c) => ({value: c.space, label: `Umbrae: everyone in ${c.name}`})),
+    ...(myCommunities() ?? []).filter((c) => c.role === 'writer').map((c) => ({value: c.space, label: `Umbrae: everyone in ${c.name}`})),
   ]
   const [hiddenKind, setHiddenKind] = createSignal<'mute' | 'block'>('mute')
   const offerHidden = () => !props.list && !!props.onSavedHidden && umbraeAvailable()

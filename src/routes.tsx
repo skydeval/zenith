@@ -141,8 +141,8 @@ export function AppRoutes() {
           <Route path="/lists/umbrae/:rkey" component={HiddenListScreen} />
           <Route path="/communities" component={CommunitiesScreen} />
           <Route path="/lists/umbrae-shared/:uri" component={SharedListScreen} />
-          <Route path="/community/:actor/feed/:feed" component={CommunityFeedScreen} />
-          <Route path="/community/:actor" component={CommunityScreen} />
+          <Route path="/community/:key/feed/:feed" component={CommunityFeedScreen} />
+          <Route path="/community/:key" component={CommunityScreen} />
           <Route path="/lists" component={() => <MyLists kind="all" />} />
           <Route path="/starter-pack/:name/:rkey" component={StarterPack} />
           <Route path="/start/:name/:rkey" component={StarterPack} />

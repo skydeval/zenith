@@ -1,4 +1,4 @@
-import {A, useNavigate, useParams} from '@solidjs/router'
+import {A, useNavigate, useParams, useSearchParams} from '@solidjs/router'
 import {createEffect, createMemo, createSignal, createUniqueId, For, on, onMount, Show} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
@@ -10,6 +10,9 @@ import {
   listCommunityMembers,
   removeFromCommunity,
 } from '#/horizon/umbrae/communities'
+import {type CommunityRef, communityRef} from '#/horizon/umbrae/rules/community-key'
+import {communitySpace} from '#/horizon/umbrae/rules/space'
+import {servingManagingApp} from '#/horizon/umbrae/profile-scopes'
 import {type CommunityFeedView, createCommunityFeed, deleteCommunityFeed, getCommunityFeed, listCommunityFeeds, updateCommunityFeed} from '#/horizon/umbrae/feeds'
 
 import {Avatar} from '../components/Avatar'
@@ -32,14 +35,43 @@ import {getServedHiddenList, getServedHiddenLists, type ServedHiddenList} from '
 import {HIDDEN_PURPOSE_LABEL, setSubscribed, subscribedTo} from '../state/umbrae-lists'
 
 /*
- * Umbrae communities: a community's own account, whose posts live off the
- * public network, open to its members. Its managing service (named by the
- * community, never assumed) holds who's in. Here: the communities you're
- * in, one community (join, leave, invitations; its posts and feeds; for
- * moderators, its members), and one community feed.
+ * Umbrae communities (v0.8.0): a community is a membership its app keeps,
+ * named {app, key}, never an account. You write in your own space for it;
+ * everything is read through its app. Here: the communities you're in, one
+ * community (join, leave, invitations; its posts, feeds and lists; for
+ * moderators, its members), and one community feed. Addresses carry the key,
+ * and the app as `?app=`.
  */
-export const communityPath = (handleOrDid: string) => `/community/${encodeURIComponent(handleOrDid)}`
-export const communityFeedPath = (handleOrDid: string, feedUri: string) => `${communityPath(handleOrDid)}/feed/${encodeURIComponent(feedUri)}`
+const appQuery = (ref: CommunityRef) => `?app=${encodeURIComponent(ref.app)}`
+export const communityPath = (ref: CommunityRef) => `/community/${encodeURIComponent(ref.key)}${appQuery(ref)}`
+export const communityFeedPath = (ref: CommunityRef, feedUri: string) => `/community/${encodeURIComponent(ref.key)}/feed/${encodeURIComponent(feedUri)}${appQuery(ref)}`
+
+/* The community an address names: its key, and its app (the serving app when the address has none). */
+function useCommunityRef() {
+  const params = useParams<{key: string}>()
+  const [search] = useSearchParams<{app?: string}>()
+  const [fallbackApp, setFallbackApp] = createSignal<string>()
+  void servingManagingApp().then(
+    (a) => setFallbackApp(a ?? ''),
+    () => setFallbackApp(''),
+  )
+  return (): CommunityRef | undefined => {
+    const app = search.app || fallbackApp()
+    if (!app) return undefined
+    try {
+      return communityRef(app, decodeURIComponent(params.key))
+    } catch {
+      return undefined
+    }
+  }
+}
+
+/* Your own space for a community: where you write, and the space key every member's posts there share. */
+const ownSpace = (ref: CommunityRef) => {
+  const did = getCurrentClients()?.did
+  const s = did ? communitySpace(did, ref) : undefined
+  return s?.ok ? s.value.toString() : ''
+}
 
 const JOIN_MODE: Record<CommunityDetail['joinMode'], string> = {
   open: 'Anyone can join',
@@ -77,14 +109,14 @@ export function CommunitiesScreen() {
         class="search-form"
         onSubmit={(e) => {
           e.preventDefault()
-          const v = draft().trim().replace(/^@/, '')
-          if (v) navigate(communityPath(v))
+          const v = draft().trim().toLowerCase()
+          if (v) navigate(`/community/${encodeURIComponent(v)}`)
         }}
       >
         <label for={`${id}-open`} class="sr">
-          A community’s handle
+          A community’s key
         </label>
-        <input id={`${id}-open`} type="search" placeholder="A community’s handle, like horizon.example" value={draft()} onInput={(e) => setDraft(e.currentTarget.value)} autocomplete="off" />
+        <input id={`${id}-open`} type="search" placeholder="A community’s key, like founders" value={draft()} onInput={(e) => setDraft(e.currentTarget.value)} autocomplete="off" />
         <button type="submit" class="btn primary">
           Open
         </button>
@@ -97,14 +129,13 @@ export function CommunitiesScreen() {
               <For each={list()}>
                 {(c) => (
                   <li class="person">
-                    <A href={communityPath(c.handle || c.did)} class="person-link">
+                    <A href={communityPath(c.community)} class="person-link">
                       <span class="person-names">
                         <b>{c.name}</b>
                         <span class="handle">
-                          @{c.handle}
-                          {c.role === 'moderator' ? ' · moderator' : ''}
+                          {c.role === 'writer' ? 'Writer' : 'Reader'}
+                          {c.moderator ? ' · moderator' : ''}
                         </span>
-                        <Show when={c.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
                       </span>
                     </A>
                   </li>
@@ -123,11 +154,9 @@ export function CommunitiesScreen() {
 type Tab = 'posts' | 'feeds' | 'lists' | 'members'
 
 export function CommunityScreen() {
-  const params = useParams<{actor: string}>()
+  const ref = useCommunityRef()
   const {bridge} = useApp()
   const id = createUniqueId()
-  const actor = () => decodeURIComponent(params.actor)
-  const [who, setWho] = createSignal<{did: string; profile?: ProfileBasic}>()
   const [detail, setDetail] = createSignal<CommunityDetail>()
   const [error, setError] = createSignal<string>()
   const [busy, setBusy] = createSignal(false)
@@ -137,16 +166,15 @@ export function CommunityScreen() {
   const load = async () => {
     setError(undefined)
     try {
-      const w = who() ?? (await didOf(bridge.clients.appviewClient, actor()))
-      setWho(w)
-      setDetail(await readCommunity(w.did))
+      const r = ref()
+      if (!r) return
+      setDetail(await readCommunity(r))
     } catch (e) {
       setError(communityErrorText(e))
     }
   }
   createEffect(
-    on(actor, () => {
-      setWho(undefined)
+    on(ref, () => {
       setDetail(undefined)
       setTab('posts')
       void load()
@@ -158,7 +186,7 @@ export function CommunityScreen() {
   })
 
   const member = () => detail()?.viewer.state === 'member'
-  const moderator = () => member() && detail()?.viewer.role === 'moderator'
+  const moderator = () => member() && !!detail()?.viewer.moderator
   const tabs = (): Tab[] => (member() ? ['posts', 'feeds', 'lists', ...(moderator() ? (['members'] as const) : [])] : [])
 
   const act = async (what: () => Promise<unknown>, done: string) => {
@@ -175,11 +203,12 @@ export function CommunityScreen() {
       setBusy(false)
     }
   }
-  const did = () => detail()!.did
+  const did = () => detail()!.community
 
+  /* Read through the app, by the community's space key (your own space for it carries it). */
   const posts = createMemo(() => {
     const d = detail()
-    return d && member() ? createFeed((cursor) => communityPosts(bridge, d.space, cursor)) : undefined
+    return d && member() ? createFeed((cursor) => communityPosts(bridge, ownSpace(d.community), cursor)) : undefined
   })
 
   return (
@@ -202,11 +231,11 @@ export function CommunityScreen() {
         {(d) => (
           <>
             <header class="list-head">
-              <Show when={who()?.profile}>{(p) => <Avatar profile={p()} size={56} noCard />}</Show>
               <div>
                 <h1 id={`${id}-title`}>{d().name}</h1>
                 <p class="muted">
-                  <span class="kryph-badge hidden-badge">Umbrae community</span> @{d().handle} · {JOIN_MODE[d().joinMode]}
+                  <span class="kryph-badge hidden-badge">Umbrae community</span> {JOIN_MODE[d().joinMode]}
+                  {member() ? (d().viewer.role === 'writer' ? ' · you can post here' : ' · you can read here') : ''}
                   {moderator() ? ' · you moderate it' : ''}
                 </p>
                 <Show when={d().description}>
@@ -262,10 +291,10 @@ export function CommunityScreen() {
               {(f) => <FeedList feed={f()} label={`Posts in ${d().name}`} empty="No posts here yet." />}
             </Show>
             <Show when={member() && tab() === 'feeds'}>
-              <CommunityFeeds community={d()} handle={actor()} />
+              <CommunityFeeds community={d()} />
             </Show>
             <Show when={member() && tab() === 'lists'}>
-              <SharedLists space={d().space} label={`Lists shared with ${d().name}`} />
+              <SharedLists space={ownSpace(d().community)} label={`Lists shared with ${d().name}`} />
             </Show>
             <Show when={moderator() && tab() === 'members'}>
               <CommunityMembers community={d()} />
@@ -296,7 +325,7 @@ export function CommunityScreen() {
 
 /* ---- Feeds ---- */
 
-function CommunityFeeds(props: {community: CommunityDetail; handle: string}) {
+function CommunityFeeds(props: {community: CommunityDetail}) {
   const id = createUniqueId()
   const [feeds, setFeeds] = createSignal<CommunityFeedView[]>()
   const [making, setMaking] = createSignal(false)
@@ -304,7 +333,7 @@ function CommunityFeeds(props: {community: CommunityDetail; handle: string}) {
     const c = getCurrentClients()
     if (!c) return
     try {
-      setFeeds((await listCommunityFeeds(c.pdsClient, {space: props.community.space, limit: 100})).feeds)
+      setFeeds((await listCommunityFeeds(c.pdsClient, {space: ownSpace(props.community.community), limit: 100})).feeds)
     } catch {
       setFeeds([])
     }
@@ -341,7 +370,7 @@ function CommunityFeeds(props: {community: CommunityDetail; handle: string}) {
               const c = getCurrentClients()
               if (!c) throw new Error('Signed out.')
               if (!name.trim()) throw new Error('Please give your feed a name.')
-              await createCommunityFeed(c.pdsClient, props.community.space, {name: name.trim(), authors: members})
+              await createCommunityFeed(c.pdsClient, props.community.community, {name: name.trim(), authors: members})
               setMaking(false)
               showMessage('Feed made')
               void refreshAuthorFeeds()
@@ -358,7 +387,7 @@ function CommunityFeeds(props: {community: CommunityDetail; handle: string}) {
               <For each={list()}>
                 {(f) => (
                   <li class="person">
-                    <A href={communityFeedPath(props.handle, f.uri)} class="person-link">
+                    <A href={communityFeedPath(props.community.community, f.uri)} class="person-link">
                       <span class="person-names">
                         <b>{f.name}</b>
                         <span class="handle">
@@ -381,7 +410,8 @@ function CommunityFeeds(props: {community: CommunityDetail; handle: string}) {
 
 /** One community feed: its posts; its maker can edit who may post to it, or delete it. */
 export function CommunityFeedScreen() {
-  const params = useParams<{actor: string; feed: string}>()
+  const params = useParams<{key: string; feed: string}>()
+  const ref = useCommunityRef()
   const navigate = useNavigate()
   const {bridge} = useApp()
   const id = createUniqueId()
@@ -484,7 +514,8 @@ export function CommunityFeedScreen() {
                         await deleteCommunityFeed(c.pdsClient, uri())
                         void refreshAuthorFeeds()
                         showMessage('Feed deleted')
-                        navigate(communityPath(decodeURIComponent(params.actor)))
+                        const r = ref()
+                        if (r) navigate(communityPath(r))
                       } catch (e) {
                         showError(`Couldn’t delete the feed: ${e instanceof Error ? e.message : String(e)}`)
                       }
@@ -516,13 +547,15 @@ function CommunityMembers(props: {community: CommunityDetail}) {
   const [invite, setInvite] = createSignal('')
   const [busy, setBusy] = createSignal(false)
   const [removing, setRemoving] = createSignal<CommunityMember>()
+  /* Invited as a writer (posts) or a reader (reads only). */
+  const [inviteRole, setInviteRole] = createSignal<'writer' | 'reader'>('writer')
 
   const read = async () => {
     const c = getCurrentClients()
     if (!c) return
     setMembers(undefined)
     try {
-      const r = await listCommunityMembers(c.pdsClient, props.community.did, {state: view(), limit: 100})
+      const r = await listCommunityMembers(c.pdsClient, props.community.community, {state: view(), limit: 100})
       setMembers(r.members)
       const missing = r.members.map((m) => m.did).filter((d) => !names().has(d))
       for (let i = 0; i < missing.length; i += 25) {
@@ -563,7 +596,7 @@ function CommunityMembers(props: {community: CommunityDetail}) {
           if (!handle) return
           void run(async () => {
             const {did} = await didOf(bridge.clients.appviewClient, handle)
-            await inviteToCommunity(pds(), props.community.did, did)
+            await inviteToCommunity(pds(), props.community.community, did, {role: inviteRole()})
             setInvite('')
           }, 'Invitation sent')
         }}
@@ -572,6 +605,13 @@ function CommunityMembers(props: {community: CommunityDetail}) {
           Invite someone by handle
         </label>
         <input id={`${id}-invite`} type="text" placeholder="Invite by handle" value={invite()} onInput={(e) => setInvite(e.currentTarget.value)} autocomplete="off" />
+        <label for={`${id}-role`} class="sr">
+          Invite as
+        </label>
+        <select id={`${id}-role`} value={inviteRole()} onChange={(e) => setInviteRole(e.currentTarget.value as 'writer' | 'reader')}>
+          <option value="writer">Writer: reads and posts</option>
+          <option value="reader">Reader: reads only</option>
+        </select>
         <button type="submit" class="btn primary" aria-busy={busy()}>
           Invite
         </button>
@@ -601,19 +641,20 @@ function CommunityMembers(props: {community: CommunityDetail}) {
                           <b>{name()}</b>
                           <span class="handle">
                             @{p()?.handle ?? m.handle ?? m.did}
-                            {m.role === 'moderator' ? ' · moderator' : ''}
+                            {m.role === 'reader' ? ' · reader' : m.role === 'writer' ? ' · writer' : ''}
+                            {m.moderator ? ' · moderator' : ''}
                           </span>
                         </span>
                       </A>
                       <Show when={view() === 'requested'}>
-                        <button type="button" class="btn primary" aria-busy={busy()} onClick={() => void run(() => decideCommunityRequest(pds(), props.community.did, m.did, true), `${name()} joined`)}>
+                        <button type="button" class="btn primary" aria-busy={busy()} onClick={() => void run(() => decideCommunityRequest(pds(), props.community.community, m.did, true), `${name()} joined`)}>
                           Approve<span class="sr"> {name()}</span>
                         </button>
-                        <button type="button" class="btn" aria-busy={busy()} onClick={() => void run(() => decideCommunityRequest(pds(), props.community.did, m.did, false), 'Request declined')}>
+                        <button type="button" class="btn" aria-busy={busy()} onClick={() => void run(() => decideCommunityRequest(pds(), props.community.community, m.did, false), 'Request declined')}>
                           Decline<span class="sr"> {name()}</span>
                         </button>
                       </Show>
-                      <Show when={view() === 'member' && m.did !== props.community.did && m.did !== getCurrentClients()?.did}>
+                      <Show when={view() === 'member' && m.did !== getCurrentClients()?.did}>
                         <button type="button" class="btn danger" onClick={() => setRemoving(m)}>
                           Remove<span class="sr"> {name()}</span>
                         </button>
@@ -642,7 +683,7 @@ function CommunityMembers(props: {community: CommunityDetail}) {
             onClick={() => {
               const m = removing()
               setRemoving(undefined)
-              if (m) void run(() => removeFromCommunity(pds(), props.community.did, m.did), 'Removed')
+              if (m) void run(() => removeFromCommunity(pds(), props.community.community, m.did), 'Removed')
             }}
           >
             Remove

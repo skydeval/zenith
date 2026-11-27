@@ -28,8 +28,8 @@ describe('page columns', () => {
 
   it('names Umbrae community pages', () => {
     expect(routeName('/communities')).toBe('Communities')
-    expect(routeName('/community/horizon.example')).toBe('@horizon.example')
-    expect(routeName(`/community/horizon.example/feed/${encodeURIComponent('at:space/did:plc:c/tools.umbrae.space/community/did:plc:a/tools.umbrae.feed/3k')}`)).toBe('Community feed')
+    expect(routeName('/community/founders?app=did%3Aweb%3Aprism.example%23umbrae_app')).toBe('Community')
+    expect(routeName(`/community/founders/feed/${encodeURIComponent('at:space/did:plc:c/tools.umbrae.space/community/did:plc:a/tools.umbrae.feed/3k')}`)).toBe('Community feed')
     expect(routeName(`/lists/umbrae-shared/${encodeURIComponent('at:space/did:plc:c/x')}`)).toBe('Shared list')
   })
 })

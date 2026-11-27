@@ -92,7 +92,7 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
   const scopeOptions = (): {scope: ProfileScope; label: string}[] => [
     {scope: {kind: 'followers'}, label: 'Your approved followers'},
     ...(ownGroups() ?? []).map((g) => ({scope: {kind: 'group' as const, space: g.space.toString()}, label: g.name?.trim() || 'Unnamed group'})),
-    ...(myCommunities() ?? []).filter((c) => c.access.write).map((c) => ({scope: {kind: 'community' as const, space: c.space}, label: `Community: ${c.name}`})),
+    ...(myCommunities() ?? []).map((c) => ({scope: {kind: 'community' as const, community: c.community}, label: `Community: ${c.name}`})),
     ...(everyoneAvailable() ? [{scope: {kind: 'everyone' as const}, label: 'Everyone with Umbrae'}] : []),
   ]
   /* The audiences it's shown to now; a new profile starts with your followers. */
