@@ -46,6 +46,20 @@ type Variant = 'feed' | 'focus' | 'reply' | 'parent'
  * Reply opens the shared composer; when replying isn't possible the button
  * stays focusable, says why, and does nothing.
  */
+/** A post's place in its author's thread: Bluesky's opThreadPostIndex and opThreadPostCount. */
+export type PostNumber = {index: number; count: number}
+
+/** The numbering Bluesky sent with a post, when it's sound. */
+export function postNumberOf(v: unknown): PostNumber | undefined {
+  const o = v as {opThreadPostIndex?: unknown; opThreadPostCount?: unknown} | undefined
+  return validNumber({index: o?.opThreadPostIndex as number, count: o?.opThreadPostCount as number})
+}
+
+function validNumber(n: PostNumber | undefined): PostNumber | undefined {
+  if (!n || !Number.isInteger(n.index) || !Number.isInteger(n.count)) return undefined
+  return n.index >= 1 && n.count >= 2 && n.index <= n.count ? n : undefined
+}
+
 /* How long a press is held to count as a hold. */
 const HOLD_MS = 500
 
@@ -62,6 +76,8 @@ export function PostCard(props: {
   srContext?: string
   /** A stand-in (a reply still being sent): its text reads as usual, but it can't be opened or acted on yet. */
   inactive?: boolean
+  /** Its place in its author's own thread (1/4, 2/4…), as Bluesky numbers it. */
+  postNumber?: PostNumber
   /** The feed's context for this post and the page's request id, for feed feedback. */
   feedContext?: string
   reqId?: string
@@ -335,6 +351,18 @@ export function PostCard(props: {
               >
                 <SpoilerText text={props.post.record.text} facets={textFacets()} class="post-text" />
               </Show>
+            </Show>
+            <Show when={validNumber(props.postNumber)}>
+              {(n) => (
+                <p class="post-number">
+                  <span aria-hidden="true">
+                    {n().index}/{n().count}
+                  </span>
+                  <span class="sr">
+                    Post {n().index} of {n().count} in this thread
+                  </span>
+                </p>
+              )}
             </Show>
             <Show when={shownEmbed()}>
               {(e) => <Embed embed={e()} record={props.post.record} author={props.post.author.handle} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} />}

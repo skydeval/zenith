@@ -773,6 +773,8 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .post-replyto { font-size: calc(0.8125rem * var(--fs)); color: var(--muted); }
 .post-warn { font-size: calc(0.8125rem * var(--fs)); color: var(--danger); margin-top: 2px; }
 .post-text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A post's place in its author's thread (1/4): a small grey tag after the text. */
+.post-number { margin: 4px 0 0; display: inline-block; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 10%, var(--bg)); color: var(--muted); font-size: calc(0.8125rem * var(--fs)); font-weight: 600; font-variant-numeric: tabular-nums; }
 .post-focus .post-text { font-size: calc(1.0625rem * var(--fs)); }
 .post-fulltime { margin: 10px 0 0; color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
 a.tag { color: var(--accent2-text, var(--accent)); }
@@ -942,9 +944,9 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .ancestors, .replies { list-style: none; margin: 0; padding: 0; }
 .post-parent { border-bottom: 0; padding-bottom: 4px; }
 /* The line from a parent's avatar down to the next post's avatar, however tall the parent is. */
-.post-parent.linked, .post-reply.linked { position: relative; }
-.post-reply.linked { border-bottom: 0; padding-bottom: 4px; }
-.post-parent.linked::after, .post-reply.linked::after { content: ""; position: absolute; left: 35px; top: 56px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
+.post-parent.linked, .post-reply.linked, .post-feed.linked { position: relative; }
+.post-reply.linked, .post-feed.linked { border-bottom: 0; padding-bottom: 4px; }
+.post-parent.linked::after, .post-reply.linked::after, .post-feed.linked::after { content: ""; position: absolute; left: 35px; top: 56px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
 .focus-anchor { scroll-margin-top: 56px; }
 .v2-thread { list-style: none; margin: 0; padding: 0; }
 .v2-reply { margin-left: calc(var(--indent, 0) * 20px); }
@@ -2016,3 +2018,9 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .video-home-idle { margin: 0; padding: 12px 0; }
 /* In a home of its own (a column, a page) the video is part of the page: under the top bar, menus and dialogs. */
 .music-stage.music-stage-home { z-index: 5; }
+
+/* A feed reply's thread: "View full thread" between its first post and the post it answers, the line dotted through it. */
+.feed-thread-gap { display: flex; align-items: center; gap: 22px; padding: 2px 16px 6px 34px; color: var(--accent); font-size: calc(0.875rem * var(--fs)); font-weight: 600; text-decoration: none; }
+.feed-thread-gap:hover { text-decoration: underline; }
+.feed-thread-gap:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.feed-thread-gap-dots { width: 4px; height: 22px; background: radial-gradient(circle, var(--line) 1.6px, transparent 2px) 0 0 / 4px 7px repeat-y; flex: none; }

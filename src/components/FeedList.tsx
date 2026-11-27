@@ -1,4 +1,4 @@
-import {createEffect, createSignal, For, on, onCleanup, onMount, Show, useContext} from 'solid-js'
+import {createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, useContext} from 'solid-js'
 
 import {AT_TOP_PX} from '../lib/notif-new'
 import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
@@ -9,6 +9,10 @@ import {isPostView, type FeedItem} from '../types'
 import {focusAfter, focusNow} from '../lib/focus'
 import {announceDeck} from '../state/deck'
 import {scrollBehavior} from '../lib/motion'
+import {A} from '@solidjs/router'
+
+import {type Slice, sliceOf, trimSlices} from '../lib/feed-slice'
+import {postPath} from '../lib/paths'
 import {PostCard} from './PostCard'
 
 /*
@@ -148,6 +152,15 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
     )
   }
 
+  /* Each reply's thread, worked out once per item; then what's left once posts shown higher up are dropped. */
+  const slices = new WeakMap<FeedItem, Slice>()
+  const sliceFor = (item: FeedItem) => {
+    let s = slices.get(item)
+    if (!s) slices.set(item, (s = sliceOf(item)))
+    return s
+  }
+  const trims = createMemo(() => trimSlices(props.feed.items(), sliceFor))
+
   /* The column's refresh button: back to the top, and the newest posts. */
   const register = useContext(ColumnRefresh)
   register?.({
@@ -232,14 +245,31 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
       <div class="feed" role="feed" ref={feedEl} aria-label={props.label} aria-busy={props.feed.loading()} onKeyDown={onFeedKey}>
         <For each={props.feed.items()}>
           {(item) => {
+            /*
+             * A reply comes with its thread: the first post, "View
+             * full thread" when posts are missing between, then the post it answers.
+             */
+            const slice = sliceFor(item)
+            const trim = () => trims().get(item)
             const card = () => (
-              <PostCard
-                post={item.post}
-                repostedBy={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? item.reason.by : undefined}
-                replyTo={parentAuthor(item)}
-                feedContext={(item as {feedContext?: string}).feedContext}
-                reqId={(item as {reqId?: string}).reqId}
-              />
+              <Show when={!trim()?.hidden}>
+                <Show when={trim()?.root && slice.root}>{(r) => <PostCard post={r()} linked postNumber={slice.numbers.root} />}</Show>
+                <Show when={trim()?.gap}>
+                  <A class="feed-thread-gap" href={postPath(item.post.uri)}>
+                    <span class="feed-thread-gap-dots" aria-hidden="true" />
+                    View full thread
+                  </A>
+                </Show>
+                <Show when={trim()?.parent && slice.parent}>{(p) => <PostCard post={p()} linked postNumber={slice.numbers.parent} />}</Show>
+                <PostCard
+                  post={item.post}
+                  repostedBy={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? item.reason.by : undefined}
+                  replyTo={slice.parent ? undefined : parentAuthor(item)}
+                  postNumber={slice.numbers.post}
+                  feedContext={(item as {feedContext?: string}).feedContext}
+                  reqId={(item as {reqId?: string}).reqId}
+                />
+              </Show>
             )
             /* Came in on top while the list was shown: it slides in. */
             return props.feed.takeArrived(item) ? (

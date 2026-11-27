@@ -8,7 +8,7 @@ import {KeyedFor} from '../components/KeyedFor'
 import {LensGap, LensMore} from '../components/LensRows'
 import {LENS_REFRESH_MS, lensWanted, reselectLens, watchLens} from '../state/thread-lens'
 import {LocalReplies} from '../components/LocalReplies'
-import {PostCard} from '../components/PostCard'
+import {PostCard, postNumberOf} from '../components/PostCard'
 import {displayName, postPath, postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {noteHiddenReplies} from '../state/gates'
@@ -92,7 +92,7 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
             </Show>
             <Show
               when={gapInfoOf(it().value.post)}
-              fallback={<PostCard post={it().value.post} variant="reply" linked={props.linked} srContext={replyPlace(it().value.post, props.item.depth, props.parentHandle)} />}
+              fallback={<PostCard post={it().value.post} variant="reply" linked={props.linked} srContext={replyPlace(it().value.post, props.item.depth, props.parentHandle)} postNumber={postNumberOf(it().value)} />}
             >
               {(gap) => <LensGap gap={gap()} queueId={props.lens?.queueId} />}
             </Show>
@@ -395,7 +395,7 @@ export function Thread(props: {uri?: string}) {
                         <li>
                           <Show when={isPost(p()) && (p() as PostItem)} fallback={<Missing item={p()} />}>
                             {(pp) => (
-                              <Show when={gapInfoOf(pp().value.post)} fallback={<PostCard post={pp().value.post} variant="parent" linked />}>
+                              <Show when={gapInfoOf(pp().value.post)} fallback={<PostCard post={pp().value.post} variant="parent" linked postNumber={postNumberOf(pp().value)} />}>
                                 {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} />}
                               </Show>
                             )}
@@ -406,7 +406,7 @@ export function Thread(props: {uri?: string}) {
                   </ol>
                   <div ref={focus} class="focus-anchor" classList={{chain: localRepliesTo(main().value.post.uri).length > 0}}>
                     <h2 class="sr">Post</h2>
-                    <Show when={gapInfoOf(main().value.post)} fallback={<PostCard post={main().value.post} variant="focus" />}>
+                    <Show when={gapInfoOf(main().value.post)} fallback={<PostCard post={main().value.post} variant="focus" postNumber={postNumberOf(main().value)} />}>
                       {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} anchor />}
                     </Show>
                     <h2 class="sr">Replies</h2>
