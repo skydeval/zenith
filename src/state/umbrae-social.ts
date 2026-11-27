@@ -18,7 +18,7 @@ import {
   type HiddenProfile,
   type HiddenProfileInput,
 } from '#/horizon/umbrae/profile'
-import {type ProfileCopy, type ProfileScope, profileScopeKey, readOwnProfileScopes, saveHiddenProfileScopes, servingManagingApp} from '#/horizon/umbrae/profile-scopes'
+import {type ProfileCopy, type ProfileScope, profileScopeKey, profileScopeSpace, readOwnProfileScopes, saveHiddenProfileScopes, servingManagingApp} from '#/horizon/umbrae/profile-scopes'
 import {uploadBlob} from '#/lib/api/upload-blob'
 
 import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
@@ -216,12 +216,30 @@ const images = keyed(Number.POSITIVE_INFINITY, async (c, key) => {
   }
 })
 
-/* One of your own blobs, read from your PDS with your session. */
+/*
+ * One of your own profile's pictures, read from your PDS with your session:
+ * `com.atproto.space.getBlob` in the space of a copy that refers to it (a
+ * space's blob is served only while a record there refers to it, and never
+ * by the public `sync.getBlob`).
+ */
 async function ownBlobUrl(c: Clients, cid: string): Promise<string> {
-  const q = new URLSearchParams({did: c.did, cid})
-  const res = await c.pdsClient.agent.fetchHandler(`/xrpc/com.atproto.sync.getBlob?${q}`, {method: 'GET'})
-  if (!res.ok) throw new Error(`Your PDS didn’t return the picture (${res.status}).`)
-  return URL.createObjectURL(await res.blob())
+  const copies = own.get('me', true) ?? (await readOwnProfileScopes(c.pdsClient, c.did, {communities: untrack(myCommunities)?.map((x) => x.space) ?? []}))
+  const refers = (copy: ProfileCopy) => {
+    const r = copy.record as {avatar?: unknown; banner?: unknown; links?: {icon?: unknown}[]}
+    return [r.avatar, r.banner, ...(Array.isArray(r.links) ? r.links.map((l) => l?.icon) : [])].some((b) => cidOf(b) === cid)
+  }
+  for (const copy of copies.filter(refers)) {
+    let space: string
+    try {
+      space = profileScopeSpace(c.did, copy.scope).toString()
+    } catch {
+      continue
+    }
+    const q = new URLSearchParams({space, repo: c.did, cid})
+    const res = await c.pdsClient.agent.fetchHandler(`/xrpc/com.atproto.space.getBlob?${q}`, {method: 'GET'})
+    if (res.ok) return URL.createObjectURL(await res.blob())
+  }
+  throw new Error('Your PDS didn’t return the picture.')
 }
 
 /** A followers-only profile's image, once read. */

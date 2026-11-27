@@ -376,6 +376,8 @@ declare module '#/horizon/umbrae/profile-scopes' {
   export type ProfileScope = {kind: 'followers'} | {kind: 'group'; space: string} | {kind: 'community'; space: string} | {kind: 'everyone'}
   export class ProfileScopeError extends Error {}
   export function profileScopeKey(scope: ProfileScope): string
+  /** The space a scope's copy lives in. Throws ProfileScopeError for one that can't have a profile. */
+  export function profileScopeSpace(did: string, scope: ProfileScope): {toString(): string}
   export type ProfileCopy = {scope: ProfileScope; record: Record<string, unknown>}
   export function readOwnProfileScopes(pds: Client, did: string, opts?: {communities?: string[]}): Promise<ProfileCopy[]>
   export function saveHiddenProfileScopes(
