@@ -103,9 +103,10 @@ export async function savedHidden(bridge: Bridge, cursor?: string) {
 }
 
 /** A community's Umbrae posts (prism's getFeed for its space). */
-export async function communityPosts(bridge: Bridge, space: string, cursor?: string) {
+/** A community's posts (v0.8.0): read across its members' spaces by the community's app. */
+export async function communityPosts(bridge: Bridge, community: {app: string; key: string}, cursor?: string) {
   const c = bridge.clients
-  const r = await getHiddenFeed(c.pdsClient, {space, cursor, limit: 30})
+  const r = await getHiddenFeed(c.pdsClient, {community, cursor, limit: 30})
   const posts = (await toStockPostViews(c.pdsClient, c.appviewClient, r.feed)) as unknown as PostView[]
   return {feed: asFeed(posts), cursor: r.cursor}
 }

@@ -268,6 +268,9 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean})
         return 'This post was deleted.'
       case 'app.bsky.embed.record#viewDetached':
         return 'The author removed this quote.'
+      /* Umbrae v0.8.0: a community post you can't see, the same whether deleted or removed, with no author. */
+      case 'tools.umbrae.community.defs#unavailablePost':
+        return 'Post unavailable.'
       default:
         return undefined
     }

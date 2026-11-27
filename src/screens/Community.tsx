@@ -205,10 +205,10 @@ export function CommunityScreen() {
   }
   const did = () => detail()!.community
 
-  /* Read through the app, by the community's space key (your own space for it carries it). */
+  /* Read through the community's app, across its members' spaces. */
   const posts = createMemo(() => {
     const d = detail()
-    return d && member() ? createFeed((cursor) => communityPosts(bridge, ownSpace(d.community), cursor)) : undefined
+    return d && member() ? createFeed((cursor) => communityPosts(bridge, d.community, cursor)) : undefined
   })
 
   return (
@@ -333,7 +333,7 @@ function CommunityFeeds(props: {community: CommunityDetail}) {
     const c = getCurrentClients()
     if (!c) return
     try {
-      setFeeds((await listCommunityFeeds(c.pdsClient, {space: ownSpace(props.community.community), limit: 100})).feeds)
+      setFeeds((await listCommunityFeeds(c.pdsClient, {community: props.community.community, limit: 100})).feeds)
     } catch {
       setFeeds([])
     }

@@ -595,9 +595,11 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const feedChoices = () => {
     const g = hid().group
     if (!g || hiddenLocked() || !communities().some((c) => c.value === g)) return []
-    /* A community's feeds sit in their makers' spaces: the same community has the same space key. */
+    /* A community's feeds sit in their makers' spaces: match by the community the feed names, else its space key. */
+    const mine = myCommunity(g)
     const key = SpaceRef.parse(g)
     return (myAuthorFeeds() ?? []).filter((f) => {
+      if (f.community && mine) return f.community.app === mine.community.app && f.community.key === mine.community.key
       const fk = SpaceRef.parse(f.space)
       return key.ok && fk.ok && fk.value.skey === key.value.skey
     })

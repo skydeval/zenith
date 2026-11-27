@@ -289,7 +289,9 @@ declare module '#/horizon/umbrae/read' {
   export function getHiddenUnreadCount(pdsClient: Client): Promise<number>
   export function updateHiddenSeen(pdsClient: Client, seenAt: string): Promise<void>
   export type HiddenFeedPage = {feed: unknown[]; items: unknown[]; cursor?: string}
-  export function getHiddenFeed(pdsClient: Client, opts: {space?: string; cursor?: string; limit?: number; communities?: boolean}): Promise<HiddenFeedPage>
+  export function getHiddenFeed(pdsClient: Client, opts: {space?: string; community?: {app: string; key: string}; cursor?: string; limit?: number; communities?: boolean}): Promise<HiddenFeedPage>
+  /** The community a post view says it's in (v0.8.0). */
+  export function postCommunity(view: unknown): {app: string; key: string} | undefined
   export function postFeeds(view: unknown): {uri: string; name: string}[]
 }
 
@@ -468,8 +470,9 @@ declare module '#/horizon/umbrae/feeds' {
     authorCount: number
     viewer: {author: boolean}
     indexedAt: string
+    community?: {app: string; key: string}
   }
-  export function listCommunityFeeds(pds: Client, opts?: {space?: string; asAuthor?: boolean; limit?: number; cursor?: string}): Promise<{feeds: CommunityFeedView[]; cursor?: string}>
+  export function listCommunityFeeds(pds: Client, opts?: {community?: {app: string; key: string}; asAuthor?: boolean; limit?: number; cursor?: string}): Promise<{feeds: CommunityFeedView[]; cursor?: string}>
   export function getCommunityFeed(pds: Client, feedUri: string): Promise<{feed: CommunityFeedView; authors: string[]} | undefined>
   export function getCommunityFeedPosts(pds: Client, feedUri: string, opts?: {limit?: number; cursor?: string}): Promise<HiddenFeedPage>
 }
