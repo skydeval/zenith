@@ -510,4 +510,6 @@ declare module '#/horizon/umbrae/own-profile' {
   export function deleteLegacyCopies(pds: Client, did: string, opts?: {communities?: string[]; attempts?: number}): Promise<{left: Audience[]}>
   export function deleteOwnProfile(pds: Client, did: string, opts?: {communities?: string[]}): Promise<{left: Audience[]}>
   export function getOwnProfileImage(pds: Client, did: string, cid: string): Promise<string>
+  /** Your profile space when it's sound; undefined when there's none. */
+  export function getProfileSpace(pds: Client, did: string): Promise<{toString(): string} | undefined>
 }
