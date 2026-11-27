@@ -67,6 +67,15 @@ const Conversation = lazy(() => chatPages().then((m) => ({default: m.Conversatio
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {Thread} from './screens/Thread'
+import {
+  AliasFeed,
+  AliasFeedLikes,
+  AliasList,
+  AliasPage,
+  AliasProfileRss,
+  AliasProfileSearch,
+  AliasStarterPackShort,
+} from './screens/LinkAliases'
 
 function NotFound() {
   return <p class="muted pad">This page doesn't exist.</p>
@@ -146,6 +155,20 @@ export function AppRoutes() {
           <Route path="/profile/:actor/ppost/:rkey" component={() => <KryphocronThread />} />
           {/* A hidden post (Umbrae): the same thread screen, read from prism. */}
           <Route path="/profile/:actor/hpost/:rkey" component={() => <KryphocronThread hidden />} />
+          {/* the shared link shapes, so links shared from the shared code open here too (screens/LinkAliases.tsx). */}
+          <Route path="/profile/:actor/lists/:rkey" component={AliasList} />
+          <Route path="/profile/:actor/feed/:rkey/liked-by" component={AliasFeedLikes} />
+          <Route path="/profile/:actor/feed/:rkey" component={AliasFeed} />
+          <Route path="/profile/:actor/search" component={AliasProfileSearch} />
+          <Route path="/profile/:actor/rss" component={AliasProfileRss} />
+          <Route path="/starter-pack-short/:code" component={AliasStarterPackShort} />
+          <Route path="/support" component={() => <AliasPage to="/about/support" />} />
+          <Route path="/support/tos" component={() => <AliasPage to="/about/support/tos" />} />
+          <Route path="/support/privacy" component={() => <AliasPage to="/about/support/privacy-policy" />} />
+          <Route path="/support/community-guidelines" component={() => <AliasPage to="/about/support" />} />
+          <Route path="/support/copyright" component={() => <AliasPage to="/about/support" />} />
+          <Route path="/patch-notes" component={() => <AliasPage to="/settings/about" />} />
+          <Route path="/download" component={() => <AliasPage to="/settings/about" />} />
           <Route path="*" component={NotFound} />
     </>
   )
