@@ -13,6 +13,7 @@ import {getMaybeDetachedQuoteEmbed} from '#/state/queries/postgate/util'
 import {readInteraction, setQuoteDetached, setReplyHidden, writeInteraction} from '../horizon/gates'
 import {allowFrom, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {displayName, postPath, readableLink} from '../lib/paths'
+import {textWithFullLinks} from '../lib/richtext'
 import {useApp} from '../state/api-context'
 import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} from '../state/gates'
 import {sendFeedback, useFeedFeedback} from '../state/feed-feedback'
@@ -118,7 +119,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       hidden: !p().record.text,
       onSelect: () => window.open(getTranslatorLink(p().record.text, settings.languages.primaryLanguage, (p().record as {langs?: string[]}).langs?.[0]), '_blank', 'noopener'),
     },
-    {label: 'Copy post text', hidden: !p().record.text, onSelect: () => copy(p().record.text)},
+    {label: 'Copy post text', hidden: !p().record.text, onSelect: () => copy(textWithFullLinks(p().record.text, p().record.facets))},
     {label: 'Copy link to post', onSelect: () => copy(readableLink(toShareUrl(postPath(p().uri))))},
     'divider',
     {needsAccount: true, label: 'Show more like this', hidden: !feedback(), onSelect: () => tellFeed('app.bsky.feed.defs#requestMore')},

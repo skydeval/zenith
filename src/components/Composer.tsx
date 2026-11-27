@@ -1,5 +1,5 @@
 import {nanoid} from 'nanoid'
-import {createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show, untrack} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, For, Index, on, onCleanup, onMount, Show, untrack} from 'solid-js'
 
 import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
 import {chooseComposeVisibility} from '#/horizon/private/composer/state'
@@ -1327,50 +1327,50 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </Show>
               </div>
             </div>
-            <For each={more()}>
+            <Index each={more()}>
               {(p, i) => (
-                <div class="cmp-post cmp-more" role="group" aria-label={`Post ${i() + 2} of the thread`}>
+                <div class="cmp-post cmp-more" role="group" aria-label={`Post ${i + 2} of the thread`}>
                   <span class="cmp-avatar cmp-avatar-small">
                     <Show when={me()}>{(m) => <Avatar profile={m()} size={32} noCard />}</Show>
                   </span>
                   <div class="cmp-post-body">
-                    <label for={`compose-more-${p.id}`} class="sr">
-                      Post {i() + 2}
+                    <label for={`compose-more-${p().id}`} class="sr">
+                      Post {i + 2}
                     </label>
                     <ComposeField
-                      id={`compose-more-${p.id}`}
+                      id={`compose-more-${p().id}`}
                       ref={styleMenu}
                       small
-                      value={p.text}
+                      value={p().text}
                       limit={MAX_GRAPHEMES}
                       onFocus={(el) => (activeField = el)}
-                      describedBy={`compose-more-${p.id}-count`}
+                      describedBy={`compose-more-${p().id}-count`}
                       placeholder="Add another post"
-                      onInput={(v) => setMore((all) => all.map((x) => (x.id === p.id ? {...x, text: v} : x)))}
+                      onInput={(v) => setMore((all) => all.map((x) => (x.id === p().id ? {...x, text: v} : x)))}
                     />
                     <div class="cmp-more-foot">
-                      <span id={`compose-more-${p.id}-count`} class="chars" classList={{over: MAX_GRAPHEMES - graphemes(p.text) < 0}}>
-                        {MAX_GRAPHEMES - graphemes(p.text)}
-                        <span class="sr"> characters left in post {i() + 2}</span>
+                      <span id={`compose-more-${p().id}-count`} class="chars" classList={{over: MAX_GRAPHEMES - graphemes(p().text) < 0}}>
+                        {MAX_GRAPHEMES - graphemes(p().text)}
+                        <span class="sr"> characters left in post {i + 2}</span>
                       </span>
                       <button
                         type="button"
                         class="cmp-link"
                         onClick={() => {
                           /* Focus goes to the post before it in the thread. */
-                          const at = more().findIndex((x) => x.id === p.id)
+                          const at = more().findIndex((x) => x.id === p().id)
                           const before = at > 0 ? more()[at - 1] : undefined
                           focusAfter([before ? document.getElementById(`compose-more-${before.id}`) : field])
-                          setMore((all) => all.filter((x) => x.id !== p.id))
+                          setMore((all) => all.filter((x) => x.id !== p().id))
                         }}
                       >
-                        Remove post {i() + 2}
+                        Remove post {i + 2}
                       </button>
                     </div>
                   </div>
                 </div>
               )}
-            </For>
+            </Index>
             <div class="cmp-pills">
               <Show when={images().length || more().some((p) => p.images.length)}>
                 <label class="sr" for={`${uid}-compose-labels`}>
