@@ -152,8 +152,16 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
   onMount(() => {
     setScreenTitle('Chats')
   })
-  const timer = setInterval(() => document.visibilityState === 'visible' && void refetch(), 30_000)
-  onCleanup(() => clearInterval(timer))
+  /* New messages come into the list every 15 s while it's in view, and at once on coming back to it. */
+  const timer = setInterval(() => document.visibilityState === 'visible' && void refetch(), 15_000)
+  const onBack = () => document.visibilityState === 'visible' && void refetch()
+  document.addEventListener('visibilitychange', onBack)
+  window.addEventListener('focus', onBack)
+  onCleanup(() => {
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange', onBack)
+    window.removeEventListener('focus', onBack)
+  })
   const start = async (p: ProfileBasic) => {
     try {
       const c = await convoWith(bridge, p.did)

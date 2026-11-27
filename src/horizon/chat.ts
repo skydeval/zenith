@@ -91,30 +91,59 @@ const unread = createRoot(() => {
 })
 export const chatUnread = unread.count
 
+/* How often the badge looks for new messages while the app is in view. */
+const CHAT_POLL_MS = 15_000
+
+/*
+ * Unread across your conversations and your message requests (a new
+ * message from someone you don't follow is a request), muted ones left out.
+ */
+async function readUnread(bridge: Bridge): Promise<number> {
+  const [accepted, requests] = await Promise.allSettled([listConvos(bridge, 'accepted'), listConvos(bridge, 'request')])
+  if (accepted.status === 'rejected' && requests.status === 'rejected') throw accepted.reason
+  return (accepted.status === 'fulfilled' ? unreadTotal(accepted.value.convos) : unread.count()) + (requests.status === 'fulfilled' ? unreadTotal(requests.value.convos) : 0)
+}
+
+/*
+ * The nav badge, kept fresh while the app is open: every 15 s while it's in
+ * view, and at once when you come back to it (tab, window or phone).
+ */
 export function startChatUnreadPolling(bridge: Bridge): () => void {
   /* A sign-in without chat's permission would only be refused. */
   if (!bridge.chatAllowed) return () => {}
   let stopped = false
+  let reading = false
   const tick = async () => {
+    if (reading || stopped) return
+    reading = true
     try {
-      const r = await listConvos(bridge, 'accepted')
-      if (!stopped) unread.setCount(unreadTotal(r.convos))
+      const n = await readUnread(bridge)
+      if (!stopped) unread.setCount(n)
     } catch {
       /* Chat may be off for this account; the badge just stays as it was. */
+    } finally {
+      reading = false
     }
   }
   void tick()
-  const id = setInterval(() => document.visibilityState === 'visible' && void tick(), 60_000)
+  const id = setInterval(() => document.visibilityState === 'visible' && void tick(), CHAT_POLL_MS)
+  const onBack = () => document.visibilityState === 'visible' && void tick()
+  document.addEventListener('visibilitychange', onBack)
+  window.addEventListener('focus', onBack)
+  window.addEventListener('online', onBack)
   return () => {
     stopped = true
     clearInterval(id)
+    document.removeEventListener('visibilitychange', onBack)
+    window.removeEventListener('focus', onBack)
+    window.removeEventListener('online', onBack)
   }
 }
 
 /** Refresh the badge now (after reading a conversation). */
 export function refreshChatUnread(bridge: Bridge) {
-  void listConvos(bridge, 'accepted').then(
-    (r) => unread.setCount(unreadTotal(r.convos)),
+  void readUnread(bridge).then(
+    (n) => unread.setCount(n),
     () => {},
   )
 }
