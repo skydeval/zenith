@@ -108,8 +108,10 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
 
   type Kept = {pronounSets?: {forms: string[]}[]; pronounDisplayMode?: string; links?: {url: string; title?: string; icon?: BlobRef}[]; avatarAlt?: string; bannerAlt?: string; website?: string}
   const kept = () => (record() ?? {}) as Kept
-  const keptSets = () => (kept().pronounSets ?? []).map((x) => ({forms: x.forms}))
-  const shownRows = () => rows() ?? rowsFromSets(keptSets() as never)
+  /* The saved sets as lists of forms (what the rows read), skipping any malformed one. */
+  const keptSets = (): string[][] =>
+    (kept().pronounSets ?? []).flatMap((x) => (Array.isArray(x?.forms) ? [x.forms.filter((f): f is string => typeof f === 'string')] : []))
+  const shownRows = () => rows() ?? rowsFromSets(keptSets())
   const shownMode = (): DisplayMode => mode() ?? (kept().pronounDisplayMode === 'firstOnly' ? 'firstOnly' : 'all')
   /* Kept links, their icons read through prism (the blob is never public). */
   const keptLinks = (): ProfileLink[] =>
