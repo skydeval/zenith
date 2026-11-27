@@ -1,0 +1,192 @@
+import {createRoot, createSignal} from 'solid-js'
+
+import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {
+  approveFollowRequests,
+  type FollowRequest,
+  getPrivateAccess,
+  getPrivateDeclaration,
+  getPrivateStatus,
+  listFollowRequests,
+  type MoveProgress,
+  type PrivateAccess,
+  PrivateAccountError,
+  type PrivateRule,
+  type PrivateStatus,
+  readOwnPrivateRules,
+  requestFollow,
+  savePrivateRules,
+  turnPrivate,
+  turnPublic,
+  withdrawRequest,
+} from '#/horizon/umbrae/private-account'
+import {servingManagingApp} from '#/horizon/umbrae/profile-scopes'
+import {readPrivateRules} from '#/horizon/umbrae/rules/private'
+
+/*
+ * Private account (Umbrae v0.8.1): one switch puts the whole account behind
+ * an Umbrae boundary. Signed-out viewers stop seeing it at once; its posts,
+ * reposts and likes then move inside, batch by batch (resumable), and only
+ * the people its rules let in see them. Follows, blocks and lists stay public.
+ * Going public moves them back out. Kept for the signed-in account only.
+ */
+
+const store = createRoot(() => {
+  const [status, setStatus] = createSignal<PrivateStatus>()
+  const [progress, setProgress] = createSignal<MoveProgress>()
+  const [running, setRunning] = createSignal<'private' | 'public'>()
+  const [requests, setRequests] = createSignal<FollowRequest[]>()
+  return {status, setStatus, progress, setProgress, running, setRunning, requests, setRequests}
+})
+
+let forDid: string | undefined
+let abort: AbortController | undefined
+
+function sameAccount() {
+  const did = getCurrentClients()?.did
+  if (did !== forDid) {
+    forDid = did
+    abort?.abort()
+    store.setStatus(undefined)
+    store.setProgress(undefined)
+    store.setRunning(undefined)
+    store.setRequests(undefined)
+  }
+}
+
+/** Your account's state: public, private, or private with records still moving in. Undefined until read. */
+export function privateStatus(): PrivateStatus | undefined {
+  sameAccount()
+  return store.status()
+}
+export const moveProgress = () => store.progress()
+/** Which way a move is running now, if one is. */
+export const moving = () => store.running()
+
+export async function refreshPrivateStatus(): Promise<void> {
+  const c = getCurrentClients()
+  if (!c?.did) return
+  sameAccount()
+  const s = await getPrivateStatus(c.pdsClient, c.did)
+  if (getCurrentClients()?.did === c.did) store.setStatus(s)
+}
+
+/** The rules: who sees the account (approved followers unless you chose otherwise). */
+export async function readRules(): Promise<PrivateRule[]> {
+  const c = getCurrentClients()
+  if (!c?.did) return []
+  return readPrivateRules(c.did, (await readOwnPrivateRules(c.pdsClient, c.did)) as never)
+}
+
+export async function saveRules(rules: PrivateRule[]): Promise<void> {
+  const c = getCurrentClients()
+  if (!c?.did) throw new Error('Signed out.')
+  await savePrivateRules(c.pdsClient, c.did, rules)
+}
+
+/**
+ * Make the account private (or carry on moving where it stopped). Progress
+ * shows as it goes; `stopMoving` pauses between batches.
+ */
+export async function startPrivate(rules: PrivateRule[]): Promise<{moved: number; refused: string[]}> {
+  const c = getCurrentClients()
+  if (!c?.did) throw new Error('Signed out.')
+  if (store.running()) throw new Error('A move is already running.')
+  const servingApp = await servingManagingApp()
+  if (!servingApp) throw new PrivateAccountError('NoServingApp')
+  return run('private', (signal) =>
+    turnPrivate(c.pdsClient, c.did, {servingApp, rules, onProgress: (p) => store.setProgress(p), signal}),
+  )
+}
+
+/** Make the account public again: its records move back out, except those that must stay inside. */
+export async function startPublic(): Promise<{moved: number; refused: string[]}> {
+  const c = getCurrentClients()
+  if (!c?.did) throw new Error('Signed out.')
+  if (store.running()) throw new Error('A move is already running.')
+  return run('public', (signal) => turnPublic(c.pdsClient, c.did, {onProgress: (p) => store.setProgress(p), signal}))
+}
+
+async function run(direction: 'private' | 'public', go: (signal: AbortSignal) => Promise<{moved: number; refused: string[]}>) {
+  abort = new AbortController()
+  store.setRunning(direction)
+  store.setProgress({direction, collection: '', moved: 0, refused: []})
+  try {
+    return await go(abort.signal)
+  } finally {
+    store.setRunning(undefined)
+    abort = undefined
+    void refreshPrivateStatus()
+  }
+}
+
+/** Pause a running move; it carries on from there next time. */
+export function stopMoving() {
+  abort?.abort()
+}
+
+/* ---- Follow requests (yours, as a Private account) ---- */
+
+export const followRequests = () => store.requests()
+
+export async function refreshFollowRequests(): Promise<void> {
+  const c = getCurrentClients()
+  if (!c?.did) return
+  const all: FollowRequest[] = []
+  let cursor: string | undefined
+  for (let i = 0; i < 10; i++) {
+    const page = await listFollowRequests(c.pdsClient, c.did, {cursor, limit: 100})
+    all.push(...page.requests)
+    cursor = page.cursor
+    if (!cursor) break
+  }
+  if (getCurrentClients()?.did === c.did) store.setRequests(all)
+}
+/** Approve: they become approved followers and see the account. */
+export async function approve(dids: string[]): Promise<void> {
+  const c = getCurrentClients()
+  if (!c?.did) throw new Error('Signed out.')
+  await approveFollowRequests(c.pdsClient, c.did, dids)
+  store.setRequests((r) => r?.filter((x) => !dids.includes(x.did)))
+}
+
+/* ---- Someone else's Private account ---- */
+
+/** Whether an account is a Private account (its public declaration); undefined while read. */
+export async function isPrivateAccount(did: string): Promise<boolean> {
+  return !!(await getPrivateDeclaration(did).catch(() => undefined))
+}
+
+/** What you can do with someone's Private account: see it, wait on your request, or ask. */
+export async function accessTo(did: string): Promise<PrivateAccess> {
+  const c = getCurrentClients()
+  if (!c?.did) return 'none'
+  return getPrivateAccess(c.pdsClient, did)
+}
+
+export async function askToFollow(did: string, on: boolean): Promise<'requested' | 'allowed' | 'none'> {
+  const c = getCurrentClients()
+  if (!c?.did) throw new Error('Signed out.')
+  if (!on) {
+    await withdrawRequest(c.pdsClient, did)
+    return 'none'
+  }
+  return requestFollow(c.pdsClient, did)
+}
+
+/** What a Private account call's failure means, in words. */
+export function privateErrorText(e: unknown): string {
+  if (e instanceof PrivateAccountError) {
+    switch (e.reason) {
+      case 'NoServingApp':
+        return 'No Umbrae service is serving this account yet, so it can’t be made private here.'
+      case 'WrongPolicy':
+        return 'Your private space is set up for another service. Change it there first.'
+      case 'NotPrivate':
+        return 'This account isn’t private.'
+      case 'ElsewhereOnly':
+        return 'That post can only be read through its owner’s own service.'
+    }
+  }
+  return e instanceof Error && e.message ? e.message : 'Something went wrong.'
+}

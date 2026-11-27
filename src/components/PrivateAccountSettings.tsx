@@ -1,0 +1,263 @@
+import {A} from '@solidjs/router'
+import {createEffect, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
+
+import {type PrivateRule} from '#/horizon/umbrae/private-account'
+
+import {umbraeAvailable} from '../horizon/umbrae'
+import {focusAfter} from '../lib/focus'
+import {profilePath} from '../lib/paths'
+import {showMessage} from '../state/interactions'
+import {
+  approve,
+  followRequests,
+  moveProgress,
+  moving,
+  privateErrorText,
+  privateStatus,
+  readRules,
+  refreshFollowRequests,
+  refreshPrivateStatus,
+  saveRules,
+  startPrivate,
+  startPublic,
+  stopMoving,
+} from '../state/private-account'
+import {Dialog} from './Dialog'
+import {Group} from './settings'
+
+/*
+ * Settings › Privacy and security › Private account (Umbrae v0.8.1): the one
+ * switch, who the account is shown to, the move's progress (with Stop, and
+ * Continue when it stopped part way), going public again, and the follow
+ * requests to approve.
+ */
+
+const RULES: Array<{kind: 'approvedFollowers' | 'following' | 'mutuals'; label: string; detail: string}> = [
+  {kind: 'approvedFollowers', label: 'Approved followers', detail: 'People who asked to follow you and you approved.'},
+  {kind: 'following', label: 'People you follow', detail: 'Everyone you follow publicly.'},
+  {kind: 'mutuals', label: 'Mutuals', detail: 'People you follow who follow you back.'},
+]
+
+const WHAT: Record<string, string> = {
+  'app.bsky.feed.post': 'posts',
+  'app.bsky.feed.repost': 'reposts',
+  'app.bsky.feed.like': 'likes',
+  'app.bsky.feed.threadgate': 'reply settings',
+  'app.bsky.feed.postgate': 'quote settings',
+}
+const whatOf = (collection: string) => WHAT[collection] ?? 'records'
+
+export function PrivateAccountSettings() {
+  const [rules, setRules] = createSignal<PrivateRule[]>([{kind: 'approvedFollowers'}])
+  const [rulesDirty, setRulesDirty] = createSignal(false)
+  const [confirm, setConfirm] = createSignal<'private' | 'public'>()
+  const [error, setError] = createSignal<string>()
+  const [busy, setBusy] = createSignal(false)
+
+  onMount(() => {
+    void refreshPrivateStatus().catch((e) => setError(privateErrorText(e)))
+    void readRules().then(
+      (r) => r.length && setRules(r),
+      () => {},
+    )
+  })
+
+  const state = () => privateStatus()?.state
+  const isPrivate = () => state() === 'private' || state() === 'moving'
+  const ruleOn = (kind: string) => rules().some((r) => r.kind === kind)
+  const toggleRule = (kind: 'approvedFollowers' | 'following' | 'mutuals', on: boolean) => {
+    setRules((all) => (on ? [...all.filter((r) => r.kind !== kind), {kind}] : all.filter((r) => r.kind !== kind)))
+    setRulesDirty(true)
+  }
+
+  createRequestsLoader(isPrivate)
+
+  const go = async (direction: 'private' | 'public') => {
+    setConfirm(undefined)
+    setError(undefined)
+    focusAfter('#private-progress')
+    try {
+      const r = direction === 'private' ? await startPrivate(rules()) : await startPublic()
+      if (moving() === undefined && privateStatus()?.state !== 'moving') {
+        showMessage(direction === 'private' ? 'Your account is private' : 'Your account is public')
+      }
+      if (r.refused.length) setError(`${r.refused.length} ${r.refused.length === 1 ? 'record' : 'records'} couldn’t be moved and stayed where they were.`)
+    } catch (e) {
+      setError(privateErrorText(e))
+    }
+  }
+
+  const save = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await saveRules(rules())
+      setRulesDirty(false)
+      showMessage('Saved who sees your account')
+    } catch (e) {
+      setError(privateErrorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const progressText = () => {
+    const p = moveProgress()
+    if (!p) return ''
+    const way = p.direction === 'private' ? 'inside' : 'back out'
+    if (p.native) return `Your server is moving everything ${way} at once.`
+    return `${p.moved.toLocaleString()} moved ${way}${p.collection ? `, now ${whatOf(p.collection)}` : ''}.`
+  }
+
+  const rulesPicker = (
+    <fieldset class="setting-choice">
+      <legend>Who sees your posts</legend>
+      <For each={RULES}>
+        {(r) => (
+          <label class="ep-check">
+            <input type="checkbox" checked={ruleOn(r.kind)} onChange={(e) => toggleRule(r.kind, e.currentTarget.checked)} />
+            <span>
+              {r.label}
+              <span class="muted setting-desc"> {r.detail}</span>
+            </span>
+          </label>
+        )}
+      </For>
+      <Show when={!rules().length}>
+        <p class="muted setting-desc">With none chosen, only you see your posts.</p>
+      </Show>
+    </fieldset>
+  )
+
+  return (
+    <Show when={umbraeAvailable()}>
+      <Group
+        title="Private account"
+        description="Your posts, reposts and likes move off the public network, and only the people you choose see them. Signed-out viewers stop seeing you at once. Your follows, blocks and lists stay public."
+      >
+        <Show when={privateStatus()} fallback={<p class="muted">{error() ? '' : 'Loading…'}</p>}>
+          <p>
+            <b>{isPrivate() ? 'Your account is private.' : 'Your account is public.'}</b>
+            <Show when={state() === 'moving' && !moving()}> Some of your records haven’t moved inside yet.</Show>
+          </p>
+          {rulesPicker}
+          <Show when={isPrivate() && rulesDirty()}>
+            <button type="button" class="btn" aria-busy={busy()} onClick={() => !busy() && void save()}>
+              Save who sees it
+            </button>
+          </Show>
+
+          <div id="private-progress" tabindex="-1" class="private-progress" role="status" aria-live="polite">
+            <Show when={moving()}>
+              <p>{progressText() || 'Starting…'}</p>
+            </Show>
+          </div>
+
+          <div class="dialog-actions">
+            <Show when={moving()}>
+              <button type="button" class="btn" onClick={stopMoving}>
+                Stop for now
+              </button>
+            </Show>
+            <Show when={!moving() && state() === 'public'}>
+              <button type="button" class="btn primary" onClick={() => setConfirm('private')}>
+                Make my account private
+              </button>
+            </Show>
+            <Show when={!moving() && state() === 'moving'}>
+              <button type="button" class="btn primary" onClick={() => void go('private')}>
+                Continue moving
+              </button>
+            </Show>
+            <Show when={!moving() && isPrivate()}>
+              <button type="button" class="btn" onClick={() => setConfirm('public')}>
+                Make my account public
+              </button>
+            </Show>
+          </div>
+        </Show>
+        <Show when={error()}>
+          <p class="ep-error" role="alert">
+            {error()}
+          </p>
+        </Show>
+      </Group>
+
+      <Show when={isPrivate()}>
+        <Group title="Follow requests" description="People asking to see your Private account. Approving makes them approved followers.">
+          <Show when={followRequests()} fallback={<p class="muted">Loading…</p>}>
+            {(list) => (
+              <Show when={list().length} fallback={<p class="muted">No requests right now.</p>}>
+                <ul class="people" aria-label="Follow requests">
+                  <For each={list()}>
+                    {(r) => (
+                      <li class="person">
+                        <A href={profilePath(r.handle ?? r.did)} class="person-link">
+                          <span class="person-names">
+                            <b>@{r.handle ?? r.did}</b>
+                          </span>
+                        </A>
+                        <button type="button" class="btn primary" onClick={() => void approve([r.did]).then(() => showMessage('Approved'), (e) => setError(privateErrorText(e)))}>
+                          Approve<span class="sr"> @{r.handle ?? r.did}</span>
+                        </button>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+                <Show when={list().length > 1}>
+                  <button type="button" class="btn" onClick={() => void approve(list().map((r) => r.did)).then(() => showMessage('Approved everyone'), (e) => setError(privateErrorText(e)))}>
+                    Approve all
+                  </button>
+                </Show>
+              </Show>
+            )}
+          </Show>
+        </Group>
+      </Show>
+
+      <Dialog
+        open={confirm() === 'private'}
+        onClose={() => setConfirm(undefined)}
+        title="Make your account private?"
+        description="Signed-out viewers stop seeing you at once. Then your posts, reposts and likes move inside, a batch at a time, which can take a while on a large account; you can stop and continue. Only the people you chose see them. Your follows, blocks and lists stay public."
+      >
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setConfirm(undefined)}>
+            Cancel
+          </button>
+          <button type="button" class="btn primary" onClick={() => void go('private')}>
+            Make it private
+          </button>
+        </div>
+      </Dialog>
+      <Dialog
+        open={confirm() === 'public'}
+        onClose={() => setConfirm(undefined)}
+        title="Make your account public?"
+        description="Your posts, reposts and likes move back to the public network, except any that are tied to something that stays private. Everyone, signed out too, can see them again."
+      >
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setConfirm(undefined)}>
+            Cancel
+          </button>
+          <button type="button" class="btn primary" onClick={() => void go('public')}>
+            Make it public
+          </button>
+        </div>
+      </Dialog>
+    </Show>
+  )
+}
+
+/* Requests are read once the account is private, and again every minute while this page is open. */
+function createRequestsLoader(isPrivate: () => boolean) {
+  createEffect(
+    on(isPrivate, (on) => {
+      if (!on) return
+      const read = () => void refreshFollowRequests().catch(() => {})
+      read()
+      const id = setInterval(read, 60_000)
+      onCleanup(() => clearInterval(id))
+    }),
+  )
+}

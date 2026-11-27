@@ -2,6 +2,7 @@ import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
 
 import {Field, Gate, StepForm} from '../../components/AccountForms'
 import {Dialog} from '../../components/Dialog'
+import {PrivateAccountSettings} from '../../components/PrivateAccountSettings'
 import {Choice, Group, LinkRows, SettingsPage, Toggle} from '../../components/settings'
 import {type OpenSession} from '../../horizon/password-session'
 import {setSelfLabel} from '../../horizon/profile-edit'
@@ -182,6 +183,7 @@ export function PrivacySettings() {
           />
         </Show>
       </Group>
+      <PrivateAccountSettings />
       <Group title="Visibility">
         <Toggle
           id="algo-optout"

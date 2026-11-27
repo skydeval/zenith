@@ -524,3 +524,34 @@ declare module '#/horizon/umbrae/own-profile' {
   /** Your profile space when it's sound; undefined when there's none. */
   export function getProfileSpace(pds: Client, did: string): Promise<{toString(): string} | undefined>
 }
+
+declare module '#/horizon/umbrae/private-account' {
+  import type {Client} from '@atproto/lex'
+  export type PrivateRule = {kind: 'approvedFollowers'} | {kind: 'following'} | {kind: 'mutuals'} | {kind: 'list'; list: string}
+  export type MoveProgress = {direction: 'private' | 'public'; collection: string; moved: number; refused: string[]; native?: boolean}
+  export type MoveOpts = {onProgress?: (p: MoveProgress) => void; signal?: AbortSignal}
+  export type PrivateStub = {displayName?: string; avatar?: unknown; description?: string}
+  export type MoveResult = {moved: number; refused: string[]; native: boolean}
+  export function turnPrivate(pds: Client, did: string, opts: {servingApp: string; rules?: PrivateRule[]; stub?: PrivateStub | 'keep'} & MoveOpts): Promise<MoveResult>
+  export function turnPublic(pds: Client, did: string, opts?: MoveOpts): Promise<MoveResult>
+  export type PrivateStatus = {state: 'public'} | {state: 'private'; servingApp: string} | {state: 'moving'; servingApp: string}
+  export function getPrivateStatus(pds: Client, did: string): Promise<PrivateStatus>
+  export function savePrivateRules(pds: Client, did: string, allow: PrivateRule[]): Promise<void>
+  export function readOwnPrivateRules(pds: Client, did: string): Promise<Record<string, unknown> | undefined>
+  export type PrivateAccess = 'owner' | 'allowed' | 'requested' | 'none'
+  export function getPrivateAccess(pds: Client, actor: string, opts?: {app?: string}): Promise<PrivateAccess>
+  export function requestFollow(pds: Client, actor: string, opts?: {app?: string}): Promise<'requested' | 'allowed'>
+  export function withdrawRequest(pds: Client, actor: string, opts?: {app?: string}): Promise<void>
+  export type FollowRequest = {did: string; handle?: string; createdAt?: string}
+  export function listFollowRequests(pds: Client, did: string, opts?: {cursor?: string; limit?: number; app?: string}): Promise<{requests: FollowRequest[]; cursor?: string}>
+  export function approveFollowRequests(pds: Client, did: string, dids: string[]): Promise<void>
+  export type PrivateDeclaration = {servingApp: string; createdAt: string}
+  export function getPrivateDeclaration(did: string): Promise<PrivateDeclaration | undefined>
+  export class PrivateAccountError extends Error {
+    readonly reason: 'NoServingApp' | 'WrongPolicy' | 'NotPrivate' | 'ElsewhereOnly' | 'Unknown'
+  }
+}
+
+declare module '#/horizon/umbrae/rules/private' {
+  export function readPrivateRules(owner: string, record?: unknown): import('#/horizon/umbrae/private-account').PrivateRule[]
+}
