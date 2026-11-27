@@ -17,6 +17,7 @@ import {
   readRules,
   refreshFollowRequests,
   refreshPrivateStatus,
+  movesLeft,
   saveRules,
   startPrivate,
   startPublic,
@@ -63,7 +64,19 @@ export function PrivateAccountSettings() {
   })
 
   const state = () => privateStatus()?.state
-  const isPrivate = () => state() === 'private' || state() === 'moving'
+  /* A move that stopped part way: which way, and how many are left. */
+  const pendingWay = () => {
+    const s = privateStatus()
+    return s?.state === 'moving' ? s.direction : undefined
+  }
+  const [left, setLeft] = createSignal<{left: number; more: boolean}>()
+  createEffect(
+    on([pendingWay, moving] as const, ([way, running]) => {
+      setLeft(undefined)
+      if (way && !running) void movesLeft(way).then(setLeft, () => {})
+    }),
+  )
+  const isPrivate = () => state() === 'private' || (state() === 'moving' && pendingWay() === 'private')
   const ruleOn = (kind: string) => rules().some((r) => r.kind === kind)
   const toggleRule = (kind: 'approvedFollowers' | 'following' | 'mutuals', on: boolean) => {
     setRules((all) => (on ? [...all.filter((r) => r.kind !== kind), {kind}] : all.filter((r) => r.kind !== kind)))
@@ -138,7 +151,10 @@ export function PrivateAccountSettings() {
         <Show when={privateStatus()} fallback={<p class="muted">{error() ? '' : 'Loading…'}</p>}>
           <p>
             <b>{isPrivate() ? 'Your account is private.' : 'Your account is public.'}</b>
-            <Show when={state() === 'moving' && !moving()}> Some of your records haven’t moved inside yet.</Show>
+            <Show when={pendingWay() && !moving()}>
+              {' '}
+              {left() ? `${left()!.left.toLocaleString()}${left()!.more ? '+' : ''} ${left()!.left === 1 ? 'record' : 'records'} still to move ${pendingWay() === 'private' ? 'inside' : 'back out'}.` : `Some records haven’t moved ${pendingWay() === 'private' ? 'inside' : 'back out'} yet.`}
+            </Show>
           </p>
           {rulesPicker}
           <Show when={isPrivate() && rulesDirty()}>
@@ -164,12 +180,12 @@ export function PrivateAccountSettings() {
                 Make my account private
               </button>
             </Show>
-            <Show when={!moving() && state() === 'moving'}>
-              <button type="button" class="btn primary" onClick={() => void go('private')}>
+            <Show when={!moving() && pendingWay()}>
+              <button type="button" class="btn primary" onClick={() => void go(pendingWay()!)}>
                 Continue moving
               </button>
             </Show>
-            <Show when={!moving() && isPrivate()}>
+            <Show when={!moving() && isPrivate() && pendingWay() !== 'public'}>
               <button type="button" class="btn" onClick={() => setConfirm('public')}>
                 Make my account public
               </button>

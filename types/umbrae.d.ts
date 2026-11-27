@@ -534,7 +534,10 @@ declare module '#/horizon/umbrae/private-account' {
   export type MoveResult = {moved: number; refused: string[]; native: boolean}
   export function turnPrivate(pds: Client, did: string, opts: {servingApp: string; rules?: PrivateRule[]; stub?: PrivateStub | 'keep'} & MoveOpts): Promise<MoveResult>
   export function turnPublic(pds: Client, did: string, opts?: MoveOpts): Promise<MoveResult>
-  export type PrivateStatus = {state: 'public'} | {state: 'private'; servingApp: string} | {state: 'moving'; servingApp: string}
+  export type PrivateStatus = {state: 'public'} | {state: 'private'; servingApp: string} | {state: 'moving'; servingApp: string; direction: 'private' | 'public'}
+  export function pendingPrivateMove(did: string): 'private' | 'public' | undefined
+  export function resumePrivateMove(pds: Client, did: string, move?: MoveOpts): Promise<MoveResult | undefined>
+  export function privateMoveLeft(pds: Client, did: string, direction: 'private' | 'public'): Promise<{left: number; more: boolean}>
   export function getPrivateStatus(pds: Client, did: string): Promise<PrivateStatus>
   export function savePrivateRules(pds: Client, did: string, allow: PrivateRule[]): Promise<void>
   export function readOwnPrivateRules(pds: Client, did: string): Promise<Record<string, unknown> | undefined>
@@ -548,7 +551,7 @@ declare module '#/horizon/umbrae/private-account' {
   export type PrivateDeclaration = {servingApp: string; createdAt: string}
   export function getPrivateDeclaration(did: string): Promise<PrivateDeclaration | undefined>
   export class PrivateAccountError extends Error {
-    readonly reason: 'NoServingApp' | 'WrongPolicy' | 'NotPrivate' | 'ElsewhereOnly' | 'Unknown'
+    readonly reason: 'NoServingApp' | 'WrongPolicy' | 'NotPrivate' | 'Unknown'
   }
 }
 

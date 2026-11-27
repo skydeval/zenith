@@ -7,6 +7,9 @@ import {
   getPrivateAccess,
   getPrivateDeclaration,
   getPrivateStatus,
+  pendingPrivateMove,
+  privateMoveLeft,
+  resumePrivateMove,
   listFollowRequests,
   type MoveProgress,
   type PrivateAccess,
@@ -120,6 +123,25 @@ async function run(direction: 'private' | 'public', go: (signal: AbortSignal) =>
   }
 }
 
+/**
+ * A move this device started and didn't finish (the app closed part way):
+ * carried on at start-up, with its progress shown as usual.
+ */
+export async function resumePendingMove(): Promise<void> {
+  const c = getCurrentClients()
+  if (!c?.did || store.running()) return
+  const direction = pendingPrivateMove(c.did)
+  if (!direction) return
+  await run(direction, async (signal) => (await resumePrivateMove(c.pdsClient, c.did, {onProgress: (p) => store.setProgress(p), signal})) ?? {moved: 0, refused: []})
+}
+
+/** How many records are still to move that way ("more" when there are more than were counted). */
+export async function movesLeft(direction: 'private' | 'public'): Promise<{left: number; more: boolean}> {
+  const c = getCurrentClients()
+  if (!c?.did) return {left: 0, more: false}
+  return privateMoveLeft(c.pdsClient, c.did, direction)
+}
+
 /** Pause a running move; it carries on from there next time. */
 export function stopMoving() {
   abort?.abort()
@@ -184,8 +206,6 @@ export function privateErrorText(e: unknown): string {
         return 'Your private space is set up for another service. Change it there first.'
       case 'NotPrivate':
         return 'This account isn’t private.'
-      case 'ElsewhereOnly':
-        return 'That post can only be read through its owner’s own service.'
     }
   }
   return e instanceof Error && e.message ? e.message : 'Something went wrong.'
