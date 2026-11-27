@@ -1,6 +1,5 @@
 import {createEffect, createSignal, createUniqueId, For, on, onCleanup, Show} from 'solid-js'
 
-import {getBlobCidString} from '@atproto/lex'
 import {type BlobRef} from '@atproto/lex'
 
 import {ACCOUNT_PRONOUN_LIMITS, type PronounRow, rowsFromSets, rowsValid, setsFromRows} from '#/horizon/identity/edit/pronoun-rows'
@@ -12,6 +11,7 @@ import {type ProfileLink} from '#/features/profileLinks/types'
 
 import {compressImage} from '../../shims/gallery'
 import {umbraeAccountsNow} from '../horizon/umbrae'
+import {blobCidOf} from '../lib/blob-cid'
 import {AVATAR, BANNER, drawFrame, type Frame, loadImage} from '../lib/crop'
 import {focusAfter} from '../lib/focus'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
@@ -116,7 +116,7 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
   /* Kept links, their icons read through prism (the blob is never public). */
   const keptLinks = (): ProfileLink[] =>
     (kept().links ?? []).map((l) => {
-      const cid = l.icon ? getBlobCidString(l.icon) : undefined
+      const cid = l.icon ? blobCidOf(l.icon) : undefined
       const did = me()
       return {url: l.url, title: l.title, icon: l.icon, iconUrl: cid && did ? (hiddenProfileImage(did, cid) ?? BLANK) : undefined}
     })

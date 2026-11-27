@@ -1,4 +1,6 @@
-import {type BlobRef, type Client, getBlobCidString} from '@atproto/lex'
+import {type BlobRef, type Client} from '@atproto/lex'
+
+import {blobCidOf} from '../lib/blob-cid'
 
 import {uploadBlob} from '#/lib/api/upload-blob'
 import {linksFromRecords} from '#/features/profileLinks/record'
@@ -42,7 +44,7 @@ export async function readOwnLinks(pds: Client, did: string): Promise<ProfileLin
   return linksFromRecords(refs, records.filter((r) => r !== undefined))
 }
 
-const sameIcon = (a?: BlobRef, b?: BlobRef) => (a && getBlobCidString(a)) === (b && getBlobCidString(b))
+const sameIcon = (a?: BlobRef, b?: BlobRef) => (a && blobCidOf(a)) === (b && blobCidOf(b))
 
 /**
  * Writes link records so they match `links`: unchanged ones keep their
@@ -164,6 +166,6 @@ export function linkIconSrc(link: ProfileLink, did: string | undefined): {src: s
   if (logo) return {src: logo, logo: true}
   if (isPaymentUrl(link.url)) return undefined
   if (link.iconUrl) return {src: link.iconUrl, logo: false}
-  if (link.icon && did) return {src: `https://cdn.bsky.app/img/avatar_thumbnail/plain/${did}/${getBlobCidString(link.icon)}@png`, logo: false}
+  if (link.icon && did) return {src: `https://cdn.bsky.app/img/avatar_thumbnail/plain/${did}/${blobCidOf(link.icon)}@png`, logo: false}
   return undefined
 }

@@ -1,4 +1,3 @@
-import {type BlobRef, getBlobCidString} from '@atproto/lex'
 import {type Accessor, createRoot, createSignal, type Setter, untrack} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
@@ -22,6 +21,7 @@ import {type ProfileCopy, type ProfileScope, profileScopeKey, profileScopeSpace,
 import {uploadBlob} from '#/lib/api/upload-blob'
 
 import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
+import {blobCidOf} from '../lib/blob-cid'
 import {myCommunities} from './umbrae-communities'
 
 /*
@@ -173,13 +173,8 @@ export function hiddenProfile(did: string | undefined): HiddenProfile | null | u
   return profiles.get(did, umbraeReadable())
 }
 
-const cidOf = (v: unknown) => {
-  try {
-    return v && typeof v === 'object' ? getBlobCidString(v as BlobRef) : undefined
-  } catch {
-    return undefined
-  }
-}
+/* Records read from your PDS are plain JSON, so their blob refs are `{$link}`. */
+const cidOf = blobCidOf
 const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
 
 /** Your own record in prism's shape (images as CIDs). */
