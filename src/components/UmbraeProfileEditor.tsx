@@ -129,16 +129,27 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
 
   const value = (k: FieldKey) => edits()[k] ?? str(record()?.[k])
   const fieldId = (k: FieldKey) => `${id}-${k}`
+  /*
+   * The picture kept in a slot: the newest copy's, or else the newest copy
+   * that has one. Copies made at different times can differ, and a save
+   * from here must never drop a picture another copy still shows.
+   */
+  const keptImage = (slot: Slot): unknown => {
+    const newest = record()?.[slot]
+    if (newest) return newest
+    const copies = [...(ownProfileScopes() ?? [])].sort((a, b) => String(b.record.updatedAt ?? b.record.createdAt ?? '').localeCompare(String(a.record.updatedAt ?? a.record.createdAt ?? '')))
+    return copies.find((c) => c.record[slot])?.record[slot]
+  }
   const current = (slot: Slot) => {
     const did = me()
-    const h = did ? hiddenProfile(did) : undefined
-    return did && h ? hiddenProfileImage(did, h[slot]) : undefined
+    const cid = blobCidOf(keptImage(slot))
+    return did && cid ? hiddenProfileImage(did, cid) : undefined
   }
   const preview = (slot: Slot) => {
     const p = picked()[slot]
     if (p === null) return undefined
     if (p) return drawFrame(p.img, {aspect: slot === 'avatar' ? AVATAR.aspect : BANNER.aspect, width: slot === 'avatar' ? 240 : 720}, p.frame).path
-    return record()?.[slot] ? current(slot) : undefined
+    return current(slot)
   }
   const slotName = (slot: Slot) => (slot === 'avatar' ? 'profile picture' : 'banner')
 
@@ -159,7 +170,7 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
   const image = async (slot: Slot): Promise<unknown> => {
     const p = picked()[slot]
     if (p === null) return undefined
-    if (!p) return record()?.[slot]
+    if (!p) return keptImage(slot)
     const framed = drawFrame(p.img, slot === 'avatar' ? AVATAR : BANNER, p.frame)
     const out = await compressImage(
       {alt: '', source: {id: slot, path: framed.path, width: framed.width, height: framed.height, mime: 'image/png'}},
