@@ -102,8 +102,8 @@ export function HiddenFaceSwitch(props: {state: FaceState; own: boolean}) {
   return (
     <Show when={props.state.hidden()}>
       <nav class="feed-tabs profile-face-tabs" aria-label={props.own ? 'Which of your profiles to show' : 'Which profile to show'}>
-        {tab('hidden', 'Umbrae')}
         {tab('public', 'Public')}
+        {tab('hidden', 'Umbrae')}
       </nav>
     </Show>
   )
