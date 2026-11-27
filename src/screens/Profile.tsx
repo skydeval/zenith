@@ -146,11 +146,28 @@ export function Profile(props: {actor?: string}) {
   const selected = () => (tabs().includes(tab()) ? tab() : 'posts')
 
   /* the shared order, with Kryphocron after Posts; Feeds, Starter Packs and Lists only when the account has some. */
+  /*
+   * The Kryphocron tab shows only once its read-ahead finds a post you can
+   * see (always on your own profile), so an account with none hasn't one.
+   * Once shown it stays for that profile, so a refresh that empties it for a
+   * moment never pulls it out from under you.
+   */
+  const [hasKryphocron, setHasKryphocron] = createSignal<string>()
+  const kryphocronTab = () => {
+    const p = loaded()
+    if (!p || !bridge.source()) return false
+    return p.did === bridge.clients.did || hasKryphocron() === p.did
+  }
+  createEffect(() => {
+    const p = loaded()
+    if (p && bridge.source() && profileFeed(api, bridge, p.did, 'kryphocron').items().length) untrack(() => setHasKryphocron(p.did))
+  })
+
   const tabs = createMemo<Tab[]>(() => {
     const p = loaded()
     /* Kryphocron sits between Posts and Replies. */
     const out: Tab[] = ['posts']
-    if (bridge.source()) out.push('kryphocron')
+    if (kryphocronTab()) out.push('kryphocron')
     out.push('replies', 'media', 'videos')
     if (p && p.did === bridge.clients.did) out.push('likes')
     const a = (p?.associated ?? {}) as {feedgens?: number; starterPacks?: number; lists?: number}
@@ -184,7 +201,8 @@ export function Profile(props: {actor?: string}) {
 
   createEffect(() => {
     const p = loaded()
-    if (p && tabs().includes('kryphocron')) untrack(() => profileFeed(api, bridge, p.did, 'kryphocron').start())
+    /* Read ahead whenever kryphocron is on: what it finds decides whether the tab shows. */
+    if (p && bridge.source()) untrack(() => profileFeed(api, bridge, p.did, 'kryphocron').start())
   })
 
   const feed = createMemo(() => {
