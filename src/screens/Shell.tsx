@@ -19,7 +19,7 @@ import {Lightbox} from '../components/Lightbox'
 import {LabelInfoHost} from '../components/LabelInfo'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 import {composer, draftKey, openComposer} from '../state/reply'
-import {BellIcon, CheckIcon, CloseIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
+import {BellIcon, ChatIcon, CheckIcon, CloseIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
 import {phone} from '../lib/phone'
 import {PhoneLayout} from './Phone'
 import {postPath, profilePath} from '../lib/paths'
@@ -193,7 +193,7 @@ export function Shell(props: {children?: JSX.Element}) {
             </Show>
             {/* Chats and Search open (or come into view) as columns of their own. */}
             <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'messages'})}>
-              <span aria-hidden="true" class="nav-glyph">💬</span>
+              <ChatIcon />
               <span class="sr">Chats</span>
               <Show when={chatUnread() > 0}>
                 <span class="badge" aria-hidden="true">

@@ -12,7 +12,7 @@ import {useApp} from '../state/api-context'
 import {showError, showMessage} from '../state/interactions'
 import type {ProfileDetailed} from '../types'
 import {Dialog} from './Dialog'
-import {BellIcon} from './Icons'
+import {BellIcon, ChatIcon} from './Icons'
 import {isGuest, needAccount} from '../state/guest'
 
 /*
@@ -80,9 +80,7 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
       </Show>
       <Show when={!props.bellOnly && !availability.error && availability()?.canChat}>
         <button type="button" class="btn round-btn" aria-label={`Message ${props.profile.handle}`} onClick={() => void message()}>
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 5h16v11H9l-5 4z" />
-          </svg>
+          <ChatIcon />
         </button>
       </Show>
       <Show when={bell()}>

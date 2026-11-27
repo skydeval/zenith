@@ -115,6 +115,8 @@ main:focus { outline: none; }
 .icon-btn { display: inline-grid; place-items: center; padding: 6px; border-color: transparent; background: transparent; }
 
 .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+/* An icon drawn as a filled outline, not a stroke. */
+.icon.icon-filled { fill: currentColor; stroke: none; }
 
 .shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
 

@@ -206,5 +206,10 @@ export const GripIcon = () => (
 
 /* The phone's tab bar and new-post button. */
 export const MenuIcon = () => strokeIcon('M4 7h16M4 12h16M4 17h16')
-export const ChatIcon = () => strokeIcon('M4 5h16v11H9l-5 4z')
+/* Chats: the shared speech bubble with two dots (Message_Stroke2_Corner0_Rounded), a filled outline. */
+export const ChatIcon = () => (
+  <svg class="icon icon-filled" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M11.25 12a1.5 1.5 0 1 1-1.5-1.5 1.5 1.5 0 0 1 1.5 1.5Zm3-1.5a1.5 1.5 0 1 0 1.5 1.5 1.5 1.5 0 0 0-1.5-1.5Zm7.875 1.5a10.125 10.125 0 0 1-14.74 9.014l-3.041 1.017a1.875 1.875 0 0 1-2.375-2.375l1.013-3.041A10.125 10.125 0 1 1 22.125 12Zm-2.25 0a7.875 7.875 0 1 0-14.693 3.943 1.13 1.13 0 0 1 .093.92l-.931 2.793 2.793-.931a1.1 1.1 0 0 1 .356-.058 1.1 1.1 0 0 1 .563.151A7.875 7.875 0 0 0 19.875 12Z" />
+  </svg>
+)
 export const PenIcon = () => strokeIcon('M4 20l1-4L16 5l3 3L8 19z', 'M14 7l3 3')
