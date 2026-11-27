@@ -208,5 +208,8 @@ export function privateErrorText(e: unknown): string {
         return 'This account isn’t private.'
     }
   }
+  if (e instanceof Error && /ScopeMissing/.test(e.message)) return MISSING_PERMISSION
   return e instanceof Error && e.message ? e.message : 'Something went wrong.'
 }
+
+export const MISSING_PERMISSION = 'This sign-in doesn’t have permission for a Private account yet. Sign in again to give it, then continue.'

@@ -2,6 +2,10 @@ import {A} from '@solidjs/router'
 import {createEffect, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {type PrivateRule} from '#/horizon/umbrae/private-account'
+import {hasUmbraePrivateScopes} from '#/horizon/umbrae/scopes'
+
+import {requestUmbraePermissions} from '../auth'
+import {useApp} from '../state/api-context'
 
 import {umbraeAvailable} from '../horizon/umbrae'
 import {focusAfter} from '../lib/focus'
@@ -18,6 +22,7 @@ import {
   refreshFollowRequests,
   refreshPrivateStatus,
   movesLeft,
+  MISSING_PERMISSION,
   saveRules,
   startPrivate,
   startPublic,
@@ -54,6 +59,18 @@ export function PrivateAccountSettings() {
   const [confirm, setConfirm] = createSignal<'private' | 'public'>()
   const [error, setError] = createSignal<string>()
   const [busy, setBusy] = createSignal(false)
+  const {bridge} = useApp()
+  /*
+   * Moving needs the Private account permission, which a sign-in made before
+   * it was asked for lacks: then nothing starts, and Sign in again gives it.
+   * Unknown (the server didn't say) lets it try.
+   */
+  const permitted = () => {
+    const g = bridge.grantedScope
+    return g === undefined || hasUmbraePrivateScopes(g)
+  }
+  const signInAgain = () =>
+    void requestUmbraePermissions(bridge.clients.did).catch((e) => setError(e instanceof Error ? e.message : String(e)))
 
   onMount(() => {
     void refreshPrivateStatus().catch((e) => setError(privateErrorText(e)))
@@ -153,7 +170,9 @@ export function PrivateAccountSettings() {
             <b>{isPrivate() ? 'Your account is private.' : 'Your account is public.'}</b>
             <Show when={pendingWay() && !moving()}>
               {' '}
-              {left() ? `${left()!.left.toLocaleString()}${left()!.more ? '+' : ''} ${left()!.left === 1 ? 'record' : 'records'} still to move ${pendingWay() === 'private' ? 'inside' : 'back out'}.` : `Some records haven’t moved ${pendingWay() === 'private' ? 'inside' : 'back out'} yet.`}
+              {left()?.left === 0 && !left()!.more
+                ? `It still needs to finish setting up${pendingWay() === 'private' ? '' : ' going public'}.`
+                : left() ? `${left()!.left.toLocaleString()}${left()!.more ? '+' : ''} ${left()!.left === 1 ? 'record' : 'records'} still to move ${pendingWay() === 'private' ? 'inside' : 'back out'}.` : `Some records haven’t moved ${pendingWay() === 'private' ? 'inside' : 'back out'} yet.`}
             </Show>
           </p>
           {rulesPicker}
@@ -169,23 +188,31 @@ export function PrivateAccountSettings() {
             </Show>
           </div>
 
+          <Show when={!permitted() && !moving()}>
+            <div class="notice" role="note">
+              <span>{MISSING_PERMISSION}</span>
+              <button type="button" class="btn primary" onClick={signInAgain}>
+                Sign in again
+              </button>
+            </div>
+          </Show>
           <div class="dialog-actions">
             <Show when={moving()}>
               <button type="button" class="btn" onClick={stopMoving}>
                 Stop for now
               </button>
             </Show>
-            <Show when={!moving() && state() === 'public'}>
+            <Show when={!moving() && permitted() && state() === 'public'}>
               <button type="button" class="btn primary" onClick={() => setConfirm('private')}>
                 Make my account private
               </button>
             </Show>
-            <Show when={!moving() && pendingWay()}>
+            <Show when={!moving() && permitted() && pendingWay()}>
               <button type="button" class="btn primary" onClick={() => void go(pendingWay()!)}>
                 Continue moving
               </button>
             </Show>
-            <Show when={!moving() && isPrivate() && pendingWay() !== 'public'}>
+            <Show when={!moving() && permitted() && isPrivate() && pendingWay() !== 'public'}>
               <button type="button" class="btn" onClick={() => setConfirm('public')}>
                 Make my account public
               </button>

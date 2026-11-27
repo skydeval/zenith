@@ -13,6 +13,7 @@ declare module '#/horizon/umbrae/scopes' {
   export function withUmbraeScopes(base: string): string
   export function hasUmbraeScopes(granted: string | undefined): boolean
   export function hasUmbraeAccountScopes(granted: string | undefined): boolean
+  export function hasUmbraePrivateScopes(granted: string | undefined): boolean
 }
 
 declare module '#/horizon/umbrae/sign-in' {

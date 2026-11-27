@@ -45,6 +45,8 @@ export type Bridge = {
   chatClient: Client
   /** Whether chat is allowed for this sign-in (it needs its own permission). */
   chatAllowed: boolean
+  /** The permissions this sign-in was granted, when the server says (one made before a permission was asked for lacks it). */
+  grantedScope?: string
   /** The kryphocron source, once the account is a member and prism serves it. */
   source: Accessor<PrivateFeedSource | undefined>
   /** The Following feed, kryphocron posts merged in when there is a source. */
@@ -76,10 +78,14 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   let handle: string = did
   /* Whether this sign-in allows chat: one made before Horizon asked for it doesn't. */
   let chatAllowed = true
+  let grantedScope: string | undefined
   try {
     const info = (await session.getTokenInfo()) as {aud: string; scope?: string}
     pdsUrl = info.aud
-    if (typeof info.scope === 'string') chatAllowed = info.scope.split(' ').includes(CHAT_SCOPE)
+    if (typeof info.scope === 'string') {
+      grantedScope = info.scope
+      chatAllowed = info.scope.split(' ').includes(CHAT_SCOPE)
+    }
   } catch {
     /* Not fatal: shared code falls back to resolving the PDS. */
   }
@@ -159,6 +165,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     clients,
     chatClient,
     chatAllowed,
+    grantedScope,
     source,
     /* kryphocron posts merged in, and the reader's hidden posts outside them. */
     followingApi: () => withHiddenTimeline('following', withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient}))),
