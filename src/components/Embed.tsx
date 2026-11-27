@@ -242,6 +242,21 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean})
     const r = rec()
     return r ? moderateQuoted(r) : undefined
   }
+  /*
+   * a quote is never filtered out (that's for whole posts in
+   * lists). A label that covers the post covers the quote, with Show unless
+   * the label forbids it; a label on its media covers only the media.
+   */
+  const [uncovered, setUncovered] = createSignal(false)
+  /* The button that takes the other's place gets focus, so the keyboard never loses its spot. */
+  let showBtn: HTMLButtonElement | undefined
+  let hideBtn: HTMLButtonElement | undefined
+  const flip = (to: boolean) => {
+    setUncovered(to)
+    requestAnimationFrame(() => (to ? hideBtn : showBtn)?.focus({preventScroll: true}))
+  }
+  const covered = () => !!mod()?.blur && !uncovered()
+  const reasonText = () => (mod()?.reasons.length ? mod()!.reasons.join(', ') : 'Content warning')
   const unavailable = () => {
     switch (props.record.$type) {
       case 'app.bsky.embed.record#viewNotFound':
@@ -254,14 +269,30 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean})
   }
   return (
     <Show
-      when={rec() && !mod()?.filter && !mod()?.blur && rec()}
+      when={rec() && !covered() && rec()}
       fallback={
         <Show
-          when={
-            unavailable() ??
-            (mod()?.filter || mod()?.blur
-              ? `Quoted post hidden${mod()!.reasons.length ? `: ${mod()!.reasons.join(', ')}` : ''}.`
-              : undefined)
+          when={unavailable()}
+          fallback={
+            <Show when={rec() && covered()}>
+              <div class="quote quote-covered" role="group" aria-label="Quoted post, covered">
+                <span>{reasonText()}</span>
+                <Show when={!mod()?.noOverride}>
+                  <button
+                    type="button"
+                    class="linklike quote-cover-show"
+                    ref={showBtn}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      e.preventDefault()
+                      flip(true)
+                    }}
+                  >
+                    Show
+                  </button>
+                </Show>
+              </div>
+            </Show>
           }
         >
           {(msg) => (
@@ -281,6 +312,24 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean})
         const quoteFacets = () => postFacets(r().value.text ?? '', r().value.facets)
         return (
         <div class="quote" role="group" aria-label={`Quoted post by ${displayName(r().author)}`}>
+          {/* Shown after its cover: the reason stays, with a way to cover it again. */}
+          <Show when={mod()?.blur && uncovered()}>
+            <div class="quote-cover-note">
+              <span>{reasonText()}</span>
+              <button
+                type="button"
+                class="linklike"
+                ref={hideBtn}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  e.preventDefault()
+                  flip(false)
+                }}
+              >
+                Hide
+              </button>
+            </div>
+          </Show>
           <div class="quote-meta">
             <Avatar profile={r().author} size={18} image={fronterAvatar(r().author.did, fronters())} />
             <b>
