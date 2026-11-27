@@ -258,11 +258,10 @@ export function hiddenProfileImage(did: string, cid: string | undefined): string
 /*
  * Your Umbrae profile. Umbrae v0.7.3–v0.7.4 keep it as ONE record listing its
  * audiences (own-profile.ts); before that, a copy per audience. SINGLE_PROFILE
- * switches Zenith to the one record. It stays off until prism serves
- * profile-space records: the move deletes the copies, and followers would
- * lose the profile meanwhile.
+ * switches Zenith to the one record (on since prism serves profile-space
+ * records, umbrae 458ae67).
  */
-export const SINGLE_PROFILE = false
+export const SINGLE_PROFILE = true
 
 const communitySpaces = () => untrack(myCommunities)?.map((x) => x.space) ?? []
 

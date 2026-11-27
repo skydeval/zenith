@@ -6,6 +6,7 @@ import {getMembership, subscribeMembership} from '#/horizon/routing/membership'
 import {Delegator, type PutDelegationsOutput, startDelegations} from '#/horizon/umbrae/delegations'
 import {loadExemptions} from '#/horizon/umbrae/exemptions'
 import {getFollowersGroup} from '#/horizon/umbrae/followers'
+import {getProfileSpace} from '#/horizon/umbrae/own-profile'
 import {prismServesUmbrae, setUmbraeReadWithoutGrant, umbraeAccountsGranted, umbraeGranted} from '#/horizon/umbrae/gate'
 import {connectHandoff, handToPrism} from '#/horizon/umbrae/handoff'
 import {loadHiddenLists} from '#/horizon/umbrae/lists'
@@ -192,6 +193,13 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
       .then(() => import('../state/umbrae-lists').then((m) => m.hiddenListsChanged()))
     /* A private account's followers group, kept in sync like a group. */
     void getFollowersGroup(pdsClient, did).then(
+      (space) => {
+        if (space && live) handToPrism(pdsClient, space.toString())
+      },
+      () => {},
+    )
+    /* The profile space (v0.7.3): prism reads the one profile on your delegation, to show it to the audiences it lists. */
+    void getProfileSpace(pdsClient, did).then(
       (space) => {
         if (space && live) handToPrism(pdsClient, space.toString())
       },
