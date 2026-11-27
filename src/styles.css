@@ -424,6 +424,10 @@ button.ep-icon-btn[aria-disabled="true"]:hover { background: none; }
 .ep-section { margin: 0; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 10px; }
 .ep-section legend { font-weight: 700; padding: 0 6px; }
 .ep-help { margin: 0; color: var(--muted); font-size: calc(0.8125rem * var(--fs)); }
+.ep-dropped { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.ep-dropped li { display: flex; justify-content: space-between; gap: 12px; }
+.ep-copies { display: grid; gap: 8px; border-top: 1px solid var(--line); }
+.ep-copies:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ep-check { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
 .ep-check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .ep-sets { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

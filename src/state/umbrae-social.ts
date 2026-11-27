@@ -18,6 +18,17 @@ import {
   type HiddenProfileInput,
 } from '#/horizon/umbrae/profile'
 import {type ProfileCopy, type ProfileScope, profileScopeKey, profileScopeSpace, readOwnProfileScopes, saveHiddenProfileScopes, servingManagingApp} from '#/horizon/umbrae/profile-scopes'
+import {
+  type Audience,
+  audienceKey,
+  deleteLegacyCopies,
+  deleteOwnProfile,
+  getOwnProfileImage,
+  listLegacyCopies,
+  type OwnProfile,
+  readOwnProfile as readOwnProfile_,
+  saveOwnProfile,
+} from '#/horizon/umbrae/own-profile'
 import {uploadBlob} from '#/lib/api/upload-blob'
 
 import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
@@ -218,7 +229,9 @@ const images = keyed(Number.POSITIVE_INFINITY, async (c, key) => {
  * by the public `sync.getBlob`).
  */
 async function ownBlobUrl(c: Clients, cid: string): Promise<string> {
-  const copies = own.get('me', true) ?? (await readOwnProfileScopes(c.pdsClient, c.did, {communities: untrack(myCommunities)?.map((x) => x.space) ?? []}))
+  /* The one record: its pictures are in your profile space. */
+  if (SINGLE_PROFILE) return getOwnProfileImage(c.pdsClient, c.did, cid)
+  const copies = await readOwnProfileScopes(c.pdsClient, c.did, {communities: untrack(myCommunities)?.map((x) => x.space) ?? []})
   const refers = (copy: ProfileCopy) => {
     const r = copy.record as {avatar?: unknown; banner?: unknown; links?: {icon?: unknown}[]}
     return [r.avatar, r.banner, ...(Array.isArray(r.links) ? r.links.map((l) => l?.icon) : [])].some((b) => cidOf(b) === cid)
@@ -242,8 +255,29 @@ export function hiddenProfileImage(did: string, cid: string | undefined): string
   return cid ? images.get(`${did} ${cid}`, true) : undefined
 }
 
-/* Your Umbrae profile's copies, one per audience (v0.7.0), read from your server. */
-const own = keyed(60_000, (c) => readOwnProfileScopes(c.pdsClient, c.did, {communities: untrack(myCommunities)?.map((x) => x.space) ?? []}))
+/*
+ * Your Umbrae profile. Umbrae v0.7.3–v0.7.4 keep it as ONE record listing its
+ * audiences (own-profile.ts); before that, a copy per audience. SINGLE_PROFILE
+ * switches Zenith to the one record. It stays off until prism serves
+ * profile-space records: the move deletes the copies, and followers would
+ * lose the profile meanwhile.
+ */
+export const SINGLE_PROFILE = false
+
+const communitySpaces = () => untrack(myCommunities)?.map((x) => x.space) ?? []
+
+/* The copies, as one profile: the newest copy, shown to every audience that has one (the save writes them all alike). */
+function fromCopies(copies: ProfileCopy[]): OwnProfile | undefined {
+  if (!copies.length) return undefined
+  const newest = copies.reduce((best, c) => (stamp(c.record) > stamp(best.record) ? c : best))
+  return {record: newest.record, audiences: copies.map((c) => c.scope), fromCopies: true, droppedAudiences: []}
+}
+
+const own = keyed(60_000, async (c): Promise<OwnProfile | null> =>
+  SINGLE_PROFILE
+    ? ((await readOwnProfile_(c.pdsClient, c.did, {communities: communitySpaces()})) ?? null)
+    : (fromCopies(await readOwnProfileScopes(c.pdsClient, c.did, {communities: communitySpaces()})) ?? null),
+)
 
 /* The managing app for "everyone with Umbrae", once the serving app says it offers one. */
 const everyoneApp = createRoot(() => {
@@ -266,37 +300,65 @@ export function everyoneAvailable(): boolean | undefined {
 
 const stamp = (r: Record<string, unknown>) => String(r.updatedAt ?? r.createdAt ?? '')
 
-/** Your Umbrae profile's copies; undefined until read. */
-export function ownProfileScopes(): ProfileCopy[] | undefined {
+/** Your Umbrae profile, null for none; undefined until read. */
+export function ownProfile(): OwnProfile | null | undefined {
   return own.get('me', umbraeAvailable())
 }
 
-/** Your Umbrae profile as last saved (the newest copy; every copy holds the same), null for none. */
+/** Your Umbrae profile's record as last saved, null for none. */
 export function ownHiddenProfile(): Record<string, unknown> | null | undefined {
-  const copies = ownProfileScopes()
-  if (!copies) return copies
-  return copies.reduce<Record<string, unknown> | null>((best, c) => (!best || stamp(c.record) > stamp(best) ? c.record : best), null)
+  const o = ownProfile()
+  return o === undefined ? undefined : (o?.record ?? null)
 }
 
-/** Read your own copies again (opening the editor). */
+/** Read your own profile again (opening the editor). */
 export function readOwnProfile(): Promise<unknown> {
   return own.refresh('me')
 }
 
-export type {ProfileScope}
-export {profileScopeKey}
+export type {Audience, ProfileScope}
+export {audienceKey, profileScopeKey}
 
-/** Save your Umbrae profile to each audience in `on`, deleting the copy in each one you turned off; then show it. */
-export async function saveOwnHiddenProfile(input: HiddenProfileInput, on: ProfileScope[]): Promise<void> {
-  const c = getCurrentClients()
-  if (!c) throw new Error('Signed out.')
-  const keys = new Set(on.map(profileScopeKey))
-  const off = (ownProfileScopes() ?? []).map((x) => x.scope).filter((x) => !keys.has(profileScopeKey(x)))
-  await saveHiddenProfileScopes(c.pdsClient, c.did, input, {on, off})
+/* After a save: read yours again now, and prism's view as it takes the change. */
+async function afterSave(c: Clients) {
   await own.refresh('me')
-  /* prism takes the change at its next sync: read its view again then. */
   void profiles.refresh(c.did)
   for (const ms of [5_000, 20_000, 60_000]) setTimeout(() => void profiles.refresh(c.did), ms)
+}
+
+/**
+ * Save your Umbrae profile for these audiences. Returns the audiences of old
+ * copies that no longer see a profile (moving to the one record), for you to
+ * add back or let go before the copies are deleted.
+ */
+export async function saveOwnHiddenProfile(input: HiddenProfileInput, audiences: Audience[]): Promise<Audience[]> {
+  const c = getCurrentClients()
+  if (!c) throw new Error('Signed out.')
+  if (SINGLE_PROFILE) {
+    const {noLongerShown} = await saveOwnProfile(c.pdsClient, c.did, input, audiences, {communities: communitySpaces()})
+    await afterSave(c)
+    return noLongerShown
+  }
+  const keys = new Set(audiences.map(audienceKey))
+  const off = (ownProfile()?.audiences ?? []).filter((x) => !keys.has(audienceKey(x)))
+  await saveHiddenProfileScopes(c.pdsClient, c.did, input, {on: audiences, off})
+  await afterSave(c)
+  return []
+}
+
+/** The old copies still stored (after moving to the one record), by audience. */
+export async function legacyCopies(): Promise<Audience[]> {
+  const c = getCurrentClients()
+  if (!c || !SINGLE_PROFILE) return []
+  return listLegacyCopies(c.pdsClient, c.did, {communities: communitySpaces()})
+}
+
+/** Delete the old copies, once you've confirmed. Returns those that couldn't be deleted yet. */
+export async function removeLegacyCopies(): Promise<Audience[]> {
+  const c = getCurrentClients()
+  if (!c) throw new Error('Signed out.')
+  const {left} = await deleteLegacyCopies(c.pdsClient, c.did, {communities: communitySpaces()})
+  return left
 }
 
 /** Upload a picture for the Umbrae profile: an ordinary blob, referenced only from the hidden record. */
@@ -310,13 +372,16 @@ export async function uploadHiddenProfileImage(path: string, mime: string): Prom
   return blob
 }
 
-/** Turn the Umbrae profile off: every copy is deleted, so no one sees it. */
-export async function deleteOwnHiddenProfile(): Promise<void> {
+/** Turn the Umbrae profile off: the record (and any old copies) deleted, so no one sees it. Returns copies not deleted yet. */
+export async function deleteOwnHiddenProfile(): Promise<Audience[]> {
   const c = getCurrentClients()
   if (!c) throw new Error('Signed out.')
-  await saveHiddenProfileScopes(c.pdsClient, c.did, {}, {on: [], off: (ownProfileScopes() ?? []).map((x) => x.scope)})
-  own.set('me', [])
+  let left: Audience[] = []
+  if (SINGLE_PROFILE) ({left} = await deleteOwnProfile(c.pdsClient, c.did, {communities: communitySpaces()}))
+  else await saveHiddenProfileScopes(c.pdsClient, c.did, {}, {on: [], off: ownProfile()?.audiences ?? []})
+  own.set('me', null)
   profiles.set(c.did, null)
+  return left
 }
 
 /* ---- Following privately ---- */

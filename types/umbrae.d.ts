@@ -496,3 +496,18 @@ declare module '#/horizon/umbrae/list-subscriptions' {
   ): Promise<{list: ServedHiddenList; items: {subject: string; uri: string}[]; cursor?: string} | undefined>
   export function applySubscribedHiddenLists(pds: Client, did: string): Promise<unknown>
 }
+
+declare module '#/horizon/umbrae/own-profile' {
+  import type {Client} from '@atproto/lex'
+  import type {HiddenProfileInput} from '#/horizon/umbrae/profile'
+  import type {ProfileScope} from '#/horizon/umbrae/profile-scopes'
+  export type Audience = ProfileScope
+  export function audienceKey(audience: Audience): string
+  export type OwnProfile = {record: Record<string, unknown>; audiences: Audience[]; fromCopies: boolean; droppedAudiences: Audience[]}
+  export function readOwnProfile(pds: Client, did: string, opts?: {communities?: string[]}): Promise<OwnProfile | undefined>
+  export function saveOwnProfile(pds: Client, did: string, input: HiddenProfileInput, audiences: Audience[], opts?: {communities?: string[]; now?: () => string}): Promise<{noLongerShown: Audience[]}>
+  export function listLegacyCopies(pds: Client, did: string, opts?: {communities?: string[]}): Promise<Audience[]>
+  export function deleteLegacyCopies(pds: Client, did: string, opts?: {communities?: string[]; attempts?: number}): Promise<{left: Audience[]}>
+  export function deleteOwnProfile(pds: Client, did: string, opts?: {communities?: string[]}): Promise<{left: Audience[]}>
+  export function getOwnProfileImage(pds: Client, did: string, cid: string): Promise<string>
+}

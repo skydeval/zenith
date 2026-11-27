@@ -24,7 +24,10 @@ import {
   hiddenProfile,
   hiddenProfileImage,
   ownHiddenProfile,
-  ownProfileScopes,
+  legacyCopies,
+  ownProfile,
+  removeLegacyCopies,
+  SINGLE_PROFILE,
   type ProfileScope,
   profileScopeKey,
   readOwnProfile,
@@ -92,9 +95,36 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
     ...(myCommunities() ?? []).filter((c) => c.access.write).map((c) => ({scope: {kind: 'community' as const, space: c.space}, label: `Community: ${c.name}`})),
     ...(everyoneAvailable() ? [{scope: {kind: 'everyone' as const}, label: 'Everyone with Umbrae'}] : []),
   ]
-  const keptScopes = (): ProfileScope[] => {
-    const copies = ownProfileScopes() ?? []
-    return copies.length ? copies.map((c) => c.scope) : [{kind: 'followers'}]
+  /* The audiences it's shown to now; a new profile starts with your followers. */
+  const keptScopes = (): ProfileScope[] => ownProfile()?.audiences ?? [{kind: 'followers'}]
+  /* What an audience is called, for the notes below (one no longer listed is named by its kind). */
+  const audienceName = (a: ProfileScope) =>
+    scopeOptions().find((o) => profileScopeKey(o.scope) === profileScopeKey(a))?.label ??
+    (a.kind === 'followers' ? 'Your approved followers' : a.kind === 'everyone' ? 'Everyone with Umbrae' : a.kind === 'group' ? 'A group of yours' : 'A community')
+  /*
+   * Moving to one profile (Umbrae v0.7.4): an old copy that differs from the
+   * newest isn't carried over, so its audience won't see a profile unless
+   * added back here. After the save, the old copies wait for your word.
+   */
+  const dropped = () => {
+    const o = ownProfile()
+    return o?.fromCopies ? o.droppedAudiences.filter((a) => !scopeOn(a)) : []
+  }
+  const [leftover, setLeftover] = createSignal<ProfileScope[]>([])
+  const [removing, setRemoving] = createSignal(false)
+  const removeCopies = async () => {
+    setRemoving(true)
+    setError(undefined)
+    try {
+      const left = await removeLegacyCopies()
+      setLeftover(left)
+      if (left.length) setError('Some old copies couldn’t be deleted yet. Try again in a moment.')
+      else showMessage('Old copies deleted')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setRemoving(false)
+    }
   }
   const shownScopes = () => chosen() ?? keptScopes()
   const scopeOn = (x: ProfileScope) => shownScopes().some((y) => profileScopeKey(y) === profileScopeKey(x))
@@ -185,7 +215,7 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
     setError(undefined)
     try {
       if (!enabled()) {
-        if (record()) await deleteOwnHiddenProfile()
+        if (record()) setLeftover(await deleteOwnHiddenProfile())
         reset()
         showMessage('Umbrae profile turned off')
       } else {
@@ -207,6 +237,10 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
         }, shownScopes())
         reset()
         showMessage('Umbrae profile saved')
+        /* Moved to one profile: the old copies are still there until you say. */
+        const old = await legacyCopies()
+        setLeftover(old)
+        if (old.length) focusAfter(`#${id}-copies`)
       }
       props.onSaved?.()
       focusAfter(`#${id}-switch`)
@@ -388,7 +422,28 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
 
             <fieldset class="ep-section">
               <legend>Who can see it</legend>
-              <p class="ep-help">Each audience you choose gets its own copy. Someone in more than one sees the one for the smallest: a group, then your followers, then a community, then everyone.</p>
+              <p class="ep-help">
+                {SINGLE_PROFILE
+                  ? 'Your profile is shown to everyone in the audiences you choose.'
+                  : 'Each audience you choose gets its own copy. Someone in more than one sees the one for the smallest: a group, then your followers, then a community, then everyone.'}
+              </p>
+              <Show when={dropped().length}>
+                <div class="ep-warn" role="note">
+                  <p>These had a different version of your profile, so they won’t see this one unless you add them back:</p>
+                  <ul class="ep-dropped">
+                    <For each={dropped()}>
+                      {(a) => (
+                        <li>
+                          <span>{audienceName(a)}</span>
+                          <button type="button" class="linklike" onClick={() => toggleScope(a, true)}>
+                            Add back
+                          </button>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </div>
+              </Show>
               <For each={scopeOptions()}>
                 {(o) => (
                   <label class="ep-check">
@@ -401,6 +456,16 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
           </div>
         </Show>
 
+        <Show when={leftover().length}>
+          <div class="ep-copies pad" id={`${id}-copies`} tabindex="-1" role="group" aria-labelledby={`${id}-copies-t`}>
+            <p id={`${id}-copies-t`}>
+              Your profile is now one profile. The old copies for {leftover().map(audienceName).join(', ')} are still stored, though no one is shown them.
+            </p>
+            <button type="button" class="btn" aria-busy={removing()} aria-disabled={removing()} onClick={() => !removing() && void removeCopies()}>
+              Delete old copies
+            </button>
+          </div>
+        </Show>
         <Show when={error()}>
           <p class="ep-error" role="alert">
             {error()}
