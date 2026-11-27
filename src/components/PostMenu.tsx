@@ -16,7 +16,7 @@ import {umbraeAvailable} from '../horizon/umbrae'
 import {hiddenLists, hiddenListViewUri, isHiddenListViewUri} from '../state/umbrae-lists'
 import {authorOf, displayName, isHidden, postPath, profilePath, readableLink} from '../lib/paths'
 import {phone} from '../lib/phone'
-import {segments} from '../lib/richtext'
+import {segments, textWithFullLinks} from '../lib/richtext'
 import {openPostNext, openRoute} from '../state/deck'
 import {ColumnBox} from '../state/open-post'
 import {useApp} from '../state/api-context'
@@ -156,7 +156,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       hidden: !p().record.text,
       onSelect: () => window.open(getTranslatorLink(p().record.text, settings.languages.primaryLanguage, (p().record as {langs?: string[]}).langs?.[0]), '_blank', 'noopener'),
     },
-    {label: 'Copy post text', hidden: !p().record.text, onSelect: () => copy(p().record.text)},
+    {label: 'Copy post text', hidden: !p().record.text, onSelect: () => copy(textWithFullLinks(p().record.text, p().record.facets))},
     {label: 'Copy link to post', hidden: isHiddenPost(), onSelect: () => copy(readableLink(toShareUrl(postPath(p().uri))))},
     'divider',
     {needsAccount: true, label: 'Show more like this', hidden: !feedback(), onSelect: () => tellFeed('app.bsky.feed.defs#requestMore')},

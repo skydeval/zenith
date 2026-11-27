@@ -59,7 +59,7 @@ export function shortUrl(uri: string) {
 /**
  * The text with each link's full address in place of its shortened label
  * (Bluesky shortens long links in the text and keeps the address in the link),
- * as "Copy post text" gives it. Mentions and hashtags stay as written.
+ * as the shared "Copy post text" gives it. Mentions and hashtags stay as written.
  */
 export function textWithFullLinks(text: string, facets: Facet[] | undefined): string {
   return segments(text, facets)
