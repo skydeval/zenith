@@ -209,6 +209,7 @@ export function privateErrorText(e: unknown): string {
     }
   }
   if (e instanceof Error && /ScopeMissing/.test(e.message)) return MISSING_PERMISSION
+  if (e instanceof Error && /MethodNotImplemented|\b501\b/.test(e.message)) return 'Your Umbrae service doesn’t support Private accounts yet. Nothing more was changed; try again once it does.'
   return e instanceof Error && e.message ? e.message : 'Something went wrong.'
 }
 
