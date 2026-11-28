@@ -137,6 +137,11 @@ export const PRISM_FEATURES = [
    * set on AppView answers. Listed only for members.
    */
   'blocks.check',
+  /*
+   * The music player (`state/amp.ts`): listed for each account prism lets
+   * use it.
+   */
+  'amp',
 ] as const
 
 export type PrismFeature = (typeof PRISM_FEATURES)[number]

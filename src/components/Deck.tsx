@@ -7,6 +7,7 @@ import {displayName, isKryphocron, postUri, profilePath} from '../lib/paths'
 import {inSettings, routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
 import {MusicDock, musicPlace, PlaylistsColumn, VideoColumn} from './MusicPlayer'
+import {ampAllowed} from '../state/amp'
 import {phone} from '../lib/phone'
 import {isStaleBuild, reloadForUpdate} from '../lib/stale'
 import {goToTab, drawerOpen as phoneDrawerOpen, phoneBack, phonePushed, registerPhonePage, setDrawerOpen as setPhoneDrawerOpen} from '../state/phone-nav'
@@ -158,7 +159,9 @@ export function MenuColumn() {
       <nav class="menu-col" aria-label="Menu">
         <GoTo />
         {/* The music player, when it's docked here. */}
-        <MusicDock at="top" />
+        <Show when={ampAllowed()}>
+          <MusicDock at="top" />
+        </Show>
         {/* Go to stays put at the top; the rest scrolls under it. */}
         <div class="menu-scroll">
         <Drawer
@@ -281,7 +284,9 @@ export function MenuColumn() {
           </Drawer>
         </Show>
         {/* Or at the bottom, above the links. */}
-        <MusicDock at="bottom" />
+        <Show when={ampAllowed()}>
+          <MusicDock at="bottom" />
+        </Show>
         <section class="menu-section" aria-label="About">
           <div class="menu-footer">
             <button type="button" class="linklike" onClick={() => setFeedback(true)}>
@@ -1184,10 +1189,14 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
                 </Suspense>
               </Match>
               <Match when={props.slot.kind === 'playlists'}>
-                <PlaylistsColumn />
+                <Show when={ampAllowed()}>
+                  <PlaylistsColumn />
+                </Show>
               </Match>
               <Match when={props.slot.kind === 'video'}>
-                <VideoColumn />
+                <Show when={ampAllowed()}>
+                  <VideoColumn />
+                </Show>
               </Match>
               <Match when={props.slot.kind === 'saved'}>
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>

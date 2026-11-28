@@ -3,6 +3,7 @@ import {type Client, l, XrpcResponseError} from '@atproto/lex'
 import {servesFeatureForWrite, subscribePrismFeatures} from '#/horizon/routing/features'
 import {isPrivateMember, subscribeMembership} from '#/horizon/routing/membership'
 
+import {ampAllowed} from '../state/amp'
 import {applySyncedLists, listStamp, type ListValue, listValue, musicState, onListChange} from '../state/music'
 
 /*
@@ -126,7 +127,7 @@ export function startMusicSync(did: string, prism: Client): () => void {
     })
   }
   const check = () => {
-    if (started || stopped || !isPrivateMember(did) || !servesFeatureForWrite(MUSIC_SYNC_FEATURE, did)) return
+    if (started || stopped || !isPrivateMember(did) || !servesFeatureForWrite(MUSIC_SYNC_FEATURE, did) || !ampAllowed()) return
     started = true
     void begin()
   }
@@ -141,4 +142,8 @@ export function startMusicSync(did: string, prism: Client): () => void {
   return stop
 }
 
-const isNotEnrolled = (e: unknown) => e instanceof XrpcResponseError && (e as {error?: unknown}).error === 'NotEnrolled'
+/* Not a member, or not let use the player: either way, syncing stops and this device's lists stand. */
+const isNotEnrolled = (e: unknown) => {
+  const error = e instanceof XrpcResponseError ? (e as {error?: unknown}).error : undefined
+  return error === 'NotEnrolled' || error === 'AmpNotAllowed'
+}
