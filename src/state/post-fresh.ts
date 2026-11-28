@@ -16,7 +16,16 @@ const seen = new WeakSet<object>()
 const latest = new Map<string, Signal<PostView>>()
 
 /** Hand in a copy of a post, as a card receives it. */
+/*
+ * The DID behind each handle seen on a post. When a handle stops resolving
+ * (changed, or its check is failing), a profile opened by it can still be
+ * read by the DID the post carried.
+ */
+const didByHandle = new Map<string, string>()
+export const didSeenFor = (handle: string) => didByHandle.get(handle.toLowerCase())
+
 export function notePost(post: PostView) {
+  if (post.author?.handle && post.author.did && post.author.handle !== 'handle.invalid') didByHandle.set(post.author.handle.toLowerCase(), post.author.did)
   /* A Thread Lens stand-in is never a post's newest copy. */
   if (seen.has(post) || isLensStub(post)) return
   seen.add(post)

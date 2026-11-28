@@ -32,6 +32,7 @@ import {followerCount} from '../state/follows'
 import {profileFeed} from '../state/home'
 import {setScreenTitle} from '../state/titles'
 import {focusAfter} from '../lib/focus'
+import {didSeenFor} from '../state/post-fresh'
 import {requestSystemAccountsFocus, SYSTEM_ACCOUNTS_EDIT} from '../state/system-accounts-store'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
@@ -62,7 +63,16 @@ export function Profile(props: {actor?: string}) {
   const params = useParams<{actor: string}>()
   const {api, bridge} = useApp()
   const actor = () => props.actor ?? decodeURIComponent(params.actor)
-  const [profile, {refetch}] = createResource(actor, (a) => api.profile(a))
+  /* A handle that won't resolve (changed, or its check failing) is read again by the DID last seen with it. */
+  const [profile, {refetch}] = createResource(actor, async (a) => {
+    try {
+      return await api.profile(a)
+    } catch (e) {
+      const did = a.startsWith('did:') ? undefined : didSeenFor(a.replace(/^@/, ''))
+      if (!did) throw e
+      return api.profile(did)
+    }
+  })
   /* Editing in place: which part it opens on. */
   const [editing, setEditingNow] = createSignal<false | 'profile' | 'plurality' | 'front'>(false)
   /* Ids unique to this profile (a deck can show several). */
