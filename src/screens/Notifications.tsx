@@ -20,12 +20,12 @@ import {
 } from '../horizon/notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
 import {shareList} from '../lib/keep-same'
-import {AT_TOP_PX, countNew, keepGroupKeys, mergeFresh} from '../lib/notif-new'
+import {AT_TOP_PX, countNew, keepGroupKeys, mergeFresh, seenMark} from '../lib/notif-new'
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
 import {useScrollRoot} from '../state/scroll-root'
-import {clearUnread, notificationsRefreshAsked, refreshUnread, unreadByKind, unreadCount} from '../state/unread'
+import {clearUnread, notificationsRefreshAsked, refreshUnread, totalUnread, unreadByKind, watchUnread} from '../state/unread'
 import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
@@ -259,7 +259,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       setCursor(page.cursor)
       setDone(!page.cursor || page.notifications.length === 0)
       /* Only All marks what it loads as seen. */
-      if (first && filter() === 'all') seeUpTo(page.requestedAt)
+      if (first && filter() === 'all') seeUpTo(seenMark(page))
     } catch (e) {
       if (gen === generation) setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -320,7 +320,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       setDone(!page.cursor || page.notifications.length === 0)
     }
     setLoading(false)
-    if (filter() === 'all') seeUpTo(page.requestedAt)
+    if (filter() === 'all') seeUpTo(seenMark(page))
   }
 
   let checking = false
@@ -368,7 +368,11 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     readOtherAhead()
   }, CHECK_EVERY_MS)
   onCleanup(() => clearInterval(timer))
-  createEffect(on(unreadCount, (n, prev) => n > (prev ?? 0) && void check(), {defer: true}))
+  createEffect(on(totalUnread, (n, prev) => n > (prev ?? 0) && void check(), {defer: true}))
+  /* Live and in view: this side's new ones come in here, so the bell leaves them out. */
+  createEffect(() => {
+    if (live() && onScreen() && pageShown()) onCleanup(watchUnread(mode()))
+  })
 
   /* Turned on: what's waiting goes in now, or look for new ones. */
   createEffect(

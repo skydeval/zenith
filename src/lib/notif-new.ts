@@ -15,6 +15,16 @@ export function newestTime(items: Timed[]): number {
   return max
 }
 
+/*
+ * How far a loaded first page marks seen: its request time, or its newest
+ * notification if that's later. This computer's clock can run behind the
+ * server's, and a notification only a second old would otherwise stay
+ * unread and keep the bell lit.
+ */
+export function seenMark(page: {requestedAt: number; notifications: Timed[]}): number {
+  return Math.max(page.requestedAt, newestTime(page.notifications))
+}
+
 export function countNew(fresh: Timed[], shown: Timed[]): number {
   const since = newestTime(shown)
   return fresh.filter((n) => Date.parse(n.indexedAt) > since).length

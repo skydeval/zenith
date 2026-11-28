@@ -9,7 +9,35 @@ const state = createRoot(() => {
   return {counts, setCounts}
 })
 
-export const unreadCount = () => state.counts().public + state.counts().kryphocron
+/*
+ * A live Notifications column on screen takes in its side's notifications as
+ * they come, so the bell leaves that side out: it never lights for what the
+ * column is about to show. Counted per side, since several columns may watch.
+ */
+const watch = createRoot(() => {
+  const [watched, setWatched] = createSignal<Record<Kind, number>>({public: 0, kryphocron: 0})
+  return {watched, setWatched}
+})
+
+/** While on, the bell leaves out `kind`. Returns the function that stops it. */
+export function watchUnread(kind: Kind): () => void {
+  watch.setWatched((w) => ({...w, [kind]: w[kind] + 1}))
+  let stopped = false
+  return () => {
+    if (stopped) return
+    stopped = true
+    watch.setWatched((w) => ({...w, [kind]: Math.max(0, w[kind] - 1)}))
+  }
+}
+
+/** The bell's count: every side not watched by a live column on screen. */
+export const unreadCount = () => {
+  const c = state.counts()
+  const w = watch.watched()
+  return (w.public ? 0 : c.public) + (w.kryphocron ? 0 : c.kryphocron)
+}
+/** Every side's unread together, watched or not: what tells a live column to look. */
+export const totalUnread = () => state.counts().public + state.counts().kryphocron
 /** Each side's unread, for the dots on Notifications' Public and Kryphocron tabs. */
 export const unreadByKind = state.counts
 
