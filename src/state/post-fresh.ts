@@ -1,6 +1,7 @@
 import {createSignal, type Signal} from 'solid-js'
 
 import type {PostView} from '../types'
+import {isLensStub} from '../lib/lens-stub'
 
 /*
  * The newest copy of each post, shared by every column. A post shown in two
@@ -16,7 +17,8 @@ const latest = new Map<string, Signal<PostView>>()
 
 /** Hand in a copy of a post, as a card receives it. */
 export function notePost(post: PostView) {
-  if (seen.has(post)) return
+  /* A Thread Lens stand-in is never a post's newest copy. */
+  if (seen.has(post) || isLensStub(post)) return
   seen.add(post)
   const s = latest.get(post.uri)
   if (s) s[1](() => post)

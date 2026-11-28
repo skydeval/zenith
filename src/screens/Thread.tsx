@@ -1,5 +1,5 @@
 import {A, useParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, Match, on, onCleanup, onMount, Show, Switch, useContext} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, Match, on, onCleanup, onMount, Show, Switch, useContext, type JSX} from 'solid-js'
 
 import type {QueryClient, QueryKey} from '@tanstack/query-core'
 import {gapInfoOf, type LensState} from '#/horizon/thread-lens/adapt'
@@ -9,6 +9,8 @@ import {LensGap, LensMore} from '../components/LensRows'
 import {LENS_REFRESH_MS, lensWanted, reselectLens, watchLens} from '../state/thread-lens'
 import {LocalReplies} from '../components/LocalReplies'
 import {PostCard, postNumberOf} from '../components/PostCard'
+import {isLensStub} from '../lib/lens-stub'
+import {freshPost} from '../state/post-fresh'
 import {displayName, postPath, postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {noteHiddenReplies} from '../state/gates'
@@ -92,7 +94,11 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
             </Show>
             <Show
               when={gapInfoOf(it().value.post)}
-              fallback={<PostCard post={it().value.post} variant="reply" linked={props.linked} srContext={replyPlace(it().value.post, props.item.depth, props.parentHandle)} postNumber={postNumberOf(it().value)} />}
+              fallback={
+                <RealPost post={it().value.post}>
+                  {(post) => <PostCard post={post} variant="reply" linked={props.linked} srContext={replyPlace(post, props.item.depth, props.parentHandle)} postNumber={postNumberOf(it().value)} />}
+                </RealPost>
+              }
             >
               {(gap) => <LensGap gap={gap()} queueId={props.lens?.queueId} />}
             </Show>
@@ -116,6 +122,25 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
 }
 
 /** `uri`: the post to show, when it's in a column rather than at the address. */
+/*
+ * A post as the thread shows it. A Thread Lens stand-in that wasn't
+ * recognised as a gap (a refreshed copy) shows the last real copy of that post
+ * instead, or a plain "not available" row: never a blank post by
+ * handle.invalid dated 1970.
+ */
+function RealPost(props: {post: PostView; children: (post: PostView) => JSX.Element}) {
+  const shown = () => {
+    if (!isLensStub(props.post)) return props.post
+    const kept = freshPost(props.post)
+    return isLensStub(kept) ? undefined : kept
+  }
+  return (
+    <Show when={shown()} fallback={<div class="post post-hidden">This post isn’t available right now.</div>}>
+      {(p) => props.children(p())}
+    </Show>
+  )
+}
+
 export function Thread(props: {uri?: string}) {
   const params = useParams<{actor: string; rkey: string}>()
   const {bridge} = useApp()
@@ -395,7 +420,7 @@ export function Thread(props: {uri?: string}) {
                         <li>
                           <Show when={isPost(p()) && (p() as PostItem)} fallback={<Missing item={p()} />}>
                             {(pp) => (
-                              <Show when={gapInfoOf(pp().value.post)} fallback={<PostCard post={pp().value.post} variant="parent" linked postNumber={postNumberOf(pp().value)} />}>
+                              <Show when={gapInfoOf(pp().value.post)} fallback={<RealPost post={pp().value.post}>{(post) => <PostCard post={post} variant="parent" linked postNumber={postNumberOf(pp().value)} />}</RealPost>}>
                                 {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} />}
                               </Show>
                             )}
@@ -406,7 +431,7 @@ export function Thread(props: {uri?: string}) {
                   </ol>
                   <div ref={focus} class="focus-anchor" classList={{chain: localRepliesTo(main().value.post.uri).length > 0}}>
                     <h2 class="sr">Post</h2>
-                    <Show when={gapInfoOf(main().value.post)} fallback={<PostCard post={main().value.post} variant="focus" postNumber={postNumberOf(main().value)} />}>
+                    <Show when={gapInfoOf(main().value.post)} fallback={<RealPost post={main().value.post}>{(post) => <PostCard post={post} variant="focus" postNumber={postNumberOf(main().value)} />}</RealPost>}>
                       {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} anchor />}
                     </Show>
                     <h2 class="sr">Replies</h2>
