@@ -73,7 +73,17 @@ const SIGN_IN_PAGE = location.pathname === '/sign-in'
 
 function App() {
   if (SIGN_IN_PAGE) return <SignIn adding={knownAccounts().length > 0} />
-  const [booted] = createResource(boot)
+  /*
+   * Start-up that hangs (a saved sign-in that can't be restored, say after the
+   * permissions asked for changed) ends after 20 s with the sign-in page,
+   * rather than Loading forever.
+   */
+  const [booted] = createResource(() =>
+    Promise.race([
+      boot(),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Starting took too long. Please sign in again.')), 20_000)),
+    ]),
+  )
 
   return (
     <Switch fallback={<SignIn />}>
