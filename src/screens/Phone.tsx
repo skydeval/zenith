@@ -311,13 +311,13 @@ function PhoneDock(props: {me?: Me; onTab: (t: PhoneTab) => void; composing: boo
     if (dock) ro.observe(dock)
     onCleanup(() => (ro.disconnect(), root.style.removeProperty('--dock-h')))
   })
-  const Tab = (t: {tab: PhoneTab; label: string; icon: () => JSX.Element; count?: () => number}) => (
+  const Tab = (t: {tab: PhoneTab; label: string; icon: () => JSX.Element; count?: () => number; cap?: number}) => (
     <button type="button" class="tab" aria-current={phoneTab() === t.tab ? 'page' : undefined} title={t.label} onClick={() => props.onTab(t.tab)}>
       {t.icon()}
       <span class="sr">{t.label}</span>
       <Show when={(t.count?.() ?? 0) > 0}>
         <span class="badge" aria-hidden="true">
-          {t.count!() > 99 ? '99+' : t.count!()}
+          {t.count!() > (t.cap ?? 99) ? `${t.cap ?? 99}+` : t.count!()}
         </span>
         <span class="sr">, {t.count!()} unread</span>
       </Show>
@@ -346,7 +346,7 @@ function PhoneDock(props: {me?: Me; onTab: (t: PhoneTab) => void; composing: boo
           }
         >
           <Tab tab="messages" label="Chats" icon={ChatIcon} count={chatUnread} />
-          <Tab tab="notifications" label="Notifications" icon={BellIcon} count={unreadCount} />
+          <Tab tab="notifications" label="Notifications" icon={BellIcon} count={unreadCount} cap={999} />
           <Tab tab="profile" label="Your profile" icon={() => (props.me ? <Avatar profile={props.me} size={26} noCard /> : <PersonIcon />)} />
         </Show>
       </nav>

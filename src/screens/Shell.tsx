@@ -226,7 +226,7 @@ export function Shell(props: {children?: JSX.Element}) {
               <span class="sr">Notifications</span>
               <Show when={unreadCount() > 0}>
                 <span class="badge" aria-hidden="true">
-                  {unreadCount() > 99 ? '99+' : unreadCount()}
+                  {unreadCount() > 999 ? '999+' : unreadCount()}
                 </span>
                 <span class="sr">, {unreadCount()} unread</span>
               </Show>
