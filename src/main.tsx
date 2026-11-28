@@ -131,8 +131,8 @@ function App() {
 }
 
 /*
- * Any error the page doesn't catch shows as a notice at the top, so a crash
- * is never just a blank page (it says what broke, and where).
+ * In development, any error the page doesn't catch shows as a notice at the
+ * top, so a crash is never just a blank page (it says what broke, and where).
  */
 function showUncaught(what: string, e: unknown) {
   const message = e instanceof Error ? e.message : String(e)
@@ -143,8 +143,11 @@ function showUncaught(what: string, e: unknown) {
   box.textContent = `${box.textContent ? box.textContent + '\n' : ''}${what}: ${message}${where ? `\n  at ${where}` : ''}`
   document.body.prepend(box)
 }
-window.addEventListener('error', (ev) => showUncaught('Error', ev.error ?? ev.message))
-window.addEventListener('unhandledrejection', (ev) => showUncaught('Unhandled', ev.reason))
+/* Development builds only: published ones would show harmless errors too. */
+if (import.meta.env.DEV) {
+  window.addEventListener('error', (ev) => showUncaught('Error', ev.error ?? ev.message))
+  window.addEventListener('unhandledrejection', (ev) => showUncaught('Unhandled', ev.reason))
+}
 
 render(
   () => (
