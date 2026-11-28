@@ -975,6 +975,8 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 /* The quote's own link covers the box; links inside it sit above. */
 .quote-open { position: absolute; inset: 0; border-radius: 12px; font-size: 0; color: transparent; }
 .quote a:not(.quote-open), .quote button { position: relative; z-index: 1; }
+/* Media in a quote is itself: clicks and right-clicks reach the video, GIF or player, not the quote's link. */
+.quote .video, .quote .gif-box, .quote .player { z-index: 1; }
 
 .media-gate { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--fg) 6%, transparent); font-size: calc(0.875rem * var(--fs)); color: var(--muted); }
 /* Shown: the label and its Hide button stay, smaller, above the media. */
