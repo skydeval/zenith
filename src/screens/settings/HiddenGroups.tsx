@@ -101,7 +101,7 @@ export function HiddenGroupsSettings() {
           <Show when={umbraeGrantedNow() === false && serverReady() !== false}>
             <div class="settings-group">
               <p class="setting-desc">
-                Hidden posts are seen only by the people in a group you choose. To use them, Horizon needs your server’s permission to read and write your groups.
+                Hidden posts are seen only by the people in a group you choose. To use them, Zenith needs your server’s permission to read and write your groups.
               </p>
               <button type="button" class="btn primary" aria-busy={asking()} onClick={ask}>
                 {asking() ? 'Opening your server…' : 'Turn on hidden posts'}
