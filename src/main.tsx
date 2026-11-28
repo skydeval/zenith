@@ -130,4 +130,27 @@ function App() {
   )
 }
 
-render(() => <App />, document.getElementById('app')!)
+/*
+ * Any error the page doesn't catch shows as a notice at the top, so a crash
+ * is never just a blank page (it says what broke, and where).
+ */
+function showUncaught(what: string, e: unknown) {
+  const message = e instanceof Error ? e.message : String(e)
+  const where = e instanceof Error ? (e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' / ') : ''
+  const box = document.getElementById('uncaught') ?? Object.assign(document.createElement('div'), {id: 'uncaught'})
+  box.setAttribute('role', 'alert')
+  box.setAttribute('style', 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#7a1f1f;color:#fff;padding:10px 14px;font:14px/1.4 system-ui,sans-serif;white-space:pre-wrap')
+  box.textContent = `${box.textContent ? box.textContent + '\n' : ''}${what}: ${message}${where ? `\n  at ${where}` : ''}`
+  document.body.prepend(box)
+}
+window.addEventListener('error', (ev) => showUncaught('Error', ev.error ?? ev.message))
+window.addEventListener('unhandledrejection', (ev) => showUncaught('Unhandled', ev.reason))
+
+render(
+  () => (
+    <ErrorBoundary fallback={(err) => <CrashNote error={err} />}>
+      <App />
+    </ErrorBoundary>
+  ),
+  document.getElementById('app')!,
+)
