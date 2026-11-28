@@ -1,7 +1,7 @@
 import {createEffect, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
 
 import {knownAccounts, signIn, signUp, switchAccount, type KnownAccount} from '../auth'
-import {HorizonLogo} from '../components/Icons'
+import {ZenithLogo} from '../components/Icons'
 
 /*
  * Signing in, as a card: the page you see signed out (SignIn), and the box
@@ -124,7 +124,7 @@ function SignInCard(props: {error?: string; adding?: boolean; current?: string; 
       <div class="signin-card">
         <header class="signin-head">
           <span class="signin-logo">
-            <HorizonLogo />
+            <ZenithLogo />
           </span>
           <h1 id={props.titleId}>{props.adding ? 'Add an account' : 'Sign in to Horizon'}</h1>
           <p class="muted">{props.adding ? 'Your accounts stay signed in. Switch between them from your handle in the top bar.' : 'Use your Bluesky account, or any account on the AT Protocol.'}</p>

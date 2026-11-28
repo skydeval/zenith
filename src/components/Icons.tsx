@@ -81,13 +81,12 @@ export function PlayIcon() {
 }
 
 /** Horizon's mark: sun over two hills, as the app icon. Decorative; the name goes beside it. */
-export function HorizonLogo() {
+export function ZenithLogo() {
   return (
     <svg class="logo" width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="#CFE5EE" />
-      <circle cx="10" cy="9" r="4" fill="#F0A030" />
-      <path d="M32 25 L32 14 C24 13 17 19 10 32 L25 32 Q32 32 32 25 Z" fill="#7DB860" />
-      <path d="M0 25 L0 14 C9 13 18 21 26 31.8 L7 32 Q0 32 0 25 Z" fill="#2F6B3A" />
+      <rect width="32" height="32" rx="7" fill="#3D86D9" />
+      <circle cx="16" cy="12" r="9.5" fill="#FFFFFF" fill-opacity="0.3" />
+      <circle cx="16" cy="12" r="6.5" fill="#FFD04D" />
     </svg>
   )
 }

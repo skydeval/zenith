@@ -19,7 +19,7 @@ import {Lightbox} from '../components/Lightbox'
 import {LabelInfoHost} from '../components/LabelInfo'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 import {composer, draftKey, openComposer} from '../state/reply'
-import {BellIcon, GearIcon, HorizonLogo, SearchIcon} from '../components/Icons'
+import {BellIcon, GearIcon, ZenithLogo, SearchIcon} from '../components/Icons'
 import {phone} from '../lib/phone'
 import {PhoneLayout} from './Phone'
 import {profilePath} from '../lib/paths'
@@ -244,7 +244,7 @@ export function Shell(props: {children?: JSX.Element}) {
         </Show>
         {/* The logo only: not a link, so the music strip in the header can sit over it without hiding anything focusable (WCAG 2.4.11). The page's name is the hidden h1 and the tab title. */}
         <span class="brand" aria-hidden="true">
-          <HorizonLogo />
+          <ZenithLogo />
         </span>
       </header>
       </Show>

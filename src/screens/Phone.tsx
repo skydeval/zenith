@@ -2,7 +2,7 @@ import {createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, on
 
 import {Avatar} from '../components/Avatar'
 import {Column, ComposeEditors, ComposeHost, contentOf, MenuColumn} from '../components/Deck'
-import {BellIcon, ChatIcon, HashIcon, HomeIcon, HorizonLogo, MenuIcon, PenIcon, PersonIcon, SearchIcon} from '../components/Icons'
+import {BellIcon, ChatIcon, HashIcon, HomeIcon, ZenithLogo, MenuIcon, PenIcon, PersonIcon, SearchIcon} from '../components/Icons'
 import {Menu, type MenuItem} from '../components/Menu'
 import {MusicStrip, VideoPage, videoPageShown} from '../components/MusicPlayer'
 import type {Box, BoxContent} from '../lib/deck'
@@ -206,7 +206,7 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
                 <MenuIcon />
               </button>
               <span class="phone-logo" aria-hidden="true">
-                <HorizonLogo />
+                <ZenithLogo />
               </span>
               <button type="button" class="btn icon-btn" aria-label="Feeds" onClick={() => openRoute('/feeds')}>
                 <HashIcon />
