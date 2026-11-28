@@ -36,7 +36,7 @@ export const PREVIEW_ORIGIN: string | undefined = readPreviewOrigin(
 )
 
 /**
- * The host Horizon's share links point at: nearhorizon.app, or a preview
- * build's own origin, so a link copied from the preview opens the preview.
+ * The host share links point at: atzenith.social, or a preview build's own
+ * origin, so a link copied from the preview opens the preview.
  */
-export const SHARE_ORIGIN = PREVIEW_ORIGIN ?? 'https://nearhorizon.app'
+export const SHARE_ORIGIN = PREVIEW_ORIGIN ?? 'https://atzenith.social'
