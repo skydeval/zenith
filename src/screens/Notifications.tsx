@@ -271,8 +271,12 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
    * Seen only while you can see it: the column on screen (not scrolled off
    * in the deck) and the page in view. Otherwise what came in waits, the bell
    * counts it, and it's marked seen once the column comes into view.
+   *
+   * What's watched is a one-pixel strip across the top of the list, not the
+   * list: a long list is mostly out of view even when the column is in full
+   * view, so its share on screen says nothing about the column.
    */
-  let rootEl: HTMLElement | undefined
+  let seenStrip: HTMLDivElement | undefined
   const [onScreen, setOnScreen] = createSignal(true)
   const [pageShown, setPageShown] = createSignal(document.visibilityState === 'visible')
   let pendingSeen: number | undefined
@@ -287,9 +291,10 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     const onVis = () => setPageShown(document.visibilityState === 'visible')
     document.addEventListener('visibilitychange', onVis)
     onCleanup(() => document.removeEventListener('visibilitychange', onVis))
-    if (!rootEl || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver((es) => setOnScreen(es.some((e) => e.isIntersecting)), {threshold: 0.2})
-    io.observe(rootEl)
+    if (!seenStrip || typeof IntersectionObserver === 'undefined') return
+    /* Half the strip's width in view: the column is on screen. */
+    const io = new IntersectionObserver((es) => setOnScreen(es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.5)), {threshold: [0, 0.5, 1]})
+    io.observe(seenStrip)
     onCleanup(() => io.disconnect())
   })
   createEffect(
@@ -423,7 +428,8 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const modes = () => (bridge.source() ? (['public', 'kryphocron'] as const) : (['public'] as const))
 
   return (
-    <section ref={rootEl} aria-labelledby={props.inColumn ? undefined : 'notif-title'} aria-label={props.inColumn ? 'Notifications' : undefined}>
+    <section aria-labelledby={props.inColumn ? undefined : 'notif-title'} aria-label={props.inColumn ? 'Notifications' : undefined}>
+      <div ref={seenStrip} class="seen-strip" aria-hidden="true" />
       <Show when={!props.inColumn}>
         <div class="screen-head">
           <h1 id="notif-title">Notifications</h1>

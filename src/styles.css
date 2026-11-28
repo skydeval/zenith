@@ -95,6 +95,8 @@ main:focus { outline: none; }
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
+/* Notifications' marker for whether the column is in view: takes no room. */
+.seen-strip { height: 1px; margin-bottom: -1px; pointer-events: none; }
 .muted { color: var(--muted); }
 .pad { padding: 24px 16px; }
 .boot { text-align: center; }
