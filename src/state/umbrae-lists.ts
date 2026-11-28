@@ -1,5 +1,9 @@
 import {createRoot, createSignal} from 'solid-js'
 
+import {type Client} from '@atproto/lex'
+
+import {CommunityError, communityForSpace, ensureOwnCommunitySpace} from '#/horizon/umbrae/communities'
+import {isCommunitySpace} from '#/horizon/umbrae/rules/space'
 import {SpaceRef} from '#/horizon/umbrae/rules/uri'
 import {applySubscribedHiddenLists, isSubscribedToHiddenList, subscribeHiddenListSubscriptions, subscribeToHiddenList, unsubscribeFromHiddenList} from '#/horizon/umbrae/list-subscriptions'
 import {groupName} from './umbrae-groups'
@@ -80,11 +84,29 @@ export async function reloadHiddenLists(): Promise<void> {
 /** Signal a load that happened elsewhere (the host's first read). */
 export const hiddenListsChanged = bump
 
+/*
+ * A list shared with a community lives in your own space for that community,
+ * which is made and announced to the community's app the first time it's
+ * needed (writers only), as a post there does.
+ */
+async function readyCommunitySpace(pds: Client, did: string, space: SpaceRef) {
+  if (space.authority !== did) throw new Error('In a community, you can only write in your own space.')
+  const community = await communityForSpace(pds, space)
+  if (!community) throw new Error('You’re not in that community.')
+  try {
+    await ensureOwnCommunitySpace(pds, did, community)
+  } catch (error) {
+    if (error instanceof CommunityError && error.reason === 'NotAllowed') throw new Error('Only the community’s writers can share lists there.')
+    throw error
+  }
+}
+
 /** `space`: a group or community to share it with (v0.7.0); Only me without one. */
 export async function makeHiddenList(opts: {purpose: Purpose; name: string; description?: string; members?: string[]; space?: string}): Promise<HiddenList> {
   const c = need()
   const ref = opts.space ? SpaceRef.parse(opts.space) : undefined
   if (ref && !ref.ok) throw new Error('That group can’t hold a list.')
+  if (ref && isCommunitySpace(ref.value)) await readyCommunitySpace(c.pdsClient, c.did, ref.value)
   const made = await createHiddenList(c.pdsClient, c.did, {purpose: opts.purpose, name: opts.name, description: opts.description, space: ref?.value})
   for (const did of opts.members ?? []) await addToHiddenList(c.pdsClient, c.did, fresh(made), did)
   bump()
