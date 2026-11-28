@@ -21,6 +21,8 @@ export type Decision = {
   noOverride: boolean
   /** Why it's covered, for the cover's text. */
   reasons: string[]
+  /** The same, with who covered it: the author's own label, a labeler's (by DID), or something of yours (a muted word). */
+  coveredBy: CoverCause[]
   /** Labels to show as small notes. */
   notes: string[]
   /** The same notes with who gave each (a label's labeler, for its colour and to show who it was). */
@@ -32,6 +34,9 @@ export type Decision = {
  * labeler that gave it. `account`: given to the whole account (so it shows
  * on all its posts). `exp`: when it ends.
  */
+/** One reason a post or its media is covered, and who put it there. */
+export type CoverCause = {name: string; by: 'author' | 'labeler' | 'you'; src?: string}
+
 export type LabelNote = {name: string; src?: string; desc?: string; account?: boolean; exp?: string}
 
 /** The viewer's options with the posts they hid on this device. */
@@ -53,6 +58,9 @@ function fallback(labels: Label[] | undefined, author: ProfileBasic): Decision {
     blurMedia: vals.some((v) => FALLBACK_MEDIA.has(v)),
     noOverride: false,
     reasons: hide ? ['Moderation label'] : vals.includes('!warn') ? ['Content warning'] : [],
+    coveredBy: [...(labels ?? []), ...(author.labels ?? [])]
+      .filter((l) => FALLBACK_HIDE.has(l.val) || l.val === '!warn' || FALLBACK_MEDIA.has(l.val))
+      .map((l) => ({name: l.val, by: (l as {src?: string}).src === author.did ? 'author' : 'labeler', src: (l as {src?: string}).src})),
     notes: [],
     labels: [],
   }
@@ -77,6 +85,26 @@ function causeName(c: ModerationCause): string {
     case 'hidden':
       return 'Hidden by you'
   }
+}
+
+/* Each cover reason once, with who put it there. */
+function coverCauses(cs: ModerationCause[]): CoverCause[] {
+  const seen = new Set<string>()
+  const out: CoverCause[] = []
+  for (const c of cs) {
+    const name = causeName(c)
+    let cause: CoverCause
+    if (c.type === 'label') {
+      const source = (c as {source?: {type?: string; did?: string}}).source
+      const src = (c.label as {src?: string}).src
+      cause = source?.type === 'user' ? {name, by: 'author', src} : {name, by: 'labeler', src: source?.did ?? src}
+    } else cause = {name, by: 'you'}
+    const key = `${cause.name}|${cause.by}|${cause.src ?? ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(cause)
+  }
+  return out
 }
 
 /* A label's own explanation, in the viewer's language where its labeler gives one. */
@@ -132,6 +160,7 @@ function fromDecision(d: ModerationDecision, context: 'contentList' | 'contentVi
     blurMedia: media.blur,
     noOverride: ui.noOverride || (media.blur && media.noOverride),
     reasons: names(ui.blur ? ui.blurs : media.blurs),
+    coveredBy: coverCauses(ui.blur ? ui.blurs : media.blurs),
     notes: names([...ui.alerts, ...ui.informs]),
     labels: withSources([...ui.alerts, ...ui.informs]),
   }

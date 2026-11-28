@@ -37,6 +37,7 @@ import {focusAfter} from '../lib/focus'
 import {hasSpoilers, postFacets, SpoilerText} from './SpoilerText'
 import {ColumnBox, InColumnRoute, usePostOpener} from '../state/open-post'
 import {openEngagementNext} from '../state/deck'
+import {coverText} from './LabelInfo'
 import type {Engagement} from '../lib/deck'
 
 type Variant = 'feed' | 'focus' | 'reply' | 'parent'
@@ -213,7 +214,7 @@ export function PostCard(props: {
       fallback={
         <div class="post post-hidden" role="group" aria-labelledby={coverId()} ref={(el) => (coverEl = el)}>
           <span id={coverId()}>
-            {mod().reasons.length ? `Hidden: ${mod().reasons.join(', ')}` : 'This post is hidden.'}
+            {mod().reasons.length || mod().coveredBy.length ? coverText('Hidden', mod().coveredBy, mod().reasons) : 'This post is hidden.'}
           </span>
           <Show when={!mod().noOverride}>
             <button
@@ -250,7 +251,7 @@ export function PostCard(props: {
         {/* Shown after its cover: the reason stays, with a way to cover it again. */}
         <Show when={mod().blur && revealed()}>
           <div class="post-rehide">
-            <span class="muted">{mod().reasons.length ? `Labelled: ${mod().reasons.join(', ')}` : 'This post was hidden.'}</span>
+            <span class="muted">{mod().reasons.length || mod().coveredBy.length ? coverText('Labeled', mod().coveredBy, mod().reasons) : 'This post was hidden.'}</span>
             <button
               type="button"
               class="linklike"
@@ -366,7 +367,7 @@ export function PostCard(props: {
               )}
             </Show>
             <Show when={shownEmbed()}>
-              {(e) => <Embed embed={e()} record={props.post.record} author={props.post.author.handle} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} />}
+              {(e) => <Embed embed={e()} record={props.post.record} author={props.post.author.handle} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaBy={mod().coveredBy} mediaNoOverride={mod().noOverride} />}
             </Show>
             <Show when={variant() === 'focus'}>
               <p class="post-fulltime">

@@ -26,6 +26,8 @@ import {RichText} from './RichText'
 import {hasSpoilers, postFacets, SpoilerText} from './SpoilerText'
 import {Video} from './Video'
 import {mediaFileName} from '../lib/file-name'
+import {coverText} from './LabelInfo'
+import type {CoverCause} from '../lib/moderation'
 import {parseAltFromGIFDescription} from '#/lib/gif-alt-text'
 
 type Of<T extends EmbedView['$type']> = Extract<EmbedView, {$type: T}>
@@ -39,13 +41,14 @@ type GalleryView = {
  * shown, the label and its button stay above the media, so it can be
  * hidden again.
  */
-export function MediaGate(props: {blur: boolean; reasons?: string[]; noOverride?: boolean; children: JSX.Element}) {
+export function MediaGate(props: {blur: boolean; reasons?: string[]; by?: CoverCause[]; noOverride?: boolean; children: JSX.Element}) {
   const [shown, setShown] = createSignal(false)
   const id = createUniqueId()
   return (
     <Show when={props.blur} fallback={props.children}>
       <div class="media-gate" classList={{open: shown()}}>
-        <span>{props.reasons?.length ? `Media ${shown() ? 'labelled' : 'hidden'}: ${props.reasons.join(', ')}` : 'This media has a content label.'}</span>
+        {/* What covered it and who: the author's own label, or which labeler's. */}
+        <span>{props.by?.length || props.reasons?.length ? coverText(shown() ? 'Media labeled' : 'Media hidden', props.by, props.reasons) : 'This media has a content label.'}</span>
         <Show when={!props.noOverride}>
           <button
             type="button"
@@ -76,6 +79,8 @@ export function Embed(props: {
   author?: string
   blurMedia: boolean
   mediaReasons?: string[]
+  /** Who covered the media: the author or which labeler. */
+  mediaBy?: CoverCause[]
   mediaNoOverride?: boolean
   depth?: number
 }) {
@@ -88,7 +93,7 @@ export function Embed(props: {
           const keys = () => mediaItemKeys(e() as never)
           const [revealed, setRevealed] = createSignal(new Set<string>(), {equals: false})
           return (
-            <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
+            <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} by={props.mediaBy} noOverride={props.mediaNoOverride}>
               <Images
                 images={e().images}
                 covered={spoil().flags.map((f, i) => f && !revealed().has(keys()[i]!))}
@@ -112,7 +117,7 @@ export function Embed(props: {
           const keys = () => mediaItemKeys(e() as never)
           const [revealed, setRevealed] = createSignal(new Set<string>(), {equals: false})
           return (
-            <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
+            <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} by={props.mediaBy} noOverride={props.mediaNoOverride}>
               <Images
                 images={images()}
                 carousel
@@ -128,7 +133,7 @@ export function Embed(props: {
       </Match>
       <Match when={props.embed.$type === 'app.bsky.embed.video#view' && (props.embed as Of<'app.bsky.embed.video#view'>)}>
         {(e) => (
-          <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} noOverride={props.mediaNoOverride}>
+          <MediaGate blur={props.blurMedia} reasons={props.mediaReasons} by={props.mediaBy} noOverride={props.mediaNoOverride}>
             <Video
               playlist={e().playlist}
               thumbnail={e().thumbnail}
@@ -152,7 +157,7 @@ export function Embed(props: {
       >
         {(e) => (
           <>
-            <Embed embed={e().media} record={props.record} author={props.author} blurMedia={props.blurMedia} depth={depth()} />
+            <Embed embed={e().media} record={props.record} author={props.author} blurMedia={props.blurMedia} mediaReasons={props.mediaReasons} mediaBy={props.mediaBy} mediaNoOverride={props.mediaNoOverride} depth={depth()} />
             <Quote record={e().record.record} depth={depth()} />
           </>
         )}
@@ -256,7 +261,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean})
     requestAnimationFrame(() => (to ? hideBtn : showBtn)?.focus({preventScroll: true}))
   }
   const covered = () => !!mod()?.blur && !uncovered()
-  const reasonText = () => (mod()?.reasons.length ? mod()!.reasons.join(', ') : 'Content warning')
+  const reasonText = () => (mod()?.coveredBy.length || mod()?.reasons.length ? coverText('Covered', mod()!.coveredBy, mod()!.reasons) : 'Content warning')
   const unavailable = () => {
     switch (props.record.$type) {
       case 'app.bsky.embed.record#viewNotFound':
@@ -366,6 +371,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean})
                 author={r().author.handle}
                 blurMedia={!!mod()?.blurMedia}
                 mediaReasons={mod()?.reasons}
+                mediaBy={mod()?.coveredBy}
                 mediaNoOverride={mod()?.noOverride}
                 depth={props.depth + 1}
               />
