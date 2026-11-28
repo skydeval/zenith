@@ -17,6 +17,8 @@ import {
   getPublicAppviewUrl,
   usesBlueskyPublicAppview,
 } from '#/horizon/routing/public-appview'
+// HORIZON: Umbrae: the member's label exemptions
+import {withLabelExemptions} from '#/horizon/umbrae/exemptions'
 import {networkAwareFetch} from './network'
 
 /**
@@ -38,13 +40,16 @@ import {networkAwareFetch} from './network'
  * fetch, which is `networkAwareFetch` wrapped in the disposal kill switch.
  */
 export function buildAppviewClient(agent: Agent): Client {
-  // HORIZON: a member's labelers' labels and prism's block state are added to AppView answers
-  return createLexClient(withBlockState(withMemberLabels(agent)), {
-    // HORIZON: signed-in AppView reads are proxied to the chosen public AppView
-    service: getPublicAppviewService(BLUESKY_PROXY_HEADER.get()),
-    // HORIZON: no per-install analytics ids on any account's requests (SQ-10)
-    includeDeviceSessionHeaders: false,
-  })
+  // HORIZON: a member's labelers' labels are added to AppView answers, then the member's label exemptions taken off, and prism's block state added
+  return createLexClient(
+    withBlockState(withLabelExemptions(withMemberLabels(agent))),
+    {
+      // HORIZON: signed-in AppView reads are proxied to the chosen public AppView
+      service: getPublicAppviewService(BLUESKY_PROXY_HEADER.get()),
+      // HORIZON: no per-install analytics ids on any account's requests (SQ-10)
+      includeDeviceSessionHeaders: false,
+    },
+  )
 }
 
 /**

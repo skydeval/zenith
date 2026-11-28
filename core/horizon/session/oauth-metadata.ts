@@ -12,6 +12,8 @@
  */
 
 import {PRODUCT_NAME} from '#/horizon/branding'
+import {withUmbraeScopes} from '#/horizon/umbrae/scopes'
+import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 
 /**
  * The fixed grant Horizon asks for. `transition:generic` covers repo writes,
@@ -101,6 +103,7 @@ export function createOAuthClientMetadata({
   clientName,
   applicationType = 'web',
   signed,
+  umbrae = false,
 }: {
   clientId: string
   clientUri: string
@@ -108,13 +111,15 @@ export function createOAuthClientMetadata({
   clientName: string
   applicationType?: 'web' | 'native'
   signed?: {jwksOrigin: string}
+  /** Also declare Umbrae's permissions (an Umbrae build's preview only). */
+  umbrae?: boolean
 }): OAuthClientMetadataDocument {
   return {
     client_id: clientId,
     client_name: clientName,
     client_uri: clientUri,
     redirect_uris: [redirectUri],
-    scope: OAUTH_SCOPE,
+    scope: umbrae ? withUmbraeScopes(OAUTH_SCOPE) : OAUTH_SCOPE,
     ...(signed && applicationType === 'web'
       ? {
           token_endpoint_auth_method: 'private_key_jwt' as const,
@@ -217,9 +222,14 @@ export const ANDROID_CLIENT_METADATA = createOAuthClientMetadata({
  * (the live site is built this way) it keeps the plain name and is signed,
  * since that deployment holds the signing key; a preview on another origin
  * is a public client.
+ *
+ * An Umbrae build's preview also declares Umbrae's permissions (Umbrae
+ * design §2.2). The live origin never does: its document stays as published
+ * until someone confirms Bluesky's authorization server accepts them.
  */
 export function createPreviewClientMetadata(
   origin: string,
+  {umbrae = UMBRAE_BUILD}: {umbrae?: boolean} = {},
 ): OAuthClientMetadataDocument {
   const live = origin === HORIZON_ORIGIN
   return createOAuthClientMetadata({
@@ -228,6 +238,7 @@ export function createPreviewClientMetadata(
     redirectUri: `${origin}${OAUTH_CALLBACK_PATH}`,
     clientName: live ? PRODUCT_NAME : `${PRODUCT_NAME} (preview)`,
     signed: live ? {jwksOrigin: origin} : undefined,
+    umbrae: umbrae && !live,
   })
 }
 

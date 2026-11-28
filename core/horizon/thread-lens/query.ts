@@ -70,6 +70,7 @@ import {
   lensTimingOn,
   noteLensDetail,
 } from '#/horizon/thread-lens/timing'
+import {isHiddenPostUri} from '#/horizon/umbrae/post-uri'
 import {type app} from '#/lexicons'
 
 type PostView = app.bsky.feed.defs.PostView
@@ -123,7 +124,13 @@ export type ThreadLensInputs = {
  */
 export function lensKeyFor(inputs: ThreadLensInputs): LensQueryKey | undefined {
   const {did, anchor, active, lensOnly} = inputs
-  if (!THREAD_LENS || !did || !anchor || isPrivatePostUri(anchor)) {
+  if (
+    !THREAD_LENS ||
+    !did ||
+    !anchor ||
+    isPrivatePostUri(anchor) ||
+    isHiddenPostUri(anchor)
+  ) {
     return undefined
   }
   if (!active && !lensOnly) return undefined
@@ -365,7 +372,13 @@ export function useThreadLensRead({
   const routeMarked = useLensGapMark()
   const {active, reason} = useThreadLensActive(did, anchor)
   const marked =
-    THREAD_LENS && !!did && !!anchor && !isPrivatePostUri(anchor) && routeMarked
+    THREAD_LENS &&
+    !!did &&
+    !!anchor &&
+    !isPrivatePostUri(anchor) &&
+    // HORIZON: Umbrae: a hidden thread is never read through the lens
+    !isHiddenPostUri(anchor) &&
+    routeMarked
   const lensOnly = useIsLensOnlyAnchor(did, anchor, marked)
   const inputs: ThreadLensInputs = {
     did,

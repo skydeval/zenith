@@ -1166,3 +1166,58 @@ export const feedbackUpdate = l.procedure(
   l.payload(),
   ['Forbidden', 'NotFound'],
 )
+
+/*
+ * Follow requests for followers-only posts, served by Horizon's push
+ * service and sent through the account's PDS. Never public: only the
+ * requested account lists them, and the requester sees only whether theirs
+ * is waiting.
+ */
+
+/** `app.nearhorizon.followRequest.create`: ask to follow `subject`. */
+export const followRequestCreate = l.procedure(
+  'app.nearhorizon.followRequest.create',
+  l.params(),
+  l.jsonPayload({subject: l.string()}),
+  l.jsonPayload({requested: l.boolean()}),
+  ['InvalidRequest', 'RateLimitExceeded'],
+)
+
+/** `app.nearhorizon.followRequest.cancel`: withdraw a request. */
+export const followRequestCancel = l.procedure(
+  'app.nearhorizon.followRequest.cancel',
+  l.params(),
+  l.jsonPayload({subject: l.string()}),
+  l.jsonPayload({requested: l.boolean()}),
+  ['InvalidRequest'],
+)
+
+/** `app.nearhorizon.followRequest.get`: whether my request to `subject` waits. */
+export const followRequestGet = l.query(
+  'app.nearhorizon.followRequest.get',
+  l.params({subject: l.string()}),
+  l.jsonPayload({requested: l.boolean()}),
+  ['InvalidRequest'],
+)
+
+/** `app.nearhorizon.followRequest.listIncoming`: requests to me, newest first. */
+export const followRequestListIncoming = l.query(
+  'app.nearhorizon.followRequest.listIncoming',
+  l.params({
+    limit: l.optional(l.integer({minimum: 1, maximum: 100})),
+    cursor: l.optional(l.string()),
+  }),
+  l.jsonPayload({
+    items: l.array(l.lexMap()),
+    cursor: l.optional(l.string()),
+  }),
+)
+
+/** `app.nearhorizon.followRequest.resolve`: answer a request to me. */
+export const followRequestResolve = l.procedure(
+  'app.nearhorizon.followRequest.resolve',
+  l.params(),
+  l.jsonPayload({requester: l.string(), approved: l.boolean()}),
+  l.payload(),
+  ['InvalidRequest'],
+)

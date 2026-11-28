@@ -24,10 +24,17 @@ export function resolveLinkQueryOptions(clients: LinkResolvers, url: string) {
   })
 }
 
-export function useResolveLinkQuery(url: string) {
+export function useResolveLinkQuery(
+  url: string,
+  // HORIZON: Umbrae: a hidden quote's preview skips the public lookup
+  opts?: {enabled?: boolean},
+) {
   const appviewClient = useAppviewClient()
   const chatClient = useChatClient()
-  return useQuery(resolveLinkQueryOptions({appviewClient, chatClient}, url))
+  return useQuery({
+    ...resolveLinkQueryOptions({appviewClient, chatClient}, url),
+    enabled: opts?.enabled ?? true,
+  })
 }
 export function fetchResolveLinkQuery(
   queryClient: QueryClient,

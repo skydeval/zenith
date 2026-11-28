@@ -13,6 +13,7 @@ import {
   PRIVATE_POST_LINKS,
   PRIVATE_READING,
 } from '#/horizon/switches'
+import {hiddenPostParts, isHiddenDisplay} from '#/horizon/umbrae/post-uri'
 
 export const PP_COLLECTION = 'tools.kryphocron.feed.postPrivate'
 export const AUDIENCE_COLLECTION = 'tools.kryphocron.policy.audience'
@@ -58,8 +59,21 @@ export function isAudienceUri(uri: string | undefined): boolean {
  * The path segment of a post link: `ppost` for a private post (while
  * `PRIVATE_POST_LINKS`), else the stock `post`.
  */
-export function postSegment(uri: string | undefined): 'post' | 'ppost' {
+export function postSegment(
+  uri: string | undefined,
+): 'post' | 'ppost' | 'hpost' {
+  // HORIZON: Umbrae: a hidden post's links are `hpost` paths
+  if (isHiddenDisplay(uri)) return 'hpost'
   return PRIVATE_POST_LINKS && isPrivatePostUri(uri) ? 'ppost' : 'post'
+}
+
+/**
+ * The rkey a post's link carries. A hidden post's is its own rkey, which its
+ * address keeps after the group's (`hiddenPostParts`).
+ */
+export function postRkey(uri: string): string {
+  if (isHiddenDisplay(uri)) return hiddenPostParts(uri)?.rkey ?? ''
+  return new AtUri(uri).rkey
 }
 
 const PRIVATE_THREAD_PATH = /^\/profile\/[^/]+\/ppost\/[^/]+\/?$/
@@ -138,14 +152,25 @@ export function hidesBlueskyShare(uri: string | undefined): boolean {
  */
 export function postThreadRouteName(
   uri: string | undefined,
-): 'PostThread' | 'PrivatePostThread' {
-  return postSegment(uri) === 'ppost' ? 'PrivatePostThread' : 'PostThread'
+): 'PostThread' | 'PrivatePostThread' | 'HiddenPostThread' {
+  const segment = postSegment(uri)
+  if (segment === 'hpost') return 'HiddenPostThread'
+  return segment === 'ppost' ? 'PrivatePostThread' : 'PostThread'
 }
 
 /**
  * Open the thread of the post at `uri`, on the route its collection needs.
  */
 export function navigateToPost(navigation: NavigationProp, uri: string) {
+  // HORIZON: Umbrae: a hidden post opens under its author, by its own rkey
+  const hidden = isHiddenDisplay(uri) ? hiddenPostParts(uri) : undefined
+  if (hidden) {
+    navigation.navigate('HiddenPostThread', {
+      name: hidden.author,
+      rkey: hidden.rkey,
+    })
+    return
+  }
   const {host: name, rkey} = new AtUri(uri)
   if (postThreadRouteName(uri) === 'PrivatePostThread') {
     navigation.navigate('PrivatePostThread', {name, rkey})

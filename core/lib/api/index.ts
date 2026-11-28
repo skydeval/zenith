@@ -52,6 +52,13 @@ import {refractReplyFallbackHook} from '#/horizon/refract/write-hooks'
 import {resolveSpoilerRT, resolvesSpoilers} from '#/horizon/spoilers/write'
 // HORIZON: per-account TID clock import
 import {nextTid} from '#/horizon/tid-clock'
+// HORIZON: Umbrae: a Hidden compose goes into its group
+import {isHiddenCompose} from '#/horizon/umbrae/compose'
+import {assertNotHiddenBlocked, hiddenBlocks} from '#/horizon/umbrae/lists'
+import {isHiddenPostUri} from '#/horizon/umbrae/post-uri'
+import {hiddenQuoteTarget, quotesHiddenPost} from '#/horizon/umbrae/quote-link'
+import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
+import {postHidden} from '#/horizon/umbrae/writes'
 import {app, chat, com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {createGIFDescription} from '../gif-alt-text'
@@ -86,8 +93,33 @@ export interface PostOpts {
 }
 
 export async function post(queryClient: QueryClient, opts: PostOpts) {
+  // HORIZON: Umbrae: no reply to, or quote of, someone on a hidden block list, whatever the route
+  if (UMBRAE_BUILD) {
+    assertNotHiddenBlocked(hiddenBlocks(opts.pdsClient.assertDid), {
+      replyTo: opts.replyTo,
+      quotes: opts.thread.posts.map(
+        draft =>
+          hiddenQuoteTarget(draft.embed.quote?.uri) ?? draft.embed.quote?.uri,
+      ),
+      messages: {
+        reply: t`You can’t reply to this post.`,
+        quote: t`You can’t quote this post.`,
+      },
+    })
+  }
+  // HORIZON: Umbrae: a reply to a hidden post goes into that post's group, before any other route
+  // and a quote of a hidden post goes into the quoted post's group
+  if (
+    UMBRAE_BUILD &&
+    (isHiddenPostUri(opts.replyTo) ||
+      opts.thread.posts.some(draft => quotesHiddenPost(draft.embed.quote?.uri)))
+  ) {
+    return postHidden(queryClient, opts)
+  }
   // HORIZON: a private compose, or any reply to a private post, never posts publicly
   if (routesPrivate(opts.replyTo)) return postPrivate(queryClient, opts)
+  // HORIZON: Umbrae: a Hidden compose goes into its group, never public
+  if (UMBRAE_BUILD && isHiddenCompose()) return postHidden(queryClient, opts)
   // HORIZON: the media spoiler flags and content warnings, captured before the first await
   const composeSpoilers = getComposeSpoilers()
   const thread = opts.thread

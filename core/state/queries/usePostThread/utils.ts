@@ -7,6 +7,9 @@ import {
 } from '#/state/queries/usePostThread/types'
 // HORIZON: a private post without served counts draws its reply line from the replies shown
 import {threadRepliesCount} from '#/horizon/private/render/controls'
+// HORIZON: Umbrae: a shown hidden reply's parent, for linking replies
+import {atUriOf, isHiddenAddress} from '#/horizon/umbrae/at-uri'
+import {hiddenReplyRefs} from '#/horizon/umbrae/facts'
 import {app} from '#/lexicons'
 import {isDevMode} from '#/storage/hooks/dev-mode'
 import * as bsky from '#/types/bsky'
@@ -20,6 +23,10 @@ export function getThreadgateRecord(
 }
 
 export function getRootPostAtUri(post: app.bsky.feed.defs.PostView) {
+  // HORIZON: Umbrae: a hidden post's shown record has no `reply`; its root comes from what was shown, read through atUriOf (AtUri throws on a hidden address)
+  if (isHiddenAddress(post.uri)) {
+    return atUriOf(hiddenReplyRefs(post.uri)?.root.uri ?? post.uri)
+  }
   if (bsky.isType(app.bsky.feed.post, post.record)) {
     /**
      * If the record has no `reply` field, it is a root post.
@@ -34,6 +41,11 @@ export function getRootPostAtUri(post: app.bsky.feed.defs.PostView) {
 }
 
 export function getPostRecord(post: app.bsky.feed.defs.PostView) {
+  // HORIZON: Umbrae: a hidden post's shown record carries no `reply` (its refs are hidden addresses, which the stock record check refuses); the traversal links replies to parents from what was shown, as a public post's record does
+  const hiddenReply = hiddenReplyRefs(post.uri)
+  if (hiddenReply) {
+    return {...post.record, reply: hiddenReply} as app.bsky.feed.post.Main
+  }
   return post.record as app.bsky.feed.post.Main
 }
 

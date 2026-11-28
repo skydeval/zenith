@@ -14,6 +14,7 @@ been changed for Zenith.
   - `core/env/common.ts`
   - `core/env/index.web.ts`
   - `core/features/followingV2/home/api/following.ts`
+  - `core/features/followingV2/home/queries/followingSnapshot.ts`
   - `core/features/profileLinks/providers.ts`
   - `core/features/profileLinks/record.ts`
   - `core/features/profileLinks/safelink.ts`

@@ -24,10 +24,18 @@ export const REPORT_METHODS = {
   list: 'tools.cairn.report.getMyDirectReports',
 } as const satisfies Record<string, NsidString>
 
-/** A report subject: an account, or a record by URI and CID. */
+/**
+ * A report subject: an account, a record by URI and CID, or a hidden post or
+ * repost (only ever sent here, never through a PDS).
+ */
 export type DirectReportSubject =
   | {$type: 'com.atproto.admin.defs#repoRef'; did: string}
   | {$type: 'com.atproto.repo.strongRef'; uri: string; cid: string}
+  | {
+      $type: 'tools.cairn.moderation.defs#hiddenPostRef'
+      uri: string
+      cid?: string
+    }
 
 export type DirectReportInput = {
   labeler: string

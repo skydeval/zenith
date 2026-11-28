@@ -1,0 +1,466 @@
+/*
+ * Subscribing to someone's hidden list (Umbrae v0.7.0):
+ * `tools.umbrae.listSubscription {list: strongRef, createdAt}` records in
+ * the subscriber's own Only me group, at a TID key. A list lives in an
+ * audience space (only-me, a group, a community or its owner's everyone
+ * space) and that space sets who can subscribe; a subscription shows only
+ * to its owner, and only while they may still see the list.
+ *
+ * Here: subscribing, unsubscribing and your subscriptions, kept in memory
+ * per account and changed in place by the writes; the lists you can see
+ * and one list's entries, from the serving app (prism design
+ * umbrae-communities-v1); and applying the mute and block lists you
+ * subscribe to, as your own lists apply (`applySubscribedHiddenLists`).
+ * prism also adds subscribed block lists to your blocked set itself.
+ */
+
+import {useSyncExternalStore} from 'react'
+import {type Client} from '@atproto/lex'
+import {toDatetimeString} from '@atproto/syntax'
+import {t} from '@lingui/core/macro'
+
+import {nextTidStr} from '#/horizon/tid-clock'
+import {ensureOnlyMe} from './groups'
+import {
+  getSubscribedHiddenLists,
+  type HiddenList,
+  setSubscribedHiddenLists,
+} from './lists'
+import {UMBRAE_METHODS, umbraeCall} from './prism'
+import {
+  createSpaceRecord,
+  deleteSpaceRecord,
+  listSpaceRecords,
+} from './protocol'
+import {LIST, LIST_SUBSCRIPTION} from './rules/lexicons'
+import {type Purpose} from './rules/list'
+import {isValidDid, SpaceRecordUri} from './rules/uri'
+import {validateRecord} from './rules/validate'
+
+export type HiddenListSubscription = {
+  /** The subscription record's address. */
+  uri: string
+  /** The list subscribed to. */
+  list: {uri: string; cid: string}
+  createdAt: string
+}
+
+/** A subscription that can't be written or removed; carries a message. */
+export class HiddenListSubscriptionError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'HiddenListSubscriptionError'
+  }
+}
+
+type Store = {did: string; subs: HiddenListSubscription[]; version: number}
+
+let store: Store | undefined
+const listeners = new Set<() => void>()
+
+function set(did: string, subs: HiddenListSubscription[]) {
+  store = {did, subs, version: (store?.version ?? 0) + 1}
+  for (const listener of listeners) listener()
+}
+
+export function subscribeHiddenListSubscriptions(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/** Your list subscriptions as last read, newest first; none when not loaded. */
+export function getHiddenListSubscriptions(
+  did: string | undefined,
+): HiddenListSubscription[] {
+  return did && store?.did === did ? store.subs : []
+}
+
+/** Your list subscriptions, re-rendering on change. */
+export function useHiddenListSubscriptions(
+  did: string | undefined,
+): HiddenListSubscription[] {
+  useSyncExternalStore(subscribeHiddenListSubscriptions, () =>
+    store?.did === did ? store?.version : 0,
+  )
+  return getHiddenListSubscriptions(did)
+}
+
+export function hiddenListSubscriptionsLoaded(did: string | undefined) {
+  return !!did && store?.did === did
+}
+
+/** Whether you subscribe to `listUri`; undefined until read. */
+export function isSubscribedToHiddenList(
+  did: string | undefined,
+  listUri: string,
+): boolean | undefined {
+  if (!hiddenListSubscriptionsLoaded(did)) return undefined
+  return getHiddenListSubscriptions(did).some(s => s.list.uri === listUri)
+}
+
+export function resetHiddenListSubscriptions() {
+  store = undefined
+  for (const listener of listeners) listener()
+}
+
+/** Read your subscriptions from your Only me group. Never throws. */
+export async function loadHiddenListSubscriptions(pds: Client, did: string) {
+  try {
+    const space = await ensureOnlyMe(pds, did)
+    const subs: HiddenListSubscription[] = []
+    let cursor: string | undefined
+    for (let page = 0; page < 20; page++) {
+      const answer = await listSpaceRecords(pds, {
+        space: space.toString(),
+        repo: did,
+        collection: LIST_SUBSCRIPTION,
+        limit: 100,
+        cursor,
+      })
+      for (const record of answer.records) {
+        const uri = SpaceRecordUri.parse(record.uri)
+        if (!uri.ok || !record.value || typeof record.value !== 'object') {
+          continue
+        }
+        try {
+          const read = validateRecord(
+            uri.value,
+            record.value as Record<string, unknown>,
+          )
+          if (read?.kind !== 'listSubscription') continue
+          const target = read.subscription.list.target
+          if (target.kind !== 'hidden') continue
+          subs.push({
+            uri: uri.value.toString(),
+            list: {uri: target.uri.toString(), cid: read.subscription.list.cid},
+            createdAt: read.subscription.createdAt,
+          })
+        } catch {
+          // Not a valid subscription: left out.
+        }
+      }
+      cursor = answer.cursor
+      if (!cursor) break
+    }
+    set(
+      did,
+      subs.sort((a, b) => (a.uri < b.uri ? 1 : -1)),
+    )
+  } catch {
+    // Unread: none show until the next read.
+  }
+}
+
+/**
+ * Subscribe to a hidden list, by strong ref. Writes nothing if you already
+ * do. Your own lists aren't subscribed to; they already apply.
+ */
+export async function subscribeToHiddenList(
+  pds: Client,
+  list: {uri: string; cid: string},
+): Promise<HiddenListSubscription> {
+  const did = pds.assertDid
+  const target = SpaceRecordUri.parse(list.uri)
+  if (!target.ok || target.value.collection !== LIST) {
+    throw new HiddenListSubscriptionError(t`That list can’t be subscribed to.`)
+  }
+  if (target.value.author === did) {
+    throw new HiddenListSubscriptionError(t`That’s one of your own lists.`)
+  }
+  if (!hiddenListSubscriptionsLoaded(did)) {
+    await loadHiddenListSubscriptions(pds, did)
+  }
+  const existing = getHiddenListSubscriptions(did).find(
+    s => s.list.uri === list.uri,
+  )
+  if (existing) return existing
+  const space = await ensureOnlyMe(pds, did)
+  const rkey = nextTidStr(did)
+  const uri = space.record(did, LIST_SUBSCRIPTION, rkey)
+  if (!uri.ok) {
+    throw new HiddenListSubscriptionError(t`That list can’t be subscribed to.`)
+  }
+  const createdAt = toDatetimeString(new Date())
+  const record = {
+    $type: LIST_SUBSCRIPTION,
+    list: {uri: list.uri, cid: list.cid},
+    createdAt,
+  }
+  try {
+    validateRecord(uri.value, record)
+  } catch {
+    throw new HiddenListSubscriptionError(t`That list can’t be subscribed to.`)
+  }
+  await createSpaceRecord(pds, {
+    space: space.toString(),
+    repo: did,
+    collection: LIST_SUBSCRIPTION,
+    rkey,
+    record,
+  })
+  const made: HiddenListSubscription = {
+    uri: uri.value.toString(),
+    list: {uri: list.uri, cid: list.cid},
+    createdAt,
+  }
+  set(did, [made, ...getHiddenListSubscriptions(did)])
+  return made
+}
+
+/** Stop subscribing to a list: removes every subscription to it. */
+export async function unsubscribeFromHiddenList(pds: Client, listUri: string) {
+  const did = pds.assertDid
+  if (!hiddenListSubscriptionsLoaded(did)) {
+    await loadHiddenListSubscriptions(pds, did)
+  }
+  const mine = getHiddenListSubscriptions(did)
+  const gone = mine.filter(s => s.list.uri === listUri)
+  for (const sub of gone) {
+    const uri = SpaceRecordUri.parse(sub.uri)
+    if (!uri.ok) continue
+    await deleteSpaceRecord(pds, {
+      space: uri.value.space.toString(),
+      repo: did,
+      collection: LIST_SUBSCRIPTION,
+      rkey: uri.value.rkey,
+    })
+  }
+  set(
+    did,
+    getHiddenListSubscriptions(did).filter(s => s.list.uri !== listUri),
+  )
+  // It stops applying at once.
+  setSubscribedHiddenLists(
+    did,
+    getSubscribedHiddenLists(did).filter(l => l.uri !== listUri),
+  )
+}
+
+/** A hidden list, as the serving app shows it to someone who can see it. */
+export type ServedHiddenList = {
+  uri: string
+  cid?: string
+  /** Its space, which sets who can see it. */
+  space: string
+  /** The kind of audience its space is, as prism names it. */
+  audience?: string
+  creator: string
+  purpose: Purpose
+  name: string
+  description?: string
+  itemCount?: number
+  indexedAt?: string
+}
+
+const PURPOSES: Purpose[] = ['block', 'mute', 'curate']
+
+function text(v: unknown): string | undefined {
+  return typeof v === 'string' && v.length > 0 ? v : undefined
+}
+
+/**
+ * A served list view, checked: a `tools.umbrae.list` address, its space
+ * (matching the address when given) and a purpose.
+ */
+export function parseServedList(raw: unknown): ServedHiddenList | undefined {
+  const l = (raw ?? {}) as Record<string, unknown>
+  const uri = text(l.uri)
+  const parsed = uri ? SpaceRecordUri.parse(uri) : undefined
+  const purpose = PURPOSES.find(p => p === l.purpose)
+  const name = text(l.name)
+  if (
+    !uri ||
+    !parsed?.ok ||
+    parsed.value.collection !== LIST ||
+    !purpose ||
+    !name ||
+    (l.space !== undefined && l.space !== parsed.value.space.toString())
+  ) {
+    return undefined
+  }
+  const audience = (l.audience ?? {}) as {kind?: unknown}
+  return {
+    uri,
+    ...(text(l.cid) ? {cid: text(l.cid)} : {}),
+    space: parsed.value.space.toString(),
+    ...(text(audience.kind) ? {audience: text(audience.kind)} : {}),
+    creator: parsed.value.author,
+    purpose,
+    name,
+    ...(text(l.description) ? {description: text(l.description)} : {}),
+    ...(typeof l.itemCount === 'number' && l.itemCount >= 0
+      ? {itemCount: l.itemCount}
+      : {}),
+    ...(text(l.indexedAt) ? {indexedAt: text(l.indexedAt)} : {}),
+  }
+}
+
+/**
+ * Hidden lists you can see: in one space with `space`, by one account with
+ * `actor`, or every one you can see.
+ */
+export async function getServedHiddenLists(
+  pds: Client,
+  {space, actor}: {space?: string; actor?: string} = {},
+): Promise<ServedHiddenList[]> {
+  const out = await umbraeCall<{lists?: unknown}>(
+    pds,
+    UMBRAE_METHODS.getLists,
+    {
+      method: 'POST',
+      body: {...(space ? {space} : {}), ...(actor ? {actor} : {})},
+    },
+  )
+  return Array.isArray(out.lists)
+    ? out.lists.flatMap(l => {
+        const list = parseServedList(l)
+        return list ? [list] : []
+      })
+    : []
+}
+
+/**
+ * One page of a list you can see and the accounts on it. Undefined if
+ * malformed.
+ */
+export async function getServedHiddenList(
+  pds: Client,
+  listUri: string,
+  {limit, cursor}: {limit?: number; cursor?: string} = {},
+): Promise<
+  | {
+      list: ServedHiddenList
+      items: {subject: string; uri: string}[]
+      cursor?: string
+    }
+  | undefined
+> {
+  const out = await umbraeCall<{
+    list?: unknown
+    items?: unknown
+    cursor?: unknown
+  }>(pds, UMBRAE_METHODS.getList, {
+    method: 'POST',
+    body: {
+      list: listUri,
+      ...(limit ? {limit} : {}),
+      ...(cursor ? {cursor} : {}),
+    },
+  })
+  const list = parseServedList(out.list)
+  if (!list || list.uri !== listUri) return undefined
+  const items = Array.isArray(out.items)
+    ? out.items.flatMap(raw => {
+        const i = (raw ?? {}) as {subject?: unknown; uri?: unknown}
+        const uri = text(i.uri)
+        return typeof i.subject === 'string' && isValidDid(i.subject) && uri
+          ? [{subject: i.subject, uri}]
+          : []
+      })
+    : []
+  return {
+    list,
+    items,
+    ...(typeof out.cursor === 'string' ? {cursor: out.cursor} : {}),
+  }
+}
+
+/**
+ * One page of your subscriptions as the serving app has them (owner
+ * only), each with its list's view. Subscriptions to lists you can no
+ * longer see are left out by the serving app.
+ */
+export async function getServedListSubscriptions(
+  pds: Client,
+  {limit, cursor}: {limit?: number; cursor?: string} = {},
+): Promise<{
+  subscriptions: (HiddenListSubscription & {view: ServedHiddenList})[]
+  cursor?: string
+}> {
+  const out = await umbraeCall<{subscriptions?: unknown; cursor?: unknown}>(
+    pds,
+    UMBRAE_METHODS.getListSubscriptions,
+    {
+      method: 'POST',
+      body: {...(limit ? {limit} : {}), ...(cursor ? {cursor} : {})},
+    },
+  )
+  const subscriptions = Array.isArray(out.subscriptions)
+    ? out.subscriptions.flatMap(raw => {
+        const s = (raw ?? {}) as {
+          uri?: unknown
+          list?: unknown
+          createdAt?: unknown
+        }
+        const uri = text(s.uri)
+        const view = parseServedList(s.list)
+        return uri && view?.cid
+          ? [
+              {
+                uri,
+                list: {uri: view.uri, cid: view.cid},
+                createdAt: text(s.createdAt) ?? '',
+                view,
+              },
+            ]
+          : []
+      })
+    : []
+  return {
+    subscriptions,
+    ...(typeof out.cursor === 'string' ? {cursor: out.cursor} : {}),
+  }
+}
+
+/** A list's entries, every page (up to 50 pages of 100). */
+async function allItems(pds: Client, listUri: string) {
+  let first: Awaited<ReturnType<typeof getServedHiddenList>>
+  const items: {subject: string; uri: string}[] = []
+  let cursor: string | undefined
+  for (let page = 0; page < 50; page++) {
+    const got = await getServedHiddenList(pds, listUri, {limit: 100, cursor})
+    if (!got) return undefined
+    first ??= got
+    items.push(...got.items)
+    cursor = got.cursor
+    if (!cursor) break
+  }
+  return first ? {list: first.list, items} : undefined
+}
+
+/**
+ * Read the entries of the mute and block lists you subscribe to and apply
+ * them as your own lists apply. A list you can no longer see, or that
+ * fails to load, drops out. Never throws.
+ */
+export async function applySubscribedHiddenLists(pds: Client, did: string) {
+  if (!hiddenListSubscriptionsLoaded(did)) {
+    await loadHiddenListSubscriptions(pds, did)
+  }
+  const applied: HiddenList[] = []
+  for (const sub of getHiddenListSubscriptions(did)) {
+    try {
+      const got = await allItems(pds, sub.list.uri)
+      if (!got || got.list.purpose === 'curate') continue
+      const uri = SpaceRecordUri.parse(got.list.uri)
+      if (!uri.ok) continue
+      applied.push({
+        uri: got.list.uri,
+        space: got.list.space,
+        rkey: uri.value.rkey,
+        list: {
+          purpose: got.list.purpose,
+          name: got.list.name,
+          description: got.list.description,
+          createdAt: sub.createdAt,
+        },
+        items: got.items,
+      })
+    } catch {
+      // Not readable now: left out until the next read.
+    }
+  }
+  setSubscribedHiddenLists(did, applied)
+}

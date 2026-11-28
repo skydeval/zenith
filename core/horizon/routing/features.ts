@@ -129,7 +129,9 @@ export const PRISM_FEATURES = [
   'account.systemAccounts',
   /*
    * Member labelers (`member-labelers/`): prism's labeler list, labels and
-   * labeler images for members. Listed only for members.
+   * labeler images for members. Listed only for members. In an Umbrae
+   * build it also marks prism's Umbrae side on; hidden posts are probed
+   * separately (`getSpaces` not answering 501).
    */
   'umbrae.read',
   /*

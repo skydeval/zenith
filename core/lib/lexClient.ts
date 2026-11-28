@@ -8,6 +8,8 @@ import {
 
 // HORIZON: no request ever names a member labeler
 import {withMemberLabelerGuard} from '#/horizon/member-labelers/guard'
+// HORIZON: the hidden-post leak guard on every client's agent
+import {withLeakGuard} from '#/horizon/umbrae/leak-guard'
 
 type CreateLexClientOptions = ClientOptions & {
   /**
@@ -37,8 +39,11 @@ export function createLexClient(
 ): Client {
   // HORIZON: no analytics ids on any request, whatever the caller asks
   const {includeDeviceSessionHeaders: _ignored, ...clientOptions} = options
-  // HORIZON: no request ever names a member labeler
-  return new Client(withMemberLabelerGuard(buildAgent(agent)), {
+  /*
+   * HORIZON: no request ever names a member labeler, and every public write
+   * is checked for hidden-post addresses first
+   */
+  return new Client(withLeakGuard(withMemberLabelerGuard(buildAgent(agent))), {
     strictResponseProcessing: false,
     ...clientOptions,
   })

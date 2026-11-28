@@ -14,6 +14,8 @@ import {
   postSegment,
   privateShareUrl,
 } from '#/horizon/private/uri'
+// HORIZON: Umbrae: a hidden post's author and rkey
+import {hiddenPostParts} from '#/horizon/umbrae/post-uri'
 
 export const BSKY_APP_HOST = 'https://bsky.app'
 export const BSKY_HOSTING_ENDSWITH = '.host.bsky.network'
@@ -315,7 +317,11 @@ export function postUriToRelativePath(
   options?: {handle?: string},
 ): string | undefined {
   try {
-    const {hostname, rkey} = new AtUri(uri)
+    // HORIZON: Umbrae: a hidden post's address names the group first; its author and rkey come after
+    const hidden = hiddenPostParts(uri)
+    const {hostname, rkey} = hidden
+      ? {hostname: hidden.author, rkey: hidden.rkey}
+      : new AtUri(uri)
     const handleOrDid =
       options?.handle && !isInvalidHandle(options.handle)
         ? options.handle

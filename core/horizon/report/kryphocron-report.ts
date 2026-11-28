@@ -14,12 +14,16 @@ import {AtUri} from '@atproto/syntax'
 
 import {isKryphocronLabeler} from '#/horizon/kryphocron-labelers'
 import {isPrivatePostUri} from '#/horizon/private/uri'
+import {hiddenReportCollection} from '#/horizon/umbrae/report'
 
 /**
  * The record collection a post report names: the post URI's own collection,
- * which for a kryphocron post is not `app.bsky.feed.post`.
+ * which for a kryphocron post, or a hidden post or repost, is not
+ * `app.bsky.feed.post`.
  */
 export function reportPostCollection(uri: string): string {
+  const hidden = hiddenReportCollection(uri)
+  if (hidden) return hidden
   if (!isPrivatePostUri(uri)) return 'app.bsky.feed.post'
   return new AtUri(uri).collection
 }

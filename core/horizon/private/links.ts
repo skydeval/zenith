@@ -32,6 +32,8 @@ import {
 import {healthEnvironment} from '#/horizon/routing/health'
 import {isPrivateMember} from '#/horizon/routing/membership'
 import {PRIVATE_READING} from '#/horizon/switches'
+import {isHiddenPostUri} from '#/horizon/umbrae/post-uri'
+import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 import {type app, com} from '#/lexicons'
 
 /**
@@ -43,7 +45,13 @@ export function skipQuoteCountWait(
   postUri: string | undefined,
   quotedUri: string,
 ): boolean {
-  return isPrivatePostUri(postUri) || isPrivatePostUri(quotedUri)
+  return (
+    isPrivatePostUri(postUri) ||
+    isPrivatePostUri(quotedUri) ||
+    // HORIZON: Umbrae: a hidden post names no URI to wait on, and a hidden quote's count isn't on the AppView
+    isHiddenPostUri(quotedUri) ||
+    (UMBRAE_BUILD && postUri === undefined)
+  )
 }
 
 /**
