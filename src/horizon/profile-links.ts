@@ -151,7 +151,7 @@ export async function uploadLinkIcon(pds: Client, url: string): Promise<{icon: B
 }
 
 /* the shared bundled support-site logos, by name. */
-const LOGOS = import.meta.glob('./assets/icons/community/*.svg', {query: '?url', import: 'default', eager: true}) as Record<string, string>
+const LOGOS = import.meta.glob('../../assets/icons/community/*.svg', {query: '?url', import: 'default', eager: true}) as Record<string, string>
 export const logoUrl = (name: string) => Object.entries(LOGOS).find(([path]) => path.endsWith(`/${name}.svg`))?.[1]
 
 /**

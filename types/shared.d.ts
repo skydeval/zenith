@@ -1,10 +1,7 @@
 /*
- * The other apps exports the app's code uses, declared for the app's
- * typecheck. At build time Vite resolves these to the real files in
- * ./src (see vite.config.ts); the shared typecheck covers
- * those files. Keep each declaration matched to its source. When a source
- * signature changes, this build still runs, so check this file when
- * the shared code's maintainers reports a change to one of them.
+ * The shared modules in core/ that the app uses, declared for the app's
+ * typecheck. At build time Vite resolves these to the files in core/ (see
+ * vite.config.ts). Keep each declaration matched to its source.
  */
 
 declare module '#/lib/lexClient' {

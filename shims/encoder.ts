@@ -43,8 +43,8 @@ async function load(): Promise<Encoder> {
   let prepare: PreparePrivatePost
   try {
     const [{default: wasmUrl}, glue] = await Promise.all([
-      import('./vendor/kryphocron-web/kryphocron_web_bg.wasm?url'),
-      import('./vendor/kryphocron-web/kryphocron_web.js'),
+      import('../vendor/kryphocron-web/kryphocron_web_bg.wasm?url'),
+      import('../vendor/kryphocron-web/kryphocron_web.js'),
     ])
     await glue.default({module_or_path: wasmUrl})
     prepare = glue.preparePrivatePost

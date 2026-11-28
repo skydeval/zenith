@@ -1,4 +1,5 @@
 import {existsSync} from 'node:fs'
+import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 import {defineConfig, type Plugin} from 'vite'
@@ -7,11 +8,11 @@ import solid from 'vite-plugin-solid'
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 /*
- * the shared React-free modules are imported in place from
- * ./src through the `#/` alias, never copied. A few app-wide
- * modules they touch are swapped for small app-side stand-ins in shims/.
+ * The shared modules in core/ are reached through the `#/` alias. A few
+ * app-wide modules they touch are swapped for small app-side stand-ins in
+ * shims/.
  */
-const SHARED_SRC = here('./src/')
+const SHARED_SRC = here('core/')
 
 /*
  * the shared code modules swapped for stand-ins, by their path under src/ (no
@@ -66,8 +67,9 @@ function sharedSwaps(): Plugin {
       if (source.startsWith(SHARED_SRC)) return swapFor(source) ?? null
       if (source.startsWith('#/')) return swapFor(SHARED_SRC + source.slice(2)) ?? null
       if (!importer || !source.startsWith('.') || !importer.startsWith(SHARED_SRC)) return null
+      /* A swapped module needn't exist in core/: its stand-in is found from the plain path. */
       const resolved = await this.resolve(source, importer, {...options, skipSelf: true})
-      const shim = resolved && swapFor(resolved.id.split('?')[0]!)
+      const shim = swapFor(resolved ? resolved.id.split('?')[0]! : join(dirname(importer), source))
       return shim && existsSync(shim) ? shim : null
     },
   }
@@ -94,8 +96,7 @@ export default defineConfig(({mode}) => {
         exact('punycode', here('node_modules/punycode/punycode.es6.js')),
       ],
       /*
-       * Shared files resolve their packages from this app, not from a
-       * the shared code/node_modules that may not exist.
+       * Shared files resolve their packages from this app.
        */
       dedupe: [
         '@atproto/lex-password-session',
@@ -141,7 +142,7 @@ export default defineConfig(({mode}) => {
       port: 5180,
       strictPort: true,
       /* The shared source, and the shared bundled logos (support sites on profile links). */
-      fs: {allow: [here('.'), SHARED_SRC, here('./assets/icons/community/')]},
+      fs: {allow: [here('.'), SHARED_SRC]},
     },
     preview: {host: '127.0.0.1', port: 5180, strictPort: true},
     /* State tests need no DOM; vite-plugin-solid would default to jsdom. */
