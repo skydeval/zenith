@@ -3,7 +3,7 @@ import {createResource, For, type JSX, Show} from 'solid-js'
 
 import {Avatar} from '../../components/Avatar'
 import {LabelPill} from '../../components/LabelPill'
-import {HorizonLogo} from '../../components/Icons'
+import {ZenithLogo} from '../../components/Icons'
 import {JOINED_STYLE, joinedText} from '../../components/JoinedPill'
 import {app} from '../../lexicons'
 import {accountPrefs} from '../../state/account-prefs'
@@ -52,7 +52,7 @@ export function LabelColours() {
   return (
     <ul class="label-colours">
       {/* Horizon's own: when an account joined (from Bluesky, shown on posts and profiles). */}
-      <LabelColourRow id={JOINED_STYLE} name="Joined date" sample={joinedText(new Date())} icon={<HorizonLogo />} />
+      <LabelColourRow id={JOINED_STYLE} name="Joined date" sample={joinedText(new Date())} icon={<ZenithLogo />} />
       <Show when={!labelers.error} fallback={<li class="muted">The labelers couldn’t be loaded, so their colours can’t be set right now.</li>}>
         <Show when={!labelers.loading} fallback={<li class="muted" role="status">Loading…</li>}>
           <For each={labelers()}>

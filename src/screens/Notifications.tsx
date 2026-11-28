@@ -25,7 +25,7 @@ import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
 import {useScrollRoot} from '../state/scroll-root'
-import {notificationsRefreshAsked, refreshUnread, unreadByKind, unreadCount} from '../state/unread'
+import {clearUnread, notificationsRefreshAsked, refreshUnread, unreadByKind, unreadCount} from '../state/unread'
 import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
@@ -285,7 +285,8 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const seeUpTo = (requestedAt: number) => {
     if (onScreen() && pageShown()) {
       pendingSeen = undefined
-      void markSeen(bridge, mode(), requestedAt).then(() => refreshUnread(bridge))
+      const m = mode()
+      void markSeen(bridge, m, requestedAt).then((ok) => (ok ? clearUnread(bridge, m) : refreshUnread(bridge)))
     } else pendingSeen = Math.max(pendingSeen ?? 0, requestedAt)
   }
   onMount(() => {

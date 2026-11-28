@@ -97,21 +97,24 @@ export async function fetchNotificationsPage(
   return page as unknown as NotificationsPage
 }
 
-/** Mark notifications seen up to a first page's request time. */
-export async function markSeen(bridge: Bridge, mode: NotificationsMode, requestedAt: number) {
+/** Mark notifications seen up to a first page's request time. True once the server took it. */
+export async function markSeen(bridge: Bridge, mode: NotificationsMode, requestedAt: number): Promise<boolean> {
   const {appviewClient, pdsClient, prismClient, did, queryClient} = bridge.clients
   if (mode === 'hidden') {
-    await updateHiddenSeen(pdsClient, new Date(requestedAt).toISOString()).catch(() => {})
-    return
+    return updateHiddenSeen(pdsClient, new Date(requestedAt).toISOString()).then(
+      () => true,
+      () => false,
+    )
   }
   if (mode === 'kryphocron') {
-    await markPrivateNotificationsSeen(queryClient as never, {prism: prismClient, did, requestedAt})
-    return
+    return markPrivateNotificationsSeen(queryClient as never, {prism: prismClient, did, requestedAt})
   }
   try {
     await appviewClient.call(app.bsky.notification.updateSeen, {seenAt: new Date(requestedAt).toISOString()} as never)
+    return true
   } catch {
     /* The badge stays until the next open. */
+    return false
   }
 }
 
