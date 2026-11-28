@@ -18,7 +18,8 @@ import {AVATAR, drawFrame, type Frame, loadImage} from '../lib/crop'
 import {focusAfter} from '../lib/focus'
 import {FeedList} from '../components/FeedList'
 import {PeopleList} from '../components/PeopleList'
-import {Choice} from '../components/settings'
+import {ListIcon} from '../components/Icons'
+import {OptionCards} from '../components/OptionCards'
 import {app, com} from '../lexicons'
 import {displayName, profilePath} from '../lib/paths'
 import {accountPrefs} from '../state/account-prefs'
@@ -198,15 +199,15 @@ export function ListEditor(props: {
   }
   return (
     <Dialog open onClose={props.onClose} title={props.list ? 'Edit list details' : purpose() === MOD ? 'Create moderation list' : 'Create user list'}>
-      <form class="dialog-form" onSubmit={save}>
+      <form class="dialog-form list-editor" onSubmit={save}>
         <Show when={!props.list && !props.lockPurpose}>
-          <Choice
+          <OptionCards
             legend="List type"
             name="list-purpose"
             value={purpose()}
             options={[
-              {value: CURATE, label: 'User list'},
-              {value: MOD, label: 'Moderation list'},
+              {value: CURATE, label: 'User list', detail: 'People to follow along with as a feed'},
+              {value: MOD, label: 'Moderation list', detail: 'Mute or block everyone on it at once'},
             ]}
             onChange={setPurpose}
           />
@@ -241,8 +242,15 @@ export function ListEditor(props: {
         <div class="list-edit-main" classList={{'no-pic': !pictured()}}>
         <Show when={pictured()}>
         <div class="list-pic" role="group" aria-label="List picture">
-          <span class="list-pic-preview">
-            <Show when={preview()} fallback={<span class="list-pic-empty" aria-hidden="true" />}>
+          <span class="list-pic-preview" classList={{empty: !preview()}}>
+            <Show
+              when={preview()}
+              fallback={
+                <span class="list-pic-empty" aria-hidden="true">
+                  <ListIcon />
+                </span>
+              }
+            >
               {(src) => <img src={src()} alt="" />}
             </Show>
           </span>
@@ -259,13 +267,13 @@ export function ListEditor(props: {
             }}
           />
           <span class="list-pic-btns">
-            <button ref={changeBtn} type="button" class="btn" onClick={() => fileInput?.click()}>
+            <button ref={changeBtn} type="button" class="list-pic-btn" onClick={() => fileInput?.click()}>
               {preview() ? 'Change picture' : 'Add picture'}
             </button>
             <Show when={preview()}>
               <button
                 type="button"
-                class="btn"
+                class="list-pic-btn"
                 onClick={() => {
                   setPicked(null)
                   focusAfter(() => changeBtn)
@@ -277,7 +285,7 @@ export function ListEditor(props: {
             <Show when={picked() !== undefined}>
               <button
                 type="button"
-                class="btn"
+                class="list-pic-btn"
                 onClick={() => {
                   setPicked(undefined)
                   focusAfter(() => changeBtn)
@@ -290,9 +298,15 @@ export function ListEditor(props: {
         </div>
         </Show>
         <div class="list-edit-fields">
-        <label for={`${fid}-name`} class="field-label">
-          List name
-        </label>
+        <div class="form-field">
+        <div class="form-field-head">
+          <label for={`${fid}-name`} class="form-label">
+            List name
+          </label>
+          <span class="form-count" aria-hidden="true">
+            {name().length}/64
+          </span>
+        </div>
         <input
           ref={nameInput}
           id={`${fid}-name`}
@@ -309,10 +323,18 @@ export function ListEditor(props: {
             }
           }}
         />
-        <label for={`${fid}-description`} class="field-label">
-          Description
-        </label>
-        <textarea id={`${fid}-description`} class="input" rows={3} maxLength={300} value={description()} onInput={(e) => setDescription(e.currentTarget.value)} />
+        </div>
+        <div class="form-field">
+        <div class="form-field-head">
+          <label for={`${fid}-description`} class="form-label">
+            Description
+          </label>
+          <span class="form-count" aria-hidden="true">
+            {description().length}/300
+          </span>
+        </div>
+        <textarea id={`${fid}-description`} class="input" rows={4} maxLength={300} placeholder="What's this list for?" value={description()} onInput={(e) => setDescription(e.currentTarget.value)} />
+        </div>
         </div>
         </div>
         <Show when={pictured() && picked()}>{(p) => <FrameControls slot="avatar" label="list picture" frame={p().frame} onFrame={(frame) => setPicked({...p(), frame})} />}</Show>
