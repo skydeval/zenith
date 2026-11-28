@@ -89,10 +89,8 @@ export function ListEditor(props: {
   /* Umbrae: public, or only you (in your Only me group). An Umbrae moderation list mutes or blocks by its own kind. */
   /* 'public', 'umbrae' (Only me), or a group's or community's space to share it with (v0.7.0). */
   const [where, setWhere] = createSignal<string>('public')
-  const shareWith = () => [
-    ...(ownGroups() ?? []).map((g) => ({value: g.space.toString(), label: `Umbrae: ${g.name?.trim() || 'Unnamed group'}`})),
-    ...(myCommunities() ?? []).filter((c) => c.role === 'writer').map((c) => ({value: c.space, label: `Umbrae: everyone in ${c.name}`})),
-  ]
+  const groupsToShare = () => (ownGroups() ?? []).map((g) => ({value: g.space.toString(), label: g.name?.trim() || 'Unnamed group'}))
+  const communitiesToShare = () => (myCommunities() ?? []).filter((c) => c.role === 'writer').map((c) => ({value: c.space, label: `Everyone in ${c.name}`}))
   const [hiddenKind, setHiddenKind] = createSignal<'mute' | 'block'>('mute')
   const offerHidden = () => !props.list && !!props.onSavedHidden && umbraeAvailable()
   /* Only a public list has a picture. */
@@ -213,28 +211,37 @@ export function ListEditor(props: {
           />
         </Show>
         <Show when={offerHidden()}>
-          <Choice
-            legend="Who can see it"
-            stacked
-            name="list-where"
-            value={where()}
-            options={[
-              {value: 'public', label: 'Everyone (a public list)'},
-              {value: 'umbrae', label: 'Only you (Umbrae)'},
-              ...shareWith(),
-            ]}
-            onChange={(v) => setWhere(v)}
-          />
+          <div class="form-field">
+            <label for={`${fid}-where`} class="form-label">
+              Who can see it
+            </label>
+            <span class="form-select-wrap">
+              <select id={`${fid}-where`} class="form-select" value={where()} onChange={(e) => setWhere(e.currentTarget.value)}>
+                <option value="public">Everyone (a public list)</option>
+                <option value="umbrae">Only you (Umbrae)</option>
+                <Show when={groupsToShare().length}>
+                  <optgroup label="Your Umbrae groups">
+                    <For each={groupsToShare()}>{(g) => <option value={g.value}>{g.label}</option>}</For>
+                  </optgroup>
+                </Show>
+                <Show when={communitiesToShare().length}>
+                  <optgroup label="Umbrae communities">
+                    <For each={communitiesToShare()}>{(c) => <option value={c.value}>{c.label}</option>}</For>
+                  </optgroup>
+                </Show>
+              </select>
+            </span>
+          </div>
           <Show when={where() !== 'public' && purpose() === MOD}>
-            <Choice
+            <OptionCards
               legend="What it does"
               name="list-hidden-kind"
               value={hiddenKind()}
               options={[
-                {value: 'mute', label: 'Mutes the people on it'},
-                {value: 'block', label: 'Blocks the people on it'},
+                {value: 'mute', label: 'Mutes', detail: 'Mutes everyone on it'},
+                {value: 'block', label: 'Blocks', detail: 'Blocks everyone on it'},
               ]}
-              onChange={(v) => setHiddenKind(v as 'mute' | 'block')}
+              onChange={(v) => setHiddenKind(v)}
             />
           </Show>
         </Show>
