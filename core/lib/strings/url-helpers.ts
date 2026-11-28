@@ -102,7 +102,7 @@ export function toShareUrl(url: string): string {
   // HORIZON: a private post is shared on Horizon's own host
   if (isPrivatePostPath(url)) return privateShareUrl(url)
   if (!url.startsWith('https')) {
-    // HORIZON: every share link opens Horizon (nearhorizon.app, or the preview)
+    // HORIZON: every share link opens this app (SHARE_ORIGIN)
     const urlp = new URL(SHARE_ORIGIN)
     urlp.pathname = url
     url = urlp.toString()
