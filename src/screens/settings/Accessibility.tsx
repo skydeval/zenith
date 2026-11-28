@@ -2,8 +2,8 @@ import {Choice, Group, LinkRows, SettingsPage, Toggle} from '../../components/se
 import {setSettings, settings} from '../../state/settings'
 
 /*
- * Accessibility: the shared alt-text settings (haptics are native-only there,
- * so not here), and this client's own: motion, links, contrast, larger
+ * Accessibility: the alt-text settings (haptics are native-only, so not
+ * here), and this client's own: motion, links, contrast, larger
  * text, keyboard shortcuts and the player's scrolling title. All of them
  * are this device's, like Appearance.
  */

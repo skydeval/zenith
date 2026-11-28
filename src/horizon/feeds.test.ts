@@ -33,7 +33,7 @@ describe('feed wrapping without a kryphocron source', () => {
     expect(page.feed).toEqual([])
   })
 
-  it('names profile tabs the way the shared code does', () => {
+  it('names profile tabs by their feed filters', () => {
     expect(profileTabDesc('did:plc:x', 'posts')).toBe('author|did:plc:x|posts_and_author_threads')
     expect(profileTabDesc('did:plc:x', 'replies')).toBe('author|did:plc:x|posts_with_replies')
     expect(profileTabDesc('did:plc:x', 'likes')).toBe('likes|did:plc:x')

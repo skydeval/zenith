@@ -108,7 +108,7 @@ export function PrivacySettings() {
       })
   }
 
-  /* Hide from logged-out users: the '!no-unauthenticated' self-label on your profile */
+  /* Hide from logged-out users: the '!no-unauthenticated' self-label on your profile. */
   const [pwi, setPwi] = createSignal<boolean>()
   const [profile] = createResource(async () => {
     const p = (await bridge.clients.appviewClient.call(app.bsky.actor.getProfile, {actor: c.did as never})) as unknown as {labels?: Array<{val: string; src?: string}>}

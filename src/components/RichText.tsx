@@ -26,7 +26,7 @@ export function RichText(props: {text: string; facets?: Facet[]; class?: string;
                   rel="noopener noreferrer nofollow"
                   onClick={(e) => {
                     e.stopPropagation()
-                    /* the shared check: link text that names another site asks first. */
+                    /* Link text that names another site asks first. */
                     if (linkRequiresWarning(href(), s.text)) {
                       e.preventDefault()
                       warnBeforeOpening({href: href(), displayText: s.text})

@@ -4,7 +4,7 @@ import type {Bridge} from './bridge'
 
 /*
  * The light part of posting, for code that loads at startup (post cards).
- * The posting path itself (compose.ts, the shared post()) loads on first use.
+ * The posting path itself (compose.ts and the core post()) loads on first use.
  */
 
 /** Whether this account can post to kryphocron at all. */

@@ -1,6 +1,5 @@
 /*
- * Reporting, as the shared ReportDialog (components/moderation/ReportDialog):
- * the categories and reasons, which moderation services can take a report,
+ * Reporting: the categories and reasons, which moderation services can take a report,
  * and how the report is built. Kept free of the UI so it can be tested.
  */
 const NEW = 'tools.ozone.report.defs#'
@@ -17,7 +16,7 @@ export type ReportCategory = {key: string; title: string; description: string; o
 
 const opt = (title: string, reason: string, old: string): ReportOption => ({title, reason: NEW + reason, old: OLD + old})
 
-/** the shared categories, in the shared order, each reason with the older reason type Ozone maps it to. */
+/** The categories, in order, each reason with the older reason type Ozone maps it to. */
 export const REPORT_CATEGORIES: ReportCategory[] = [
   {
     key: 'misleading',
@@ -128,7 +127,7 @@ export type Rules = {
   canReceiveKryphocron: (input: {did: string; collections: string[] | undefined; nsid: string; bskyModerationDid: string}) => boolean
 }
 
-/** The services that can take this report */
+/** The services that can take this report. */
 export function supportedLabelers(subject: ReportSubject, labelers: Labeler[], option: ReportOption | undefined, rules: Rules): Labeler[] {
   if (!option) return []
   const nsid = 'nsid' in subject ? subject.nsid : undefined

@@ -13,9 +13,8 @@ import {useApp} from '../../state/api-context'
 import {announceDeck} from '../../state/deck'
 
 /*
- * Account: email (verify, change), password, handle,
- * birthday, export, deactivate and delete. Each flow follows the shared code's
- * calls and order. The server refuses email, handle, deactivate and delete
+ * Account: email (verify, change), password, handle, birthday, export,
+ * deactivate and delete. Each flow makes its calls in a set order. The server refuses email, handle, deactivate and delete
  * over OAuth, so those dialogs ask for the password first and use a password
  * session for that dialog only (horizon/password-session). Automation label comes with Edit profile; the
  * kryphocron Unsent outbox comes with the kryphocron screens.
@@ -198,7 +197,7 @@ export function AccountSettings() {
               action="Continue"
               onCancel={close}
               onSubmit={async () => {
-                /* the shared code asks the server first: a confirmed email needs a code sent to it. */
+                /* Ask the server first: a confirmed email needs a code sent to it. */
                 const res = (await secure().call(com.atproto.server.requestEmailUpdate)) as unknown as {tokenRequired?: boolean}
                 setNeedsToken(!!res?.tokenRequired)
               }}
@@ -270,7 +269,7 @@ export function AccountSettings() {
             if (!raw) throw new Error('Please enter a handle.')
             const full = handleMode() === 'provider' && suffix() ? `${raw}${suffix()}` : raw
             if (handleMode() === 'domain') {
-              /* the shared code checks the domain resolves to this account before switching. */
+              /* Check the domain resolves to this account before switching. */
               const res = (await pds.call(com.atproto.identity.resolveHandle, {handle: full as never})) as unknown as {did?: string}
               if (res?.did !== bridge.clients.did) throw new Error('That domain doesn’t point to your account yet.')
             }
@@ -389,7 +388,7 @@ export function AccountSettings() {
             onCancel={close}
             onSubmit={async () => {
               if (!password()) throw new Error('Please enter your password.')
-              /* the shared code tells the chat service first; it throws if that fails, so nothing is half done. */
+              /* Tell the chat service first; it throws if that fails, so nothing is half done. */
               await bridge.chatClient.call(chat.bsky.actor.deleteAccount)
               await secure().call(com.atproto.server.deleteAccount, {
                 did: bridge.clients.did as never,
@@ -412,7 +411,7 @@ export function AccountSettings() {
   )
 }
 
-/** the shared Automation label: the 'bot' self-label on your profile. */
+/** The Automation label: the 'bot' self-label on your profile. */
 function AutomationLabel() {
   const {bridge} = useApp()
   const c = bridge.clients

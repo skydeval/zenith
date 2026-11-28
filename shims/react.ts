@@ -1,6 +1,6 @@
 /*
- * Shared Horizon modules pair each plain store with a React hook. The app's
- * client reads the stores directly and never calls those hooks; this stand-in
+ * Shared Horizon modules pair each plain store with a React hook. Zenith
+ * reads the stores directly and never calls those hooks; this stand-in
  * only lets the modules load. A hook call is a bug, so it fails loudly.
  * Module-level helpers (createContext, memo) return inert values, since some
  * modules call them at import time.

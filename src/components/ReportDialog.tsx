@@ -21,7 +21,7 @@ import {focusAfter} from '../lib/focus'
  * kryphocron records only to services that can read them; some reasons
  * only to Bluesky), and optional details. Members' own labelers take
  * reports straight to them. In development builds the
- * report is logged, not sent, exactly as the shared dev builds do.
+ * report is logged, not sent.
  */
 const MAX_DETAILS = 2000
 const RULES = {bskyDid: api.moderation.did, isKryphocronNsid: isKryphocronReportSubject, canReceiveKryphocron: canReceiveKryphocronReport}

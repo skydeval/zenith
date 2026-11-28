@@ -1,7 +1,7 @@
 /*
  * Verification badges from prism: the catalogue (`getBadges`), which badges
- * an account holds, and the drawing rule prism's admin preview uses,
- * so a badge looks
+ * an account holds, and the drawing rule prism's admin preview uses
+ * (from its badge shapes), so a badge looks
  * the same in both. Pure: no React, no network.
  */
 

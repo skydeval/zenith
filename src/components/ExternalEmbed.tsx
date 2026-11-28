@@ -16,12 +16,12 @@ import {gifFileUrl} from '../lib/file-name'
 import {focusAfter} from '../lib/focus'
 
 /*
- * A link card, with the shared media players: YouTube, Twitch, Spotify and
+ * A link card, with media players: YouTube, Twitch, Spotify and
  * the rest play in place once allowed. Nothing loads from the other site
  * until you press play. The first time,
  * you choose: all media players, this source only, or no thanks; the choice
  * is kept in Content and media > External media. GIFs from GIF services
- * play, still when autoplay is off.
+ * play in place, and show still when autoplay is off.
  */
 type External = {uri: string; title?: string; description?: string; thumb?: string}
 
@@ -186,7 +186,7 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
               }}
             />
             {/*
-             * the badge marks alt text the poster gave (or kept), not the GIF site's own.
+             * The badge marks alt text the poster gave (or kept), not the GIF site's own.
              * Pressing it drops the alt text down over the GIF (pressing the GIF itself plays or pauses it).
              */}
             <Show when={gifAlt().isPreferred && gifAlt().alt}>

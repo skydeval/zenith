@@ -14,7 +14,7 @@ import {setScreenTitle} from '../state/titles'
 export function FeedScreen(props: {kind: 'feed' | 'list'}) {
   const params = useParams<{did: string; rkey: string}>()
   const {api, bridge} = useApp()
-  /* A link with a handle (trending feeds, the shared links) is opened by its DID, as every post path is. */
+  /* A link with a handle (trending feeds, links from elsewhere) is opened by its DID, as every post path is. */
   const navigate = useNavigate()
   createEffect(() => {
     const actor = decodeURIComponent(params.did)

@@ -6,7 +6,7 @@ import {showMessage} from '../state/interactions'
 import {Dialog} from './Dialog'
 
 /*
- * the shared feedback form: what kind (Bug, Idea, Other), the message, and
+ * The feedback form: what kind (Bug, Idea, Other), the message, and
  * whether to include technical details, sent to Horizon's team with the
  * account's name.
  */

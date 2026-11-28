@@ -6,14 +6,14 @@ import type {FeedItem} from '../types'
 import type {Bridge} from './bridge'
 
 /*
- * Feeds other than Following, wrapped the way the shared code wraps them: through
+ * Feeds other than Following, wrapped through
  * `horizonFeedApi`, which resolves quoted kryphocron posts on every feed and,
  * on profiles, merges the owner's kryphocron posts into Posts and Replies,
  * shows a pinned kryphocron post first, serves the Kryphocron tab from prism,
  * and merges kryphocron likes into the viewer's own Likes tab. Without a
  * kryphocron source it hands back the plain feed.
  *
- * Feed names follow the shared descriptors: `feedgen|<uri>`, `list|<uri>`,
+ * Feed names follow the core feed descriptors: `feedgen|<uri>`, `list|<uri>`,
  * `author|<did>|<filter>`, `likes|<did>`.
  */
 export type Page = {feed: FeedItem[]; cursor?: string}

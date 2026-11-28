@@ -7,7 +7,7 @@ import type {EmbeddedRecord, Label, PostView, ProfileBasic} from '../types'
 /*
  * Moderation decisions from the SDK, with the viewer's real options (their
  * label preferences, subscribed and member labelers, mute words, mutes and
- * blocks), as the shared code decides them. Until the options load, a conservative
+ * blocks). Until the options load, a conservative
  * fallback hides and covers on the global label values alone.
  */
 export type Decision = {

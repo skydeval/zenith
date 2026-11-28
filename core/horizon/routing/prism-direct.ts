@@ -21,7 +21,7 @@
  * 2K uses it for `app.nearhorizon.private.getPosts` (PA-7), and prefetches
  * that token on posting route `encode` only, refreshing it in the background
  * while the app is in the foreground (PA-29, `startDirectTokenPrefetch`).
- * The prefetch takes its methods and routes as parameters, so
+ * The prefetch takes its methods and routes as parameters, so a later change
  * widens both without restructuring, and moves the other prism methods here.
  *
  * System accounts' writes and proofs (system accounts design SA-18) take the

@@ -11,18 +11,17 @@ import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {useApp} from '../state/api-context'
 
 /*
- * Identity in a post's header, FronterName and
- * PronounsText:
+ * Identity in a post's header:
  * - the post's fronters in place of the display name, each with a dot in
  *   its colour, joined with ", " and " & " (a member that was deleted is
  *   left out; one that hasn't answered holds the whole line, so two
  *   fronters never show as one);
  * - the single fronter's picture in place of the account's;
  * - pronouns after the handle: one fronter's own, none for several (all of
- *   them by name with `full`), else the account's by the shared three
+ *   them by name with `full`), else the account's by three
  *   answers: its record (empty sets show nothing), Bluesky's short field
  *   when it proved to have none, nothing while it's unknown.
- * Reads go through the shared identity queries, which batch and cache them
+ * Reads go through the core identity queries, which batch and cache them
  * across a feed.
  */
 type QC = {fetchQuery: (o: unknown) => Promise<unknown>}
@@ -37,7 +36,7 @@ async function answer<T>(qc: QC, kind: string, args: Record<string, string>): Pr
 
 export type PostFronter = {rkey: string; member: PluralMember}
 
-/** As the shared resolvePostFronters. */
+/** The fronters that have answered, or null while any is unknown or there's no system. Deleted members are left out. */
 export function resolvePostFronters(
   system: IdentityAnswer<PluralSystem> | undefined,
   members: ReadonlyArray<{rkey: string; answer: IdentityAnswer<PluralMember> | undefined}>,
@@ -73,7 +72,7 @@ export function usePostFronters(did: () => string, record: () => unknown) {
 
 export const memberName = (f: PostFronter) => sanitizeDisplayName(f.member.displayName)
 
-/** The CDN picture of a member */
+/** The CDN picture of a member. */
 export function memberImageUrl(did: string, blob: Pick<BlobInfo, 'cid'>, preset: 'avatar_thumbnail' | 'avatar' | 'banner') {
   return `https://cdn.bsky.app/img/${preset}/plain/${did}/${blob.cid}@jpeg`
 }
@@ -110,7 +109,7 @@ export function FronterNames(props: {fronters: PostFronter[]}) {
   )
 }
 
-/** "Wren and Sparrow, of The Flock, @flock.example, she/her" */
+/** The fronters in words for a link's label: "Wren and Sparrow, of The Flock, @flock.example, she/her". */
 export function fronterLabel(fronters: PostFronter[], account: {displayName?: string; handle: string}) {
   const single = fronters.length === 1
   const words = fronters.map((f) => {
@@ -129,7 +128,7 @@ export function fronterLabel(fronters: PostFronter[], account: {displayName?: st
   return parts.join(', ')
 }
 
-/** As the shared fronterPronounsText. */
+/** The fronters' pronouns: one fronter's own; for several, nothing, or each by name with `full`. */
 export function fronterPronounsText(fronters: readonly PostFronter[], full: boolean) {
   if (fronters.length === 1) return formatSets(fronters[0]!.member.pronouns)
   if (!full) return ''
@@ -142,7 +141,7 @@ export function fronterPronounsText(fronters: readonly PostFronter[], full: bool
     .join(', ')
 }
 
-/** the text to show ('' for nothing). */
+/** An account's pronouns from its answer: the text to show ('' for nothing). */
 export function pronounsFromAnswer(a: IdentityAnswer<Pronouns> | undefined, fallback: string | undefined) {
   if (!a) return ''
   if (a.kind === 'none') return fallback?.trim() ?? ''

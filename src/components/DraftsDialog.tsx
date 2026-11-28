@@ -8,7 +8,7 @@ import {focusAfter, neighbourOf} from '../lib/focus'
 import {Dialog} from './Dialog'
 
 /*
- * the shared drafts list: each saved draft with its first lines, when it was
+ * The drafts list: each saved draft with its first lines, when it was
  * saved, and whether it was kryphocron; open one into the composer, or
  * delete it (which asks first).
  */

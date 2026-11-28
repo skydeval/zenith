@@ -27,8 +27,7 @@ const LABEL: Record<Tab, string> = {top: 'Top', latest: 'Latest', people: 'Peopl
 type FeedView = {uri: string; displayName: string; avatar?: string; description?: string; likeCount?: number; creator: {handle: string}}
 
 /*
- * Feeds as the shared code lists them in Search and Explore: open one, or pin it to
- * your feeds (one you'd saved without pinning gets pinned in place).
+ * Feeds as listed in Search and Explore: open one, or pin it to your feeds (one you'd saved without pinning gets pinned in place).
  * `hidePinned`: leave out the ones already pinned, where they're listed
  * just above.
  */

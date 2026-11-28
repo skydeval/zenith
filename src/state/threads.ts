@@ -15,9 +15,9 @@ import {accountPrefs, changeAccountPrefs} from './account-prefs'
 import {lensWanted, readLensThread} from './thread-lens'
 
 /*
- * Threads as the shared code reads them (state/queries/usePostThread): the
+ * Threads: the
  * AppView's getPostThreadV2 with your sort and view (Thread preferences),
- * a member's kryphocron branches spliced in by the shared
+ * a member's kryphocron branches spliced in by the core
  * withPrivateBranches, and a kryphocron thread read from prism. Replies the
  * thread's author hid, or that you muted, come with "Show more replies"
  * (getPostThreadOtherV2).
@@ -44,7 +44,7 @@ export type ThreadItem = {
 export type ThreadAnswer = {thread: ThreadItem[]; hasOtherReplies?: boolean; lensState?: LensState; lensKey?: QueryKey; queueId?: string}
 
 /**
- * the shared LINEAR_VIEW_BELOW / BF and TREE_VIEW_BELOW_DESKTOP / BF, except
+ * The usual depth and branching for linear view (10, 1) and tree view (6), except
  * on a phone, where linear view reads every branch (as tree view does) and
  * builds the whole thread, rather than cutting a reply's other answers off
  * behind "N more replies".
@@ -141,7 +141,7 @@ export function prewarmThread(bridge: Bridge, uri: string) {
   return read
 }
 
-/** Change how threads show (tree or linear, reply sort): shown at once, saved to the account behind, as the shared thread menu does. */
+/** Change how threads show (tree or linear, reply sort): shown at once, saved to the account behind. */
 export function setThreadPrefs(patch: {sort?: string; lab_treeViewEnabled?: boolean}) {
   return changeAccountPrefs(
     (p) => ({...p, threadViewPrefs: {...p.threadViewPrefs, ...patch}}),

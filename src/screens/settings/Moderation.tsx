@@ -27,7 +27,7 @@ import type {ProfileBasic} from '../../types'
  * the Bluesky switch is this client's, per account.
  */
 
-/** the shared global label strings (useGlobalLabelStrings) for the four adult labels. */
+/** The global label strings (useGlobalLabelStrings) for the four adult labels. */
 const ADULT_LABELS: Array<{id: string; name: string; description: string}> = [
   {id: 'porn', name: 'Adult Content', description: 'Explicit sexual images.'},
   {id: 'sexual', name: 'Sexually Suggestive', description: 'Does not include nudity.'},

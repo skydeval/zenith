@@ -10,7 +10,7 @@ import {homeFeed} from '../state/home'
 import {setScreenTitle} from '../state/titles'
 
 /*
- * A new account's first steps, as the shared onboarding covers them: a
+ * A new account's first steps: a
  * profile, interests, people to follow and feeds. Shown on Home while the
  * account follows no one and hasn't posted, until dismissed.
  */

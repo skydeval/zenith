@@ -13,7 +13,7 @@ import {setSettings, settings} from '../../state/settings'
  */
 
 /**
- * Two-letter languages only, once each (the shared list has some under two
+ * Two-letter languages only, once each (the full list has some under two
  * three-letter codes), sorted by name.
  */
 const PICKABLE = [...new Map(LANGUAGES.filter((l) => !!l.code2).map((l) => [l.code2, l])).values()].sort((a, b) =>

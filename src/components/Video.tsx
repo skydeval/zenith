@@ -13,7 +13,7 @@ import {showError, showMessage} from '../state/interactions'
 import {focusAfter} from '../lib/focus'
 
 /*
- * A post's video, as the shared web player: HLS through hls.js (natively
+ * A post's video: HLS through hls.js (natively
  * where the browser plays HLS), and a kryphocron video's MP4 from its
  * author's PDS as the element's own source (horizon/video/playback). It
  * starts muted when it scrolls into view unless autoplay is off in Content

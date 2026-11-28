@@ -27,16 +27,15 @@ import {settings} from '../state/settings'
 import {syncBskyModeration} from './bsky-moderation'
 
 /*
- * Moderation as the shared code sets it up:
+ * Moderation setup:
  * - Global moderation authorities and the account's subscribed labelers go
  *   on the AppView client's headers, so the AppView
  *   attaches their labels.
- * - Member labelers are kept current the way the shared MemberLabelersSync
- *   does it, and their labels are merged into AppView answers.
+ * - Member labelers are kept current, and their labels are merged into AppView answers.
  * - ModerationOpts come from the account's real preferences, every
  *   subscribed labeler's definitions, and the member labelers, so the SDK's
- *   moderatePost and moderateProfile decide
- * the shared community labeler for restored views isn't part of this client.
+ *   moderatePost and moderateProfile decide with the full picture.
+ * The community labeler for restored views isn't part of this client.
  */
 connectMemberLabels({
   hasLabelers: hasMemberLabelers,
@@ -115,7 +114,7 @@ export async function startModeration(c: Clients, waitMs = 4_000): Promise<() =>
     if (stock) state.setOpts(withMemberLabelers(stock, c.did, getMemberLabelersSnapshot()))
   }
 
-  /* Member labelers */
+  /* Member labelers. */
   const eligible = () => isPrivateMember(c.did) && servesFeature('umbrae.read', c.did)
   let askedAt = 0
   let ids = ''
@@ -213,8 +212,8 @@ export async function startModeration(c: Clients, waitMs = 4_000): Promise<() =>
 }
 
 /**
- * Signed out: the shared signed-out preferences (every label hidden that can
- * be) and the app's own labelers, as the shared code does for logged-out visitors.
+ * Signed out: the core signed-out preferences (every label hidden that can
+ * be) and the app's own labelers.
  */
 export async function startGuestModeration(appviewClient: Client): Promise<() => void> {
   const prefs = setGuestAccountPrefs()

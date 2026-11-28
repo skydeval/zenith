@@ -1,5 +1,5 @@
 /*
- * The "Embed post" HTML, as the shared EmbedDialog builds it: a blockquote
+ * The "Embed post" HTML: a blockquote
  * that Bluesky's embed script turns into the post, with the text, author
  * and date as a fallback. Every interpolated value is escaped.
  */

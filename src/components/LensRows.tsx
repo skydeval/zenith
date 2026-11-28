@@ -16,7 +16,7 @@ import type {PostView} from '../types'
 import {PostCard} from './PostCard'
 
 /*
- * Thread Lens rows, as the shared code draws them: a placeholder in a hidden
+ * Thread Lens rows: a placeholder in a hidden
  * post's place, worded by why it's hidden, with Retry where a retry can
  * help; and the lens's own "Load more replies" and "Load earlier posts",
  * which load into the thread in place. The placeholder never links to the

@@ -17,7 +17,7 @@ import {Dialog} from './Dialog'
 import {Menu, type MenuItem} from './Menu'
 
 /*
- * A post's share menu, as the shared web ShareMenuItems: copy the link, copy
+ * A post's share menu: copy the link, copy
  * its bsky.app link, send it in a chat, embed it on a website. A kryphocron
  * post can only be linked (no one else's app can open it), and a post its
  * author keeps from signed-out readers can't be embedded.
@@ -56,7 +56,7 @@ export function ShareMenu(props: {post: PostView}) {
   )
 }
 
-/** the shared SendViaChatDialog: pick a recent chat or anyone who takes your messages. */
+/** Send via chat: pick a recent chat or anyone who takes your messages. */
 function SendViaChat(props: {post: PostView; onClose: () => void}) {
   const {bridge} = useApp()
   const navigate = useNavigate()
@@ -130,7 +130,7 @@ function SendViaChat(props: {post: PostView; onClose: () => void}) {
   )
 }
 
-/** the shared EmbedDialog: the HTML to paste into a website, with its color theme. */
+/** Embed a post: the HTML to paste into a website, with its color theme. */
 function EmbedPost(props: {post: PostView; onClose: () => void}) {
   const [mode, setMode] = createSignal<ColorMode>('system')
   const [copied, setCopied] = createSignal(false)

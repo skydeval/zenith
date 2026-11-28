@@ -15,9 +15,9 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 const SHARED_SRC = here('core/')
 
 /*
- * the shared code modules swapped for stand-ins, by their path under src/ (no
+ * Shared modules swapped for stand-ins, by their path under core/ (no
  * extension). The swap applies however a file is reached: through `#/`, or
- * by a relative import inside the shared code (`../profile`), which an alias alone
+ * by a relative import inside core/ (`../profile`), which an alias alone
  * would miss.
  */
 const SWAPS: Record<string, string> = {
@@ -83,7 +83,7 @@ export default defineConfig(({mode}) => {
     plugins: [sharedSwaps(), solid()],
     resolve: {
       alias: [
-        /* The app's app generates its own lexicons; exact match before the general `#/`. */
+        /* The app generates its own lexicons; exact match before the general `#/`. */
         exact('#/lexicons', here('src/lexicons/index.ts')),
         {find: /^#\/(.*)$/, replacement: `${SHARED_SRC}$1`},
         exact('react', here('shims/react.ts')),
@@ -121,11 +121,11 @@ export default defineConfig(({mode}) => {
         'jwt-decode',
         '@atproto/oauth-client-browser',
       ],
-      /* the shared platform files: the web variant wins, as in its own web build. */
+      /* Shared platform files: the web variant wins. */
       extensions: EXTS,
     },
     /*
-     * esbuild would read the shared tsconfig beside the shared files, which
+     * esbuild would read the tsconfig beside the shared files, which
      * extends the React Native config. A fixed one keeps both trees alike;
      * it must be a string, since Vite still loads tsconfig files when given
      * an object.
@@ -141,7 +141,7 @@ export default defineConfig(({mode}) => {
       host: '127.0.0.1',
       port: 5180,
       strictPort: true,
-      /* The shared source, and the shared bundled logos (support sites on profile links). */
+      /* The shared source, and its bundled logos (support sites on profile links). */
       fs: {allow: [here('.'), SHARED_SRC]},
     },
     preview: {host: '127.0.0.1', port: 5180, strictPort: true},

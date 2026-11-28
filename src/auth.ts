@@ -26,7 +26,7 @@ let started = false
  * `transition:generic` is what the home timeline, threads and profiles need.
  * Narrower scopes can come later.
  */
-/* As the shared code asks (horizon/session/oauth-metadata.ts): chat and the account's email need their own permissions. */
+/* The same scopes as horizon/session/oauth-metadata.ts: chat and the account's email need their own permissions. */
 const SCOPE = 'atproto transition:generic transition:email transition:chat.bsky'
 export const CHAT_SCOPE = 'transition:chat.bsky'
 
@@ -68,7 +68,7 @@ export const isOAuthRevocationCause = (cause: unknown) => cause instanceof Token
 /**
  * A refresh failure raised in this window. A deletion broadcast from another
  * tab carries a plain copy of its cause, so it never counts: only this
- * window's own evidence says a session died (as the shared code, system accounts
+ * window's own evidence says a session died (system accounts
  * design SA-25).
  */
 export const isOAuthRefreshFailure = (cause: unknown) => cause instanceof TokenRefreshError || cause instanceof TokenInvalidError
@@ -113,7 +113,7 @@ addOAuthSessionDeletedListener((sub, cause) => {
 })
 
 /*
- * Several accounts, as the shared account switcher: every signed-in
+ * Several accounts, with an account switcher: every signed-in
  * account's OAuth session stays in the browser's store, and this list
  * remembers which accounts there are and which one is open.
  */

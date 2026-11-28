@@ -1,5 +1,5 @@
 /*
- * the shared web env module reads window.matchMedia when it loads. Tests run
+ * The shared web env module reads window.matchMedia when it loads. Tests run
  * in Node without a DOM; give them the one browser API those modules touch
  * at import time.
  */

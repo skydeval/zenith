@@ -75,7 +75,7 @@ import {canActAsOthers, SYSTEM_ACCOUNTS_EDIT, systemAccountsVersion} from '../st
 /** The language menu's last entry, which opens the full list. */
 const MORE_LANGUAGES = '__more'
 
-/* the shared video telemetry, not sent from this client: every report is a no-op. */
+/* Video telemetry, not sent from this client: every report is a no-op. */
 const NO_TELEMETRY = new Proxy({}, {get: () => () => {}})
 const VIDEO_TYPES = 'video/mp4,video/mpeg,video/webm,video/quicktime'
 const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif'
@@ -103,7 +103,7 @@ function audienceValue(a: ComposeAudience): string {
  * One editor in the compose column: a new post, a reply or a quote. Several
  * can be open, one under another. A member also chooses who can see the
  * post, Public or Kryphocron, and for kryphocron the audience. Each editor
- * keeps its own choice; the shared compose store, which a send reads, is
+ * keeps its own choice; the core compose store, which a send reads, is
  * given this editor's compose right before it sends or changes the choice,
  * and while any send is going no other editor sends or changes it. A reply
  * to a kryphocron post is locked to kryphocron under the parent's audience.
@@ -303,14 +303,14 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* With autoplay off, the GIF shows still and moves only while pointed at or focused (WCAG 2.2.2). */
   const gifStill = () => settings.disableAutoplay
   const [gifLive, setGifLive] = createSignal(false)
-  /* A GIF's own description, as the shared code uses it when no alt text is written. */
+  /* A GIF's own description, used when no alt text is written. */
   /* Pictures as a carousel (swiped through) rather than a grid; more than a grid holds always are. */
   const [carousel, setCarousel] = createSignal(false)
   const asCarousel = () => images().length >= 2 && (carousel() || images().length > GRID_MAX_IMAGES)
   /* Which picture's alt text is open for writing (alt text is at most 2000 characters, as Bluesky's). */
   const [altFor, setAltFor] = createSignal<string>()
   const suggestedAlt = (g: Gif) => (g.content_description || g.title || '').trim()
-  /* Saved drafts: the one being edited, the list, and the shared "Save draft?" before opening the list. */
+  /* Saved drafts: the one being edited, the list, and "Save draft?" before opening the list. */
   const [draftId, setDraftId] = createSignal<string>()
   const [draftsOpen, setDraftsOpen] = createSignal(false)
   const [askSave, setAskSave] = createSignal(false)
@@ -319,7 +319,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const DRAFT_MAX = 1000
   /* What the open draft held when it was opened or last saved, to tell whether it's changed. */
   const [snapshot, setSnapshot] = createSignal<string>()
-  /* A video in the first post, through the shared pipeline: compress, upload, process. */
+  /* A video in the first post, through the core video pipeline: compress, upload, process. */
   const [video, setVideo] = createSignal<VideoState>()
   /* A video is uploaded as this account, so while one is attached the post can't go from another. */
   createEffect(
@@ -563,7 +563,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /*
    * Edit from Unsent: the composer that opens next takes the staged entry
    * and restores its posts and who can see it
-   * (text only; images and video need adding again). the shared post() reads
+   * (text only; images and video need adding again). The core post() reads
    * the entry's id at the press, so it replaces the old entry. The id is let
    * go when the composer closes unsent, or once a send has settled.
    */
@@ -714,14 +714,14 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       return
     }
     const c = bridge.clients
-    /* the shared store gets this editor's compose, and nothing else may change it until this send is through. */
+    /* The compose store gets this editor's compose, and nothing else may change it until this send is through. */
     applyCompose(t, vis())
     composer.setSending(true)
     sending = true
     const wasEditing = editing
     const atOpen = opens
     editing = false
-    /* A draft that was posted is deleted, as the shared cleanup does. */
+    /* A draft that was posted is deleted. */
     const postedDraft = draftId()
     void submitCompose(
       {
@@ -729,12 +729,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
         canKryphocron: member(),
         composeIsKryphocron: () => currentVisibility().visibility === 'private',
         send: (target: Target, body: string) => {
-          /* the shared compose store carries the content warning and image spoiler flags into post(). */
+          /* The compose store carries the content warning and image spoiler flags into post(). */
           replaceComposeSpoilers(EMPTY_COMPOSE_SPOILERS)
           if (cw() !== undefined) setContentWarning(firstId(), cw()!)
           for (const id of spoilered()) setImageSpoiler(id, true)
           const imageLabels = labels()
-          /* Who it's posted as, read before it's sent (as the shared post() reads it): the front follows after. */
+          /* Who it's posted as, read before it's sent (as post() reads it): the front follows after. */
           const chosen = fronterChoice(c.queryClient, c.did)
           /* From a system account, its own front follows inside the send; this account's front isn't touched. */
           const fromOther = asOther()
@@ -781,7 +781,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     closeCompose(uid)
   }
   /*
-   * Closing with something written asks first, as the shared composer does:
+   * Closing with something written asks first:
    * save it as a draft, keep editing, or discard it. A saved draft that
    * hasn't changed since closes without asking.
    */
@@ -984,7 +984,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             </div>
             <Show when={t().replyTo}>
               {(p) => {
-                /* As the shared reply-to line: who wrote it (its fronters, if any) and their pronouns. */
+                /* The reply-to line: who wrote it (its fronters, if any) and their pronouns. */
                 const fronters = usePostFronters(
                   () => p().author.did,
                   () => p().record,
@@ -1389,7 +1389,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   <option value="graphic-media">Graphic media</option>
                 </select>
               </Show>
-              {/* from 2 pictures, a grid (Gallery) or a carousel; past 4 it can only be a carousel. */}
+              {/* From 2 pictures, a grid (Gallery) or a carousel; past 4 it can only be a carousel. */}
               <Show when={images().length >= 2}>
                 <label class="sr" for={`${uid}-compose-layout`}>
                   Image layout
@@ -1480,7 +1480,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   title="Spoiler (hide the selected text)"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
-                    /* Wraps the selection in || markers; the shared post() writes them as spoiler facets. */
+                    /* Wraps the selection in || markers; post() writes them as spoiler facets. */
                     const f = activeField ?? field
                     if (!f) return
                     const {selectionStart: a, selectionEnd: b, value} = f
@@ -1533,7 +1533,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 <label class="sr" for={`${uid}-compose-lang`}>
                   Post language
                 </label>
-                {/* recent languages (combinations too), then "More languages..." for the rest. */}
+                {/* Recent languages (combinations too), then "More languages..." for the rest. */}
                 <select
                   id={`${uid}-compose-lang`}
                   class="cmp-pill pill-select pill-lang"

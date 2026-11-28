@@ -32,8 +32,8 @@ import {Dialog} from './Dialog'
 /*
  * Unsent: the account's kryphocron posts that
  * weren't posted or were only partly posted, kept on this device only, with
- * the shared table of what each row offers (`outboxEntryActions`) and
- * the shared outbox doing every action. Opening it counts as the account's
+ * the core table of what each row offers (`outboxEntryActions`) and
+ * the core outbox doing every action. Opening it counts as the account's
  * next use. Discard, Delete what was posted and Remove ask first.
  */
 function useTick(subscribe: (l: () => void) => () => void) {
@@ -289,8 +289,8 @@ export function UnsentList(props: {did: string; showEmpty?: boolean}) {
 }
 
 /**
- * A kryphocron post of yours that is still sending or failed
- * PendingPostStatus: in place of its action row, "Posting..." with Reply, or
+ * A kryphocron post of yours that is still sending or failed:
+ * in place of its action row, "Posting..." with Reply, or
  * its failed state and buttons. `undefined` once it is written (or for any
  * other post), so the usual row shows.
  */

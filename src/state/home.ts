@@ -13,7 +13,7 @@ import {settings} from './settings'
  * Feeds are created outside any component, so their posts and scroll
  * position outlive the screens that show them.
  *
- * Every feed runs through the shared kryphocron wrapping. Its cursors encode
+ * Every feed runs through the core kryphocron wrapping. Its cursors encode
  * whether a kryphocron source was present, so each key includes that: when
  * membership is confirmed after a first page, the feed starts again wrapped.
  */
@@ -71,9 +71,9 @@ export function profileFeed(api: Api, bridge: Bridge, did: string, tab: ProfileT
 }
 
 /*
- * Custom feeds keep only posts in the languages you read
+ * Custom feeds keep only posts in the languages you read, like the
  * preferredLangOnly tuner; if that would empty a page, the page is kept
- * whole. the shared detector loads with the first custom feed.
+ * whole. The language detector loads with the first custom feed.
  */
 let langCheck: Promise<typeof import('#/locale/helpers').isPostInLanguage> | undefined
 async function inPreferredLanguages(page: FeedPage): Promise<FeedPage> {

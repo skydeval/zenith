@@ -7,7 +7,7 @@ import {chooseVisibility, currentVisibility, sendCompose} from './compose'
 /*
  * The guarantee that matters most in posting: a kryphocron compose, or any
  * reply to a kryphocron post, never writes a public post record. These run
- * the shared real post() through the same imports the composer uses.
+ * the real post() through the same imports the composer uses.
  */
 function fakes() {
   const writes: unknown[] = []
@@ -93,7 +93,7 @@ describe('kryphocron composes never go public', () => {
     expect(all).toContain('"langs":["de"]')
   })
 
-  it('posts an uploaded video as the shared video embed, with its alt text and shape', async () => {
+  it('posts an uploaded video as a video embed, with its alt text and shape', async () => {
     const f = fakes()
     chooseVisibility({visibility: 'public', audience: {kind: 'mode', mode: 'everyone'}})
     const blobRef = {$type: 'blob', ref: {$link: 'bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy'}, mimeType: 'video/mp4', size: 1000}

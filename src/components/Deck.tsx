@@ -99,7 +99,7 @@ export function MenuColumn() {
   /* Pinned first, then the rest you've saved, each in your order. */
   const ordered = () => [...feeds().filter((f) => f.pinned), ...feeds().filter((f) => !f.pinned)]
   /*
-   * Trending, read: again every three minutes and when you
+   * Trending, read again every three minutes and when you
    * come back to the tab, since topics come and go and an old one's feed
    * runs dry. A failed read keeps the last list rather than hiding it.
    */

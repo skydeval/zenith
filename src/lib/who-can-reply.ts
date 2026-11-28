@@ -1,9 +1,9 @@
 import type {AllowSetting} from './settings-edits'
 
 /*
- * the shared WhoCanReply sentence, from a post's threadgate as allow
- * settings (threadgateRecordToAllowUISetting): who may reply, in the shared code's
- * words and order, joined as "a, b, and c".
+ * The "who can reply" sentence, from a post's threadgate as allow settings
+ * (threadgateRecordToAllowUISetting): who may reply, in a fixed wording and
+ * order, joined as "a, b, and c".
  */
 export function whoCanReplyText(settings: AllowSetting[], authorHandle: string, lists: Array<{uri: string; name: string}> = []): string {
   if (settings.length === 0) return 'This post has an unknown type of threadgate on it. Your app may be out of date.'

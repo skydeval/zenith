@@ -6,14 +6,14 @@ import {type BskyModerationLock, bskyModerationLock} from '#/horizon/bsky-modera
 import {settings} from '../state/settings'
 
 /*
- * "Use Bluesky's moderation", as the shared (horizon/bsky-moderation): an
+ * "Use Bluesky's moderation" (horizon/bsky-moderation): an
  * adult can turn Bluesky's moderation labeler off; anyone else keeps it.
- * the shared lock and apply decide; the choice is kept in this client's
+ * The core lock and apply decide; the choice is kept in this client's
  * settings, per account on this device. Age checks never run on web, so
  * they never lock it here.
  */
 
-/** the shared getAge (lib/strings/time). */
+/** Age in whole years, as getAge (lib/strings/time) counts it. */
 export function ageFrom(birthDate: Date, today = new Date()): number {
   let age = today.getFullYear() - birthDate.getFullYear()
   const m = today.getMonth() - birthDate.getMonth()

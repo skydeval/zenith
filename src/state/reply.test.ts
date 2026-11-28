@@ -49,7 +49,7 @@ function fakeAppview(rels: Record<string, Rel | 'missing'>, fail = false) {
   return {client, calls}
 }
 
-/** Deps with a recording stand-in for the shared post(). */
+/** Deps with a recording stand-in for the core post(). */
 function deps(appview: Client, over: Partial<SendDeps> = {}) {
   const sent: Array<{target: Target; text: string}> = []
   const d: SendDeps = {
@@ -126,7 +126,7 @@ describe('reply rules', () => {
     expect(replyBlockedReason(parent, true)).toBeUndefined()
   })
 
-  it("hands a member's kryphocron reply to the shared path without the public check", async () => {
+  it("hands a member's kryphocron reply to the kryphocron path without the public check", async () => {
     const kp = postBy(ALICE, 'k', {uri: `at://${ALICE}/${PP}/k`})
     const appview = fakeAppview({[ALICE]: {blockedBy: 'at://x'}})
     const {d, sent} = deps(appview.client, {canKryphocron: true})

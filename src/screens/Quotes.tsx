@@ -8,7 +8,7 @@ import {useApp} from '../state/api-context'
 import {createFeed} from '../state/feed'
 import {setScreenTitle} from '../state/titles'
 
-/** A post's quotes, as the shared PostQuotes screen (getQuotes). */
+/** A post's quotes (getQuotes). */
 /** `uri`: the post, when shown in a column rather than at an address; `inColumn`: the column has its own title. */
 export function Quotes(props: {kryphocron?: boolean; uri?: string; inColumn?: boolean}) {
   const params = useParams<{actor: string; rkey: string}>()

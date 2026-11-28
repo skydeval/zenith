@@ -5,7 +5,7 @@ import {LANGUAGES, LANGUAGES_MAP_CODE2} from '#/locale/languages'
 import {Dialog} from './Dialog'
 
 /*
- * the shared "More languages..." for a post: every language, searchable, up
+ * "More languages..." for a post: every language, searchable, up
  * to three at once, chosen ones listed first. Done hands back the codes in
  * the order they were ticked.
  */

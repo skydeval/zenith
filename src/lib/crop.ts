@@ -1,7 +1,7 @@
 /*
- * Framing for profile images: the picked image is cut to the shape the shared code
- * uses (a square avatar, a 3:1 banner), with a zoom and a position chosen
- * by sliders, then drawn at the size the shared code uploads.
+ * Framing for profile images: the picked image is cut to its shape (a square
+ * avatar, a 3:1 banner), with a zoom and a position chosen by sliders, then
+ * drawn at the size that gets uploaded.
  */
 export type Frame = {zoom: number; x: number; y: number}
 

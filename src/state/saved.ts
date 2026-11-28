@@ -8,8 +8,8 @@ import {reportWriteError} from './interactions'
 import {needAccount} from './guest'
 
 /*
- * Saving posts, shown at once. Kryphocron posts are saved with prism, as in
- * the shared code; public ones with the AppView. A failure rolls back. Taps during a
+ * Saving posts, shown at once. Kryphocron posts are saved with prism;
+ * public ones with the AppView. A failure rolls back. Taps during a
  * write wait for it, then one more write settles on the last tap.
  */
 type Entry = {want: boolean; server: boolean; busy: boolean}

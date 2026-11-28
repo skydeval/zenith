@@ -9,7 +9,7 @@ import {DISCOVER_FEED, isGuest, needAccount} from './guest'
 /*
  * The account's Bluesky preferences (saved feeds, feed and thread view,
  * content filters, labelers, muted words, interests...). These belong to
- * the account and apply in every client, the shared code included.
+ * the account and apply in every client.
  *
  * Changes show at once: `changeAccountPrefs` applies the local edit, then
  * runs the write. Writes go one at a time, in order. If one fails, the
@@ -65,7 +65,7 @@ export function resetAccountPrefs() {
 }
 
 /**
- * Signed out: the shared signed-out preferences, with Discover pinned as the
+ * Signed out: the core signed-out preferences, with Discover pinned as the
  * one feed. There's no account to write them to.
  */
 export function setGuestAccountPrefs(): BskyPreferences {

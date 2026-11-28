@@ -248,7 +248,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean})
     return r ? moderateQuoted(r) : undefined
   }
   /*
-   * a quote is never filtered out (that's for whole posts in
+   * A quote is never filtered out (that's for whole posts in
    * lists). A label that covers the post covers the quote, with Show unless
    * the label forbids it; a label on its media covers only the media.
    */
@@ -393,7 +393,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean})
  * A quote of a post across a block. Which way the block runs can't be told
  * from a quote, so the card just says Blocked. Where the account holds the
  * grant and has its switch on, a post's card also offers the server-named
- * action: what comes back shows in the card's place,
+ * action. What comes back shows in the card's place,
  * read-only and not linked, under the server's marker line with its undo.
  * Nothing of it is kept.
  */

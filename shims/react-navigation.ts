@@ -1,5 +1,5 @@
 /*
- * `@react-navigation/native` for the shared modules. Zenith has no
+ * A stand-in for `@react-navigation/native`, for the shared modules. Zenith has no
  * React navigation; Thread Lens's route mark reads this context only inside
  * a React hook, which Zenith never calls.
  */

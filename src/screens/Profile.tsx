@@ -53,7 +53,7 @@ const TAB_LABEL: Record<Tab, string> = {
 }
 
 /*
- * A profile with the shared tabs. Likes shows only on the viewer's own
+ * A profile with its tabs. Likes shows only on the viewer's own
  * profile (only those can be read). Kryphocron shows to a member on every
  * profile, since whether the owner is a member isn't knowable.
  * The tabs are an ARIA tablist: arrow keys move between them.
@@ -96,7 +96,7 @@ export function Profile(props: {actor?: string}) {
   /*
    * The account's plural identity, read once for the whole header: with one
    * or more members fronting (all known), the name shows theirs; with one,
-   * its picture and banner too (where it has them)
+   * its picture and banner too (where it has them).
    */
   const {identity, refetch: refetchIdentity} = useIdentity(() => loaded()?.did)
   const headerFronters = () => {
@@ -155,7 +155,7 @@ export function Profile(props: {actor?: string}) {
   /* The tab shown: the chosen one while it's still offered, else Posts (so one tab always takes focus). */
   const selected = () => (tabs().includes(tab()) ? tab() : 'posts')
 
-  /* the shared order, with Kryphocron after Posts; Feeds, Starter Packs and Lists only when the account has some. */
+  /* The usual order, with Kryphocron after Posts; Feeds, Starter Packs and Lists only when the account has some. */
   /*
    * The Kryphocron tab shows only once its read-ahead finds a post you can
    * see (always on your own profile), so an account with none hasn't one.

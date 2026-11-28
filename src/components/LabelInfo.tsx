@@ -12,7 +12,7 @@ import {Dialog} from './Dialog'
 import {InfoIcon} from './Icons'
 
 /*
- * What a label means and who gave it, laid out: the label's
+ * What a label means and who gave it: the label's
  * name, its labeler's own explanation, a note when it's on the whole
  * account, and along the bottom its source (a link to the labeler's
  * profile) or "applied by the author" for a label an account gave itself.

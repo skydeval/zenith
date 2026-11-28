@@ -10,8 +10,7 @@ import {Dialog} from './Dialog'
 import {MemberSwatch, memberImageUrl, pronounsFromAnswer} from './PostIdentity'
 
 /*
- * A profile's Horizon identity, under
- * the handle:
+ * A profile's Horizon identity, under the handle:
  * - pronouns: with one member fronting, that member's; else the account's
  *   by the three answers (its record, Bluesky's field when it has none,
  *   nothing while unknown);
@@ -232,7 +231,7 @@ function FrontIndicator(props: {identity: Identity; onPress?: () => void}) {
   )
 }
 
-/** As the shared member list: picture, emoji, colour, name, pronouns, in front (and status), roles, types, age, proxy, description. */
+/** The member list: picture, emoji, colour, name, pronouns, in front (and status), roles, types, age, proxy, description. */
 function MemberList(props: {did: string; identity: Identity}) {
   const list = () => props.identity.members
   const inFront = () => {

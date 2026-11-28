@@ -6,8 +6,8 @@ import {useApp} from '../state/api-context'
 import {Choice, Toggle} from './settings'
 
 /*
- * Who can reply and whether quotes are allowed
- * PostInteractionSettingsForm: Anyone, Nobody, or any of your followers,
+ * Who can reply and whether quotes are allowed:
+ * Anyone, Nobody, or any of your followers,
  * people you follow, people you mention and your lists. Used by
  * Interaction settings for the defaults, and by the composer per post.
  */

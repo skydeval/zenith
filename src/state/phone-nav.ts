@@ -1,7 +1,7 @@
 import {createRoot, createSignal} from 'solid-js'
 
 /*
- * The phone layout's navigation, as the shared on a phone browser:
+ * The phone layout's navigation, on a phone browser:
  * a bar of tabs along the bottom, each tab one full-screen page, and
  * whatever you open from a page opening on top of it. Every step (a tab
  * changed, a page opened on top) is a step in the browser's history, so

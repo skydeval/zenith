@@ -3,12 +3,12 @@ import {refreshCountryLabelers} from '#/horizon/bsky-moderation/apply'
 import {device} from '../../shims/storage'
 
 /*
- * Which country's legal labelers apply, as the shared code decides it: only the
+ * Which country's legal labelers apply: only the
  * visitor's own country's (none for most), and every country's while it's
  * unknown. The country comes from the site's own /horizon-geolocation
  * (Cloudflare's guess from the request; functions/horizon-geolocation.js)
- * and is kept on the device as the shared code keeps it (`mergedGeolocation`), so
- * the shared setup reads it from the start on later visits.
+ * and is kept on the device (`mergedGeolocation`), so
+ * the core setup reads it from the start on later visits.
  */
 const CODE = /^[A-Z]{2}$/
 

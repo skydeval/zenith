@@ -102,7 +102,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
   const fail = (e: unknown) => showError(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
   const copy = (text: string) => void navigator.clipboard?.writeText(text).then(say('Copied to clipboard'), fail)
 
-  /* Act as: this account's system accounts like or repost it as themselves (the shared code's, at the top). */
+  /* Act as: this account's system accounts like or repost it as themselves (at the top of the menu). */
   const actAs = () => canActAsOthers(c.did)
   const items = (): MenuItem[] => [
     {needsAccount: true, label: 'Like as…', hidden: !actAs(), onSelect: () => openActAs({kind: 'like', post: {uri: p().uri, cid: p().cid}})},
@@ -228,7 +228,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
 }
 
 /**
- * the shared PostInteractionSettingsDialog: who can reply (a thread's root
+ * A post's interaction settings: who can reply (a thread's root
  * only; a reply follows its thread) and whether quotes are allowed, read
  * from the post's own gates and saved over them.
  */

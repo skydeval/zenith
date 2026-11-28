@@ -2,7 +2,7 @@ import {Group, SettingsPage} from '../../components/settings'
 import {UnsentList} from '../../components/Unsent'
 import {useApp} from '../../state/api-context'
 
-/* Unsent kryphocron posts, as the Unsent section of the shared kryphocron posts dialog. */
+/* Unsent kryphocron posts. */
 export function UnsentSettings() {
   const {bridge} = useApp()
   return (

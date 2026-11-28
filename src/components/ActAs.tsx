@@ -12,7 +12,7 @@ import {Dialog} from './Dialog'
 import {HeartIcon, PersonIcon, RepostIcon} from './Icons'
 
 /*
- * Act as (the shared ActAs, Phase 5 design 8.6; system accounts design 8.1,
+ * Act as (Phase 5 design 8.6; system accounts design 8.1,
  * SA-20): "Like as…", "Repost as…" or "Follow @x as…", listing this
  * account's system accounts. Each row is that account's own state (liked,
  * reposted, following), read as it; a press toggles it as that account, at

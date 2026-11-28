@@ -1,6 +1,6 @@
 /*
- * A post's embed with its quote swapped for the detached placeholder, as
- * the shared createMaybeDetachedQuoteEmbed does for a quote just detached.
+ * A post's embed with its quote swapped for the detached placeholder, for a
+ * quote just detached.
  * Anything without a quote is returned as it is.
  */
 type Embed = {$type?: string; record?: unknown; media?: unknown; [k: string]: unknown}

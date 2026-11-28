@@ -7,12 +7,12 @@ import type {PostView, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
 
 /*
- * Notifications, read the ways the shared code reads them, in the shared grouped shape:
- * - Public: the shared `fetchFallbackPage`, which reads listNotifications and
+ * Notifications, read two ways, both in the core grouped shape:
+ * - Public: the core `fetchFallbackPage`, which reads listNotifications and
  *   groups and hydrates on the client with the stock grouping.
- * - Kryphocron: the shared `fetchPrivateNotificationsPage` from prism (replies,
+ * - Kryphocron: the core `fetchPrivateNotificationsPage` from prism (replies,
  *   quotes, mentions on kryphocron posts, and likes and reposts of them).
- * Marking seen and the unread count follow the shared code too.
+ * Marking seen and the unread count use the core code too.
  */
 export type ParentPost = {type: 'post'; post: PostView} | {type: 'blocked'} | {type: 'notFound'}
 
@@ -36,7 +36,7 @@ export type NotificationsPage = {notifications: NotificationView[]; cursor?: str
 
 export type NotificationsMode = 'public' | 'kryphocron'
 
-/** the shared pills: the public grouped feeds, and the kryphocron view's tabs. */
+/** The pills: the public grouped feeds, and the kryphocron view's tabs. */
 export type PublicFilter = 'all' | 'people-i-follow' | 'conversations' | 'followers' | 'activity'
 export type KryphocronFilter = 'all' | 'replies' | 'activity'
 export type NotificationsFilter = PublicFilter | KryphocronFilter
@@ -80,7 +80,7 @@ export async function fetchNotificationsPage(
     viewerDid,
     requestedAt,
     cursor,
-    /* The page's cursor carries the shared fallback prefix; listNotifications takes the bare one. */
+    /* The page's cursor carries the fallback prefix; listNotifications takes the bare one. */
     listCursor: cursor?.replace(/^horizon-list:/, ''),
   })
   return page as unknown as NotificationsPage

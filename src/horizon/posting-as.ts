@@ -8,12 +8,12 @@ import {postingFronters} from '#/horizon/posting-as/fronters'
 import {isPrivatePostUri} from '#/horizon/private/uri'
 
 /*
- * Posting as members of your plural system, through the shared posting-as
- * record (the store the shared post() reads; the shared session code
+ * Posting as members of your plural system, through the core posting-as
+ * record (the store post() reads; the core session code
  * also covers system accounts, which aren't in this client yet): while a composer is open, the members fronting now are chosen
- * (and can be changed from the composer's picture), the shared post() writes
+ * (and can be changed from the composer's picture), post() writes
  * them onto each post as its fronters, and after a public post the front
- * becomes those members, as the shared composer does. Every open editor
+ * becomes those members. Every open editor
  * shares the one session; it ends when the last
  * one closes.
  */
@@ -81,7 +81,7 @@ export function toggleMember(rkey: string): boolean {
 /** The members a post as `did` will name, read right before it's sent. */
 export const fronterChoice = (queryClient: unknown, did: string) => postingFronters(queryClient as never, did)
 
-/** the front with `chosen` engaging, or undefined when it already is. */
+/** The front with `chosen` engaging, or undefined when it already is. */
 export function nextFrontMembers(previous: PluralFront | undefined, chosen: readonly string[]): FrontMember[] | undefined {
   const wanted = new Set(chosen)
   const before = previous?.members ?? []

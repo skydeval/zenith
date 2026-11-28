@@ -9,7 +9,7 @@ import {shortTopic} from '../lib/topic'
 import {setScreenTitle} from '../state/titles'
 
 /*
- * A topic, as the shared Topic screen: the posts a search for it finds, Top
+ * A topic: the posts a search for it finds, Top
  * and Latest. Trending topics link here.
  */
 type Sort = 'top' | 'latest'

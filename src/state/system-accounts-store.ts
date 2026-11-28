@@ -8,7 +8,7 @@ import {subscribeEntries} from '#/horizon/system-accounts/session-store'
 
 /*
  * The light end of the system accounts: a version that changes whenever
- * the shared device stores do (their lists, each account's sign-in here, the
+ * the core device stores do (their lists, each account's sign-in here, the
  * announcer, prism's features), so the views read them again, and
  * whether the current account has any system accounts to act as. Reads
  * only the cached list on this device; the rest of the system accounts'

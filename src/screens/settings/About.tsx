@@ -8,8 +8,9 @@ import {Choice, Group, LinkRows, SettingsPage} from '../../components/settings'
 import {announceDeck} from '../../state/deck'
 
 /*
- * About: the terms and privacy policy, and the version. Also the AppView
- * switcher: Bluesky's public AppView or a custom one.
+ * About: the terms and privacy policy (Horizon's own text), and the
+ * version. Patch notes aren't shown here. Also the AppView switcher:
+ * Bluesky's public AppView or a custom one.
  */
 declare const __ZENITH_BUILD__: string | undefined
 
@@ -93,7 +94,7 @@ function Policy(props: {title: string; sections: Section[]}) {
   )
 }
 
-/** Help, as the shared support screen; the Feedback section joins when the feedback form does. */
+/** Help and support; the Feedback section joins when the feedback form does. */
 export function Support() {
   return (
     <SettingsPage title="Support">

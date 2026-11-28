@@ -11,10 +11,9 @@ import {settings} from '../state/settings'
 import {theme} from '../state/theme'
 
 /*
- * The backdrop as one fixed layer behind the page, painted with the shared code's
- * compiler and web painter, from Zenith's own settings (not
- * the shared code's, while the client is built). Softness and grain are applied as
- * the shared active.ts applies them. It also puts the theme, font and font
+ * The backdrop as one fixed layer behind the page, painted with the core
+ * backdrop compiler and web painter, from Zenith's own settings.
+ * Softness and grain are applied as active.ts applies them. It also puts the theme, font and font
  * size on the page. "Time of day" and "Follow the season" are re-resolved
  * every few minutes.
  */
@@ -96,7 +95,7 @@ export function Backdrop() {
     if (!BACKDROPS) return undefined
     const resolved = resolveBackdrop(a, undefined, {month: new Date().getMonth(), southern: settings.southern})
     if (!resolved) return undefined
-    /* the device's softness for this theme, and grain. */
+    /* The device's softness for this theme, and grain, as active.ts applies them. */
     const soften = softnessAmount(settings.softness, theme())
     const def =
       soften > 0 || settings.grain ? {...resolved, ...(soften > 0 ? {soften} : {}), ...(settings.grain ? {grain: true} : {})} : resolved

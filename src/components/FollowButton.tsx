@@ -7,8 +7,8 @@ import {canSubscribe, isSubscribed, toggleSubscribe} from '../state/labeler-subs
 import type {ProfileDetailed} from '../types'
 
 /*
- * Follow, or for a labeler Subscribe / Unsubscribe in its place
- * does. A labeler that can't be subscribed to (the app's own, always on)
+ * Follow, or for a labeler Subscribe / Unsubscribe in its place.
+ * A labeler that can't be subscribed to (the app's own, always on)
  * gets neither. `tabIndex`: -1 on a hover card, whose profile link is the
  * way in by keyboard.
  */

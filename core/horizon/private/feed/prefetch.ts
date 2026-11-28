@@ -12,7 +12,7 @@
  *   reads afresh.
  * - **In memory only**, for one account at a time; a failure is not kept.
  *
- * React-free (the app's UI imports `timeline-merge.ts`).
+ * React-free (the UI imports `timeline-merge.ts`).
  */
 
 import {type PrivateSource} from '#/horizon/private/adapt/feed-view'

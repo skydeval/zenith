@@ -4,7 +4,7 @@ const AT = /^at:\/\/([^/]+)\/([^/]+)\/([^/]+)$/
 
 /*
  * Post paths carry the author's DID, not the handle, so opening a thread never
- * waits on a handle lookup. Kryphocron posts use the shared `ppost` segment.
+ * waits on a handle lookup. Kryphocron posts use the `ppost` segment.
  */
 /** at://did/<collection>/rkey -> /profile/<did>/post/<rkey> (or /ppost/) */
 export function postPath(uri: string) {
@@ -30,7 +30,7 @@ export function displayName(p: {displayName?: string; handle: string}) {
   return p.displayName?.trim() || p.handle
 }
 
-/** at://did/app.bsky.graph.starterpack/rkey -> /starter-pack/did/rkey */
+/** at://did/app.bsky.graph.starterpack/rkey -> /starter-pack/did/rkey. */
 export function starterPackPath(uri: string) {
   const m = AT.exec(uri)
   return m ? `/starter-pack/${encodeURIComponent(m[1]!)}/${encodeURIComponent(m[3]!)}` : '/'

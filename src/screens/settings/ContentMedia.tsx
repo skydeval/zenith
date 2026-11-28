@@ -171,7 +171,7 @@ export function ExternalMediaPreferences() {
 
 /* ---------- Interests ---------- */
 
-/** the shared list (lib/interests.ts) and its English names, alphabetized. */
+/** The interests and their English names, alphabetized. */
 export const INTERESTS: Array<[string, string]> = [
   ['animals', 'Animals'],
   ['art', 'Art'],

@@ -7,11 +7,11 @@ import {accountPrefs} from './account-prefs'
 
 /*
  * Horizon's verification badges, from prism by DID (the AppView knows
- * nothing of them), as the shared verification/hooks.ts reads them:
+ * nothing of them):
  *
  * - The catalogue is kept on this device, so badges draw at once on the
  *   next visit, and read again each hour.
- * - Which badges an account holds goes through the shared loader, which
+ * - Which badges an account holds goes through the core loader, which
  *   batches every name drawn in a moment into one call and keeps answers a
  *   minute. Each account's answer is its own signal, so a badge arriving
  *   redraws only that account's names.

@@ -6,8 +6,8 @@ import type {Facet, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
 
 /*
- * Chat, through the chat service as the shared code reaches it (the bridge's chat
- * client, proxied to the chat service). the shared chat is Bluesky's own, so
+ * Chat, through the chat service (the bridge's chat
+ * client, proxied to the chat service). The chat is Bluesky's own, so
  * these are the stock calls.
  */
 export type Reaction = {value: string; sender: {did: string}; createdAt: string}

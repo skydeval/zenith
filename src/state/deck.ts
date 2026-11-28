@@ -29,7 +29,7 @@ import {
 
 /*
  * The column deck for the signed-in account, kept in this browser (the
- * app's own storage, apart). Changes announce
+ * app's own storage). Changes announce
  * themselves for screen readers.
  */
 const key = (did: string) => `horizon-solid:deck:${did}`

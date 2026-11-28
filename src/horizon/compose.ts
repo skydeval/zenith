@@ -29,21 +29,21 @@ import {getPostingState} from '#/horizon/posting-as/compose-store'
 import {showMessage} from '../state/interactions'
 
 /*
- * Posting, through the shared `post()`: one path for a new post, a reply
- * or a quote, public or kryphocron. the shared `post()` routes a kryphocron
+ * Posting, through the core `post()`: one path for a new post, a reply
+ * or a quote, public or kryphocron. `post()` routes a kryphocron
  * compose, or any reply to a kryphocron post, to `postPrivate` (its audience,
  * encoder, outbox and block checks); everything else goes public with
- * the shared spoilers, content warnings, posting-as fronters, per-account TID
+ * spoilers, content warnings, posting-as fronters, per-account TID
  * clock and interaction settings. The composer's Public/Kryphocron choice and
- * audience live in the shared compose-visibility store.
+ * audience live in the core compose-visibility store.
  */
 export type ComposeTarget = {replyTo?: PostView; quote?: PostView}
 
 export type {AudienceEntry, ComposeAudience, ComposeVisibility}
 
 /**
- * Start a compose session: the reply ref and the starting visibility, as
- * the shared composer does. Resolves once the account's posting defaults have
+ * Start a compose session: the reply ref and the starting visibility.
+ * Resolves once the account's posting defaults have
  * been read and applied (they may change the starting visibility).
  */
 function setReplyRefFor(target: ComposeTarget) {
@@ -61,7 +61,7 @@ function setReplyRefFor(target: ComposeTarget) {
 }
 
 /*
- * Make the shared compose store hold one editor's compose (what it replies
+ * Make the core compose store hold one editor's compose (what it replies
  * to, who can see it), as several editors share that store: right before
  * that editor sends, and before it changes who can see it.
  */
@@ -76,7 +76,7 @@ export async function startCompose(bridge: Bridge, target: ComposeTarget): Promi
   setReplyRefFor(target)
   /*
    * Zenith's own posting defaults (state/settings.ts), not
-   * the shared record, while the client is built.
+   * the synced record, while the client is built.
    */
   const member = !!bridge.source()
   startComposeVisibility(initialComposeVisibility(replyUri, member ? {...settings.postingDefaults} : undefined, quoteUri))
@@ -99,7 +99,7 @@ export function listAudiences(bridge: Bridge): Promise<AudienceEntry[]> {
   return loadAudiences({did, pdsClient, prismClient})
 }
 
-/** The quote embed's link, as the shared composer builds it. */
+/** The quote embed's link. */
 function quoteLink(quote: PostView) {
   if (isPrivatePostUri(quote.uri)) {
     const m = /^at:\/\/([^/]+)\/[^/]+\/([^/]+)$/.exec(quote.uri)
@@ -109,7 +109,7 @@ function quoteLink(quote: PostView) {
   return path ? {type: 'link' as const, uri: toBskyAppUrl(path)} : undefined
 }
 
-/** An attached image, as the shared composer holds it (path is an object URL here). */
+/** An attached image, in the shape `post()` takes (path is an object URL here). */
 export type ComposeImage = {alt: string; source: {id: string; path: string; width: number; height: number; mime: string}}
 
 /* Up to 10 pictures (a gallery embed); a grid holds 4, so more than 4 always go as a carousel. */
@@ -133,7 +133,7 @@ export function imageFromFile(file: File): Promise<ComposeImage> {
 
 const interaction = () => accountPrefs()?.postInteractionSettings as {threadgateAllowRules?: unknown[]; postgateEmbeddingRules?: unknown[]} | undefined
 
-/** One post of a thread being composed. `id` keys its content warning in the shared compose store. */
+/** One post of a thread being composed. `id` keys its content warning in the core compose store. */
 /** A post of the thread; a GIF (from the GIF picker, with its alt text) takes the place of images. */
 export type DraftPost = {id: string; text: string; images: ComposeImage[]; carousel?: boolean; labels?: string[]; gif?: {gif: unknown; alt: string}; video?: unknown}
 
@@ -145,7 +145,7 @@ export type ComposeExtra = {
   firstGif?: {gif: unknown; alt: string}
   /** The first post's pictures as a carousel (a gallery embed) rather than a grid. */
   firstCarousel?: boolean
-  /** the shared video state, once its upload is done. */
+  /** The video's state, once its upload is done. */
   firstVideo?: unknown
   more?: DraftPost[]
   /** Who can reply; the account's default when left out. */
@@ -182,7 +182,7 @@ export function buildThread(text: string, quote: PostView | undefined, images: C
   const quotesOff = extra.quotes === undefined ? undefined : !extra.quotes
   return {
     posts: [post(first, true), ...(extra.more ?? []).map((p) => post(p, false))],
-    /* The composer's choice, else the account's interaction defaults, as the shared composer starts with. */
+    /* The composer's choice, else the account's interaction defaults. */
     postgate: createPostgateRecord({
       post: '',
       embeddingRules:
@@ -201,7 +201,7 @@ export function buildThread(text: string, quote: PostView | undefined, images: C
 
 export type SendClients = {pdsClient: Client; appviewClient: Client; chatClient: Client}
 
-/** Send the compose through the shared post(). Returns the new post URIs. */
+/** Send the compose through the core post(). Returns the new post URIs. */
 export async function sendCompose(
   bridge: Bridge,
   target: ComposeTarget,

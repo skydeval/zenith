@@ -43,9 +43,9 @@ export const interactionError = state.error
 export const clearInteractionError = () => state.setError(undefined)
 
 /*
- * Messages in the shared message area.
- * Ordinary messages clear themselves after a few seconds
- * toasts do, but never while the pointer or focus is on them; errors stay
+ * Messages in the shared message area (toasts from the core code land here too).
+ * Ordinary messages clear themselves after a few seconds,
+ * but never while the pointer or focus is on them; errors stay
  * until dismissed, so nobody misses one (WCAG 2.2.1).
  */
 let clearTimer: ReturnType<typeof setTimeout> | undefined

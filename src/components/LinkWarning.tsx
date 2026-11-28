@@ -5,7 +5,7 @@ import {isPossiblyAUrl} from '#/lib/strings/url-helpers'
 import {Dialog} from './Dialog'
 
 /*
- * the shared LinkWarning: a link whose text doesn't match where it goes asks
+ * A link whose text doesn't match where it goes asks
  * before opening, naming the real site. One dialog for the whole app.
  */
 const [pending, setPending] = createSignal<{href: string; displayText: string}>()

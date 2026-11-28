@@ -1,7 +1,6 @@
 /*
  * Cloudflare Pages function: the visitor's country (and region) for the
- * app, from what Cloudflare already knows about the request. The
- * same answer as the shared functions/horizon-geolocation.ts. Nothing is
+ * app, from what Cloudflare already knows about the request. Nothing is
  * logged or stored. Deployed with the build (wrangler picks up ./functions).
  */
 export const onRequestGet = ({request}) => {

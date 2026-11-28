@@ -43,7 +43,7 @@ import {announceDeck} from '../state/deck'
  * - the system: name, description, collective noun, member count, saved on
  *   their own;
  * - the front: who's fronting (each with a status), the state and a
- *   comment, or nobody, saved on its own (the shared front switcher, in
+ *   comment, or nobody, saved on its own (the front switcher, in
  *   place);
  * - the members, each opening the member editor in place, and "Add member";
  * - removing the plural system, after a check.
@@ -383,7 +383,7 @@ function SystemFields(props: {system: PluralSystem; busy: boolean; onSave: (inpu
   )
 }
 
-/* the shared front switcher, in place. */
+/* The front switcher, in place. */
 /*
  * Choosing who's fronting from the profile itself: the same switcher, opened
  * in place under the front indicator (not the edit page). Closes once saved.

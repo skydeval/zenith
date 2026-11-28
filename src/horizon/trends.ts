@@ -4,7 +4,7 @@ import {app} from '../lexicons'
 import type {Bridge} from './bridge'
 
 /*
- * Trending topics, as the shared useGetTrendsQuery reads them: the AppView's
+ * Trending topics: the AppView's
  * getTrends with your interests and content languages as headers, then
  * filtered by your muted words and de-duplicated by link. Each topic's link
  * is mapped to this client's routes.

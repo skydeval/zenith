@@ -1,7 +1,6 @@
 /*
  * `#/storage` for the shared modules: the same keyed get/set over this
- * origin's localStorage. Values are
- * JSON under a `solid:` prefix so they never collide with anything else.
+ * origin's localStorage. Values are JSON under a `solid:` prefix so they never collide with anything else.
  */
 class Storage<Scopes extends unknown[], Schema> {
   constructor(private readonly opts: {id: string}) {}

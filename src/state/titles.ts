@@ -28,7 +28,7 @@ const state = createRoot(() => {
 export const tabPage = state.page
 export const setTabPage = state.setPage
 
-/** the shared tab title (lib/strings/headings.ts bskyTitle, with its unread label). */
+/** The browser tab's title: the page's name, the app's name, and the unread count in front. */
 export function tabTitle(page: string | undefined, unread: number): string {
   const label = unread > 999 ? '999+' : unread > 0 ? String(Math.floor(unread)) : ''
   return `${label ? `(${label}) ` : ''}${page ? `${page} — ` : ''}Horizon`

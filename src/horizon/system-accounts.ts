@@ -11,18 +11,17 @@ import {showMessage} from '../state/interactions'
 import {bumpSystemAccounts, systemAccountsVersion} from '../state/system-accounts-store'
 
 /*
- * System accounts in Zenith: the shared modules
- * (`#/horizon/system-accounts/*`, `#/horizon/posting-as/*`) run as they do
- * there; this is what the shared session provider and SystemAccountsHost do
- * around them:
+ * System accounts in Zenith: the core modules
+ * (`#/horizon/system-accounts/*`, `#/horizon/posting-as/*`) run unchanged;
+ * this is the setup around them:
  *
- * - the runtime reads the switcher (here, the switcher's accounts,
+ * - the runtime reads the switcher (the switcher's accounts,
  *   each an OAuth sign-in) so its sweep never signs out one of them, and
  *   marks a linked account whose sign-in died "Sign in again";
  * - the current account's list is read from prism in the background on
  *   start (and the section reads it again when opened).
  *
- * the shared stores change in place; `systemAccountsVersion`
+ * The core stores change in place; `systemAccountsVersion`
  * (state/system-accounts-store.ts) bumps with every change, so the views
  * read them again.
  */
@@ -34,7 +33,7 @@ setPostingNotifier(showMessage)
 export {bumpSystemAccounts, systemAccountsVersion}
 
 /**
- * Every account in the app's switcher, in the shape the shared runtime reads.
+ * Every account in the app's switcher, in the shape the core runtime reads.
  * All of them, server known or not: the sweep must see every switcher
  * account, so it never revokes a sign-in one of them shares with a linked
  * account. (Routing reads the persisted stand-in, which lists only those

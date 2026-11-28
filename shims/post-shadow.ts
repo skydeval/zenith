@@ -1,6 +1,6 @@
 /*
- * `#/state/cache/post-shadow` for the shared modules: the shared React Query
- * post shadow. Zenith keeps its own optimistic overrides
+ * A stand-in for `#/state/cache/post-shadow`, for the shared modules: the
+ * original is a React Query post shadow. Zenith keeps its own optimistic overrides
  * (state/interactions.ts, state/saved.ts), so these are no-ops here.
  */
 export function updatePostShadow(): void {}

@@ -12,8 +12,7 @@ import {app} from '../lexicons'
 import type {PostView} from '../types'
 
 /*
- * The post menu's writes, as the shared (state/queries/post.ts and
- * profile.ts), with what each changes shown at once:
+ * The post menu's writes, with what each changes shown at once:
  * - delete: a kryphocron post through its own procedure, else the record;
  * - mute thread: a kryphocron root on prism, a public root on the AppView
  *   and mirrored to prism for members;

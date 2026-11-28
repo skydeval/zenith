@@ -12,8 +12,8 @@ import {com} from '../lexicons'
 import {type AllowSetting, QUOTES_DISABLED} from '../lib/settings-edits'
 
 /*
- * A post's threadgate and postgate, read and written
- * do (`upsertThreadgate`, `upsertPostgate`), with the shared record
+ * A post's threadgate and postgate, read and written through the core
+ * upserts (`upsertThreadgate`, `upsertPostgate`) and record
  * helpers: hide a reply for everyone, detach a quote of your post, and edit
  * a post's interaction settings after posting. Public posts only;
  * kryphocron threads keep their gates with prism.

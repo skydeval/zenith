@@ -1,9 +1,8 @@
 import {isPostView, type FeedItem, type PostView} from '../types'
 
 /*
- * A reply in a feed with the thread around it:
- * the thread's first post, then (when posts are missing between) a "View full
- * thread" link, then the post it answers, then the reply. A repost, or a
+ * A reply in a feed with the thread around it: the thread's first post, then
+ * (when posts are missing between) a "View full thread" link, then the post it answers, then the reply. A repost, or a
  * reply whose parent isn't there to show, is shown alone. Bluesky numbers
  * only the feed's own post (1/4…); the parent's number is one less and the
  * first post's is 1, when the reply is numbered.
@@ -52,8 +51,7 @@ export function sliceOf(item: FeedItem): Slice {
 export type Trimmed = {root: boolean; gap: boolean; parent: boolean; hidden: boolean}
 
 /*
- * a post already shown higher in the list isn't shown
- * again. Leading context that was seen is dropped (with the gap after it); a
+ * A post already shown higher in the list isn't shown again. Leading context that was seen is dropped (with the gap after it); a
  * slice whose own post was seen is dropped whole. A reposted reply stands
  * alone and doesn't count its post as seen.
  */

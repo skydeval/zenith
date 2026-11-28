@@ -1,9 +1,7 @@
 import type {FeedItem, PostView, ProfileBasic} from '../types'
 
 /*
- * The Following feed's rules, as the shared FeedTuner applies them for
- * 'following' (state/preferences/feed-tuners.tsx, lib/api/feed-manip.ts):
- * drop orphaned replies; drop reposts and quote posts if the account hides
+ * The Following feed's rules: drop orphaned replies; drop reposts and quote posts if the account hides
  * them; hide replies entirely, or show only replies in conversations with
  * people you follow; drop muted threads; show each thread once.
  */

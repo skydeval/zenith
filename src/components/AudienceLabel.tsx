@@ -17,8 +17,8 @@ import {listAudiences} from '../horizon/compose'
 import {useApp} from '../state/api-context'
 
 /*
- * "Shared with <audience>" on the focused kryphocron post
- * PrivatePostDetails: the audience prism serves first, then the one the
+ * "Shared with <audience>" on the focused kryphocron post:
+ * the audience prism serves first, then the one the
  * post names. Your own audiences come from your list; another account's
  * from what prism serves when that names it, else from the record on its
  * PDS (only while audiences are repo records). Nothing while it loads.

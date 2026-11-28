@@ -167,7 +167,7 @@ export function Thread(props: {uri?: string}) {
 
   /*
    * Thread Lens: the ordinary thread shows first; the lens answer swaps in
-   * when it arrives, and the shared load more, retry and the counts it fills
+   * when it arrives, and the lens's load more, retry and the counts it fills
    * in later redraw it (state/thread-lens.ts batches and bounds those).
    */
   const qc = (bridge.clients as {queryClient?: QueryClient}).queryClient

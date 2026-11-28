@@ -7,16 +7,16 @@ import {DEFAULT_SOFTNESS, type SoftnessValues} from '#/horizon/backdrops/softnes
 import {DEFAULT_PRIVATE_DEFAULTS, type PrivateDefaults} from '#/horizon/private/defaults/record'
 
 /*
- * Zenith's own settings, kept apart from the shared while the
- * client is built. They live in this
+ * Zenith's own settings, kept apart from the account's synced records
+ * while the client is built. They live in this
  * site's storage, per account, and are never read from or written to
- * the shared synced records (appearance, posting defaults).
+ * the synced records (appearance, posting defaults).
  *
- * Shapes and defaults are the shared, so the two can be joined again
- * later by syncing these values through the shared records.
+ * Shapes and defaults match the core ones, so the two can be joined again
+ * later by syncing these values through those records.
  *
  * Bluesky account preferences (feeds, content filters, labelers, mutes)
- * are not here: they belong to the account, not to either client.
+ * are not here: they belong to the account.
  */
 export type AppSettings = {
   v: 1
@@ -29,7 +29,7 @@ export type AppSettings = {
   matchBackdrop: boolean
   /** Kryphocron posting defaults: "New posts start as" and the default audience. */
   postingDefaults: PrivateDefaults
-  /** the shared languagePrefs: codes are BCP-47 without region; post languages are comma-joined. */
+  /** Language preferences: codes are BCP-47 without region; post languages are comma-joined. */
   languages: LanguageSettings
   requireAltText: boolean
   largeAltBadge: boolean
@@ -41,13 +41,13 @@ export type AppSettings = {
   subtitlesEnabled: boolean
   /** "Use Bluesky's moderation" turned off (only takes effect for adults). */
   bskyModerationOff: boolean
-  /** Posts hidden with "Hide post for me", as the shared code keeps them: on this device. */
+  /** Posts hidden with "Hide post for me", kept on this device. */
   hiddenPosts: string[]
   /** The Home welcome card was dismissed. */
   welcomeDismissed: boolean
-  /** the shared "Cover ||spoilers|| from other apps": a post's ||text|| written in another app is drawn as a spoiler. */
+  /** "Cover ||spoilers|| from other apps": a post's ||text|| written in another app is drawn as a spoiler. */
   otherAppSpoilers: boolean
-  /** the shared "Enable trending topics", off. */
+  /** "Enable trending topics", turned off. */
   trendingDisabled: boolean
   /** How each labeler's labels look on posts, by the labeler's DID: a colour and a look. */
   labelStyles: Record<string, LabelStyle>
@@ -79,7 +79,7 @@ export type LanguageSettings = {
   appLanguage: string
 }
 
-/** The device's languages as two-letter codes */
+/** The device's languages as two-letter codes. */
 export function deviceLanguageCodes(): string[] {
   const list = typeof navigator !== 'undefined' ? (navigator.languages ?? [navigator.language]) : []
   const out: string[] = []
@@ -185,7 +185,7 @@ const state = createRoot(() => {
   }
 })
 
-/** The account's Settings. Reactive. */
+/** The account's settings. Reactive. */
 export const settings = state.settings
 export const setSettings: SetStoreFunction<AppSettings> = state.setSettings
 

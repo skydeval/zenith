@@ -7,7 +7,7 @@ import {type BackdropDef} from '#/horizon/backdrops/registry'
 
 import {theme} from '../state/theme'
 
-/** A backdrop painted small, as the shared picker paints its swatches (swatchDef). Decorative. */
+/** A backdrop painted small, as a picker swatch (swatchDef). Decorative. */
 export function BackdropSwatch(props: {def: BackdropDef; size: number; round?: boolean}) {
   const style = createMemo(() => {
     const t = theme()

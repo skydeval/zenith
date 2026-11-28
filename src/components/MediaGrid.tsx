@@ -11,8 +11,8 @@ import type {EmbedView, PostView} from '../types'
 import {placeStripes, stripeStyle} from '../lib/stripes'
 
 /*
- * A profile's Media and Videos tabs as a grid of square tiles
- * shows them: Media is posts with images (a badge when there are several),
+ * A profile's Media and Videos tabs as a grid of square tiles.
+ * Media is posts with images (a badge when there are several),
  * Videos is posts with a video. A tile opens its post. Media a label covers
  * stays covered here, with its reason. More load as you scroll, as in a feed.
  */

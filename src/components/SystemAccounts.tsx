@@ -40,11 +40,11 @@ import {Dialog} from './Dialog'
 import {PlusIcon} from './Icons'
 
 /*
- * System accounts, as the shared Plurality tab section (system accounts
+ * System accounts, the Plurality tab section (system accounts
  * design 4.1–4.6, 5.4.1): other accounts of your system you post, like,
- * repost and follow as from this one without switching. the shared
+ * repost and follow as from this one without switching. The core
  * modules do the work (the list on prism, each account's sign-in on this
- * device, the add and remove); this is their view, with the shared code's
+ * device, the add and remove); this is their view, with their
  * wording, states in text (never colour alone), focus moves and
  * announcements.
  */
@@ -384,7 +384,7 @@ const popupAvailable = () => !isInstalledMobileWebApp()
 
 /*
  * "Add an account", and re-verify ("Sign in on this device", "Sign in
- * again"), 4.3, 4.4, 4.6. The registration lives in the shared registry, so
+ * again"), 4.3, 4.4, 4.6. The registration lives in the core registry, so
  * closing this dialog doesn't end a popup's wait; an outcome after it
  * closed is spoken by the announcer.
  */

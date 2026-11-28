@@ -115,7 +115,7 @@ export function Shell(props: {children?: JSX.Element}) {
   })
 
   /*
-   * the shared compose intent: /intent/compose?text=… opens the composer
+   * The compose intent: /intent/compose?text=… opens the composer
    * with that text, from the Home feed.
    */
   createEffect(() => {
@@ -126,7 +126,7 @@ export function Shell(props: {children?: JSX.Element}) {
     openComposer({})
   })
 
-  /* Hotkeys, as the shared web app: n for a new post, / for search, j and k for the next and previous post. Not while typing. */
+  /* Hotkeys: n for a new post, / for search, j and k for the next and previous post. Not while typing. */
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
     /* Accessibility: single-key shortcuts can be turned off (WCAG 2.1.4). */

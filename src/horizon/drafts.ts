@@ -4,11 +4,11 @@ import {app} from '../lexicons'
 import type {Bridge} from './bridge'
 
 /*
- * Saved drafts, kept by Bluesky's drafts service as the shared code keeps them
- * (`app.bsky.draft.*` through the AppView), with the shared record of
+ * Saved drafts, kept by Bluesky's drafts service
+ * (`app.bsky.draft.*` through the AppView), with the core record of
  * which drafts were kryphocron and their audience, kept on this device. A
- * draft with no such record opens as kryphocron with no audience chosen, as
- * here, so nothing goes public by mistake.
+ * draft with no such record opens as kryphocron with no audience chosen,
+ * so nothing goes public by mistake.
  *
  * Text, labels and reply and quote settings are saved; media isn't yet.
  */

@@ -1,6 +1,6 @@
 /*
- * `#/horizon/posting-as/toasts` for the shared modules: the shared toasts
- * are React, so Zenith shows the same words in its message area.
+ * A stand-in for `#/horizon/posting-as/toasts`, for the shared modules: the
+ * original toasts are React, so Zenith shows the same words in its message area.
  * The front-failed message has no button here; posting again from the
  * composer updates the front.
  */

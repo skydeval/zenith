@@ -19,7 +19,7 @@ import type {ProfileDetailed} from '../../types'
 
 /*
  * Muted words and tags, muted accounts and blocked accounts.
- * Mutes go through the shared tracker so the device's mute copy changes at
+ * Mutes go through the shared mute tracker so the device's mute copy changes at
  * once; an unblock tells Horizon's block state.
  */
 const BACK = {href: '/moderation', label: 'Moderation'}

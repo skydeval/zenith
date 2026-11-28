@@ -12,8 +12,8 @@ import {useApp} from '../state/api-context'
 import {setScreenTitle} from '../state/titles'
 
 /*
- * The settings hub, laid out as the shared main Settings page. Rows appear as
- * their pages arrive in Zenith (the inventory.md, batch A).
+ * The settings hub: the main Settings page. Rows appear as their pages are
+ * built.
  */
 /** `device`: kept on this device, so shown signed out too. */
 type Row = {href: string; label: string; detail?: string; device?: boolean}

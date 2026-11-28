@@ -289,7 +289,7 @@ declare module '#/horizon/member-labelers/moderation' {
 declare module '#/state/queries/preferences/const' {
   import type {LabelPreference} from '@bsky/sdk/moderation'
   export const DEFAULT_LOGGED_OUT_LABEL_PREFERENCES: Record<string, LabelPreference>
-  /** the shared preferences for a signed-out visitor (UsePreferencesQueryResponse). */
+  /** The preferences for a signed-out visitor (UsePreferencesQueryResponse). */
   export const DEFAULT_LOGGED_OUT_PREFERENCES: Record<string, unknown>
 }
 

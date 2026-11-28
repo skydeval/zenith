@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest'
 import {DEFAULT_SETTINGS, loadSettings, setSettings, settings} from './settings'
 
 describe('Settings', () => {
-  it('starts from the shared defaults', () => {
+  it('starts from the defaults', () => {
     loadSettings('did:plc:fresh')
     expect(settings.appearance.backdrop).toBe(DEFAULT_SETTINGS.appearance.backdrop)
     expect(settings.postingDefaults.startAs).toBe('public')

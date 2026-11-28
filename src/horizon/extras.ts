@@ -15,7 +15,7 @@ import type {Bridge} from './bridge'
 
 /*
  * Search, saved posts and people lists. Public reads go through the AppView
- * client; kryphocron search and saved posts go through the shared
+ * client; kryphocron search and saved posts go through the core
  * functions (prism, adapted posts, quoted kryphocron posts resolved).
  */
 type Page<T> = {items: T[]; cursor?: string}
@@ -113,7 +113,7 @@ export async function setSaved(bridge: Bridge, post: PostView, saved: boolean) {
   else await av.call(app.bsky.bookmark.deleteBookmark, {uri: post.uri as AtUriString})
 }
 
-/** A post's quotes; a kryphocron post's from prism */
+/** A post's quotes; a kryphocron post's come from prism. */
 export async function quotes(bridge: Bridge, uri: string, cursor?: string): Promise<{feed: FeedItem[]; cursor?: string}> {
   const r = isPrivatePostUri(uri)
     ? ((await fetchPrivateQuotesPage(uri, cursor, 30)) as unknown as {posts: PostView[]; cursor?: string})

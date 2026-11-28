@@ -1,8 +1,8 @@
 /*
- * `#/horizon/private/encoder` for this build: the shared web encoder,
+ * A stand-in for `#/horizon/private/encoder`: the web encoder from core/,
  * with the .wasm located through Vite's `?url` import instead of Metro's
- * `require`. Everything else is the shared (`encode.ts`, `types.ts`), and
- * the glue and .wasm are the shared vendored kryphocron web build. Both load
+ * `require`. Everything else comes from core/ (`encode.ts`, `types.ts`), and
+ * the glue and .wasm are its vendored kryphocron web build. Both load
  * lazily, on the first `loadEncoder()`, so nothing is fetched until a
  * kryphocron compose needs it.
  */

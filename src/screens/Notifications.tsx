@@ -182,7 +182,7 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
 }
 
 /*
- * Notifications, Public and (for a member) Kryphocron, as the shared code shows them:
+ * Notifications, Public and (for a member) Kryphocron:
  * grouped likes, reposts and follows; replies, quotes and mentions as posts.
  * Opening a mode marks it seen up to the first page's request time.
  *
@@ -217,7 +217,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     return c ? {'--sn-bg': c[0], '--sn-ink': c[1], ...(c[2] ? {'--sn-edge': c[2]} : {})} : undefined
   }
   const [mode, setMode] = createSignal<NotificationsMode>('public')
-  /* the shared pills within each view; a view starts on All. */
+  /* Filter pills within each view; a view starts on All. */
   const [filter, setFilter] = createSignal<NotificationsFilter>('all')
   const features = useTick(subscribePrismFeatures)
   const activityShown = () => (features(), servesFeature(ACTIVITY_FEATURE, bridge.clients.did))

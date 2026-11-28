@@ -1,10 +1,10 @@
 /*
- * `#/state/persisted` for the shared modules. the shared code keeps its whole saved
- * state there (one zod-checked blob); Zenith has its own session and
- * never writes that store.
+ * A stand-in for `#/state/persisted`, for the shared modules. The original
+ * keeps a whole saved state there (one zod-checked blob); Zenith has its own
+ * session and never writes that store.
  *
- * `session.accounts` is the switcher's accounts, each an OAuth sign-in
- *, listed only once its server is known: the shared
+ * `session.accounts` is the switcher's accounts, each an OAuth sign-in,
+ * listed only once its server is known: the shared
  * routing sends an account's writes to the `pdsUrl` it finds here, so an
  * account is never listed with a guessed one (it falls back to the
  * published current clients instead, as when the list was empty). The

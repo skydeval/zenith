@@ -10,8 +10,8 @@ import {focusAfter} from '../lib/focus'
 import {settings} from '../state/settings'
 
 /*
- * Post text with Horizon spoilers and content warnings
- * SpoilerRichText, on the shared layout (horizon/spoilers/layout):
+ * Post text with Horizon spoilers and content warnings, on the core
+ * spoiler layout (horizon/spoilers/layout):
  * inline spoilers are covers that reveal in place; spoilers that fill whole
  * lines sit in drawers that open and close; a content warning's line shows
  * with its "CW:" prefix. Covers are buttons, so they work by keyboard and
@@ -20,7 +20,7 @@ import {settings} from '../state/settings'
 /*
  * A post's facets to draw with: with "Cover ||spoilers|| from other apps"
  * on, a post written in another app (no spoiler facets of its own) gets its
- * ||text|| pairs as spoilers, by the shared strict rule (horizon/spoilers/
+ * ||text|| pairs as spoilers, by a strict rule (horizon/spoilers/
  * other-apps: pairs that hug their text, nothing code-like, at most five),
  * so ordinary uses of || stay as they are.
  */

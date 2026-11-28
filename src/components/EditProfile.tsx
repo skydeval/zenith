@@ -31,7 +31,7 @@ import {type ProfileLink} from '#/features/profileLinks/types'
 import {readOwnLinks} from '../horizon/profile-links'
 
 /*
- * Edit profile, but as a page in the profile's own
+ * Edit profile, as a page in the profile's own
  * place (its column, or the page): a live preview of the banner and picture
  * with their own change and remove buttons (a new image is framed right in
  * the preview), display name, description, pronouns (Horizon's sets, with

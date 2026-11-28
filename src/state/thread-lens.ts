@@ -14,13 +14,13 @@ import {createThreadLens, renderedBelow} from '#/horizon/thread-lens/query'
 import {hasLensGap} from '#/horizon/thread-lens/registry'
 
 /*
- * Thread Lens in the app's UI, through the shared lens code: a thread is
+ * Thread Lens, through the core lens code: a thread is
  * read through the lens when it's served to the account and switched on,
  * and the answer (gaps and all) is held in the app's query client under
- * the lens key, where the shared "load more", "load earlier" and "retry"
+ * the lens key, where the core "load more", "load earlier" and "retry"
  * steps update it.
  *
- * The switches and grants live in the shared stores; `lensTick` re-reads
+ * The switches and grants live in the core stores; `lensTick` re-reads
  * whatever depends on them when any of them changes.
  */
 const store = createRoot(() => {
@@ -43,7 +43,7 @@ export const lensTick = store.tick
  *   when it arrives, rows that didn't change kept (screens/Thread.tsx).
  * - One lens per thread and sort and view, reused; one read in flight per
  *   thread; a lens thread reads again at most once a minute.
- * - Writes to its cache entry (the shared load more, retry and the counts
+ * - Writes to its cache entry (the core load more, retry and the counts
  *   it fills in after) redraw at most once a frame, and only when the held
  *   answer really changed.
  * - A safety switch: a thread whose lens keeps changing in a burst goes

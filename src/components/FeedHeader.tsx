@@ -18,7 +18,7 @@ import {ReportDialog} from './ReportDialog'
 import {RichText} from './RichText'
 
 /*
- * A custom feed's header, as the shared CustomFeedHeader and its info
+ * A custom feed's header and its info
  * dialog: avatar, name, creator, description, how many like it (a link to
  * who), and Like, Pin or Unpin, Save or Remove, Share and Report. Like and
  * the saved state change at once and go back if the write fails.

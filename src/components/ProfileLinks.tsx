@@ -10,7 +10,7 @@ import type {ProfileDetailed} from '../types'
 import {GlobeIcon} from './Icons'
 
 /*
- * Profile links, as the shared code draws them: a button with the site's icon and
+ * Profile links: a button with the site's icon and
  * its name. Links to support sites (Ko-fi, Patreon and the like) are the
  * green support button with the site's logo.
  */

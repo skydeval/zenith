@@ -15,14 +15,13 @@ import {writeLinks} from './profile-links'
 import {withSelfLabel} from '../lib/settings-edits'
 
 /*
- * Edit profile's reads and writes, in the order the shared dialog runs them
- * (screens/Profile/Header/EditProfileDialog.tsx):
+ * Edit profile's reads and writes, in this order:
  * 1. the pronouns record, when the pronouns changed;
  * 2. the profile record, with any new avatar or banner uploaded first and,
  *    for changed pronouns, Bluesky's own short field in its form;
  * 3. the image descriptions, which need the new images' CIDs.
  * Changed links are written just before the profile record (which lists them).
- * Then it waits, until the AppView shows the change.
+ * Then it waits until the AppView shows the change.
  */
 export type EditClients = {did: string; pdsClient: Client; appviewClient: Client; queryClient: unknown}
 
@@ -88,7 +87,7 @@ export async function saveProfileEdit(c: EditClients, before: {avatar?: string; 
     const cids = await readOwnProfileImageCids(writer)
     await saveProfileAlt(writer, edit.alt.previous, {avatar: edit.alt.avatar, banner: edit.alt.banner}, cids)
   }
-  /* a few tries until the AppView shows the new name, text and images. */
+  /* A few tries until the AppView shows the new name, text and images. */
   const deadline = Date.now() + waitMs
   while (Date.now() < deadline) {
     try {

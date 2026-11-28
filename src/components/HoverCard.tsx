@@ -13,8 +13,8 @@ import {NameBadges} from './NameBadges'
 import {ProfileIdentity} from './ProfileIdentity'
 
 /*
- * A profile preview when the pointer rests on a name or avatar
- * web ProfileHoverCard: it opens after the shared 500 ms and closes 150 ms
+ * A profile preview when the pointer rests on a name or avatar:
+ * it opens after 500 ms and closes 150 ms
  * after the pointer leaves both the trigger and the card, and at once on
  * scroll. Pointer only: keyboard and screen reader users go
  * to the profile itself.

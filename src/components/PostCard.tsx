@@ -165,7 +165,7 @@ export function PostCard(props: {
   /* A hidden name hides its members' names too. */
   const fronters = () => (moderateProfileView(props.post.author).blurName ? undefined : allFronters())
 
-  /* the shared WhoCanReply line, on the focused post when it has a threadgate or quotes are off. */
+  /* The who-can-reply line, on the focused post when it has a threadgate or quotes are off. */
   const replyRules = () => {
     if (variant() !== 'focus') return undefined
     const gate = (props.post as {threadgate?: {record?: unknown; lists?: Array<{uri: string; name: string}>}}).threadgate

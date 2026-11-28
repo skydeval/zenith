@@ -30,7 +30,7 @@ import {startSettingsSync} from './settings-sync'
 import {startMusicSync} from './music-sync'
 
 /*
- * The bridge between Zenith and the shared shared modules.
+ * The bridge between Zenith and the shared modules in core/.
  * It builds the account's lex clients from the OAuth session, publishes them
  * where the shared code looks for them (current-clients), starts prism's
  * membership probe and moderation, and exposes the kryphocron feed source as
@@ -57,7 +57,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   }
   const pdsClient: Client = createLexClient(agent, {appLabelers: null})
   /*
-   * a member's labelers' labels and prism's
+   * A member's labelers' labels and prism's
    * block state are added to AppView answers, and reads go to the public
    * AppView the account chose.
    */
@@ -65,7 +65,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   const appviewService = getPublicAppviewService(BLUESKY_PROXY_HEADER.get())
   const appviewClient: Client = createLexClient(appviewAgent, {service: appviewService})
   const prismClient = getPrismClient(pdsClient)
-  /* chat calls proxied to the chat service. */
+  /* Chat calls are proxied to the chat service. */
   const chatClient: Client = createLexClient(agent, {service: CHAT_PROXY_SERVICE})
 
   let pdsUrl: string | undefined
@@ -161,7 +161,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
 /**
  * Signed out: every client reads from the public AppView, with no account.
  * Nothing account-only starts (membership, outbox, member labelers); the
- * moderation is the shared stricter signed-out defaults.
+ * moderation uses the stricter signed-out defaults.
  */
 export async function startGuestBridge(): Promise<Bridge> {
   const publicClient: Client = createLexClient({service: PUBLIC_BSKY_SERVICE})

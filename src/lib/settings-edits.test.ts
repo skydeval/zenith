@@ -28,7 +28,7 @@ describe('saved feeds editing', () => {
 })
 
 describe('thread sort', () => {
-  it("maps older values onto the shared three", () => {
+  it("maps older values onto the three on offer", () => {
     expect(normalizeSort('oldest')).toBe('oldest')
     expect(normalizeSort('newest')).toBe('newest')
     expect(normalizeSort('most-likes')).toBe('top')
@@ -37,7 +37,7 @@ describe('thread sort', () => {
 })
 
 describe('muted word durations', () => {
-  it("ends, or never", () => {
+  it("ends after the chosen length, or never", () => {
     const now = Date.UTC(2026, 10, 21, 12)
     expect(expiryFor('forever', now)).toBeUndefined()
     expect(new Date(expiryFor('24_hours', now)!).getTime() - now).toBe(24 * 3600_000)
@@ -63,7 +63,7 @@ describe('who can reply', () => {
 })
 
 describe('email codes', () => {
-  it("sends codes as the shared flows do", () => {
+  it("formats codes for sending", () => {
     expect(formatCode(' abcde fghij ')).toBe('ABCDE-FGHIJ')
     expect(formatCode('abcde-fghij')).toBe('ABCDE-FGHIJ')
     expect(formatCode('12345')).toBe('12345')
@@ -85,7 +85,7 @@ describe('profile self-labels', () => {
 describe('followed by', () => {
   const f = (n: string) => ({handle: `${n}.test`, displayName: n})
   const v = (count: number, followers: ReturnType<typeof f>[]) => ({viewer: {knownFollowers: {count, followers}}})
-  it("reads as the shared line", () => {
+  it("reads as the Followed by line", () => {
     expect(knownFollowersLine({})).toBeUndefined()
     expect(knownFollowersLine(v(1, [f('Ann')]))).toBe('Followed by Ann')
     expect(knownFollowersLine(v(2, [f('Ann'), f('Bo')]))).toBe('Followed by Ann and Bo')

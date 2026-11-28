@@ -1,8 +1,8 @@
 import {createRoot, createSignal} from 'solid-js'
 
 /*
- * The phone layout (screens/Phone.tsx): under 800px wide, as Horizon
- * the shared phone layout. The same width as phone.css's
+ * The phone layout (screens/Phone.tsx): under 800px wide. The same width as
+ * phone.css's
  * `@media (max-width: 799px)`.
  */
 export const PHONE_QUERY = '(max-width: 799px)'

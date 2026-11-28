@@ -26,10 +26,10 @@ import {useApp} from '../../state/api-context'
 import type {ProfileBasic} from '../../types'
 
 /*
- * Audiences, as the shared (horizon/private/audiences): your audiences,
- * standing ones first, then your lists, each list's people, and New list,
- * Edit and Delete where the shared code offers them. Every write is the shared
- * (createListAudience, updateListAudience, deleteAudience).
+ * Audiences: your audiences, standing ones first, then your lists, each
+ * list's people, and New list, Edit and Delete where they apply. Every write
+ * goes through the shared audiences module (createListAudience,
+ * updateListAudience, deleteAudience).
  */
 function useTick(subscribe: (l: () => void) => () => void) {
   const [tick, setTick] = createSignal(0)

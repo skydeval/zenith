@@ -12,12 +12,11 @@ import {type Pref, PrefControls} from './Notifications'
  * Chat settings: who can message you and invite you to
  * groups (the chat.bsky.actor.declaration record), new message
  * notifications (on the chat service), and exporting your chat data.
- * Group invites are locked to No one for accounts under 18
- * age rule does.
+ * Group invites are locked to No one for accounts under 18.
  */
 type Allow = 'all' | 'following' | 'none'
 
-/** the shared resolveAllowGroupInvites: group invites follow messages until set. */
+/** Group invites follow messages until set. */
 export function resolveGroupInvites(c: {allowIncoming?: string; allowGroupInvites?: string} | undefined): Allow {
   return (c?.allowGroupInvites ?? c?.allowIncoming ?? 'following') as Allow
 }
@@ -47,7 +46,7 @@ export function ChatSettings() {
   const update = (patch: {allowIncoming?: Allow; allowGroupInvites?: Allow}) => {
     const before = current()
     const allowIncoming = patch.allowIncoming ?? before?.allowIncoming ?? 'following'
-    /* The same concrete value the shared code writes, so the record and what's shown agree. */
+    /* Always a concrete value, so the record and what's shown agree. */
     const allowGroupInvites = resolveGroupInvites({allowIncoming, allowGroupInvites: patch.allowGroupInvites ?? before?.allowGroupInvites})
     setDeclared({allowIncoming, allowGroupInvites})
     setError(undefined)

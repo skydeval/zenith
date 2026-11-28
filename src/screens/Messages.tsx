@@ -44,7 +44,7 @@ import {scrollBehavior} from '../lib/motion'
 import {signIn} from '../auth'
 
 /*
- * Chat, as the shared Messages screens: your conversations and requests, a
+ * Chat: your conversations and requests, a
  * new chat with anyone who takes messages from you, and a conversation with
  * its messages kept current, reactions, delete for me, accept a request,
  * mute and leave. Group chats: make one, its name and members, and the
@@ -331,7 +331,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
   )
 }
 
-/** A group chat's name and members, as the shared group settings: rename, add, remove. */
+/** A group chat's name and members: rename, add, remove. */
 function GroupDialog(props: {convoId: string; name: string; onClose: () => void; onRenamed: (name: string) => void}) {
   const {bridge} = useApp()
   const me = bridge.clients.did
@@ -877,7 +877,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
             value={text()}
             onInput={(e) => setText(e.currentTarget.value)}
             onKeyDown={(e) => {
-              /* Enter sends and Shift+Enter starts a new line, as the shared web chat. */
+              /* Enter sends and Shift+Enter starts a new line. */
               if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault()
                 e.currentTarget.form?.requestSubmit()

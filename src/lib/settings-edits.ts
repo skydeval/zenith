@@ -6,7 +6,7 @@ import type {SavedFeed} from '../types'
 
 type Sort = 'top' | 'oldest' | 'newest'
 
-/** the shared normalizeSort: older values map onto the three it offers. */
+/** Thread sort: older values map onto the three on offer. */
 export function normalizeSort(sort: string | undefined): Sort {
   if (sort === 'oldest' || sort === 'newest') return sort
   return 'top'
@@ -47,7 +47,7 @@ const DAY = 24 * 60 * 60 * 1000
 export type Duration = 'forever' | '24_hours' | '7_days' | '30_days'
 const DAYS: Record<Duration, number | undefined> = {forever: undefined, '24_hours': 1, '7_days': 7, '30_days': 30}
 
-/** When a mute of this length ends, as the shared code computes it; undefined is forever. */
+/** When a mute of this length ends; undefined is forever. */
 export function expiryFor(duration: Duration, now = Date.now()): string | undefined {
   const days = DAYS[duration]
   return days ? toDatetimeString(new Date(now + days * DAY)) : undefined
@@ -55,7 +55,7 @@ export function expiryFor(duration: Duration, now = Date.now()): string | undefi
 
 /* ---------- Who can reply ---------- */
 
-/** the shared ThreadgateAllowUISetting (state/queries/threadgate/types). */
+/** One allow setting for who can reply (ThreadgateAllowUISetting). */
 export type AllowSetting =
   | {type: 'everybody'}
   | {type: 'nobody'}
@@ -66,7 +66,7 @@ export type AllowSetting =
 
 export type ReplyChoice = {mode: 'everybody' | 'nobody' | 'some'; some: string[]}
 
-/** the shared form: Anyone, Nobody, or a set of groups and lists ('list:<uri>'). */
+/** The form's choice: Anyone, Nobody, or a set of groups and lists ('list:<uri>'). */
 export function replyChoice(allow: AllowSetting[]): ReplyChoice {
   if (!allow.length || allow.some((a) => a.type === 'everybody')) return {mode: 'everybody', some: []}
   if (allow.some((a) => a.type === 'nobody')) return {mode: 'nobody', some: []}
@@ -96,7 +96,7 @@ export const QUOTES_DISABLED = 'app.bsky.feed.postgate#disableRule'
 const RESET_CODE = /^(?:[A-Z0-9]+|[A-Z0-9]{5}-[A-Z0-9]{5})$/i
 
 /**
- * A code from an email, as the shared flows send it: whitespace dropped,
+ * A code from an email, as it is sent: whitespace dropped,
  * then checkAndFormatResetCode (upper case, XXXXX-XXXXX for ten
  * characters), or the stripped code as typed if it isn't that shape.
  */
@@ -111,8 +111,8 @@ export function formatCode(raw: string): string {
 
 /**
  * Turn one of the account's own profile self-labels on or off, keeping the
- * rest of the record and any other self-labels, as the shared PwiOptOut and
- * automation label do.
+ * rest of the record and any other self-labels. Used for the logged-out
+ * opt-out and the automation label.
  */
 export function withSelfLabel(existing: Record<string, unknown> | undefined, val: string, on: boolean): Record<string, unknown> {
   const rec = {...(existing ?? {})} as {labels?: {$type: string; values: Array<{val: string}>}}
@@ -129,7 +129,7 @@ export function withSelfLabel(existing: Record<string, unknown> | undefined, val
 /* ---------- Profiles ---------- */
 
 /**
- * the shared "Followed by" line: up to two names, then how many more. Shown
+ * The "Followed by" line: up to two names, then how many more. Shown
  * on others' profiles when some of your follows follow them.
  */
 export function knownFollowersLine(p: {viewer?: unknown}): string | undefined {

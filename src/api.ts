@@ -6,10 +6,10 @@ import {settings} from './state/settings'
 import type {FeedGeneratorView, FeedItem, ListView, ProfileDetailed, ThreadNode} from './types'
 
 /*
- * Reads, through the same lex clients the shared code uses. The AppView client wraps
- * the shared agent (member labelers' labels and prism's block state added to
+ * Reads, through the core lex clients. The AppView client wraps the core
+ * agent (member labelers' labels and prism's block state added to
  * answers) and carries the moderation-authority and subscribed-labeler
- * headers, so every read is labelled as it would be here. Account
+ * headers, so every read comes back labelled. Account
  * preferences come from the PDS client.
  */
 type Page = {feed: FeedItem[]; cursor?: string}

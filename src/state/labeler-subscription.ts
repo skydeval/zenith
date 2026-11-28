@@ -8,21 +8,21 @@ import {accountPrefs, changeAccountPrefs} from './account-prefs'
 import {showError, showMessage} from './interactions'
 
 /*
- * Subscribing to a labeler, as the shared labeler header does: a labeler's
+ * Subscribing to a labeler: a labeler's
  * profile offers Subscribe / Unsubscribe in place of Follow. Moderation
  * picks the change up from the preferences (its labels, its headers).
  */
 
-/** the shared MAX_LABELERS. */
+/** The most labelers an account can subscribe to. */
 export const MAX_LABELERS = 20
 
 /** Bluesky's own moderation service: always on, never a subscription. */
 export const BSKY_MODERATION = 'did:plc:ar7c4by46qjdydhdevvrndac'
 
 /*
- * Kryphocron labelers, as the shared code keeps them (horizon:kryphocronLabelers:*
- * on this device): never subscribed to, since a subscription would put one
- * in the labeler header. Read directly; the shared module needs React.
+ * Kryphocron labelers, kept on this device (horizon:kryphocronLabelers:*):
+ * never subscribed to, since a subscription would put one
+ * in the labeler header. Read directly; the core module needs React.
  */
 function isKryphocronLabeler(did: string): boolean {
   for (const key of listLocalKeys('horizon:kryphocronLabelers:')) {

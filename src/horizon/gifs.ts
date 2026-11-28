@@ -1,6 +1,5 @@
 /*
- * GIFs from Bluesky's GIF service (KLIPY behind it), read
- * gifPicker queries do: 30 at a time, PG-13, the web client key, and the
+ * GIFs from Bluesky's GIF service (KLIPY behind it), read 30 at a time, PG-13, the web client key, and the
  * reader's region. Previews load through Bluesky's GIF proxy hostnames.
  */
 export const GIF_SERVICE = 'https://gifs.bsky.app'
@@ -45,7 +44,7 @@ async function read(path: string, input: Record<string, string | undefined>): Pr
 export const featuredGifs = (pos?: string) => read('featured', {pos})
 export const searchGifs = (q: string, pos?: string) => read('search', {q, pos})
 
-/** the shared gifPreviewUrl: a provider's CDN URL through Bluesky's GIF proxy. */
+/** A provider's CDN URL through Bluesky's GIF proxy. */
 export function gifPreviewUrl(gifUrl: string): string {
   try {
     const url = new URL(gifUrl)

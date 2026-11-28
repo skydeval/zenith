@@ -20,10 +20,9 @@ import {FeedResults} from './Search'
 import {setScreenTitle} from '../state/titles'
 
 /*
- * A starter pack: its name, creator and
- * description, Follow all (everyone on its list you don't follow yet, not
- * yourself, not anyone blocked or muted, written as the shared bulk follow
- * with the pack as `via`), and its People, Feeds and Posts tabs. Its menu
+ * A starter pack: its name, creator and description, Follow all (everyone
+ * on its list you don't follow yet, not yourself, not anyone blocked or
+ * muted, written as one bulk follow with the pack as `via`), and its People, Feeds and Posts tabs. Its menu
  * copies the link and reports it.
  */
 type Tab = 'people' | 'feeds' | 'posts'

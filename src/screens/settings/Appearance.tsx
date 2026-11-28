@@ -39,9 +39,9 @@ import {LabelColours} from './LabelColours'
 import {setSettings, settings} from '../../state/settings'
 
 /*
- * Appearance, as the shared Appearance screen and its Horizon sections, on the
- * app's own settings. Everything applies as it changes. The phone
- * frame waits for the app's phone layout.
+ * Appearance, with its Horizon sections, on the app's own settings.
+ * Everything applies as it changes. The phone frame waits for the phone
+ * layout.
  */
 const SWATCH = 36
 
@@ -59,7 +59,7 @@ const SECTION_TITLE: Record<string, string> = {
   aesthetics: 'Aesthetics',
 }
 
-/** A def's display name: the shared message descriptor in English. */
+/** A def's display name: its message descriptor in English. */
 function nameOf(def: BackdropDef) {
   const n = def.name as {message?: string; id?: string} | string | undefined
   return typeof n === 'string' ? n : (n?.message ?? n?.id ?? def.id)
@@ -154,7 +154,7 @@ function BackdropPicker() {
   )
 }
 
-/* ---------- Custom editor, on the shared editor state ---------- */
+/* ---------- Custom editor, on the shared backdrop editor state ---------- */
 
 const CHANNELS: Array<{c: Channel; label: string}> = [
   {c: 'r', label: 'Red'},

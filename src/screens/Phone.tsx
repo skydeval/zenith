@@ -30,8 +30,7 @@ import {type ResolvedFeed, savedFeeds} from '../state/saved-feeds'
 import {askNotificationsRefresh, unreadCount} from '../state/unread'
 
 /*
- * The phone layout (up to 800px wide), on the shared phone browser
- * layout (the design notes shared code-phone-blueprint.md):
+ * The phone layout (up to 800px wide):
  *
  * - A tab bar along the bottom (Home, Search, Chats, Notifications, your
  *   profile), with Horizon Amp's strip above it. Each tab is one
@@ -161,8 +160,8 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
 
   /*
    * Home's bar slides away while you scroll down a feed and comes back as
-   * soon as you scroll up (always near the top). By direction,
-   * not following the finger.
+   * soon as you scroll up (always near the top). By direction, not
+   * following the finger.
    */
   const [barHidden, setBarHidden] = createSignal(false)
   const lastY = new WeakMap<Element, number>()

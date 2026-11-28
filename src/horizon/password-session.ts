@@ -3,9 +3,9 @@ import {LexAuthFactorError, PasswordSession} from '@atproto/lex-password-session
 
 /*
  * Some account operations need the account password: the PDS refuses them
- * over OAuth (the shared PasswordSessionGate lists email, handle, two-factor,
- * app passwords, deactivate and delete). the shared code converts its whole sign-in
- * to a password session. This client keeps its OAuth sign-in and opens a
+ * over OAuth (email, handle, two-factor, app passwords, deactivate and
+ * delete). Rather than turn the whole sign-in into a password session,
+ * this client keeps its OAuth sign-in and opens a
  * password session only for the one operation, then logs it out, so the
  * password is used once and nothing about it is kept.
  */

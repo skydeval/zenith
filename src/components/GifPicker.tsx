@@ -10,7 +10,7 @@ import {CloseIcon} from './Icons'
 const gifName = (g: Gif) => (g.title || '').trim() || (g.content_description || '').trim() || 'no title'
 
 /*
- * the shared GIF picker, inside the composer itself: the composer grows to
+ * The GIF picker, inside the composer itself: the composer grows to
  * hold it and shrinks back once a GIF is picked (or it's closed). Trending
  * GIFs, or a search after a short pause in typing, in a grid you can tab
  * through; more load by themselves as you scroll down it. Escape closes it.

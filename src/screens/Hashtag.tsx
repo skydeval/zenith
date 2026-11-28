@@ -8,7 +8,7 @@ import {createFeed} from '../state/feed'
 import {setScreenTitle} from '../state/titles'
 
 /*
- * A hashtag, as the shared Hashtag screen: its Top and Latest posts, or one
+ * A hashtag: its Top and Latest posts, or one
  * author's (`?author=`). Tags in posts link here.
  */
 type Sort = 'top' | 'latest'

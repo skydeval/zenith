@@ -1,6 +1,6 @@
 /*
- * The phone layout (under 800px wide; screens/Phone.tsx), on Horizon
- * the shared phone browser layout: one page at a time, tabs along the
+ * The phone layout (under 800px wide; screens/Phone.tsx): one page at a
+ * time, tabs along the
  * bottom with Horizon Amp's strip above them, Home's bar that slides away
  * as you scroll, a menu drawer, and a full-screen composer.
  */

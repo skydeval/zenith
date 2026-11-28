@@ -1,7 +1,7 @@
 /*
- * `#/state/queries/usePostThread/queryCache` for the shared modules: the shared code's
- * React Query thread caches, which pull in its whole query layer. The app's
- * client keeps its threads itself (state/threads.ts), so Thread Lens finds
+ * A stand-in for `#/state/queries/usePostThread/queryCache`, for the shared
+ * modules: the original holds React Query thread caches, which pull in the
+ * whole query layer. Zenith keeps its threads itself (state/threads.ts), so Thread Lens finds
  * no stock placeholder here, and the cache edits are no-ops.
  */
 export function getThreadPlaceholder(): undefined {

@@ -22,12 +22,10 @@ import type {ProfileBasic, ProfileDetailed} from '../types'
 import {setScreenTitle} from '../state/titles'
 
 /*
- * Lists, ModerationModlists and ProfileList screens:
- * your user lists and moderation lists, making new ones, and a list's own
+ * Lists: your user lists and moderation lists, making new ones, and a list's own
  * page with its posts and people. The owner edits, deletes, adds and
  * removes people; anyone can save a user list as a feed, and mute or block
- * through a moderation list (the shared writes, Horizon's mute and block
- * bookkeeping included).
+ * through a moderation list (Horizon's mute and block bookkeeping included).
  */
 const CURATE = 'app.bsky.graph.defs#curatelist'
 const MOD = 'app.bsky.graph.defs#modlist'
@@ -302,7 +300,7 @@ export function ListScreen() {
   const remove = async () => {
     setConfirmDelete(false)
     try {
-      /* the shared code deletes the list and every listitem record that names it, in one applyWrites. */
+      /* Deletes the list and every listitem record that names it, in one applyWrites. */
       const writes: unknown[] = []
       let cursor: string | undefined
       for (let i = 0; i < 100; i++) {

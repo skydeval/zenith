@@ -1,7 +1,7 @@
 /*
- * `#/state/gallery` for this build. the shared compresses through Expo's
+ * A stand-in for `#/state/gallery`. The original compresses through Expo's
  * image manipulator, which on web is a canvas underneath; this does the same
- * on a canvas directly, with the shared exact search: binary search on JPEG
+ * on a canvas directly, with the same search: binary search on JPEG
  * quality, and below 13% shrink the longest side by 0.8 and start again, at
  * most four times. Used for link-card thumbnails and attached images.
  */

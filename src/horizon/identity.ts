@@ -2,9 +2,9 @@ import {type IdentityAnswer, identityQueryOptions} from '#/horizon/identity/quer
 import {isEngaging, type PluralFront, type PluralMember, type PluralSystem, type Pronouns} from '#/horizon/identity/parse'
 
 /*
- * An account's Horizon identity, read with the shared identity queries
+ * An account's Horizon identity, read with the core identity queries
  * (horizon/identity/queries: prism's batched reads, or the account's own
- * repo), as the shared usePluralProfile combines them: pronouns, the plural
+ * repo) and combined: pronouns, the plural
  * system, its front and members, and the members fronting now. Anything
  * not answered reads as stock, so a plural account never shows as one
  * person while a member loads.
@@ -14,7 +14,7 @@ type Listed = {rkey: string; value: PluralMember}
 
 export type Identity = {
   pronouns?: Pronouns
-  /** The pronouns read as the shared three answers see them: a record, a proven none, or unknown (undefined). */
+  /** The pronouns as one of three answers: a record, a proven none, or unknown (undefined). */
   pronounsAnswer?: IdentityAnswer<Pronouns>
   system?: PluralSystem
   front?: PluralFront | null
@@ -25,7 +25,7 @@ export type Identity = {
   fronting: Array<{rkey: string; member: PluralMember}>
 }
 
-/** The fresh-read floor for a profile or hover card, as the shared (30 s). */
+/** The fresh-read floor for a profile or hover card (30 s). */
 const FRESH_MS = 30_000
 
 async function read<T>(qc: QC, kind: string, args: Record<string, string>, fresh: boolean): Promise<IdentityAnswer<T> | undefined> {

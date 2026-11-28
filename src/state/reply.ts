@@ -13,12 +13,12 @@ import {needAccount} from './guest'
 import {markQuoted} from './quoted'
 
 /*
- * Composing: new posts, replies and quotes. Sending goes through the shared code's
+ * Composing: new posts, replies and quotes. Sending goes through the core
  * `post()` (see horizon/compose.ts), which routes a kryphocron compose, or any
  * reply to a kryphocron post, to `postPrivate` with its own block check.
  *
  * A public reply also takes the block check here before anything is written,
- * as the shared code runs it for kryphocron replies (model (c)): the parent's author and the thread's original poster, either
+ * the same one kryphocron replies take (model (c)): the parent's author and the thread's original poster, either
  * direction, list blocks included. Only a clear verdict lets it out; an
  * unreachable check refuses too.
  */
@@ -95,13 +95,13 @@ export type SendDeps = {
   canKryphocron: boolean
   /** Whether the open compose is set to kryphocron. */
   composeIsKryphocron: () => boolean
-  /** the shared post(). */
+  /** The core post(). */
   send: (target: Target, text: string) => Promise<string[]>
 }
 
 /**
  * Send a compose. A reply that takes the public path must pass the block
- * check first; the kryphocron path's check is the shared, inside
+ * check first; the kryphocron path runs its own check, inside
  * postPrivate. Nothing is sent when either refuses.
  */
 export async function sendCompose(deps: SendDeps, target: Target, text: string): Promise<string[]> {
@@ -135,7 +135,7 @@ export type LocalReply = {
  * The composes open, in the order they were opened: each is its own editor
  * in the compose column, one under another, so starting a new one never
  * touches what's being written. `sending`: one is being sent; until it's
- * through, no other sends or changes who can see it (they share the shared code's
+ * through, no other sends or changes who can see it (they share the core
  * compose store, which a send reads as it goes).
  */
 /** `col`: the box id of the compose column it's in. */

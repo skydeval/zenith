@@ -10,8 +10,7 @@ import {app} from '../lexicons'
 
 /*
  * Profile links (app.bsky.actor.link records, listed in order by the
- * profile record's `links`), as the shared features/profileLinks/state.ts
- * reads and writes them, without React Query.
+ * profile record's `links`), read and written without React Query.
  */
 
 type Ref = {uri: string; cid: string}
@@ -150,15 +149,14 @@ export async function uploadLinkIcon(pds: Client, url: string): Promise<{icon: B
   }
 }
 
-/* the shared bundled support-site logos, by name. */
+/* The bundled support-site logos, by name. */
 const LOGOS = import.meta.glob('../../assets/icons/community/*.svg', {query: '?url', import: 'default', eager: true}) as Record<string, string>
 export const logoUrl = (name: string) => Object.entries(LOGOS).find(([path]) => path.endsWith(`/${name}.svg`))?.[1]
 
 /**
  * What a link shows beside its name: a support site's logo (drawn as a
  * mask, so it takes the pill's colour), its stored favicon, or nothing
- * (the globe). Payment links never show a favicon, only a bundled logo,
- *.
+ * (the globe). Payment links never show a favicon, only a bundled logo.
  */
 export function linkIconSrc(link: ProfileLink, did: string | undefined): {src: string; logo: boolean} | undefined {
   const provider = paymentLogoProvider(link.url) ?? getSupportProvider(link.url)
