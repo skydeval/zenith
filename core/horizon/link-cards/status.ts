@@ -28,7 +28,7 @@ const CONTENT_WARNING_FEATURE = 'app.nearhorizon.richtext.facet#contentWarning'
 
 /** The name and colour the cards carry. */
 export const CARD_SITE_NAME = 'Zenith'
-export const CARD_THEME_COLOR = '#3D86D9'
+export const CARD_THEME_COLOR = '#FFD04D'
 
 /** Labels whose media never goes on a card. */
 export const ADULT_LABELS: ReadonlySet<string> = new Set([
