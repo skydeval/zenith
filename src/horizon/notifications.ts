@@ -5,6 +5,7 @@ import {fetchHiddenNotificationsPage} from '#/horizon/umbrae/notifications-page'
 import {getHiddenUnreadCount, updateHiddenSeen} from '#/horizon/umbrae/read'
 
 import {app} from '../lexicons'
+import {serverNow} from '../lib/server-clock'
 import type {PostView, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
 import {umbraeReadable} from './umbrae'
@@ -71,7 +72,8 @@ export async function fetchNotificationsPage(
   cursor?: string,
   filter: NotificationsFilter = 'all',
 ): Promise<NotificationsPage> {
-  const requestedAt = Date.now()
+  /* On the site's clock, so a fast or slow computer clock doesn't skew what's marked seen. */
+  const requestedAt = serverNow()
   const viewerDid = bridge.clients.did
   if (mode === 'hidden') {
     if (!umbraeReadable()) return {notifications: [], requestedAt}

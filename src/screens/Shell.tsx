@@ -30,6 +30,7 @@ import {clearInteractionError, holdToast, interactionError} from '../state/inter
 import {clearPosted, holdPosted, posted} from '../state/posted'
 import {settings} from '../state/settings'
 import {askNotificationsRefresh, startUnreadPolling, unreadCount} from '../state/unread'
+import {startServerClock} from '../lib/server-clock'
 import {tabPage, tabTitle} from '../state/titles'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
 import {SystemAccountsAnnouncer} from '../components/SystemAccountsAnnouncer'
@@ -75,6 +76,7 @@ export function Shell(props: {children?: JSX.Element}) {
   const {api, bridge} = useApp()
   const guest = isGuest()
   if (!guest) {
+    onCleanup(startServerClock())
     onCleanup(startUnreadPolling(bridge))
     onCleanup(startChatUnreadPolling(bridge))
   }
