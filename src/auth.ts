@@ -7,6 +7,7 @@ import {
   TokenRevokedError,
 } from '@atproto/oauth-client-browser'
 import {createRoot, createSignal} from 'solid-js'
+import {setBootStage} from './lib/boot-stage'
 
 /*
  * A sign-in that ended while the app was open: the server refused to renew
@@ -200,11 +201,13 @@ function setCurrent(did: string | undefined) {
 export class PopupDone extends Error {}
 
 export async function initSession(): Promise<OAuthSession | undefined> {
+  setBootStage('setting up sign-in')
   const c = await getClient()
   const params = c.readCallbackParams()
   let session: OAuthSession | undefined
   if (params) {
     try {
+      setBootStage('finishing sign-in')
       session = (await c.initCallback(params)).session
     } catch (e) {
       if (e instanceof LoginContinuedInParentWindowError) throw new PopupDone()
@@ -221,6 +224,7 @@ export async function initSession(): Promise<OAuthSession | undefined> {
     const order = [...new Set([...(wanted ? [wanted] : []), ...knownAccounts().map((a) => a.did)])]
     for (const did of order) {
       try {
+        setBootStage('restoring your sign-in')
         session = await c.restore(did)
         break
       } catch {

@@ -13,6 +13,7 @@ import {setGuest} from './state/guest'
 import {loadSettings} from './state/settings'
 import {startSynced} from './state/synced'
 import {watchForUpdates} from './lib/stale'
+import {bootStage, setBootStage} from './lib/boot-stage'
 import './styles.css'
 /* Level AA colour fixes, on top of styles.css (remove to undo them all). */
 import './a11y-colours.css'
@@ -20,6 +21,7 @@ import './a11y-colours.css'
 import './phone.css'
 
 async function boot(): Promise<{session?: OAuthSession; bridge: Bridge}> {
+  setBootStage('restoring sign-in')
   const session = await initSession()
   if (!session) {
     /* Signed out: reading still works, from the public AppView. */
@@ -29,10 +31,13 @@ async function boot(): Promise<{session?: OAuthSession; bridge: Bridge}> {
     return {bridge: await startGuestBridge()}
   }
   /* Zenith's own settings for this account, before anything renders. */
+  setBootStage('loading settings')
   loadSettings(session.did)
   /* This account's synced touches: the device's copy now; prism's merged in once prism serves it. */
   void startSynced(session.did)
+  setBootStage('starting the bridge')
   const bridge = await startBridge(session)
+  setBootStage('done')
   return {session, bridge}
 }
 
@@ -81,7 +86,7 @@ function App() {
   const [booted] = createResource(() =>
     Promise.race([
       boot(),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Starting took too long. Please sign in again.')), 20_000)),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Starting took too long (stuck at: ${bootStage()}). Please sign in again.`)), 20_000)),
     ]),
   )
 
@@ -89,7 +94,7 @@ function App() {
     <Switch fallback={<SignIn />}>
       <Match when={booted.loading}>
         <p class="muted pad boot" role="status">
-          Loading…
+          Loading… <span class="boot-stage">({bootStage()})</span>
         </p>
       </Match>
       {/* A sign-in popup (adding a system account): the window that opened it has the result; this one closes. */}
