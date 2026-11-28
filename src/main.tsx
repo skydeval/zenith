@@ -1,5 +1,5 @@
 import {Router} from '@solidjs/router'
-import {createResource, Match, onCleanup, Switch} from 'solid-js'
+import {createResource, ErrorBoundary, Match, onCleanup, Switch} from 'solid-js'
 import {render} from 'solid-js/web'
 
 import {makeApi} from './api'
@@ -66,10 +66,29 @@ function SignedIn(props: {session?: OAuthSession; bridge: Bridge}) {
         },
       }}
     >
-      <Router root={Shell}>
-        <AppRoutes />
-      </Router>
+      {/* A crash while drawing shows what broke and where, with Reload, never a blank page. */}
+      <ErrorBoundary fallback={(err) => <CrashNote error={err} />}>
+        <Router root={Shell}>
+          <AppRoutes />
+        </Router>
+      </ErrorBoundary>
     </ApiContext.Provider>
+  )
+}
+
+function CrashNote(props: {error: unknown}) {
+  const e = props.error
+  const message = e instanceof Error ? e.message : String(e)
+  const where = e instanceof Error ? (e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' / ') : ''
+  console.error('[crash]', e)
+  return (
+    <div class="notice pad" role="alert">
+      <p>Something went wrong drawing Zenith: {message}</p>
+      <p class="muted">{where}</p>
+      <button type="button" class="btn" onClick={() => location.reload()}>
+        Reload
+      </button>
+    </div>
   )
 }
 
