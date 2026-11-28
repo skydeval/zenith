@@ -34,6 +34,9 @@ export type Decision = {
  * labeler that gave it. `account`: given to the whole account (so it shows
  * on all its posts). `exp`: when it ends.
  */
+/** One reason a post or its media is covered, and who put it there. */
+export type CoverCause = {name: string; by: 'author' | 'labeler' | 'you'; src?: string}
+
 export type LabelNote = {name: string; src?: string; desc?: string; account?: boolean; exp?: string; val?: string; uri?: string}
 
 /** The viewer's options with the posts they hid on this device. */

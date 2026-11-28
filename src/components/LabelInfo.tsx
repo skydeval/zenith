@@ -170,3 +170,34 @@ function LabelExemptionButtons(props: {label: LabelInfoSubject; sourceName: stri
     </Show>
   )
 }
+
+/*
+ * Who covered a post or its media, in words: "labeled by the author",
+ * "labeled by @labeler" (looked up if not yet known; a member labeler by its
+ * name), or nothing more for something of your own (a muted word).
+ * Reactive: a handle that lands updates the text.
+ */
+function labelerName(did: string | undefined): string {
+  if (!did) return 'a labeler'
+  found()
+  if (isMemberLabelerId(did)) {
+    const m = (getMemberLabelers() as unknown as Array<{id: string; name: string}>).find((l) => l.id === did)
+    return m?.name ?? 'a labeler'
+  }
+  const h = knownLabelerHandle(did)
+  if (h && h !== 'handle.invalid') return `@${h}`
+  warmLabeler(did)
+  return 'a labeler'
+}
+
+export function coverCauseText(c: CoverCause): string {
+  if (c.by === 'author') return `${c.name}, labeled by the author`
+  if (c.by === 'labeler') return `${c.name}, labeled by ${labelerName(c.src)}`
+  return c.name
+}
+
+/** "Media hidden: Porn, labeled by @labeler" (or several, separated). Falls back to the bare reasons. */
+export function coverText(lead: string, by: CoverCause[] | undefined, reasons?: string[]): string {
+  if (by?.length) return `${lead}: ${by.map(coverCauseText).join('; ')}`
+  return reasons?.length ? `${lead}: ${reasons.join(', ')}` : lead
+}
