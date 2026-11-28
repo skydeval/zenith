@@ -2,6 +2,7 @@ import {createRoot, createSignal} from 'solid-js'
 
 import {getCurrentDid} from '#/horizon/routing/current-clients'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
+import {isPrivateMember, subscribeMembership} from '#/horizon/routing/membership'
 import {PRISM_URL} from '#/horizon/routing/prism'
 
 import config from '../../zenith.config'
@@ -9,8 +10,7 @@ import config from '../../zenith.config'
 /*
  * Whether the music player is shown. prism says who may use it: an account's
  * feature list carries `amp`, and its public features answer for signed-out
- * visitors. A prism that hasn't answered the public read leaves the player
- * as it has always been, open to everyone.
+ * visitors. Until prism has answered, members get it and others don't.
  */
 
 const STORE_KEY = 'zenith-public-features'
@@ -29,24 +29,35 @@ const state = createRoot(() => {
   const [publicFeatures, setPublicFeatures] = createSignal<string[] | undefined>(stored())
   const [tick, setTick] = createSignal(0)
   subscribePrismFeatures(() => setTick((t) => t + 1))
+  subscribeMembership(() => setTick((t) => t + 1))
   return {publicFeatures, setPublicFeatures, tick}
 })
 
 export type AmpSetting = 'prism' | 'on' | 'off'
 
-/** The decision itself: `listed` is whether the signed-in account's features carry `amp`. */
-export function decideAmp(setting: AmpSetting, publicFeatures: string[] | undefined, signedIn: boolean, listed: boolean): boolean {
+/**
+ * The decision itself: `listed` is whether the signed-in account's features
+ * carry `amp`, `member` whether it's a member.
+ */
+export function decideAmp(
+  setting: AmpSetting,
+  publicFeatures: string[] | undefined,
+  signedIn: boolean,
+  listed: boolean,
+  member: boolean,
+): boolean {
   if (setting === 'on') return true
   if (setting === 'off') return false
-  if (!publicFeatures) return true
-  return signedIn ? listed : publicFeatures.includes('amp')
+  if (signedIn && listed) return true
+  if (!publicFeatures) return signedIn && member
+  return !signedIn && publicFeatures.includes('amp')
 }
 
 /** Whether this visitor gets the music player. */
 export function ampAllowed(): boolean {
   state.tick()
   const did = getCurrentDid()
-  return decideAmp(config.amp, state.publicFeatures(), !!did, !!did && servesFeature('amp', did))
+  return decideAmp(config.amp, state.publicFeatures(), !!did, !!did && servesFeature('amp', did), isPrivateMember(did))
 }
 
 async function loadPublicFeatures() {
