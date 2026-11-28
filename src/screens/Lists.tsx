@@ -3,13 +3,19 @@ import {myCommunities} from '../state/umbrae-communities'
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {blockActorList, muteActorList, unblockActorList, unmuteActorList} from '@bsky/sdk'
 import {A, useNavigate, useParams} from '@solidjs/router'
-import {createMemo, createResource, createSignal, createUniqueId, For, onMount, Show} from 'solid-js'
+import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
+
+import {uploadBlob} from '#/lib/api/upload-blob'
 
 import {forgetBlockList} from '#/horizon/blocks/state'
 import {withListMuteNoted} from '#/horizon/mutes/track'
 
 import {Avatar} from '../components/Avatar'
 import {Dialog} from '../components/Dialog'
+import {FrameControls} from '../components/EditProfile'
+import {compressImage} from '../../shims/gallery'
+import {AVATAR, drawFrame, type Frame, loadImage} from '../lib/crop'
+import {focusAfter} from '../lib/focus'
 import {FeedList} from '../components/FeedList'
 import {PeopleList} from '../components/PeopleList'
 import {Choice} from '../components/settings'
@@ -94,6 +100,46 @@ export function ListEditor(props: {
   const [nameMissing, setNameMissing] = createSignal(false)
   const fid = createUniqueId()
   let nameInput: HTMLInputElement | undefined
+
+  /* The list's picture: undefined keeps it, null removes it, or a new image framed here. */
+  const [picked, setPicked] = createSignal<{img: HTMLImageElement; frame: Frame} | null>()
+  const urls: string[] = []
+  onCleanup(() => urls.forEach((u) => URL.revokeObjectURL(u)))
+  let fileInput: HTMLInputElement | undefined
+  let changeBtn: HTMLButtonElement | undefined
+  const preview = () => {
+    const p = picked()
+    if (p === null) return undefined
+    return p ? drawFrame(p.img, {aspect: AVATAR.aspect, width: 240}, p.frame).path : props.list?.avatar
+  }
+  const pickImage = async (file: File | undefined) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setError('Please choose an image.')
+      return
+    }
+    setError(undefined)
+    const src = URL.createObjectURL(file)
+    urls.push(src)
+    try {
+      setPicked({img: await loadImage(src), frame: {zoom: 1, x: 0.5, y: 0.5}})
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  /* The record's `avatar`: a new blob, gone, or as it was. */
+  const avatarField = async (): Promise<{set: unknown} | {remove: true} | undefined> => {
+    const p = picked()
+    if (p === undefined) return undefined
+    if (p === null) return {remove: true}
+    const framed = drawFrame(p.img, AVATAR, p.frame)
+    const out = await compressImage(
+      {alt: '', source: {id: 'list-avatar', path: framed.path, width: framed.width, height: framed.height, mime: 'image/png'}},
+      {maxDimension: AVATAR.width, maxSize: 1_000_000},
+    )
+    return {set: (await uploadBlob(c.pdsClient, out.path, out.mime)).blob}
+  }
+
   const save = async (e: Event) => {
     e.preventDefault()
     if (busy()) return
@@ -107,6 +153,8 @@ export function ListEditor(props: {
     setBusy(true)
     setError(undefined)
     try {
+      /* Hidden lists have no picture. */
+      const avatar = offerHidden() && where() !== 'public' ? undefined : await avatarField()
       if (offerHidden() && where() !== 'public') {
         const made = await makeHiddenList({
           purpose: purpose() === MOD ? hiddenKind() : 'curate',
@@ -120,14 +168,23 @@ export function ListEditor(props: {
         const got = (await c.pdsClient.call(com.atproto.repo.getRecord, {repo: c.did as never, collection: 'app.bsky.graph.list' as never, rkey})) as unknown as {
           value: Record<string, unknown>
         }
-        const record = {...got.value, name: name().trim(), description: description().trim() || undefined, descriptionFacets: undefined}
+        const record: Record<string, unknown> = {...got.value, name: name().trim(), description: description().trim() || undefined, descriptionFacets: undefined}
+        if (avatar && 'set' in avatar) record.avatar = avatar.set
+        else if (avatar) delete record.avatar
         await c.pdsClient.call(com.atproto.repo.putRecord, {repo: c.did as never, collection: 'app.bsky.graph.list' as never, rkey, record: record as never})
         props.onSaved(props.list.uri)
       } else {
         const res = (await c.pdsClient.call(com.atproto.repo.createRecord, {
           repo: c.did as never,
           collection: 'app.bsky.graph.list' as never,
-          record: {$type: 'app.bsky.graph.list', purpose: purpose(), name: name().trim(), description: description().trim() || undefined, createdAt: new Date().toISOString()} as never,
+          record: {
+            $type: 'app.bsky.graph.list',
+            purpose: purpose(),
+            name: name().trim(),
+            description: description().trim() || undefined,
+            ...(avatar && 'set' in avatar ? {avatar: avatar.set} : {}),
+            createdAt: new Date().toISOString(),
+          } as never,
         })) as unknown as {uri: string}
         props.onSaved(res.uri)
       }
@@ -177,6 +234,57 @@ export function ListEditor(props: {
               onChange={(v) => setHiddenKind(v as 'mute' | 'block')}
             />
           </Show>
+        </Show>
+        <Show when={!offerHidden() || where() === 'public'}>
+        <div class="list-pic" role="group" aria-label="List picture">
+          <span class="list-pic-preview">
+            <Show when={preview()} fallback={<span class="list-pic-empty" aria-hidden="true" />}>
+              {(src) => <img src={src()} alt="" />}
+            </Show>
+          </span>
+          <input
+            ref={fileInput}
+            class="sr"
+            type="file"
+            accept="image/*"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => {
+              void pickImage(e.currentTarget.files?.[0] ?? undefined)
+              e.currentTarget.value = ''
+            }}
+          />
+          <span class="list-pic-btns">
+            <button ref={changeBtn} type="button" class="btn" onClick={() => fileInput?.click()}>
+              {preview() ? 'Change picture' : 'Add picture'}
+            </button>
+            <Show when={preview()}>
+              <button
+                type="button"
+                class="btn"
+                onClick={() => {
+                  setPicked(null)
+                  focusAfter(() => changeBtn)
+                }}
+              >
+                Remove
+              </button>
+            </Show>
+            <Show when={picked() !== undefined}>
+              <button
+                type="button"
+                class="btn"
+                onClick={() => {
+                  setPicked(undefined)
+                  focusAfter(() => changeBtn)
+                }}
+              >
+                Undo
+              </button>
+            </Show>
+          </span>
+        </div>
+        <Show when={picked()}>{(p) => <FrameControls slot="avatar" label="list picture" frame={p().frame} onFrame={(frame) => setPicked({...p(), frame})} />}</Show>
         </Show>
         <label for={`${fid}-name`} class="field-label">
           List name

@@ -51,7 +51,7 @@ type Slot = 'avatar' | 'banner'
 type Picked = {src: string; img: HTMLImageElement; frame: Frame}
 
 /* Framing a new image: sliders under the preview, which shows the result as they move. */
-export function FrameControls(props: {slot: Slot; frame: Frame; onFrame: (f: Frame) => void}) {
+export function FrameControls(props: {slot: Slot; frame: Frame; onFrame: (f: Frame) => void; label?: string}) {
   /* The value as it's drawn beside the slider, and said the same way ("50%", "1.5×"). */
   const shown = (key: keyof Frame) => (key === 'zoom' ? `${props.frame.zoom.toFixed(1)}×` : `${Math.round(props.frame[key] * 100)}%`)
   const slider = (key: keyof Frame, label: string, min: number, max: number, step: number) => (
@@ -71,7 +71,7 @@ export function FrameControls(props: {slot: Slot; frame: Frame; onFrame: (f: Fra
   )
   return (
     <fieldset class="ep-frame">
-      <legend>Frame the new {props.slot === 'avatar' ? 'profile picture' : 'banner'}</legend>
+      <legend>Frame the new {props.label ?? (props.slot === 'avatar' ? 'profile picture' : 'banner')}</legend>
       {slider('zoom', 'Zoom', 1, 4, 0.1)}
       {slider('x', 'Left to right', 0, 1, 0.01)}
       {slider('y', 'Top to bottom', 0, 1, 0.01)}
