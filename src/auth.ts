@@ -9,6 +9,7 @@ import {
 import {createRoot, createSignal} from 'solid-js'
 import {hasUmbraeScopes, withUmbraeScopes} from '#/horizon/umbrae/scopes'
 import {signInScope} from '#/horizon/umbrae/sign-in'
+import {setBootStage} from './lib/boot-stage'
 import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 
 /*
@@ -191,11 +192,13 @@ function setCurrent(did: string | undefined) {
 export class PopupDone extends Error {}
 
 export async function initSession(): Promise<OAuthSession | undefined> {
+  setBootStage('setting up sign-in')
   const c = await getClient()
   const params = c.readCallbackParams()
   let session: OAuthSession | undefined
   if (params) {
     try {
+      setBootStage('finishing sign-in')
       session = (await c.initCallback(params)).session
     } catch (e) {
       if (e instanceof LoginContinuedInParentWindowError) throw new PopupDone()
@@ -212,6 +215,7 @@ export async function initSession(): Promise<OAuthSession | undefined> {
     const order = [...new Set([...(wanted ? [wanted] : []), ...knownAccounts().map((a) => a.did)])]
     for (const did of order) {
       try {
+        setBootStage('restoring your sign-in')
         session = await c.restore(did)
         break
       } catch {

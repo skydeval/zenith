@@ -30,6 +30,7 @@ import {startGuestModeration, startModeration} from './moderation'
 import {countryKnown} from './country'
 import {startSettingsSync} from './settings-sync'
 import {startMusicSync} from './music-sync'
+import {setBootStage} from '../lib/boot-stage'
 import {startUmbrae, umbraeReadable} from './umbrae'
 
 /*
@@ -80,6 +81,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   let chatAllowed = true
   let grantedScope: string | undefined
   try {
+    setBootStage('reading the sign-in token')
     const info = (await session.getTokenInfo()) as {aud: string; scope?: string}
     pdsUrl = info.aud
     if (typeof info.scope === 'string') {
@@ -90,6 +92,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     /* Not fatal: shared code falls back to resolving the PDS. */
   }
   try {
+    setBootStage('reading your session')
     const res = await session.fetchHandler(`/xrpc/com.atproto.server.getSession`)
     if (res.ok) handle = ((await res.json()) as {handle?: string}).handle ?? did
   } catch {
@@ -140,8 +143,11 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
 
   /* Labeler headers go on before the first read; options fill in as they load. */
   /* Only your own country's legal labelers (all of them while it's unknown). */
+  setBootStage('finding your country')
   await countryKnown()
+  setBootStage('loading moderation')
   const stopModeration = await startModeration({did, handle, pdsClient, appviewClient})
+  setBootStage('starting the rest')
   /*
    * Kryphocron composes waiting in the outbox are picked up.
    * The posting path loads after first paint, off the critical path.
