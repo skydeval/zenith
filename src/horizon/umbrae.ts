@@ -196,6 +196,7 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
     /* A private account's followers group, kept in sync like a group. */
     /* A Private account move this device left part way carries on (v0.8.1). */
     void import('../state/private-account').then((m) => m.resumePendingMove()).catch(() => {})
+    void import('../state/private-account').then((m) => m.migrateApprovalsIfDue()).catch(() => {})
     void getFollowersGroup(pdsClient, did).then(
       (space) => {
         if (space && live) handToPrism(pdsClient, space.toString())

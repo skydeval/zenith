@@ -3,6 +3,11 @@ import {createRoot, createSignal} from 'solid-js'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {
   approveFollowRequests,
+  type ApprovedFollower,
+  listApprovedFollowers,
+  migrateToApprovals,
+  PRISM_READS_APPROVALS,
+  removeApprovedFollower,
   type FollowRequest,
   getPrivateAccess,
   getPrivateDeclaration,
@@ -24,6 +29,7 @@ import {
   withdrawRequest,
 } from '#/horizon/umbrae/private-account'
 import {servingManagingApp} from '#/horizon/umbrae/profile-scopes'
+import {umbraePrivateGranted} from '#/horizon/umbrae/gate'
 import {readPrivateRules} from '#/horizon/umbrae/rules/private'
 
 /*
@@ -180,6 +186,41 @@ export async function approve(dids: string[]): Promise<void> {
   if (!c?.did) throw new Error('Signed out.')
   await approveFollowRequests(c.pdsClient, c.did, dids)
   store.setRequests((r) => r?.filter((x) => !dids.includes(x.did)))
+}
+
+/* ---- Your approved followers (v0.9.1: approvals in your private space) ---- */
+
+const approvedStore = createRoot(() => {
+  const [list, setList] = createSignal<ApprovedFollower[]>()
+  return {list, setList}
+})
+export const approvedFollowers = () => approvedStore.list()
+
+export async function refreshApprovedFollowers(): Promise<void> {
+  const c = getCurrentClients()
+  if (!c?.did) return
+  const list = await listApprovedFollowers(c.pdsClient, c.did)
+  if (getCurrentClients()?.did === c.did) approvedStore.setList(list)
+}
+
+/** Remove a follower: they stop seeing the account. */
+export async function removeFollower(subject: string): Promise<void> {
+  const c = getCurrentClients()
+  if (!c?.did) throw new Error('Signed out.')
+  await removeApprovedFollower(c.pdsClient, c.did, subject)
+  approvedStore.setList((l) => l?.filter((x) => x.did !== subject))
+}
+
+/*
+ * Once, for an account made private before v0.9.1: its approved followers
+ * are copied into approvals. Only once prism reads them, and with the
+ * approval permission.
+ */
+export async function migrateApprovalsIfDue(): Promise<void> {
+  const c = getCurrentClients()
+  if (!c?.did || !PRISM_READS_APPROVALS) return
+  if (!(await umbraePrivateGranted(c.did, c.pdsClient).catch(() => false))) return
+  await migrateToApprovals(c.pdsClient, c.did)
 }
 
 /* ---- Someone else's Private account ---- */

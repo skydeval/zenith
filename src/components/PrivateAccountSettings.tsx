@@ -1,10 +1,11 @@
 import {A} from '@solidjs/router'
-import {createEffect, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createResource, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {type PrivateRule} from '#/horizon/umbrae/private-account'
 import {hasUmbraePrivateScopes} from '#/horizon/umbrae/scopes'
 
 import {requestUmbraePermissions} from '../auth'
+import {app} from '../lexicons'
 import {useApp} from '../state/api-context'
 
 import {umbraeAvailable} from '../horizon/umbrae'
@@ -13,6 +14,9 @@ import {profilePath} from '../lib/paths'
 import {showMessage} from '../state/interactions'
 import {
   approve,
+  approvedFollowers,
+  refreshApprovedFollowers,
+  removeFollower,
   followRequests,
   moveProgress,
   moving,
@@ -258,6 +262,10 @@ export function PrivateAccountSettings() {
         </Group>
       </Show>
 
+      <Show when={isPrivate()}>
+        <ApprovedFollowersList onError={setError} />
+      </Show>
+
       <Dialog
         open={confirm() === 'private'}
         onClose={() => setConfirm(undefined)}
@@ -302,5 +310,83 @@ function createRequestsLoader(isPrivate: () => boolean) {
       const id = setInterval(read, 60_000)
       onCleanup(() => clearInterval(id))
     }),
+  )
+}
+
+/* Your approved followers (Umbrae v0.9.1): each with Remove, which asks first. */
+function ApprovedFollowersList(props: {onError: (e: string) => void}) {
+  const [removing, setRemoving] = createSignal<{did: string; name: string}>()
+  const {bridge: b} = useApp()
+  onMount(() => void refreshApprovedFollowers().catch(() => {}))
+  /* Names and handles, read in batches of 25. */
+  const [people] = createResource(
+    () => approvedFollowers()?.map((f) => f.did).join(' '),
+    async (key) => {
+      const dids = key.split(' ').filter(Boolean)
+      const out = new Map<string, {handle: string; displayName?: string}>()
+      for (let i = 0; i < dids.length; i += 25) {
+        try {
+          const r = (await b.clients.appviewClient.call(app.bsky.actor.getProfiles, {actors: dids.slice(i, i + 25) as never})) as unknown as {profiles: Array<{did: string; handle: string; displayName?: string}>}
+          for (const p of r.profiles) out.set(p.did, p)
+        } catch {
+          /* Shown by DID. */
+        }
+      }
+      return out
+    },
+  )
+  const nameOf = (did: string) => {
+    const p = people()?.get(did)
+    return p ? p.displayName?.trim() || `@${p.handle}` : did
+  }
+  return (
+    <Group title="Approved followers" description="People who see your Private account because you approved them.">
+      <Show when={approvedFollowers()} fallback={<p class="muted">Loading…</p>}>
+        {(list) => (
+          <Show when={list().length} fallback={<p class="muted">No approved followers yet.</p>}>
+            <ul class="people" aria-label="Approved followers">
+              <For each={list()}>
+                {(f) => (
+                  <li class="person">
+                    <A href={profilePath(people()?.get(f.did)?.handle ?? f.did)} class="person-link">
+                      <span class="person-names">
+                        <b>{nameOf(f.did)}</b>
+                        <Show when={people()?.get(f.did)?.handle}>{(h) => <span class="handle">@{h()}</span>}</Show>
+                      </span>
+                    </A>
+                    <button type="button" class="btn danger" onClick={() => setRemoving({did: f.did, name: nameOf(f.did)})}>
+                      Remove<span class="sr"> {nameOf(f.did)}</span>
+                    </button>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+        )}
+      </Show>
+      <Dialog
+        open={!!removing()}
+        onClose={() => setRemoving(undefined)}
+        title={`Remove ${removing()?.name ?? 'this follower'}?`}
+        description="They stop seeing your Private account. They can ask again."
+      >
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setRemoving(undefined)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn danger"
+            onClick={() => {
+              const r = removing()
+              setRemoving(undefined)
+              if (r) void removeFollower(r.did).then(() => showMessage('Removed'), (e) => props.onError(privateErrorText(e)))
+            }}
+          >
+            Remove
+          </button>
+        </div>
+      </Dialog>
+    </Group>
   )
 }

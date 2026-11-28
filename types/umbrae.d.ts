@@ -27,6 +27,7 @@ declare module '#/horizon/umbrae/gate' {
   export function prismServesUmbrae(did: string | undefined): boolean
   export function setUmbraeReadWithoutGrant(on: boolean): void
   export function umbraeReadable(did: string, pdsClient: Client): Promise<boolean>
+  export function umbraePrivateGranted(did: string, pdsClient: import('@atproto/lex').Client): Promise<boolean>
 }
 
 declare module '#/horizon/umbrae/delegations' {
@@ -549,6 +550,11 @@ declare module '#/horizon/umbrae/private-account' {
   export type FollowRequest = {did: string; handle?: string; createdAt?: string}
   export function listFollowRequests(pds: Client, did: string, opts?: {cursor?: string; limit?: number; app?: string}): Promise<{requests: FollowRequest[]; cursor?: string}>
   export function approveFollowRequests(pds: Client, did: string, dids: string[]): Promise<void>
+  export const PRISM_READS_APPROVALS: boolean
+  export type ApprovedFollower = {did: string; uris: string[]; createdAt?: string}
+  export function listApprovedFollowers(pds: Client, did: string): Promise<ApprovedFollower[]>
+  export function removeApprovedFollower(pds: Client, did: string, subject: string): Promise<void>
+  export function migrateToApprovals(pds: Client, did: string): Promise<{ran: boolean; copied: number}>
   export type PrivateDeclaration = {servingApp: string; createdAt: string}
   export function getPrivateDeclaration(did: string): Promise<PrivateDeclaration | undefined>
   export class PrivateAccountError extends Error {
