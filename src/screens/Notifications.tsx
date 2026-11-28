@@ -56,7 +56,7 @@ const VERB: Record<string, string> = {
   verified: 'verified you',
   unverified: 'removed your verification',
   starterPackJoined: 'joined through your starter pack',
-  contactMatch: 'is on Horizon from your contacts',
+  contactMatch: 'is on Zenith from your contacts',
 }
 
 /** How many others did it besides the first. */

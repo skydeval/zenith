@@ -521,7 +521,7 @@ export function isActiveColumn(test: (s: Box) => boolean): boolean {
 
 /** The page's own title, as the screens set it ("Thread · Horizon" → "Thread"). */
 function usePageTitle() {
-  const read = () => document.title.replace(/\s*·\s*Horizon$/, '') || 'Page'
+  const read = () => document.title.replace(/\s*·\s*Zenith$/, '') || 'Page'
   const [title, setTitle] = createSignal(read())
   const mo = new MutationObserver(() => setTitle(read()))
   mo.observe(document.head, {subtree: true, childList: true, characterData: true})
@@ -1317,7 +1317,7 @@ function ColumnError(props: {error: unknown; reset: () => void}) {
     reloadForUpdate()
     return (
       <div class="notice column-error" role="alert">
-        <span>Horizon has been updated. Reload to finish loading this column.</span>
+        <span>Zenith has been updated. Reload to finish loading this column.</span>
         <button type="button" class="btn primary" onClick={() => location.reload()}>
           Reload
         </button>

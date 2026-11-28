@@ -109,7 +109,7 @@ export function songFromUrl(raw: string): Omit<Song, 'id' | 'shared'> | {error: 
     return {url: u.href, kind: 'mixcloud', ref: `/${parts[0]}/${parts[1]}/`, title: decodeURIComponent(parts[1]!).replace(/-/g, ' ')}
   }
   /* Spotify's player plays only previews unless you're signed in to Spotify in that browser, so it isn't offered. */
-  if (host.endsWith('spotify.com')) return {error: 'Horizon Amp doesn’t play Spotify: its player only gives previews unless you’re signed in to Spotify.'}
+  if (host.endsWith('spotify.com')) return {error: 'Zenith Amp doesn’t play Spotify: its player only gives previews unless you’re signed in to Spotify.'}
   if (host.endsWith('bandcamp.com')) {
     return {error: 'Bandcamp’s player needs its embed code: on the song’s page choose Share, then Embed, copy the code and paste it here.'}
   }

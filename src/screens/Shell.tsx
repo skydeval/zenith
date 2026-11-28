@@ -163,7 +163,7 @@ export function Shell(props: {children?: JSX.Element}) {
         Skip to content
       </a>
       {/* The page's one top heading; each column's title is a heading under it. */}
-      <h1 class="sr">Horizon</h1>
+      <h1 class="sr">Zenith</h1>
       <Show when={!phone()}>
       <header class="topbar">
         <Show when={!guest} fallback={<GuestNav />}>
