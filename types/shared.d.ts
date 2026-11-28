@@ -59,6 +59,7 @@ declare module '#/horizon/routing/current-clients' {
   export function clearCurrentClients(published?: CurrentClients): void
   export function getCurrentClients(): CurrentClients | undefined
   export function getCurrentPdsClient(): Client | undefined
+  export function getCurrentDid(): string | undefined
 }
 
 declare module '#/horizon/routing/features' {
@@ -78,6 +79,7 @@ declare module '#/horizon/routing/membership' {
 declare module '#/horizon/routing/prism' {
   import type {Client} from '@atproto/lex'
   export function getPrismClient(pdsClient: Client): Client
+  export const PRISM_URL: string
 }
 
 declare module '#/horizon/switches' {

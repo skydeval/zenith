@@ -3,6 +3,7 @@ import {l} from '@atproto/lex'
 import {servesFeature} from '#/horizon/routing/features'
 import {isPrivateMember} from '#/horizon/routing/membership'
 
+import {ampAllowed} from '../state/amp'
 import {putMemberList, type Song, type SongKind} from '../state/music'
 import type {Bridge} from './bridge'
 
@@ -44,7 +45,7 @@ export function songsFromAnswer(did: string, body: unknown): Song[] {
   return out
 }
 
-export const sharingServed = (viewer: string) => isPrivateMember(viewer) && servesFeature('music.share', viewer) && servesFeature('music.sync', viewer)
+export const sharingServed = (viewer: string) => ampAllowed() && isPrivateMember(viewer) && servesFeature('music.share', viewer) && servesFeature('music.sync', viewer)
 
 /* Asked at most once a minute per person. */
 const askedAt = new Map<string, number>()

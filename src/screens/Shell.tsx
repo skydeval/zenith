@@ -31,6 +31,7 @@ import {clearPosted, holdPosted, posted} from '../state/posted'
 import {settings} from '../state/settings'
 import {askNotificationsRefresh, startUnreadPolling, unreadCount} from '../state/unread'
 import {startServerClock} from '../lib/server-clock'
+import {ampAllowed, startAmpAccess} from '../state/amp'
 import {tabPage, tabTitle} from '../state/titles'
 import {chatUnread, startChatUnreadPolling} from '../horizon/chat'
 import {SystemAccountsAnnouncer} from '../components/SystemAccountsAnnouncer'
@@ -80,6 +81,7 @@ export function Shell(props: {children?: JSX.Element}) {
     onCleanup(startUnreadPolling(bridge))
     onCleanup(startChatUnreadPolling(bridge))
   }
+  onCleanup(startAmpAccess())
   /* This account's columns, before the first one renders. Signed out, they start with Discover. */
   if (guest) loadDeck('guest', {v: 1, slots: [{kind: 'feed', uri: DISCOVER_FEED, name: 'Discover'}]})
   else loadDeck(api.did)
@@ -242,7 +244,7 @@ export function Shell(props: {children?: JSX.Element}) {
          */}
         <TopSearch />
         {/* The music player, where you put it along the header (unless it's floating or in the left menu). */}
-        <Show when={musicPlace() === 'header'}>
+        <Show when={ampAllowed() && musicPlace() === 'header'}>
           <MusicStrip />
         </Show>
         {/* The logo only: not a link, so the music strip in the header can sit over it without hiding anything focusable (WCAG 2.4.11). The page's name is the hidden h1 and the tab title. */}
@@ -261,9 +263,11 @@ export function Shell(props: {children?: JSX.Element}) {
         </div>
       </Show>
       {/* The playing song's window, once for the whole app, so music carries on everywhere. */}
-      <MusicWindow />
-      <MusicStage />
-      <MusicDropHints />
+      <Show when={ampAllowed()}>
+        <MusicWindow />
+        <MusicStage />
+        <MusicDropHints />
+      </Show>
       <LinkWarningDialog />
       <SignInDialog open={signInOpen()} onClose={() => setSignInOpen(false)} current={api.did || undefined} />
       {/* A phone: one page at a time, with tabs along the bottom (screens/Phone.tsx). Wider: the columns. */}

@@ -5,6 +5,7 @@ import {Column, ComposeEditors, ComposeHost, contentOf, MenuColumn} from '../com
 import {BellIcon, ChatIcon, HashIcon, HomeIcon, ZenithLogo, MenuIcon, PenIcon, PersonIcon, SearchIcon} from '../components/Icons'
 import {Menu, type MenuItem} from '../components/Menu'
 import {MusicStrip, VideoPage, videoPageShown} from '../components/MusicPlayer'
+import {ampAllowed} from '../state/amp'
 import type {Box, BoxContent} from '../lib/deck'
 import {postPath, profilePath} from '../lib/paths'
 import {chatUnread} from '../horizon/chat'
@@ -236,7 +237,9 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
           )}
         </For>
         {/* Horizon Amp's video, when it's been opened as a page: over every tab. */}
-        <VideoPage />
+        <Show when={ampAllowed()}>
+          <VideoPage />
+        </Show>
       </div>
 
       <PhoneDock me={props.me} onTab={tapTab} composing={composing()} />
@@ -328,7 +331,9 @@ function PhoneDock(props: {me?: Me; onTab: (t: PhoneTab) => void; composing: boo
           <span class="sr">New post</span>
         </button>
       </Show>
-      <MusicStrip />
+      <Show when={ampAllowed()}>
+        <MusicStrip />
+      </Show>
       <nav class="tabbar" aria-label="Main">
         <Tab tab="home" label="Home" icon={HomeIcon} />
         <Tab tab="search" label="Search" icon={SearchIcon} />

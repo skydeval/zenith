@@ -15,29 +15,6 @@ It's live at [atzenith.social](https://atzenith.social).
 - Backdrops, themes and adjustable text size
 - Keyboard and screen reader support
 
-## Building
-
-You need Node 24.
-
-```sh
-npm install
-npm run lexicons   # generate the API types into src/lexicons
-npm run dev        # start the dev server
-```
-
-Open the dev server at `http://127.0.0.1:<port>` (not `localhost`), so sign-in
-uses the local development client.
-
-Other scripts:
-
-| Script              | What it does                    |
-| ------------------- | ------------------------------- |
-| `npm run build`     | Build the site into `dist/`     |
-| `npm run typecheck` | Check types                     |
-| `npm test`          | Run the tests                   |
-
-To host a build, see [Sign-in](docs/design/sign-in.md).
-
 ## Docs
 
 Design notes are in [docs/design](docs/design/README.md). Changes are listed in
