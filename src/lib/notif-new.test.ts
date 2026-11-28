@@ -1,8 +1,21 @@
 import {describe, expect, it} from 'vitest'
 
-import {countNew, keepGroupKeys, mergeFresh, newestTime} from './notif-new'
+import {countNew, keepGroupKeys, mergeFresh, newestTime, seenMark} from './notif-new'
 
 const at = (iso: string) => ({indexedAt: iso})
+
+describe('marking seen', () => {
+  it('reaches the newest notification when this clock is behind the server', () => {
+    const requestedAt = Date.parse('2026-11-21T10:00:00Z')
+    const notifications = [at('2026-11-21T10:00:02Z'), at('2026-11-21T09:59:00Z')]
+    expect(seenMark({requestedAt, notifications})).toBe(Date.parse('2026-11-21T10:00:02Z'))
+  })
+  it('uses the request time when it is later', () => {
+    const requestedAt = Date.parse('2026-11-21T10:00:05Z')
+    expect(seenMark({requestedAt, notifications: [at('2026-11-21T10:00:00Z')]})).toBe(requestedAt)
+    expect(seenMark({requestedAt, notifications: []})).toBe(requestedAt)
+  })
+})
 
 describe('new notifications', () => {
   it('counts only rows newer than the newest shown', () => {
