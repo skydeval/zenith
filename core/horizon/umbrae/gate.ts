@@ -106,12 +106,11 @@ export function umbraePrivateGranted(
 }
 
 /*
- * Reading without the grant (Zenith's local build).
- * Reads go straight to prism with a service token the account's own PDS
- * issues, which any PDS does; the space permissions are only needed to
- * write. With this on, a reader whose PDS doesn't support spaces yet still
- * reads the groups they're in. Off by default: the shared code reads only with the
- * grant, as before.
+ * Reading without the grant. Reads go straight to
+ * prism with a service token the account's own PDS issues, which any PDS
+ * does; the space permissions are only needed to write. With this on, a
+ * reader whose PDS doesn't support spaces yet still reads the groups
+ * they're in. Off by default: reads need the grant.
  */
 let readWithoutGrant = false
 
