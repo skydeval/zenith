@@ -259,15 +259,43 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       setCursor(page.cursor)
       setDone(!page.cursor || page.notifications.length === 0)
       /* Only All marks what it loads as seen. */
-      if (first && filter() === 'all') {
-        void markSeen(bridge, mode(), page.requestedAt).then(() => refreshUnread(bridge))
-      }
+      if (first && filter() === 'all') seeUpTo(page.requestedAt)
     } catch (e) {
       if (gen === generation) setError(e instanceof Error ? e.message : String(e))
     } finally {
       if (gen === generation) setLoading(false)
     }
   }
+
+  /*
+   * Seen only while you can see it: the column on screen (not scrolled off
+   * in the deck) and the page in view. Otherwise what came in waits, the bell
+   * counts it, and it's marked seen once the column comes into view.
+   */
+  let rootEl: HTMLElement | undefined
+  const [onScreen, setOnScreen] = createSignal(true)
+  const [pageShown, setPageShown] = createSignal(document.visibilityState === 'visible')
+  let pendingSeen: number | undefined
+  const seeUpTo = (requestedAt: number) => {
+    if (onScreen() && pageShown()) {
+      pendingSeen = undefined
+      void markSeen(bridge, mode(), requestedAt).then(() => refreshUnread(bridge))
+    } else pendingSeen = Math.max(pendingSeen ?? 0, requestedAt)
+  }
+  onMount(() => {
+    const onVis = () => setPageShown(document.visibilityState === 'visible')
+    document.addEventListener('visibilitychange', onVis)
+    onCleanup(() => document.removeEventListener('visibilitychange', onVis))
+    if (!rootEl || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((es) => setOnScreen(es.some((e) => e.isIntersecting)), {threshold: 0.2})
+    io.observe(rootEl)
+    onCleanup(() => io.disconnect())
+  })
+  createEffect(
+    on([onScreen, pageShown] as const, ([on, shown]) => {
+      if (on && shown && pendingSeen !== undefined) seeUpTo(pendingSeen)
+    }),
+  )
 
   /*
    * Put a fresh first page at the top of the list. Rows already shown stay
@@ -291,7 +319,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       setDone(!page.cursor || page.notifications.length === 0)
     }
     setLoading(false)
-    if (filter() === 'all') void markSeen(bridge, mode(), page.requestedAt).then(() => refreshUnread(bridge))
+    if (filter() === 'all') seeUpTo(page.requestedAt)
   }
 
   let checking = false
@@ -390,7 +418,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const modes = () => (bridge.source() ? (['public', 'kryphocron'] as const) : (['public'] as const))
 
   return (
-    <section aria-labelledby={props.inColumn ? undefined : 'notif-title'} aria-label={props.inColumn ? 'Notifications' : undefined}>
+    <section ref={rootEl} aria-labelledby={props.inColumn ? undefined : 'notif-title'} aria-label={props.inColumn ? 'Notifications' : undefined}>
       <Show when={!props.inColumn}>
         <div class="screen-head">
           <h1 id="notif-title">Notifications</h1>
