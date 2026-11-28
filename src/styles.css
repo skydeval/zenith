@@ -413,18 +413,62 @@ button.ep-icon-btn[aria-disabled="true"]:hover { background: none; }
 .ep-slider { display: grid; grid-template-columns: 9.5em 1fr 3.5em; align-items: center; gap: 8px; font-size: calc(0.8125rem * var(--fs)); }
 .ep-slider output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ep-slider input { accent-color: var(--accent); width: 100%; }
+/*
+ * Modern form parts (the list editor first): soft filled fields with a
+ * visible edge, labels with a count beside them, option cards and a select.
+ */
+.form-label { display: block; margin: 0; padding: 0; font-size: calc(0.8125rem * var(--fs)); font-weight: 600; color: var(--fg); }
+.form-field { display: grid; gap: 6px; }
+.form-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.form-count { color: var(--muted); font-size: calc(0.75rem * var(--fs)); font-variant-numeric: tabular-nums; }
+.list-editor { gap: 20px; }
+.list-editor .input, .form-select {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 4%, var(--surface)); color: var(--fg); font: inherit;
+  transition: border-color 0.12s, background 0.12s, box-shadow 0.12s;
+}
+.list-editor textarea.input { resize: vertical; min-height: 96px; line-height: 1.45; }
+.list-editor .input:hover, .form-select:hover { border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); }
+.list-editor .input:focus, .form-select:focus { outline: none; border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
+.list-editor .input::placeholder { color: var(--muted); }
+.list-editor .dialog-actions { margin-top: 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.list-editor .dialog-actions .btn { min-width: 88px; justify-content: center; border-radius: 999px; padding-inline: 18px; }
+
+.form-select-wrap { position: relative; display: block; }
+.form-select { appearance: none; -webkit-appearance: none; padding-right: 38px; cursor: pointer; }
+.form-select-wrap::after { content: ''; position: absolute; right: 15px; top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+
+.opt-cards { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; }
+.opt-cards-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.opt-card { position: relative; display: grid; align-content: start; gap: 3px; padding: 12px 40px 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--fg) 3%, var(--surface)); cursor: pointer; transition: border-color 0.12s, background 0.12s, box-shadow 0.12s; }
+.opt-card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.opt-card.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent); }
+.opt-card:has(.opt-card-input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opt-card-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.opt-card-title { font-weight: 600; }
+.opt-card-detail { color: var(--muted); font-size: calc(0.8125rem * var(--fs)); line-height: 1.35; }
+/* The tick: an empty ring, filled with a check once chosen (not colour alone). */
+.opt-card-tick { position: absolute; top: 12px; right: 12px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--muted); }
+.opt-card.on .opt-card-tick { border-color: var(--accent); background: var(--accent); }
+.opt-card.on .opt-card-tick::after { content: ''; position: absolute; left: 5.5px; top: 2.5px; width: 4px; height: 8px; border-right: 2px solid var(--accent-ink); border-bottom: 2px solid var(--accent-ink); transform: rotate(45deg); }
+
 /* A list's editor: its picture on the left with the buttons under it, the name and description beside. */
-.list-edit-main { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
-.list-edit-fields { display: grid; gap: 8px; min-width: 0; }
-.list-pic { display: grid; gap: 8px; justify-items: stretch; width: 120px; }
-.list-pic-preview { width: 120px; height: 120px; border-radius: 16px; overflow: hidden; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.list-edit-main { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; }
+.list-edit-fields { display: grid; gap: 14px; min-width: 0; }
+.list-pic { display: grid; gap: 8px; width: 112px; }
+.list-pic-preview { width: 112px; height: 112px; border-radius: 18px; overflow: hidden; background: color-mix(in srgb, var(--fg) 6%, var(--surface)); box-shadow: 0 0 0 1px var(--line); }
+.list-pic-preview.empty { box-shadow: none; border: 1.5px dashed var(--line); box-sizing: border-box; }
 .list-pic-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.list-pic-empty { display: block; width: 100%; height: 100%; }
-.list-pic-btns { display: grid; gap: 6px; }
-.list-pic-btns .btn { width: 100%; justify-content: center; }
+.list-pic-empty { display: grid; place-items: center; width: 100%; height: 100%; color: var(--muted); }
+.list-pic-empty svg { width: 32px; height: 32px; }
+.list-pic-btns { display: grid; gap: 4px; }
+.list-pic-btn { width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--accent); font: inherit; font-size: calc(0.8125rem * var(--fs)); font-weight: 600; cursor: pointer; }
+.list-pic-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.list-pic-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .list-edit-main + .ep-frame { margin: 0; }
 @media (max-width: 480px) {
   .list-edit-main { grid-template-columns: 1fr; }
+  .list-pic { width: 100%; grid-template-columns: 112px 1fr; align-items: center; }
 }
 .ep-fields { display: grid; gap: 16px; padding: 12px 16px 24px; }
 .ep-field { display: grid; gap: 5px; }
