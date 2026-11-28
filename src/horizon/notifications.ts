@@ -3,6 +3,7 @@ import {fetchPrivateNotificationsPage} from '#/horizon/private/notifications/pag
 import {countPrivateOnlyUnread, markPrivateNotificationsSeen} from '#/horizon/private/notifications/unread'
 
 import {app} from '../lexicons'
+import {serverNow} from '../lib/server-clock'
 import type {PostView, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
 
@@ -65,7 +66,8 @@ export async function fetchNotificationsPage(
   cursor?: string,
   filter: NotificationsFilter = 'all',
 ): Promise<NotificationsPage> {
-  const requestedAt = Date.now()
+  /* On the site's clock, so a fast or slow computer clock doesn't skew what's marked seen. */
+  const requestedAt = serverNow()
   const viewerDid = bridge.clients.did
   if (mode === 'kryphocron') {
     const source = bridge.source()
