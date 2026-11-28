@@ -178,6 +178,8 @@ export function ListEditor(props: {list?: ListView; purpose: string; lockPurpose
             onChange={setPurpose}
           />
         </Show>
+        {/* The picture on the left with its buttons under it; the name and description beside it. */}
+        <div class="list-edit-main">
         <div class="list-pic" role="group" aria-label="List picture">
           <span class="list-pic-preview">
             <Show when={preview()} fallback={<span class="list-pic-empty" aria-hidden="true" />}>
@@ -226,7 +228,7 @@ export function ListEditor(props: {list?: ListView; purpose: string; lockPurpose
             </Show>
           </span>
         </div>
-        <Show when={picked()}>{(p) => <FrameControls slot="avatar" label="list picture" frame={p().frame} onFrame={(frame) => setPicked({...p(), frame})} />}</Show>
+        <div class="list-edit-fields">
         <label for={`${fid}-name`} class="field-label">
           List name
         </label>
@@ -250,6 +252,9 @@ export function ListEditor(props: {list?: ListView; purpose: string; lockPurpose
           Description
         </label>
         <textarea id={`${fid}-description`} class="input" rows={3} maxLength={300} value={description()} onInput={(e) => setDescription(e.currentTarget.value)} />
+        </div>
+        </div>
+        <Show when={picked()}>{(p) => <FrameControls slot="avatar" label="list picture" frame={p().frame} onFrame={(frame) => setPicked({...p(), frame})} />}</Show>
         <Show when={error()}>
           <p id={`${fid}-error`} class="setting-error-inline" role="alert">
             {error()}
