@@ -79,11 +79,25 @@ export function loadedOAuthClient(): BrowserOAuthClient {
   return client
 }
 
+/*
+ * The sign-in library holds a lock across tabs while it renews a sign-in, for
+ * as long as the renewal's request runs. A request that never ends would hold
+ * it for good and every other tab would wait on it, so each of its requests
+ * gives up after a while (the renewal then fails, and the lock is free).
+ */
+const SIGN_IN_REQUEST_MS = 15_000
+function signInFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const limit = AbortSignal.timeout(SIGN_IN_REQUEST_MS)
+  const signal = init?.signal ? AbortSignal.any([init.signal, limit]) : limit
+  return fetch(input, {...init, signal})
+}
+
 async function getClient() {
   if (!client) {
     client = await BrowserOAuthClient.load({
       clientId: clientId(),
       handleResolver: HANDLE_RESOLVER,
+      fetch: signInFetch,
       onSessionDeleted: (sub: string, cause: unknown) => deletedListeners.forEach((l) => l(sub, cause)),
       /* Renewed or replaced (here or in another tab): signed in after all. */
       onSessionUpdated: (sub: string) => {
