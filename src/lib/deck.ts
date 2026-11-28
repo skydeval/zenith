@@ -108,12 +108,12 @@ export function openBox(slots: Slot[], c: BoxContent): {slots: Slot[]; index: nu
 }
 
 /*
- * "Close columns to the left" or "to the right" of column `i`: every column
- * on that side goes, except pinned ones, and what's left closes up to the
- * left.
+ * "Close columns to the left", "to the right" or "Close other columns" of
+ * column `i`: every column on that side (or every other one) goes, except
+ * pinned ones, and what's left closes up to the left.
  */
-export function closeSide(slots: Slot[], i: number, side: 'left' | 'right'): Slot[] {
-  const next = slots.filter((s, k) => (side === 'left' ? k >= i : k <= i) || isPinned(s))
+export function closeSide(slots: Slot[], i: number, side: 'left' | 'right' | 'others'): Slot[] {
+  const next = slots.filter((s, k) => (side === 'left' ? k >= i : side === 'right' ? k <= i : k === i) || isPinned(s))
   return next.length === slots.length ? slots : normalize(next)
 }
 

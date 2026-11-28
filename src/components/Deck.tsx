@@ -950,6 +950,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
     /* Tidying up: every unpinned column on that side goes, and what's left closes up to the left. */
     {label: 'Close columns to the left', hidden: props.index() === 0, onSelect: () => closeSideInDeck(props.index(), 'left')},
     {label: 'Close columns to the right', onSelect: () => closeSideInDeck(props.index(), 'right')},
+    {label: 'Close other columns', onSelect: () => closeSideInDeck(props.index(), 'others')},
     {label: `Close ${baseName()}`, hidden: pinned(), onSelect: close},
     'divider',
     ...sizeItems(baseName(), COL, width, setColumnWidth),

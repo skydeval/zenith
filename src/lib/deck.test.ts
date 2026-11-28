@@ -235,6 +235,8 @@ describe('column deck', () => {
     expect(kinds(closeSide(s, 3, 'left'))).toEqual(['a', 'c', 'empty'])
     /* Close to the right of Following: b and c go, pinned a stays. */
     expect(kinds(closeSide(s, 0, 'right'))).toEqual(['following', 'a', 'empty'])
+    /* Close the others of b: Following and c go, pinned a stays. */
+    expect(kinds(closeSide(s, 2, 'others'))).toEqual(['a', 'b', 'empty'])
     /* Pinned is kept. */
     expect((fromSaved(toSaved(s))[1] as {pinned?: boolean}).pinned).toBe(true)
   })
