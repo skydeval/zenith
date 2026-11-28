@@ -27,7 +27,7 @@ type DraftView = {id: string; draft: {posts: DraftPost[]}; createdAt?: string; u
 function deviceName() {
   const ua = navigator.userAgent
   const browser = /Firefox\//.test(ua) ? 'Firefox' : /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
-  return `Horizon on ${browser}`.slice(0, 100)
+  return `Zenith on ${browser}`.slice(0, 100)
 }
 
 export function toServerDraft(posts: DraftText[], threadgateAllow: unknown[] | undefined, quotesOff: boolean) {

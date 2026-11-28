@@ -681,7 +681,7 @@ export function audienceLabel(
   if (entry.name) return entry.name
   switch (entry.mode) {
     case 'everyone':
-      return t`Horizon members`
+      return t`Zenith members`
     case 'list':
       return plural(entry.members.length, {one: '# person', other: '# people'})
     case 'followers':

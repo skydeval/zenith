@@ -40,7 +40,7 @@ export function FeedbackDialog(props: {onClose: () => void}) {
     {key: 'other', label: 'Other', glyph: '💬'},
   ]
   const placeholder = () =>
-    kind() === 'bug' ? 'What you did, what you expected, and what happened instead.' : kind() === 'idea' ? 'What would make Horizon better for you?' : 'Anything at all.'
+    kind() === 'bug' ? 'What you did, what you expected, and what happened instead.' : kind() === 'idea' ? 'What would make Zenith better for you?' : 'Anything at all.'
   const prompt = () => (kind() === 'bug' ? 'What happened?' : kind() === 'idea' ? 'What’s your idea?' : 'What would you like to tell us?')
   const send = async (e: Event) => {
     e.preventDefault()
@@ -68,7 +68,7 @@ export function FeedbackDialog(props: {onClose: () => void}) {
       onClose={props.onClose}
       title="Send feedback"
       wide
-      description="Tell us what went wrong, or what would make Horizon better. It goes to Horizon’s team with your account name, so we can reply."
+      description="Tell us what went wrong, or what would make Zenith better. It goes to Zenith’s team with your account name, so we can reply."
     >
       <Show
         when={!isGuest()}
@@ -155,7 +155,7 @@ export function FeedbackDialog(props: {onClose: () => void}) {
             <span>
               <span class="fb-details-title">Include technical details</span>
               <span id={`${textId}-details`} class="muted fb-details-desc">
-                Horizon’s version, and your device or browser and its system version. Never your posts or messages.
+                Zenith’s version, and your device or browser and its system version. Never your posts or messages.
               </span>
             </span>
           </label>

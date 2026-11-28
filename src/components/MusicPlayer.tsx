@@ -648,7 +648,7 @@ export function VideoPage() {
           </button>
         </div>
         <VideoHomeSlot />
-        <p class="muted phone-video-note">It keeps playing wherever you go. The video button on Horizon Amp brings you back here.</p>
+        <p class="muted phone-video-note">It keeps playing wherever you go. The video button on Zenith Amp brings you back here.</p>
       </section>
     </Show>
   )
@@ -689,7 +689,7 @@ function AllInOne(props: {nav?: boolean}) {
       <div class="music-amp-bar">
         <Grip wrap={() => wrap} />
         <span class="music-amp-name" aria-hidden="true">
-          ♫ Horizon Amp
+          ♫ Zenith Amp
         </span>
         <Show when={videoPlaceItems().length}>
           <Menu label="Move the video" class="yt-bar-menu" items={videoPlaceItems()} />

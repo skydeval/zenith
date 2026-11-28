@@ -25,7 +25,7 @@ export function Welcome() {
   return (
     <Show when={fresh()}>
       <aside class="welcome" aria-labelledby={titleId}>
-        <h3 id={titleId}>Welcome to Horizon</h3>
+        <h3 id={titleId}>Welcome to Zenith</h3>
         <p class="muted">A few things to get you started:</p>
         <ul>
           <li>
