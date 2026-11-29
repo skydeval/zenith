@@ -160,7 +160,7 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
   }))
 
   return (
-    <section aria-label={props.hidden ? 'Hidden thread' : 'Kryphocron thread'}>
+    <section aria-label={props.hidden ? 'Umbrae thread' : 'Kryphocron thread'}>
       <Switch>
         <Match when={props.hidden && !props.uri && linked.loading}>
           <p class="muted pad">Looking for this post…</p>

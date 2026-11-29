@@ -692,12 +692,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* Who can see: Public or Kryphocron, nothing else (the audience has its own menu). */
   const audienceName = (a: ComposeAudience) =>
     a.kind === 'mode' ? (STANDING.find((x) => x.mode === a.mode)?.label ?? 'Kryphocron') : a.kind === 'list' ? `List: ${lists().find((l) => l.uri === a.uri)?.name ?? 'a list'}` : 'Choose who'
-  const visLabel = () => (isHid() ? 'Hidden' : isKryph() ? 'Kryphocron' : 'Public')
+  const visLabel = () => (isHid() ? 'Umbrae' : isKryph() ? 'Kryphocron' : 'Public')
   const startAs = () => (isKryph() ? 'private' : 'public')
   const visItems = (): MenuItem[] => [
     {label: 'Public', icon: () => <GlobeIcon />, radio: true, checked: !isKryph() && !isHid(), onSelect: () => choose({visibility: 'public'})},
     ...(member() ? [{label: 'Kryphocron', icon: () => <LockIcon />, radio: true, checked: isKryph(), onSelect: () => choose({visibility: 'private'})} as MenuItem] : []),
-    ...(umbrae() ? [{label: 'Hidden', icon: () => <EyeOffIcon />, radio: true, checked: isHid(), onSelect: chooseHidden} as MenuItem] : []),
+    ...(umbrae() ? [{label: 'Umbrae', icon: () => <EyeOffIcon />, radio: true, checked: isHid(), onSelect: chooseHidden} as MenuItem] : []),
     ...(isHid() || !member()
       ? []
       : ([
@@ -1032,12 +1032,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               </Show>
               {/* A reply to (or quote of) a hidden post: Hidden, in that post's group, and nothing to change. */}
               <Show when={hiddenLocked()}>
-                <span class="hdr-dd hdr-static" title="Hidden, in the same group as the post it answers">
+                <span class="hdr-dd hdr-static" title="Umbrae, in the same group as the post it answers">
                   <EyeOffIcon />
                   <span class="hdr-dd-name" aria-hidden="true">
-                    Hidden
+                    Umbrae
                   </span>
-                  <span class="sr">Who can see: Hidden, the same group as the post it answers</span>
+                  <span class="sr">Who can see: Umbrae, the same group as the post it answers</span>
                 </span>
               </Show>
               {/* Who can see it: Public, Kryphocron with its audience (members only), or Hidden with its group (where Umbrae is on). */}

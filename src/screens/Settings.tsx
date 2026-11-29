@@ -29,7 +29,7 @@ const ROWS: Row[] = [
   {href: '/messages/settings', label: 'Chat', detail: 'Who can message you, chat notifications'},
   {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
   /* Umbrae: where the build carries it and prism serves it to the account. */
-  {href: '/settings/hidden-posts', label: 'Hidden posts', detail: 'Groups, and posts only their members see', shown: () => UMBRAE_BUILD && umbraePrism()},
+  {href: '/settings/hidden-posts', label: 'Umbrae', detail: 'Groups, and posts only their members see', shown: () => UMBRAE_BUILD && umbraePrism()},
   {href: '/moderation/interaction-settings', label: 'Interaction settings', detail: 'Who can reply and quote, kryphocron defaults'},
   {href: '/settings/language', label: 'Languages', detail: 'App, translation, posts, feeds', device: true},
   {href: '/moderation', label: 'Moderation tools', detail: 'Content filters, muted words, blocks, moderation services'},

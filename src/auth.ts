@@ -274,7 +274,7 @@ export async function signIn(handle: string): Promise<never> {
 export async function requestUmbraePermissions(did: string): Promise<never> {
   const c = await getClient()
   const scope = await signInScope(did)
-  if (!hasUmbraeScopes(scope)) throw new Error('Hidden posts aren’t available on your server yet.')
+  if (!hasUmbraeScopes(scope)) throw new Error('Umbrae isn’t available on your server yet.')
   return c.signInRedirect(did, {scope})
 }
 

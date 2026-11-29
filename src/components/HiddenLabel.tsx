@@ -21,7 +21,7 @@ function groupOf(uri: string): string | undefined {
 export function HiddenBadge() {
   return (
     <span class="kryph-badge hidden-badge" title="Only members of its group can see this post">
-      Hidden
+      Umbrae
       <span class="sr">. Only members of its group can see this post.</span>
     </span>
   )
@@ -39,7 +39,7 @@ export function HiddenGroupLabel(props: {uri: string; post?: unknown}) {
       {(g) => (
         <span class="post-audience" title="Only members of this group can see this post">
           <span aria-hidden="true"> · </span>
-          <span class="sr">Hidden, </span>
+          <span class="sr">Umbrae, </span>
           {g() === 'A group' ? 'In a group' : `In ${g()}`}
           <Show when={feeds().length}>
             <span aria-hidden="true"> · </span>

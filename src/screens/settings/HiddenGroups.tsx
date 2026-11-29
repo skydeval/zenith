@@ -87,9 +87,9 @@ export function HiddenGroupsSettings() {
   }
 
   return (
-    <SettingsPage title="Hidden posts" back={{href: '/settings', label: 'Settings'}}>
-      <Show when={UMBRAE_BUILD} fallback={<p class="setting-tip">Hidden posts aren’t in this build.</p>}>
-        <Show when={umbraePrism()} fallback={<p class="setting-tip">Hidden posts aren’t available on your account right now.</p>}>
+    <SettingsPage title="Umbrae" back={{href: '/settings', label: 'Settings'}}>
+      <Show when={UMBRAE_BUILD} fallback={<p class="setting-tip">Umbrae isn’t in this build.</p>}>
+        <Show when={umbraePrism()} fallback={<p class="setting-tip">Umbrae isn’t available on your account right now.</p>}>
           {/* A sign-in without Umbrae's permissions: ask for them, nothing forced. */}
           <Show when={umbraeGrantedNow() === false && serverReady() === false}>
             <div class="settings-group">
@@ -101,10 +101,10 @@ export function HiddenGroupsSettings() {
           <Show when={umbraeGrantedNow() === false && serverReady() !== false}>
             <div class="settings-group">
               <p class="setting-desc">
-                Hidden posts are seen only by the people in a group you choose. To use them, Zenith needs your server’s permission to read and write your groups.
+                Umbrae posts are seen only by the people in a group you choose. To use Umbrae, Zenith needs your server’s permission to read and write your groups.
               </p>
               <button type="button" class="btn primary" aria-busy={asking()} onClick={ask}>
-                {asking() ? 'Opening your server…' : 'Turn on hidden posts'}
+                {asking() ? 'Opening your server…' : 'Turn on Umbrae'}
               </button>
               <Show when={consentError()}>
                 <p class="setting-error-inline" role="alert">
@@ -133,7 +133,7 @@ export function HiddenGroupsSettings() {
             </Show>
             <div class="settings-group">
               <p class="muted setting-desc">
-                A hidden post is seen only by the people in its group. Only me and Followers are always here; make a group to share with just the people you add.
+                An Umbrae post is seen only by the people in its group. Only me and Followers are always here; make a group to share with just the people you add.
               </p>
               <button
                 id="new-hidden-group"
