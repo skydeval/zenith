@@ -1,7 +1,16 @@
 /*
- * Umbrae's sign-in permissions (design §2.1). Collections are listed
- * explicitly: a bare `space:tools.umbrae.space` would need the PDS to resolve
- * the Umbrae lexicons at token time, and they aren't published yet.
+ * Umbrae's sign-in permissions (design §2.1).
+ *
+ * Asked for (`UMBRAE_SCOPES`): all of Umbrae in one consent, so a new
+ * feature never needs another sign-in: every collection in the user's own
+ * spaces, private space and shared lists (with making, changing and
+ * deleting them), acting in others' spaces and private spaces, and reading
+ * the lists the user subscribes to. The Umbrae lexicons are published, so
+ * a PDS resolves the wildcard collections.
+ *
+ * Checked (`hasUmbrae*Scopes`): each feature's own requirements, below, so
+ * a session granted the older explicit lists keeps everything it had. The
+ * wildcard grants cover them (`covers`).
  *
  * 1. Read any group the user may read, and write their own posts, replies,
  *    likes and reposts in it (reposts from Umbrae v0.4.0; a session granted
@@ -74,8 +83,18 @@ const UMBRAE_PARITY_SCOPES = [
   'space:tools.umbrae.space?skey=blocks&collection=app.bsky.graph.block&manage=create&manage=delete',
 ] as const
 
-/** Every Umbrae permission a sign-in asks for. */
+/** Every Umbrae permission a sign-in asks for: all of it, at once. */
 export const UMBRAE_SCOPES = [
+  'space:tools.umbrae.space?collection=*&manage=create&manage=update&manage=delete',
+  'space:tools.umbrae.space?authority=*&collection=*',
+  'space:tools.umbrae.private?collection=*&manage=create&manage=update&manage=delete',
+  'space:tools.umbrae.private?authority=*&collection=*',
+  'space:tools.umbrae.listSpace?collection=*&manage=create&manage=update&manage=delete',
+  'space:tools.umbrae.listSpace?authority=*&action=read',
+] as const
+
+/** The explicit lists asked for before (each feature's requirements). */
+export const UMBRAE_FEATURE_SCOPES = [
   ...UMBRAE_CORE_SCOPES,
   ...UMBRAE_ACCOUNT_SCOPES,
   ...UMBRAE_PROFILE_SCOPES,
@@ -109,17 +128,28 @@ function parseScope(scope: string): ParsedScope | undefined {
   return {resource: decodeURIComponent(resource), params}
 }
 
-/** Whether `granted` allows at least everything `wanted` asks for. */
+/**
+ * Whether `granted` allows at least everything `wanted` asks for:
+ * - `collection`: `*` granted covers any collection;
+ * - `skey`: a grant naming no key covers any key;
+ * - `authority`: `*` granted covers any authority asked for;
+ * - `action`: a grant naming none has every action;
+ * - anything else (`manage`): each value asked for must be granted.
+ */
 function covers(granted: ParsedScope, wanted: ParsedScope): boolean {
   if (granted.resource !== wanted.resource) return false
   for (const [key, values] of wanted.params) {
     const have = granted.params.get(key)
-    if (!have) return false
+    if (!have) {
+      if (key === 'skey' || key === 'action') continue
+      return false
+    }
     for (const value of values) {
-      // `authority=*` granted covers any authority asked for.
-      if (!have.has(value) && !(key === 'authority' && have.has('*'))) {
-        return false
+      if (have.has(value)) continue
+      if ((key === 'authority' || key === 'collection') && have.has('*')) {
+        continue
       }
+      return false
     }
   }
   return true
