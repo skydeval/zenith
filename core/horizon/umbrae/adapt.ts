@@ -35,7 +35,9 @@ import {
 import {isHiddenPostUri} from './post-uri'
 import {
   blobCid,
+  type BlockedPostView,
   getHiddenPosts,
+  getHiddenPostsAndBlocked,
   hiddenImageUrl,
   type HiddenPostView,
   postFeeds,
@@ -226,8 +228,11 @@ type StockEmbedView =
   | app.bsky.embed.record.View
   | app.bsky.embed.recordWithMedia.View
 
-/** Quoted posts by address, as stock views; absent when not visible. */
-type QuoteViews = Map<string, app.bsky.feed.defs.PostView>
+/**
+ * Quoted posts by address, as stock views, or a post across a block;
+ * absent when not visible.
+ */
+type QuoteViews = Map<string, app.bsky.feed.defs.PostView | BlockedPostView>
 
 function quotedUri(embed: unknown): string | undefined {
   const e = embed as
@@ -248,6 +253,21 @@ function quoteView(
 ): app.bsky.embed.record.View | undefined {
   if (typeof uri !== 'string') return undefined
   const post = quotes.get(uri)
+  if (
+    post &&
+    '$type' in post &&
+    post.$type === 'app.bsky.feed.defs#blockedPost'
+  ) {
+    return {
+      $type: 'app.bsky.embed.record#view',
+      record: {
+        $type: 'app.bsky.embed.record#viewBlocked',
+        uri,
+        blocked: true,
+        author: post.author,
+      },
+    } as app.bsky.embed.record.View
+  }
   return {
     $type: 'app.bsky.embed.record#view',
     record: post
@@ -267,9 +287,30 @@ async function fetchQuotes(
   appview: Client,
   views: HiddenPostView[],
 ): Promise<QuoteViews> {
-  return fetchPostViews(pdsClient, appview, [
+  const uris = [
     ...new Set(views.flatMap(view => quotedUri(view.record.embed) ?? [])),
+  ]
+  const hidden = uris.filter(isHiddenPostUri)
+  const [found, blocked] = await Promise.all([
+    fetchPostViews(
+      pdsClient,
+      appview,
+      uris.filter(u => !isHiddenPostUri(u)),
+    ),
+    hidden.length
+      ? getHiddenPostsAndBlocked(pdsClient, hidden)
+          .then(async ({posts, blocked: across}) => ({
+            posts: await toStockPostViews(pdsClient, appview, posts, false),
+            across,
+          }))
+          .catch(() => ({posts: [], across: []}))
+      : {posts: [], across: []},
   ])
+  const out: QuoteViews = new Map(found)
+  for (const post of blocked.posts) out.set(post.uri, post)
+  // A quoted hidden post across a block (v0.10.8): the stock blocked quote.
+  for (const b of blocked.across) out.set(b.uri, b)
+  return out
 }
 
 /**

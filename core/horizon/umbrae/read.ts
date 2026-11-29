@@ -439,6 +439,53 @@ export function isUnavailablePost(v: unknown): boolean {
   )
 }
 
+/**
+ * A post by an author who blocks the viewer, or whom the viewer blocks, in
+ * Bluesky's `blockedPost` shape. prism serves one (Umbrae v0.10.8) where a
+ * hidden block is between the viewer and a hidden post's author.
+ */
+export type BlockedPostView = {
+  $type: 'app.bsky.feed.defs#blockedPost'
+  uri: string
+  blocked: true
+  author: {did: string; viewer?: {blockedBy?: boolean; blocking?: string}}
+}
+
+/**
+ * A served blocked post, checked: Bluesky's `blockedPost` with an address
+ * and an author's DID, on its own or as a thread node's `post`.
+ */
+export function readBlockedPost(v: unknown): BlockedPostView | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const node = v as {$type?: unknown; post?: unknown}
+  const b = (
+    node.$type === 'app.bsky.feed.defs#blockedPost' ? v : node.post
+  ) as Record<string, unknown> | undefined
+  if (!b || b.$type !== 'app.bsky.feed.defs#blockedPost') return undefined
+  const author = (b.author ?? {}) as {did?: unknown; viewer?: unknown}
+  if (typeof b.uri !== 'string' || typeof author.did !== 'string') {
+    return undefined
+  }
+  if (!author.did.startsWith('did:')) return undefined
+  const viewer = (author.viewer ?? {}) as {
+    blockedBy?: unknown
+    blocking?: unknown
+  }
+  const view = {
+    ...(viewer.blockedBy === true ? {blockedBy: true} : {}),
+    ...(typeof viewer.blocking === 'string' ? {blocking: viewer.blocking} : {}),
+  }
+  return {
+    $type: 'app.bsky.feed.defs#blockedPost',
+    uri: b.uri,
+    blocked: true,
+    author: {
+      did: author.did,
+      ...(Object.keys(view).length ? {viewer: view} : {}),
+    },
+  }
+}
+
 /** One row of a hidden thread, top to bottom. */
 export type HiddenThreadRow =
   | {
@@ -449,6 +496,8 @@ export type HiddenThreadRow =
     }
   | {kind: 'public'; post: unknown}
   | {kind: 'notFound'; uri: string}
+  /** A post across a block (v0.10.8); nothing below it is shown. */
+  | {kind: 'blocked'; post: BlockedPostView; depth: number}
 
 type ThreadNode = {
   $type?: string
@@ -501,6 +550,12 @@ export function threadRows(
   if (!thread) return []
   const above: HiddenThreadRow[] = []
   for (let node = thread.parent; node; node = node.parent) {
+    // Across a block, as in a stock thread: nothing above it shows.
+    const blocked = readBlockedPost(node)
+    if (blocked) {
+      above.unshift({kind: 'blocked', post: blocked, depth: 0})
+      break
+    }
     // A community's placeholder: the post above isn't shown, but what's
     // above it may be, and the reply below shows anyway.
     if (isUnavailablePost(node) || isUnavailablePost(node.post)) {
@@ -520,11 +575,21 @@ export function threadRows(
     above.unshift({kind: 'hidden', post: view, role: 'parent', depth: 0})
   }
   const rows = [...above]
+  const blockedAnchor = readBlockedPost(thread)
+  if (blockedAnchor) {
+    rows.push({kind: 'blocked', post: blockedAnchor, depth: 0})
+    return rows
+  }
   const [anchor] = feedPosts([thread.post])
   if (anchor)
     rows.push({kind: 'hidden', post: anchor, role: 'anchor', depth: 0})
   const down = (nodes: ThreadNode[] | undefined, depth: number) => {
     for (const node of sortReplies(nodes ?? [], sort)) {
+      const blocked = readBlockedPost(node)
+      if (blocked) {
+        rows.push({kind: 'blocked', post: blocked, depth})
+        continue
+      }
       const [view] = feedPosts([node.post])
       if (!view) continue
       rows.push({kind: 'hidden', post: view, role: 'reply', depth})
@@ -543,14 +608,30 @@ export async function getHiddenPosts(
   pdsClient: Client,
   uris: string[],
 ): Promise<HiddenPostView[]> {
-  const out: HiddenPostView[] = []
+  return (await getHiddenPostsAndBlocked(pdsClient, uris)).posts
+}
+
+/**
+ * Hidden posts by address, and those across a block (v0.10.8), which prism
+ * serves as Bluesky's `blockedPost`. Others are left out.
+ */
+export async function getHiddenPostsAndBlocked(
+  pdsClient: Client,
+  uris: string[],
+): Promise<{posts: HiddenPostView[]; blocked: BlockedPostView[]}> {
+  const posts: HiddenPostView[] = []
+  const blocked: BlockedPostView[] = []
   for (let i = 0; i < uris.length; i += 25) {
     const page = await umbraeCall<{posts?: unknown}>(
       pdsClient,
       UMBRAE_METHODS.getPosts,
       {method: 'POST', body: {uris: uris.slice(i, i + 25)}},
     )
-    out.push(...feedPosts(page.posts))
+    posts.push(...feedPosts(page.posts))
+    for (const raw of Array.isArray(page.posts) ? page.posts : []) {
+      const b = readBlockedPost(raw)
+      if (b) blocked.push(b)
+    }
   }
-  return out
+  return {posts, blocked}
 }

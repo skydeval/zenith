@@ -10,6 +10,7 @@
  */
 
 import {type Client} from '@atproto/lex'
+import {type AtUriString} from '@atproto/syntax'
 
 import {
   notFoundThread,
@@ -46,8 +47,11 @@ export async function fetchHiddenThreadV2(
   const byUri = new Map<string, app.bsky.feed.defs.PostView>(
     stock.map(view => [view.uri, view]),
   )
+  // The anchor, or a blocked anchor in its place.
   const parents = rows.findIndex(
-    row => row.kind === 'hidden' && row.role === 'anchor',
+    (row, i) =>
+      (row.kind === 'hidden' && row.role === 'anchor') ||
+      (row.kind === 'blocked' && i === rows.length - 1 && row.depth === 0),
   )
   // prism sends no reply count, and the stock traversal draws a reply's line
   // down to its children only when it has one: count each post's direct
@@ -61,8 +65,11 @@ export async function fetchHiddenThreadV2(
     } else {
       for (let j = i + 1; j < rows.length; j++) {
         const next = rows[j]
-        if (next.kind !== 'hidden' || next.depth <= row.depth) break
-        if (next.depth === row.depth + 1) count++
+        // A reply across a block (v0.10.8) counts as a reply too.
+        const depth =
+          next.kind === 'hidden' || next.kind === 'blocked' ? next.depth : -1
+        if (depth <= row.depth) break
+        if (depth === row.depth + 1) count++
       }
     }
     replyCounts.set(row.post.uri, count)
@@ -78,8 +85,26 @@ export async function fetchHiddenThreadV2(
   }
   const thread = rows.flatMap((row, i) => {
     const depth =
-      i < parents ? i - parents : row.kind === 'hidden' ? row.depth : 0
+      i < parents
+        ? i - parents
+        : row.kind === 'hidden' || row.kind === 'blocked'
+          ? row.depth
+          : 0
     if (row.kind === 'notFound') return [unavailableItem(row.uri, depth)]
+    // Across a block (v0.10.8): the stock blocked item, never a notice
+    // that the block is hidden.
+    if (row.kind === 'blocked') {
+      return [
+        {
+          uri: row.post.uri as AtUriString,
+          depth,
+          value: {
+            $type: 'app.bsky.unspecced.defs#threadItemBlocked',
+            author: row.post.author,
+          },
+        } as app.bsky.unspecced.getPostThreadV2.ThreadItem,
+      ]
+    }
     if (row.kind === 'public') {
       const post = row.post as app.bsky.feed.defs.PostView | undefined
       return post?.uri ? [postItem(post, depth, {})] : []

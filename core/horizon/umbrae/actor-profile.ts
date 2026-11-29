@@ -38,6 +38,7 @@ import {selfLabels} from './rules/validate'
 export const ACTOR_METHODS = {
   getProfile: 'tools.umbrae.actor.getProfile',
   getProfileBlob: 'tools.umbrae.actor.getProfileBlob',
+  getRelationships: 'tools.umbrae.actor.getRelationships',
 } as const
 
 function str(v: unknown): string | undefined {
@@ -155,4 +156,50 @@ export async function getActorHiddenProfileImage(
     if (isMissing(error)) return undefined
     throw error
   }
+}
+
+/** At most this many actors per `getRelationships` call. */
+const RELATIONSHIP_BATCH = 25
+
+/**
+ * Hidden blocks between you and each of `actors` (Umbrae v0.10.8,
+ * `tools.umbrae.actor.getRelationships`), through your serving app: whether
+ * they hidden-block you (`blockedBy`) and you them (`blocking`). Public
+ * blocks aren't here. Asked 25 at a time; an actor the app says nothing
+ * about is left out. Empty without a serving app.
+ */
+export async function getHiddenRelationships(
+  pds: Client,
+  actors: string[],
+  {app}: {app?: string} = {},
+): Promise<Map<string, {blockedBy: boolean; blocking: boolean}>> {
+  const out = new Map<string, {blockedBy: boolean; blocking: boolean}>()
+  const wanted = [...new Set(actors.filter(isValidDid))]
+  if (!wanted.length) return out
+  const proxy = await appFor(app)
+  if (!proxy) return out
+  for (let i = 0; i < wanted.length; i += RELATIONSHIP_BATCH) {
+    const batch = wanted.slice(i, i + RELATIONSHIP_BATCH)
+    const answer = await pdsQuery<{relationships?: unknown}>(
+      pds,
+      ACTOR_METHODS.getRelationships,
+      {actors: batch},
+      {proxy},
+    )
+    for (const raw of Array.isArray(answer.relationships)
+      ? answer.relationships
+      : []) {
+      const r = (raw ?? {}) as {
+        did?: unknown
+        blockedBy?: unknown
+        blocking?: unknown
+      }
+      if (typeof r.did !== 'string' || !batch.includes(r.did)) continue
+      out.set(r.did, {
+        blockedBy: r.blockedBy === true,
+        blocking: r.blocking === true,
+      })
+    }
+  }
+  return out
 }

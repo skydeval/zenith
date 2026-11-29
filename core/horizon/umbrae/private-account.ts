@@ -127,7 +127,13 @@ const SELF = 'self'
 /** A private-account step that can't go ahead; carries a reason. */
 export class PrivateAccountError extends Error {
   constructor(
-    readonly reason: 'NoServingApp' | 'WrongPolicy' | 'NotPrivate' | 'Unknown',
+    readonly reason:
+      | 'NoServingApp'
+      | 'WrongPolicy'
+      | 'NotPrivate'
+      /** The owner blocks you, publicly or hidden (v0.10.8). */
+      | 'BlockedByActor'
+      | 'Unknown',
   ) {
     super(`Private account: ${reason}`)
     this.name = 'PrivateAccountError'
@@ -1139,12 +1145,21 @@ export async function requestFollow(
   actor: string,
   {app}: {app?: string} = {},
 ): Promise<'requested' | 'allowed'> {
-  const out = await atApp<{state?: unknown} | undefined>(
-    pds,
-    await appOf(actor, app),
-    PRIVATE_METHODS.requestFollow,
-    {actor},
-  )
+  let out: {state?: unknown} | undefined
+  try {
+    out = await atApp<{state?: unknown} | undefined>(
+      pds,
+      await appOf(actor, app),
+      PRIVATE_METHODS.requestFollow,
+      {actor},
+    )
+  } catch (error) {
+    // v0.10.8: an owner who blocks you refuses the request.
+    if (error instanceof UmbraePdsError && error.error === 'BlockedByActor') {
+      throw new PrivateAccountError('BlockedByActor')
+    }
+    throw error
+  }
   return out?.state === 'allowed' ? 'allowed' : 'requested'
 }
 
@@ -1160,7 +1175,12 @@ export async function withdrawRequest(
 }
 
 /** Where you stand with a private account. */
-export type PrivateAccess = 'owner' | 'allowed' | 'requested' | 'none'
+/**
+ * Your access to a Private account. `blocked` (v0.10.8): its owner blocks
+ * you, so there's nothing to request; never shown as a block notice.
+ */
+export type PrivateAccess =
+  'owner' | 'allowed' | 'requested' | 'blocked' | 'none'
 
 export async function getPrivateAccess(
   pds: Client,
@@ -1174,8 +1194,9 @@ export async function getPrivateAccess(
     {actor},
   )
   return (
-    (['owner', 'allowed', 'requested'] as const).find(s => s === out.state) ??
-    'none'
+    (['owner', 'allowed', 'requested', 'blocked'] as const).find(
+      s => s === out.state,
+    ) ?? 'none'
   )
 }
 
