@@ -1325,7 +1325,7 @@ export function ComposeHost(props: {index: () => number; boxId: string; keep?: b
     on(
       () => mine().length,
       (n, was) => {
-        if (was && !n && !props.keep) closeInDeck(props.index())
+        if (was && !n && !props.keep) closeInDeck(props.index(), true)
       },
       {defer: true},
     ),

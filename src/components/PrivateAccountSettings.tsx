@@ -32,6 +32,7 @@ import {
   startPublic,
   stopMoving,
 } from '../state/private-account'
+import {addToFollowersGroup, myFollowers} from '../state/umbrae-social'
 import {Dialog} from './Dialog'
 import {Group} from './settings'
 
@@ -318,6 +319,20 @@ function ApprovedFollowersList(props: {onError: (e: string) => void}) {
   const [removing, setRemoving] = createSignal<{did: string; name: string}>()
   const {bridge: b} = useApp()
   onMount(() => void refreshApprovedFollowers().catch(() => {}))
+  /*
+   * Approvals and the Umbrae Followers group are kept in step (approving adds
+   * to it, removing takes out). Anyone approved before that, or while it
+   * failed, is added here once both lists are read: quietly, once a visit.
+   */
+  let caughtUp = false
+  createEffect(() => {
+    const approved = approvedFollowers()
+    const group = myFollowers()
+    if (caughtUp || !approved || !group || !umbraeAvailable()) return
+    caughtUp = true
+    const missing = approved.map((f) => f.did).filter((d) => !group.includes(d))
+    if (missing.length) void addToFollowersGroup(missing).catch(() => (caughtUp = false))
+  })
   /* Names and handles, read in batches of 25. */
   const [people] = createResource(
     () => approvedFollowers()?.map((f) => f.did).join(' '),

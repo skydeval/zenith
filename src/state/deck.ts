@@ -293,7 +293,8 @@ export function placeInDeck(c: BoxContent, to: number) {
   say(r.replaced ? `${nameOf(c)} replaced ${nameOf(r.replaced)} in column ${to + 2}` : `Opened ${nameOf(c)} in column ${to + 2}`)
 }
 
-export function closeInDeck(i: number) {
+/** `quiet`: a column closing by itself (its last editor sent or closed), which that already said. */
+export function closeInDeck(i: number, quiet = false) {
   const box = store.slots()[i]
   if (!box || box.kind === 'empty') return
   const next = closeBox(store.slots(), i)
@@ -301,7 +302,7 @@ export function closeInDeck(i: number) {
   /* Focus goes to the column that moved into its place, else the one before it. */
   const land = [next[i], next[i - 1]].find((s) => s && s.kind !== 'empty')
   if (land) store.setFocusId({id: land.id})
-  say(`Closed ${nameOf(box)}`)
+  if (!quiet) say(`Closed ${nameOf(box)}`)
 }
 
 /** The address's page has a column while it's away from Home. */

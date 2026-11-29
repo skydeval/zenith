@@ -477,6 +477,10 @@ button.ep-icon-btn[aria-disabled="true"]:hover { background: none; }
 .person-link .list-pic-preview { flex: none; }
 /* A shared moderation list's subscribe controls. */
 .sub-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* A shared list's row: its name and description keep the width; the subscribe actions go on their own line, under the name. */
+.person:has(> .sub-actions) { flex-wrap: wrap; }
+.person:has(> .sub-actions) > .person-link { flex-basis: 100%; }
+.person:has(> .sub-actions) > .sub-actions { margin-left: 52px; }
 .list-edit-main.no-pic { grid-template-columns: 1fr; }
 @media (max-width: 480px) {
   .list-edit-main { grid-template-columns: 1fr; }
