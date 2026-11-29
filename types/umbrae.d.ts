@@ -630,7 +630,7 @@ declare module '#/horizon/umbrae/private-account' {
   export type PrivateDeclaration = {servingApp: string; createdAt: string}
   export function getPrivateDeclaration(did: string): Promise<PrivateDeclaration | undefined>
   export class PrivateAccountError extends Error {
-    readonly reason: 'NoServingApp' | 'WrongPolicy' | 'NotPrivate' | 'BlockedByActor' | 'Unknown'
+    readonly reason: 'NoServingApp' | 'WrongPolicy' | 'NotPrivate' | 'BlockedByActor' | 'BlockedActor' | 'NotAllowed' | 'Unknown'
   }
 }
 
