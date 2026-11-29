@@ -5,6 +5,8 @@ import {fileURLToPath} from 'node:url'
 import {defineConfig, type Plugin} from 'vite'
 import solid from 'vite-plugin-solid'
 
+import {fullScope} from './src/lib/oauth-scope'
+
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 /*
@@ -77,10 +79,26 @@ function sharedSwaps(): Plugin {
 
 const exact = (from: string, to: string) => ({find: new RegExp(`^${from.replace(/[/.]/g, '\\$&')}$`), replacement: to})
 
+/*
+ * The permissions the app signs in with, written beside the build as
+ * oauth-scope.txt: the deploy puts them in the site's sign-in document, so
+ * what it declares is always what the app asks for.
+ */
+function oauthScopeFile(umbrae: boolean): Plugin {
+  return {
+    name: 'zenith-oauth-scope',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({type: 'asset', fileName: 'oauth-scope.txt', source: fullScope(umbrae)})
+    },
+  }
+}
+
 export default defineConfig(({mode}) => {
   const dev = mode === 'development'
+  const umbrae = dev || process.env.HORIZON_UMBRAE === '1'
   return {
-    plugins: [sharedSwaps(), solid()],
+    plugins: [sharedSwaps(), solid(), oauthScopeFile(umbrae)],
     resolve: {
       alias: [
         /* The app generates its own lexicons; exact match before the general `#/`. */
@@ -141,7 +159,7 @@ export default defineConfig(({mode}) => {
        */
       'process.env': JSON.stringify({
         EXPO_PUBLIC_ENV: dev ? 'development' : 'production',
-        EXPO_PUBLIC_UMBRAE: dev || process.env.HORIZON_UMBRAE === '1' ? '1' : '0',
+        EXPO_PUBLIC_UMBRAE: umbrae ? '1' : '0',
       }),
     },
     server: {

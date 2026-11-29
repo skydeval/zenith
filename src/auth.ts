@@ -7,7 +7,8 @@ import {
   TokenRevokedError,
 } from '@atproto/oauth-client-browser'
 import {createRoot, createSignal} from 'solid-js'
-import {hasUmbraeScopes, withUmbraeScopes} from '#/horizon/umbrae/scopes'
+import {hasUmbraeScopes} from '#/horizon/umbrae/scopes'
+import {BASE_SCOPE, fullScope} from './lib/oauth-scope'
 import {signInScope} from '#/horizon/umbrae/sign-in'
 import {setBootStage} from './lib/boot-stage'
 import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
@@ -30,10 +31,8 @@ let started = false
  * `transition:generic` is what the home timeline, threads and profiles need.
  * Narrower scopes can come later.
  */
-/* As the shared code asks (horizon/session/oauth-metadata.ts): chat and the account's email need their own permissions. */
-/* In an Umbrae build, Umbrae's group permissions too. */
-const BASE_SCOPE = 'atproto transition:generic transition:email transition:chat.bsky'
-const SCOPE = UMBRAE_BUILD ? withUmbraeScopes(BASE_SCOPE) : BASE_SCOPE
+/* The base permissions and, in an Umbrae build, Umbrae's too: the same list the site's sign-in document declares (lib/oauth-scope.ts). */
+const SCOPE = fullScope(UMBRAE_BUILD)
 export const CHAT_SCOPE = 'transition:chat.bsky'
 
 const HANDLE_RESOLVER = 'https://bsky.social'
