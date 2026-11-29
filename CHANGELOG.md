@@ -38,6 +38,8 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A profile opened as Zenith starts picks up mutes and blocks from your lists
+  once they've loaded.
 - Adding people to a group or list finds an account by its exact handle even
   when search doesn't know it yet.
 - A post you've just sent, opened from "Posted", says Loading until it's ready

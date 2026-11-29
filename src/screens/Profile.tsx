@@ -41,6 +41,7 @@ import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {getServedHiddenLists, type ServedHiddenList} from '#/horizon/umbrae/list-subscriptions'
 import {ProfileSharedLists} from './Community'
 import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, useHiddenFace} from '../components/UmbraeProfile'
+import {hiddenListsVersion} from '../state/umbrae-lists'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
 type CollectionTab = 'feeds' | 'starterpacks' | 'lists'
@@ -101,6 +102,12 @@ export function Profile(props: {actor?: string}) {
     setEditingNow(next)
   }
   const loaded = () => (profile.error ? undefined : profile())
+  /*
+   * Umbrae mute and block lists are applied to the profile as it's read, and
+   * may load after it did (a profile open at start): read it again when they
+   * change, so their mutes and blocks show on it.
+   */
+  createEffect(on(hiddenListsVersion, () => void refetch(), {defer: true}))
   /* Umbrae: the followers-only face, for an approved follower and the account itself. */
   const face = useHiddenFace(loaded)
   /*

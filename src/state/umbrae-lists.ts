@@ -113,6 +113,9 @@ export async function reloadHiddenLists(): Promise<void> {
 /** Signal a load that happened elsewhere (the host's first read). */
 export const hiddenListsChanged = bump
 
+/** Changes whenever the Umbrae lists are read or changed: a view showing mutes and blocks from them reads again. */
+export const hiddenListsVersion = version
+
 /*
  * A list shared with a community lives in your own space for that community,
  * which is made and announced to the community's app the first time it's
