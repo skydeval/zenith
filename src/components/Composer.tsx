@@ -89,10 +89,18 @@ const NO_TELEMETRY = new Proxy({}, {get: () => () => {}})
 const VIDEO_TYPES = 'video/mp4,video/mpeg,video/webm,video/quicktime'
 const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif'
 
-/** The first web link in `text`, without the punctuation that usually ends a sentence after it. */
-export function firstLink(text: string): string | undefined {
+/**
+ * The first finished web link in `text`, without the punctuation that usually
+ * ends a sentence after it. A link is finished once something follows it (a
+ * space or a new line), or when it was pasted whole (`pasted`); a link still
+ * being typed at the end of the text isn't, so a pause halfway through one
+ * never reads half an address.
+ */
+export function firstLink(text: string, pasted = false): string | undefined {
   const m = /\bhttps?:\/\/[^\s<>"]+/i.exec(text)
   if (!m) return undefined
+  const finished = m.index + m[0].length < text.length || pasted
+  if (!finished) return undefined
   const url = m[0].replace(/[.,;:!?'")\]}]+$/, '')
   return url.length > 'https://'.length ? url : undefined
 }
@@ -604,12 +612,15 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
    * post has none. Once a card is attached it stays, whatever else is typed
    * or linked, until its ✕; removed, it stays away for that link.
    */
-  const [linkText, setLinkText] = createSignal('')
+  const [linkText, setLinkText] = createSignal<{text: string; pasted: boolean}>({text: '', pasted: false})
   let linkTimer: ReturnType<typeof setTimeout> | undefined
+  /* When something was last pasted into the post: a pasted link is whole. */
+  let pastedAt = 0
+  const notePaste = () => (pastedAt = Date.now())
   createEffect(
     on(text, (value) => {
       if (linkTimer) clearTimeout(linkTimer)
-      linkTimer = setTimeout(() => setLinkText(value), 500)
+      linkTimer = setTimeout(() => setLinkText({text: value, pasted: Date.now() - pastedAt < 2000}), 300)
     }),
   )
   onCleanup(() => linkTimer && clearTimeout(linkTimer))
@@ -620,7 +631,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     if (images().length || gif() || video() || target().quote || isHid()) return undefined
     const held = attachedLink()
     if (held) return held
-    const url = firstLink(linkText())
+    const url = firstLink(linkText().text, linkText().pasted)
     return url && !dismissedLinks().has(url) ? url : undefined
   })
   const [linkCard] = createResource(linkCardUrl, (url) =>
@@ -1268,7 +1279,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   />
                 )}
               </Show>
-              <div class="cmp-post-body">
+              <div class="cmp-post-body" onPaste={notePaste}>
                 <label for={`${uid}-compose-text`} class="sr">
                   {t().replyTo ? 'Your reply' : 'Your post'}
                 </label>
