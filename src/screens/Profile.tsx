@@ -57,7 +57,7 @@ const TAB_LABEL: Record<Tab, string> = {
   starterpacks: 'Starter Packs',
   lists: 'Lists',
   kryphocron: 'Kryphocron',
-  hidden: 'Hidden',
+  hidden: 'Umbrae',
 }
 
 /*
