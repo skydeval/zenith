@@ -43,6 +43,7 @@ import {type Client} from '@atproto/lex'
 import {fetchDidWebDocument, findService} from '#/horizon/routing/did-web'
 import {readLocal, writeLocal} from '#/horizon/session/local-store'
 import {nextTidStr} from '#/horizon/tid-clock'
+import {type BlockedPostView, readBlockedPost} from './blocked-post'
 import {listFollowers} from './followers'
 import {getGroupPolicy} from './groups'
 import {
@@ -132,8 +133,12 @@ export class PrivateAccountError extends Error {
       | 'NoServingApp'
       | 'WrongPolicy'
       | 'NotPrivate'
-      /** The owner blocks you, publicly or hidden (v0.10.8). */
+      /** The owner blocks you (v0.10.8): its records, or a hidden block. */
       | 'BlockedByActor'
+      /** You block the owner (v0.10.8), as an author feed answers. */
+      | 'BlockedActor'
+      /** Any other block between you and the owner refuses a request. */
+      | 'NotAllowed'
       | 'Unknown',
   ) {
     super(`Private account: ${reason}`)
@@ -1173,9 +1178,13 @@ export async function requestFollowState(
       {actor},
     )
   } catch (error) {
-    // v0.10.8: an owner who blocks you refuses the request.
-    if (error instanceof UmbraePdsError && error.error === 'BlockedByActor') {
-      throw new PrivateAccountError('BlockedByActor')
+    // v0.10.8: an owner who hidden-blocks you refuses with BlockedByActor,
+    // any other block with NotAllowed.
+    if (
+      error instanceof UmbraePdsError &&
+      (error.error === 'BlockedByActor' || error.error === 'NotAllowed')
+    ) {
+      throw new PrivateAccountError(error.error)
     }
     throw error
   }
@@ -1658,12 +1667,26 @@ export async function listPrivateRecords(
   collection: string,
   {cursor, app}: {cursor?: string; app?: string} = {},
 ): Promise<{records: PrivateRecordView[]; cursor?: string}> {
-  const out = await queryApp<{records?: unknown; cursor?: unknown}>(
-    pds,
-    await appOf(actor, app),
-    PRIVATE_METHODS.listRecords,
-    {actor, collection, ...(cursor ? {cursor} : {})},
-  )
+  let out: {records?: unknown; cursor?: unknown}
+  try {
+    out = await queryApp<{records?: unknown; cursor?: unknown}>(
+      pds,
+      await appOf(actor, app),
+      PRIVATE_METHODS.listRecords,
+      {actor, collection, ...(cursor ? {cursor} : {})},
+    )
+  } catch (error) {
+    // v0.10.8: a block either way, hidden ones included, as an author feed
+    // answers it: "This account has blocked you" or "You blocked this
+    // account".
+    if (
+      error instanceof UmbraePdsError &&
+      (error.error === 'BlockedByActor' || error.error === 'BlockedActor')
+    ) {
+      throw new PrivateAccountError(error.error)
+    }
+    throw error
+  }
   return {
     records: readViews(out.records),
     ...(typeof out.cursor === 'string' ? {cursor: out.cursor} : {}),
@@ -1680,7 +1703,21 @@ export async function getPrivateRecords(
   uris: string[],
   {app}: {app?: string} = {},
 ): Promise<PrivateRecordView[]> {
-  if (!uris.length) return []
+  return (await getPrivateRecordsAndBlocked(pds, owner, uris, {app})).records
+}
+
+/**
+ * Records by address as `getPrivateRecords` reads them, and those whose
+ * author blocks you, or whom you block, where that block alone hides them
+ * (v0.10.8), as Bluesky's `blockedPost`.
+ */
+export async function getPrivateRecordsAndBlocked(
+  pds: Client,
+  owner: string,
+  uris: string[],
+  {app}: {app?: string} = {},
+): Promise<{records: PrivateRecordView[]; blocked: BlockedPostView[]}> {
+  if (!uris.length) return {records: [], blocked: []}
   const out = await queryApp<{records?: unknown}>(
     pds,
     await appOf(owner, app),
@@ -1688,7 +1725,20 @@ export async function getPrivateRecords(
     // An array: the name repeated.
     {uris: uris.slice(0, 25)},
   )
-  return readViews(out.records)
+  return {
+    records: readViews(out.records),
+    blocked: readBlocked(out.records, pds.assertDid),
+  }
+}
+
+/** The blocked posts among served items, as Bluesky's. */
+function readBlocked(v: unknown, me: string): BlockedPostView[] {
+  return Array.isArray(v)
+    ? v.flatMap(raw => {
+        const b = readBlockedPost(raw, me)
+        return b ? [b] : []
+      })
+    : []
 }
 
 /** Replies, likes, reposts and quotes of one record, inside and public. */
@@ -1701,20 +1751,29 @@ export async function listPrivateInteractions(
     cursor,
     app,
   }: {collection?: string; cursor?: string; app?: string} = {},
-): Promise<{records: PrivateRecordView[]; cursor?: string}> {
-  const out = await queryApp<{records?: unknown; cursor?: unknown}>(
-    pds,
-    await appOf(owner, app),
-    PRIVATE_METHODS.listInteractions,
-    {
-      subject,
-      ...(collection ? {collection} : {}),
-      ...(cursor ? {cursor} : {}),
-    },
-  )
+): Promise<{
+  records: PrivateRecordView[]
+  cursor?: string
+  /**
+   * Replies and quotes left out for a block either way (v0.10.8), as
+   * Bluesky's `blockedPost`; likes and reposts by such authors just aren't
+   * there.
+   */
+  blocked: BlockedPostView[]
+}> {
+  const out = await queryApp<{
+    records?: unknown
+    cursor?: unknown
+    blocked?: unknown
+  }>(pds, await appOf(owner, app), PRIVATE_METHODS.listInteractions, {
+    subject,
+    ...(collection ? {collection} : {}),
+    ...(cursor ? {cursor} : {}),
+  })
   return {
     records: readViews(out.records),
     ...(typeof out.cursor === 'string' ? {cursor: out.cursor} : {}),
+    blocked: readBlocked(out.blocked, pds.assertDid),
   }
 }
 
