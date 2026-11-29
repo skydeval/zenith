@@ -614,6 +614,11 @@ declare module '#/horizon/umbrae/private-account' {
   export function getPrivateAccess(pds: Client, actor: string, opts?: {app?: string}): Promise<PrivateAccess>
   export function requestFollow(pds: Client, actor: string, opts?: {app?: string}): Promise<'requested' | 'allowed'>
   export function withdrawRequest(pds: Client, actor: string, opts?: {app?: string}): Promise<void>
+  /** With `following`: true only for an approved follow (Umbrae 0.10.7). */
+  export function getPrivateAccessState(pds: Client, actor: string, opts?: {app?: string}): Promise<{state: PrivateAccess; following: boolean}>
+  export function requestFollowState(pds: Client, actor: string, opts?: {app?: string}): Promise<{state: 'requested' | 'allowed'; following: boolean}>
+  /** Unfollow a Private account that approved you; `publicFollow` (your own follow record) and any hidden follow go too. */
+  export function unfollowPrivate(pds: Client, actor: string, opts?: {app?: string; publicFollow?: string}): Promise<{state: PrivateAccess; following: boolean}>
   export type FollowRequest = {did: string; handle?: string; createdAt?: string}
   export function listFollowRequests(pds: Client, did: string, opts?: {cursor?: string; limit?: number; app?: string}): Promise<{requests: FollowRequest[]; cursor?: string}>
   export function approveFollowRequests(pds: Client, did: string, dids: string[]): Promise<void>

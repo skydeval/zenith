@@ -10,6 +10,7 @@ import {
   removeApprovedFollower,
   type FollowRequest,
   getPrivateAccess,
+  getPrivateAccessState,
   getPrivateDeclaration,
   getPrivateStatus,
   pendingPrivateMove,
@@ -22,10 +23,11 @@ import {
   type PrivateRule,
   type PrivateStatus,
   readOwnPrivateRules,
-  requestFollow,
+  requestFollowState,
   savePrivateRules,
   turnPrivate,
   turnPublic,
+  unfollowPrivate,
   withdrawRequest,
 } from '#/horizon/umbrae/private-account'
 import {servingManagingApp} from '#/horizon/umbrae/profile-scopes'
@@ -230,21 +232,38 @@ export async function isPrivateAccount(did: string): Promise<boolean> {
   return !!(await getPrivateDeclaration(did).catch(() => undefined))
 }
 
-/** What you can do with someone's Private account: see it, wait on your request, or ask. */
-export async function accessTo(did: string): Promise<PrivateAccess> {
+/**
+ * Where you stand with someone's Private account (Umbrae 0.10.7): see it,
+ * wait on your request, ask, or blocked; `following` only when they approved
+ * you (not when their rules let you in some other way).
+ */
+export type PrivateStanding = {access: PrivateAccess; following: boolean}
+
+export async function accessTo(did: string): Promise<PrivateStanding> {
   const c = getCurrentClients()
-  if (!c?.did) return 'none'
-  return getPrivateAccess(c.pdsClient, did)
+  if (!c?.did) return {access: 'none', following: false}
+  const s = await getPrivateAccessState(c.pdsClient, did)
+  return {access: s.state, following: s.following}
 }
 
-export async function askToFollow(did: string, on: boolean): Promise<'requested' | 'allowed' | 'none'> {
+/** Ask to follow (on) or withdraw the request (off). */
+export async function askToFollow(did: string, on: boolean): Promise<PrivateStanding> {
   const c = getCurrentClients()
   if (!c?.did) throw new Error('Signed out.')
   if (!on) {
     await withdrawRequest(c.pdsClient, did)
-    return 'none'
+    return {access: 'none', following: false}
   }
-  return requestFollow(c.pdsClient, did)
+  const s = await requestFollowState(c.pdsClient, did)
+  return {access: s.state, following: s.following}
+}
+
+/** Stop following a Private account that approved you; `publicFollow`, your public follow of it, goes too. */
+export async function unfollowPrivateAccount(did: string, publicFollow?: string): Promise<PrivateStanding> {
+  const c = getCurrentClients()
+  if (!c?.did) throw new Error('Signed out.')
+  const s = await unfollowPrivate(c.pdsClient, did, publicFollow ? {publicFollow} : {})
+  return {access: s.state, following: s.following}
 }
 
 /** What a Private account call's failure means, in words. */
