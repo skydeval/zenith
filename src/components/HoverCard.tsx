@@ -112,6 +112,17 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
                       </Show>
                     </div>
                   </div>
+                  {/* Each direction of a block on its own line, as on the profile. */}
+                  <Show when={pr().viewer?.blocking || pr().viewer?.blockedBy}>
+                    <p class="profile-block-note hover-card-block-note">
+                      <Show when={pr().viewer?.blocking}>
+                        <span>You blocked this account.</span>
+                      </Show>
+                      <Show when={pr().viewer?.blockedBy}>
+                        <span>This account is blocking you.</span>
+                      </Show>
+                    </p>
+                  </Show>
                   <Show when={!blockWalled(pr())}>
                   <p class="hover-card-stats">
                     <b>{count(followerCount(pr()))}</b> followers · <b>{count(pr().followsCount)}</b> following
