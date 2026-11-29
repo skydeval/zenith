@@ -1034,7 +1034,7 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .person-mod { min-height: 32px; padding: 4px 10px; font-size: calc(0.8125rem * var(--fs)); }
 .person-mod[aria-pressed="true"] { border-color: var(--fg); font-weight: 700; }
 .btn.person-mod.danger { background: transparent; color: var(--danger); border-color: currentColor; }
-.profile-block-note { margin: 10px 16px 0; color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
+.profile-block-note { margin: 10px 16px 0; color: var(--muted); font-size: calc(0.875rem * var(--fs)); display: grid; gap: 2px; }
 .profile-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 0 8px; border-bottom: 1px solid var(--line); margin-top: 8px; }
 .profile-tabs .feed-tab { background: transparent; border-top: 0; border-left: 0; border-right: 0; font: inherit; font-weight: 600; font-size: calc(0.875rem * var(--fs)); cursor: pointer; }
 .profile-bio { margin: 10px 16px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
