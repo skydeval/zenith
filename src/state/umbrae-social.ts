@@ -126,6 +126,24 @@ export async function updateFollowers(before: string[], after: string[]): Promis
   await followers.refresh('me')
 }
 
+/*
+ * Private account approvals keep the Followers group in step: approving
+ * someone for the Private account adds them to the Followers group too.
+ */
+export async function addToFollowersGroup(dids: string[]): Promise<void> {
+  const c = getCurrentClients()
+  if (!c || !dids.length) return
+  await approveFollowers(c.pdsClient, c.did, dids)
+  await followers.refresh('me')
+}
+
+export async function removeFromFollowersGroup(dids: string[]): Promise<void> {
+  const c = getCurrentClients()
+  if (!c || !dids.length) return
+  await removeFollowers(c.pdsClient, c.did, dids)
+  await followers.refresh('me')
+}
+
 /* ---- Follow requests ---- */
 
 const incoming = keyed(30_000, async (c) => (await listIncomingRequests(c.pdsClient)).items)

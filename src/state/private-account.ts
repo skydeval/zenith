@@ -31,6 +31,7 @@ import {
   withdrawRequest,
 } from '#/horizon/umbrae/private-account'
 import {servingManagingApp} from '#/horizon/umbrae/profile-scopes'
+import {addToFollowersGroup, removeFromFollowersGroup} from './umbrae-social'
 import {umbraePrivateGranted} from '#/horizon/umbrae/gate'
 import {readPrivateRules} from '#/horizon/umbrae/rules/private'
 
@@ -188,6 +189,10 @@ export async function approve(dids: string[]): Promise<void> {
   if (!c?.did) throw new Error('Signed out.')
   await approveFollowRequests(c.pdsClient, c.did, dids)
   store.setRequests((r) => r?.filter((x) => !dids.includes(x.did)))
+  /* They join the Umbrae Followers group too, so they see your Followers posts. */
+  await addToFollowersGroup(dids).catch((e) => {
+    throw new Error(`Approved, but they couldn’t be added to your Umbrae Followers group: ${e instanceof Error ? e.message : String(e)}`)
+  })
 }
 
 /* ---- Your approved followers (v0.9.1: approvals in your private space) ---- */
@@ -211,6 +216,10 @@ export async function removeFollower(subject: string): Promise<void> {
   if (!c?.did) throw new Error('Signed out.')
   await removeApprovedFollower(c.pdsClient, c.did, subject)
   approvedStore.setList((l) => l?.filter((x) => x.did !== subject))
+  /* And out of the Umbrae Followers group, so your Followers posts stop too. */
+  await removeFromFollowersGroup([subject]).catch((e) => {
+    throw new Error(`Removed, but they’re still in your Umbrae Followers group: ${e instanceof Error ? e.message : String(e)}`)
+  })
 }
 
 /*
