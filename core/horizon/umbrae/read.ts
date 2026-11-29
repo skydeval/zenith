@@ -452,16 +452,28 @@ export type BlockedPostView = {
 }
 
 /**
- * A served blocked post, checked: Bluesky's `blockedPost` with an address
- * and an author's DID, on its own or as a thread node's `post`.
+ * The types a post across a block may come as: Bluesky's, prism's own, and
+ * Umbrae's from v0.10.8. Each is read as Bluesky's.
+ */
+const BLOCKED_POST_TYPES = [
+  'app.bsky.feed.defs#blockedPost',
+  'app.nearhorizon.umbrae.defs#blockedPost',
+  'tools.umbrae.community.defs#blockedPost',
+]
+
+const isBlockedType = (t: unknown) =>
+  typeof t === 'string' && BLOCKED_POST_TYPES.includes(t)
+
+/**
+ * A served blocked post, checked: a `blockedPost` with an address and an
+ * author's DID, on its own or as a thread node's `post`, as Bluesky's.
  */
 export function readBlockedPost(v: unknown): BlockedPostView | undefined {
   if (!v || typeof v !== 'object') return undefined
   const node = v as {$type?: unknown; post?: unknown}
-  const b = (
-    node.$type === 'app.bsky.feed.defs#blockedPost' ? v : node.post
-  ) as Record<string, unknown> | undefined
-  if (!b || b.$type !== 'app.bsky.feed.defs#blockedPost') return undefined
+  const b = (isBlockedType(node.$type) ? v : node.post) as
+    Record<string, unknown> | undefined
+  if (!b || !isBlockedType(b.$type)) return undefined
   const author = (b.author ?? {}) as {did?: unknown; viewer?: unknown}
   if (typeof b.uri !== 'string' || typeof author.did !== 'string') {
     return undefined
