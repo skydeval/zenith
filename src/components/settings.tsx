@@ -8,8 +8,12 @@ import {setScreenTitle} from '../state/titles'
  * platform does; descriptions are tied to their control.
  */
 
-/** A settings page: back link to its parent, the title, and its groups. */
-/** `plain`: no back link or visible heading (its column already has the title); screen readers still get the heading. */
+/**
+ * A settings page: the title, and its groups. Going back is the column's (or
+ * the phone layout's) back arrow alone; `back` names the parent page but
+ * isn't drawn.
+ */
+/** `plain`: no visible heading (its column already has the title); screen readers still get the heading. */
 export function SettingsPage(props: {title: string; back?: {href: string; label: string}; plain?: boolean; children: JSX.Element}) {
   const id = createUniqueId()
   onMount(() => {
@@ -26,9 +30,6 @@ export function SettingsPage(props: {title: string; back?: {href: string; label:
         }
       >
         <div class="screen-head">
-          <A href={props.back?.href ?? '/settings'} class="back-link">
-            <span aria-hidden="true">←</span> {props.back?.label ?? 'Settings'}
-          </A>
           <h1 id={id}>{props.title}</h1>
         </div>
       </Show>
