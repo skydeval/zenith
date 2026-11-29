@@ -38,6 +38,8 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A post you've just sent, opened from "Posted", says Loading until it's ready
+  instead of "This post was deleted".
 - A video or YouTube player stops when you open something on top of its post
   in the same column, such as the quoted post it's in.
 - A muted account's profile and hover card say so: "You muted this account",

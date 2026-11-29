@@ -18,6 +18,7 @@ const FIXED: Record<string, string> = {
   '/settings/external-embeds': 'External media',
   '/settings/content-and-media': 'Content and media',
   '/settings/privacy-and-security': 'Privacy and security',
+  '/settings/hidden-posts': 'Umbrae',
   '/settings/app-passwords': 'App passwords',
   '/settings/notifications/activity': 'Activity',
   '/settings/appviews': 'AppViews',

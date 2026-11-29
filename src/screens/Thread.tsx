@@ -43,6 +43,23 @@ const renderedBelow = (view: 'tree' | 'linear') => (view === 'linear' ? 10 : 6)
 type PostItem = ThreadItem & {value: Extract<ThreadItem['value'], {post: PostView}>}
 const isPost = (i: ThreadItem): i is PostItem => i.value.$type === 'app.bsky.unspecced.defs#threadItemPost'
 
+/** When a record key (a TID) was made, in ms; undefined for any other key. */
+export function tidTime(rkey: string): number | undefined {
+  if (!/^[2-7a-z]{13}$/.test(rkey)) return undefined
+  const S32 = '234567abcdefghijklmnopqrstuvwxyz'
+  let n = 0n
+  for (const ch of rkey) n = n * 32n + BigInt(S32.indexOf(ch))
+  return Number(n >> 10n) / 1000
+}
+
+/** `uri` is a post `did` wrote in the last two minutes. */
+function justWrittenBy(uri: string, did: string | undefined): boolean {
+  const m = /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/.exec(uri)
+  if (!m || !did || m[1] !== did) return false
+  const at = tidTime(m[2]!)
+  return at !== undefined && Date.now() - at < 120_000
+}
+
 function Missing(props: {item: ThreadItem}) {
   const text = () => {
     switch (props.item.value.$type) {
@@ -292,6 +309,26 @@ export function Thread(props: {uri?: string}) {
     noteHiddenReplies(list.filter((i) => isPost(i) && (i as PostItem).value.hiddenByThreadgate).map((i) => (i as PostItem).value.post.uri))
   createEffect(() => noteHidden(items()))
   const anchor = createMemo(() => items().find((i) => i.depth === 0))
+  /*
+   * Your own post, just sent, that the AppView hasn't taken in yet: it reads
+   * as not found for a moment. Say Loading and ask again every 1.5 s until it
+   * comes (for up to two minutes after it was written), never "deleted".
+   */
+  const awaitingOwn = createMemo(() => {
+    const a = anchor()
+    return !!a && !isPost(a) && a.value.$type === 'app.bsky.unspecced.defs#threadItemNotFound' && justWrittenBy(uri(), bridge.clients.did)
+  })
+  createEffect(() => {
+    if (!awaitingOwn()) return
+    const timer = setInterval(() => {
+      forgetThread(uri())
+      void loadThread(bridge, uri()).then(
+        (next) => mutate(keepRows(thread(), next)),
+        () => {},
+      )
+    }, 1500)
+    onCleanup(() => clearInterval(timer))
+  })
   const parents = () => items().filter((i) => i.depth < 0)
   /* Replies you sent here show under the post, joined to it, so they're left out below. */
   /* While the column slides this thread in, the posts around the main one wait (they'd interrupt the slide). */
@@ -399,7 +436,7 @@ export function Thread(props: {uri?: string}) {
         </Match>
         <Match when={anchor()}>
           {(a) => (
-            <Show when={isPost(a()) && (a() as PostItem)} fallback={<Missing item={a()} />}>
+            <Show when={isPost(a()) && (a() as PostItem)} fallback={awaitingOwn() ? <p class="muted pad">Loading…</p> : <Missing item={a()} />}>
               {(main) => (
                 <>
                   <Show
