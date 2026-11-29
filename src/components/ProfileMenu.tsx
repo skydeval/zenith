@@ -4,6 +4,7 @@ import {useNavigate} from '@solidjs/router'
 import {createResource, createSignal, For, Show} from 'solid-js'
 
 import {forgetBlock} from '#/horizon/blocks/state'
+import {blockWalled} from '../lib/moderation'
 import {withAccountMuteNoted} from '#/horizon/mutes/track'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 
@@ -57,6 +58,8 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
   const [lists, setLists] = createSignal(false)
   const [exemptions, setExemptions] = createSignal(false)
   const self = () => props.profile.did === c.did
+  /* A block either way, public or Umbrae: nothing that reaches across it is offered. */
+  const walled = () => blockWalled({did: props.profile.did, viewer: v()})
   const who = () => displayName(props.profile)
   const did = () => props.profile.did as DidString
 
@@ -126,7 +129,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
    * they see it (it goes through Horizon's push service, never a repo), and
    * it's never offered across a block.
    */
-  const requestShown = () => umbraeReadable() && !self() && !v().blocking && !v().blockedBy
+  const requestShown = () => umbraeReadable() && !self() && !walled()
   const asked = () => requestShown() && followRequested(props.profile.did)
   const toggleRequest = async () => {
     const on = !asked()
@@ -139,7 +142,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
   }
 
   /* Umbrae: follow privately. Only you know; their public posts join your Following. */
-  const privateFollowShown = () => umbraeAvailable() && !self() && !v().blocking && !v().blockedBy && followsPrivately(props.profile.did) !== undefined
+  const privateFollowShown = () => umbraeAvailable() && !self() && !walled() && followsPrivately(props.profile.did) !== undefined
   const togglePrivateFollow = async () => {
     const on = !followsPrivately(props.profile.did)
     try {
