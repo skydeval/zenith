@@ -1,7 +1,7 @@
 import {createRoot, createSignal} from 'solid-js'
 
 /*
- * Signed out, Horizon still works for reading: feeds, threads, profiles,
+ * Signed out, Zenith still works for reading: feeds, threads, profiles,
  * search and trends come from the public AppView. Anything that acts as an
  * account (posting, liking, following, saving, changing account settings)
  * opens the sign-in box instead.

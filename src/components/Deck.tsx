@@ -524,7 +524,7 @@ export function isActiveColumn(test: (s: Box) => boolean): boolean {
   return !!s && s.kind !== 'empty' && test(s)
 }
 
-/** The page's own title, as the screens set it ("Thread · Horizon" → "Thread"). */
+/** The page's own title, as the screens set it ("Thread · Zenith" → "Thread"). */
 function usePageTitle() {
   const read = () => document.title.replace(/\s*·\s*Zenith$/, '') || 'Page'
   const [title, setTitle] = createSignal(read())
@@ -1321,7 +1321,7 @@ export function ComposeHost(props: {index: () => number; boxId: string; keep?: b
 function ColumnError(props: {error: unknown; reset: () => void}) {
   console.error('column failed', props.error)
   const text = () => (props.error instanceof Error ? props.error.message : String(props.error))
-  /* A piece of an older version of Horizon, gone since an update: loading the page again fixes it. */
+  /* A piece of an older version of Zenith, gone since an update: loading the page again fixes it. */
   if (isStaleBuild(props.error)) {
     reloadForUpdate()
     return (

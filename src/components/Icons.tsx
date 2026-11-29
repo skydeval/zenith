@@ -80,7 +80,7 @@ export function PlayIcon() {
   )
 }
 
-/** Horizon's mark: sun over two hills, as the app icon. Decorative; the name goes beside it. */
+/** Zenith's mark: a sun high in a blue sky, as the app icon. Decorative; the name goes beside it. */
 export function ZenithLogo() {
   return (
     <svg class="logo" width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">

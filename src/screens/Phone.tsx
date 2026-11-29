@@ -34,7 +34,7 @@ import {askNotificationsRefresh, unreadCount} from '../state/unread'
  * The phone layout (up to 800px wide):
  *
  * - A tab bar along the bottom (Home, Search, Chats, Notifications, your
- *   profile), with Horizon Amp's strip above it. Each tab is one
+ *   profile), with Zenith Amp's strip above it. Each tab is one
  *   full-screen page; tapping the tab you're on goes back to its top.
  * - Home is your pinned feeds, as tabs along the top; its bar slides away
  *   as you scroll down and back as you scroll up.
@@ -236,7 +236,7 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
             </Show>
           )}
         </For>
-        {/* Horizon Amp's video, when it's been opened as a page: over every tab. */}
+        {/* Zenith Amp's video, when it's been opened as a page: over every tab. */}
         <Show when={ampAllowed()}>
           <VideoPage />
         </Show>
@@ -299,7 +299,7 @@ function FeedStrip(props: {feeds: ResolvedFeed[]}) {
 }
 
 /*
- * Along the bottom: Horizon Amp's strip, then the tabs, and the new-post
+ * Along the bottom: Zenith Amp's strip, then the tabs, and the new-post
  * button above them on Home.
  */
 function PhoneDock(props: {me?: Me; onTab: (t: PhoneTab) => void; composing: boolean}) {

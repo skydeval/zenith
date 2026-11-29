@@ -1,5 +1,5 @@
 /*
- * After a new version of Horizon goes up, a page opened before it can ask
+ * After a new version of Zenith goes up, a page opened before it can ask
  * for a piece of the old one that's gone ("error loading dynamically
  * imported module"). Loading the page again gets the new version.
  */

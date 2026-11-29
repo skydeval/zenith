@@ -31,7 +31,7 @@ let nextId = 0
 const id = (p: string) => `${p}-${Date.now().toString(36)}-${(nextId++).toString(36)}`
 
 /*
- * Players Horizon Amp can't drive: it shows them, and you press their own
+ * Players Zenith Amp can't drive: it shows them, and you press their own
  * play (Bandcamp's player takes no commands and says nothing back, so next
  * and repeat can't follow it).
  */
@@ -346,7 +346,7 @@ export function playSong(listId: string, songId: string) {
     return
   }
   set('current', {listId, songId})
-  /* One Horizon Amp can't drive starts paused: its own play button starts it. */
+  /* One Zenith Amp can't drive starts paused: its own play button starts it. */
   set('status', song && uncontrolled(song.kind) ? 'paused' : 'loading')
 }
 

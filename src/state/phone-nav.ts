@@ -71,7 +71,7 @@ export function registerPhonePage(box: string, page: Page) {
 }
 
 /*
- * A page laid over every tab (Horizon Amp's video page): shown as a step
+ * A page laid over every tab (Zenith Amp's video page): shown as a step
  * Back undoes, and set aside whenever you go anywhere else (a tab, a page
  * opened, a feed), with what it holds carrying on unseen.
  */

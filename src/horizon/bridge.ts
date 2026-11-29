@@ -71,7 +71,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
 
   let pdsUrl: string | undefined
   let handle: string = did
-  /* Whether this sign-in allows chat: one made before Horizon asked for it doesn't. */
+  /* Whether this sign-in allows chat: one made before Zenith asked for it doesn't. */
   let chatAllowed = true
   try {
     setBootStage('reading the sign-in token')
@@ -114,7 +114,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   const stopProbe = startMembershipProbe(did, prismClient)
   /* A member's synced touches (label colours, the music player's place) through prism. */
   const stopSettingsSync = startSettingsSync(did, prismClient)
-  /* Horizon Amp's lists between your devices, where prism's operator has the music module on. */
+  /* Zenith Amp's lists between your devices, where prism's operator has the music module on. */
   const stopMusicSync = startMusicSync(did, prismClient)
 
   /* Labeler headers go on before the first read; options fill in as they load. */

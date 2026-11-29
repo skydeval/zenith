@@ -7,7 +7,7 @@ import {Dialog} from './Dialog'
 
 /*
  * The feedback form: what kind (Bug, Idea, Other), the message, and
- * whether to include technical details, sent to Horizon's team with the
+ * whether to include technical details, sent to Zenith's team with the
  * account's name.
  */
 export const FEEDBACK_TEXT_MAX = 5000

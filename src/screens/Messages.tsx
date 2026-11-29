@@ -198,7 +198,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
       </div>
       <Show when={!bridge.chatAllowed || convos()} fallback={<p class="muted pad">Loading…</p>}>
         <Show when={!bridge.chatAllowed}>
-          {/* Signed in before Horizon asked for chat's permission: one more sign-in grants it. */}
+          {/* Signed in before Zenith asked for chat's permission: one more sign-in grants it. */}
           <div class="notice chat-reauth" role="status">
             <span>Chats need one more permission from your account. Sign in again to allow them; you’ll come straight back.</span>
             <button type="button" class="btn primary" onClick={() => void signIn(bridge.clients.handle).catch((e) => showError(e instanceof Error ? e.message : String(e)))}>

@@ -203,7 +203,7 @@ export function Profile(props: {actor?: string}) {
    * there at once when opened (as Notifications reads its other view ahead).
    * The same cached feed the tab shows, so it's read once.
    */
-  /* Their shared songs go into your Horizon Amp as their list (where prism shares songs). */
+  /* Their shared songs go into your Zenith Amp as their list (where prism shares songs). */
   createEffect(() => {
     const p = loaded()
     if (p) untrack(() => void loadSharedSongs(bridge, {did: p.did, handle: p.handle, displayName: p.displayName}))

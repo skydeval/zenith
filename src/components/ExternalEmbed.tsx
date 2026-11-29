@@ -270,7 +270,7 @@ function gifMenu(v: HTMLVideoElement, src: string, uri: string, name: string): M
   ]
 }
 
-/* YouTube plays in Horizon's own wrapper page (public/iframe/youtube.html), which takes Horizon's controls. */
+/* YouTube plays in Zenith's own wrapper page (public/iframe/youtube.html), which takes Zenith's controls. */
 const isOwnYouTube = (uri: string) => {
   try {
     const u = new URL(uri)
@@ -359,7 +359,7 @@ function YouTubePlayer(props: {src: string; title: string; link: string; onClose
 
 /*
  * Another site's player (Twitch, Vimeo, Spotify…). That site runs it, so
- * Horizon can't play, pause or change its volume; it can pop it out, open
+ * Zenith can't play, pause or change its volume; it can pop it out, open
  * it on the site, or close it, from a slim bar under it (right-click the bar
  * for the same).
  */

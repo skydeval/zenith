@@ -10,7 +10,7 @@ import type {Bridge} from './bridge'
 /*
  * Someone's shared songs, from prism's music module (`music.share`): the
  * songs they ticked "plays for others", in their lists' order. Opening
- * their profile puts them in your Horizon Amp as their list, beside yours.
+ * their profile puts them in your Zenith Amp as their list, beside yours.
  * Only where your own prism serves sharing (and the music lists with it),
  * and you're a member; a block, a takedown or no shared songs all answer
  * with none.

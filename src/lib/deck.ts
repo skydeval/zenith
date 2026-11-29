@@ -14,9 +14,9 @@ export type BoxContent =
   | {kind: 'messages'}
   | {kind: 'search'}
   | {kind: 'saved'}
-  /** Horizon Amp's playlists, taken out of the top bar's player into a column of their own. */
+  /** Zenith Amp's playlists, taken out of the top bar's player into a column of their own. */
   | {kind: 'playlists'}
-  /** Horizon Amp's video, in a column of its own: it plays on while the column is scrolled out of sight. */
+  /** Zenith Amp's video, in a column of its own: it plays on while the column is scrolled out of sight. */
   | {kind: 'video'}
   /** One post's thread, opened from another column (`from`: that column's box id). */
   | {kind: 'post'; uri: string; from?: string}

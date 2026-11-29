@@ -13,7 +13,7 @@ import {reducedMotion} from '../lib/motion'
  * A post's images sit side by side in a strip, the current one in the
  * middle with its neighbours showing at the edges. Drag, the scroll wheel,
  * the arrow keys, the Previous and Next buttons, or a click on a neighbour
- * move along it; a click on the middle one (not a drag) closes it; a right-click on an image opens Horizon's menu
+ * move along it; a click on the middle one (not a drag) closes it; a right-click on an image opens Zenith's menu
  * to save, copy or share it.
  */
 export type LightboxImage = {src: string; alt: string; kind?: 'image' | 'avatar' | 'banner'}
