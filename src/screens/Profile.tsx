@@ -403,8 +403,16 @@ export function Profile(props: {actor?: string}) {
 
               </div>
             </div>
+            {/* Each direction of a block on its own line, so a block both ways shows both. */}
             <Show when={p().viewer?.blocking || p().viewer?.blockedBy}>
-              <p class="profile-block-note">{p().viewer?.blocking ? 'You blocked this account.' : 'This account blocked you.'}</p>
+              <p class="profile-block-note">
+                <Show when={p().viewer?.blocking}>
+                  <span>You blocked this account.</span>
+                </Show>
+                <Show when={p().viewer?.blockedBy}>
+                  <span>This account is blocking you.</span>
+                </Show>
+              </p>
             </Show>
             <Show when={!blockWalled(p())}>
             <ul class="profile-stats">
