@@ -478,13 +478,6 @@ export function PostCard(props: {
                     <span class="sr"> (you quoted this)</span>
                   </Show>
                 </button>
-                <Show when={quoteBlockedReason(props.post)}>
-                  {(why) => (
-                    <span id={`qb-${nameId()}`} class="sr">
-                      {why()}
-                    </span>
-                  )}
-                </Show>
                 <Show
                   when={listsWho()}
                   fallback={
@@ -498,6 +491,14 @@ export function PostCard(props: {
                     {count(freshPost(props.post).quoteCount ?? 0)}
                     <span class="sr"> quotes: see the quotes</span>
                   </A>
+                </Show>
+                {/* Why quoting is off, for the button's description: after the count, so the count stays next to its button (`.act + .act-count`). */}
+                <Show when={quoteBlockedReason(props.post)}>
+                  {(why) => (
+                    <span id={`qb-${nameId()}`} class="sr">
+                      {why()}
+                    </span>
+                  )}
                 </Show>
                 <button
                   type="button"
