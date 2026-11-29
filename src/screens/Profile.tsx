@@ -21,7 +21,7 @@ import {NameBadges} from '../components/NameBadges'
 import {ProfileActions} from '../components/ProfileActions'
 import {ProfileMenu} from '../components/ProfileMenu'
 import {RichText} from '../components/RichText'
-import {PrivateAccountRequest} from '../components/PrivateAccountRequest'
+import {PrivateAccountTag} from '../components/PrivateAccountRequest'
 import {joinedDate, JoinedPill} from '../components/JoinedPill'
 import type {ProfileTab} from '../horizon/feeds'
 import type {ProfileDetailed} from '../types'
@@ -352,8 +352,7 @@ export function Profile(props: {actor?: string}) {
               </div>
               <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
                 <FollowButton profile={p()} />
-                {/* A Private account: ask to see it. */}
-                <PrivateAccountRequest did={p().did} handle={p().handle} />
+                <PrivateAccountTag did={p().did} />
               </Show>
             </div>
             <div class="profile-id">
@@ -502,7 +501,7 @@ export function Profile(props: {actor?: string}) {
               <FeedList
                 feed={f}
                 label={`${TAB_LABEL[selected()]} by ${loaded() ? displayName(loaded()!) : actor()}`}
-                empty={selected() === 'kryphocron' ? 'No kryphocron posts you can see.' : selected() === 'hidden' ? 'No hidden posts you can see.' : 'Nothing here yet.'}
+                empty={selected() === 'kryphocron' ? 'No kryphocron posts you can see.' : selected() === 'hidden' ? 'No Umbrae posts you can see.' : 'Nothing here yet.'}
               />
             )}
           </Show>
