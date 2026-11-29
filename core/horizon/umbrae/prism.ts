@@ -56,6 +56,12 @@ export const UMBRAE_METHODS = {
   getLists: 'app.nearhorizon.umbrae.getLists',
   getList: 'app.nearhorizon.umbrae.getList',
   getListSubscriptions: 'app.nearhorizon.umbrae.getListSubscriptions',
+  // Umbrae v0.10.6.
+  getVerifications: 'app.nearhorizon.umbrae.getVerifications',
+  getFeedGenerators: 'app.nearhorizon.umbrae.getFeedGenerators',
+  getStarterPacks: 'app.nearhorizon.umbrae.getStarterPacks',
+  getStarterPack: 'app.nearhorizon.umbrae.getStarterPack',
+  getListOptOuts: 'app.nearhorizon.umbrae.getListOptOuts',
   // Public posts by accounts followed hidden (hidden-following-feed-v1).
   getFollowingTimeline: 'app.nearhorizon.umbrae.getFollowingTimeline',
 } as const satisfies Record<string, NsidString>

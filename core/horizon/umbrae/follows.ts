@@ -165,10 +165,16 @@ export async function loadHiddenFollows(pdsClient: Client, did: string) {
   }
 }
 
-/** Follow `subject` privately. Already followed: nothing is written. */
+/**
+ * Follow `subject` privately. Already followed: nothing is written. `via`
+ * (v0.10.6), as upstream: the starter pack the follow came from, a hidden
+ * one by its address or a public one. A public follow never carries a
+ * hidden pack's address.
+ */
 export async function followHidden(
   pdsClient: Client,
   subject: string,
+  {via}: {via?: {uri: string; cid: string}} = {},
 ): Promise<string> {
   const did = pdsClient.assertDid
   if (subject === did || !isValidDid(subject)) {
@@ -185,6 +191,7 @@ export async function followHidden(
   const record = {
     $type: FOLLOW,
     subject,
+    ...(via ? {via: {uri: via.uri, cid: via.cid}} : {}),
     createdAt: toDatetimeString(new Date()),
   }
   validateRecord(uri.value, record)

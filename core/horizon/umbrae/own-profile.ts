@@ -87,10 +87,14 @@ import {
   AUDIENCE_FOLLOWERS,
   AUDIENCE_GROUP,
   AUDIENCE_PRIVATE,
+  BSKY_STATUS,
   PROFILE,
+  SELF_LABELS,
   SELF_RKEY,
   SPACE_TYPE,
+  STATUS_LIVE,
 } from './rules/lexicons'
+import {type BlobRef, type Status} from './rules/social'
 import {
   checkPolicy,
   followersSpace,
@@ -760,4 +764,188 @@ export async function getOwnProfileImage(
     throw new ProfileScopeError(t`That image didn’t match its address.`)
   }
   return toImageUrl(bytes, type)
+}
+
+/**
+ * The steps after any write to your profile space (v0.10.4): a fresh
+ * delegation to the serving app for the space and the audiences it lists,
+ * and `registerProfile` at each community app named. Returns the
+ * communities whose app couldn't be told.
+ */
+async function afterProfileSpaceWrite(
+  pds: Client,
+  did: string,
+): Promise<CommunityRef[]> {
+  const record = await readProfileRecord(pds, did)
+  const audiences = record ? storedAudiences(did, record) : []
+  redelegate(pds, did, audiences)
+  return registerWithCommunities(pds, did, audiences, audiences)
+}
+
+/**
+ * Pin a post to your hidden profile, or with null unpin it (v0.10.3); and
+ * set its self-labels, or with null clear them. Left out, each stays.
+ * A pin is a public post, one of your hidden posts in your own spaces, or
+ * one of your Private account's posts; readers show it only to viewers who
+ * may see that post. Pinning a group's post shows that group's key to every
+ * app that reads the profile, as its audiences do: say so before pinning
+ * one. Throws `ProfileScopeError` without a profile, or for a pin that
+ * isn't allowed.
+ */
+export async function updateOwnProfileExtras(
+  pds: Client,
+  did: string,
+  {
+    pinnedPost,
+    labels,
+  }: {
+    pinnedPost?: {uri: string; cid: string} | null
+    labels?: string[] | null
+  },
+): Promise<{unregistered: CommunityRef[]}> {
+  const existing = await readProfileRecord(pds, did)
+  if (!existing) {
+    throw new ProfileScopeError(t`Make your Umbrae profile first.`)
+  }
+  const record: Record<string, unknown> = {...existing}
+  if (pinnedPost === null) delete record.pinnedPost
+  else if (pinnedPost) {
+    record.pinnedPost = {uri: pinnedPost.uri, cid: pinnedPost.cid}
+  }
+  if (labels === null || labels?.length === 0) delete record.labels
+  else if (labels) {
+    record.labels = {
+      $type: SELF_LABELS,
+      values: labels.map(val => ({val})),
+    }
+  }
+  const uri = ownProfileSpace(did).record(did, PROFILE, SELF_RKEY)
+  if (!uri.ok) throw new ProfileScopeError(t`That profile can’t be saved.`)
+  try {
+    validateRecord(uri.value, record)
+  } catch {
+    throw new ProfileScopeError(t`That post can’t be pinned.`)
+  }
+  await putSpaceRecord(pds, {
+    space: ownProfileSpace(did).toString(),
+    repo: did,
+    collection: PROFILE,
+    rkey: SELF_RKEY,
+    record,
+  })
+  return {unregistered: await afterProfileSpaceWrite(pds, did)}
+}
+
+/** Your hidden status as your PDS has it, checked, or undefined. */
+export async function readOwnStatus(
+  pds: Client,
+  did: string,
+): Promise<Status | undefined> {
+  const space = ownProfileSpace(did)
+  let value: Record<string, unknown> | undefined
+  try {
+    value =
+      (
+        await getSpaceRecord(pds, {
+          space: space.toString(),
+          repo: did,
+          collection: BSKY_STATUS,
+          rkey: SELF_RKEY,
+        })
+      ).value ?? undefined
+  } catch (error) {
+    if (isNotFound(error) || isDeleted(error)) return undefined
+    throw error
+  }
+  const uri = space.record(did, BSKY_STATUS, SELF_RKEY)
+  if (!value || !uri.ok) return undefined
+  try {
+    const read = validateRecord(uri.value, value)
+    return read?.kind === 'status' ? read.status : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Set your hidden status (v0.10.4): live, for `durationMinutes` (or the
+ * reader's own limit without one), with an https link and its card. It
+ * shows exactly where your profile does. Your profile space is made if it
+ * isn't yet. Throws `ProfileScopeError` for a status Umbrae refuses.
+ */
+export async function setOwnStatus(
+  pds: Client,
+  did: string,
+  {
+    durationMinutes,
+    link,
+  }: {
+    durationMinutes?: number
+    link?: {uri: string; title?: string; description?: string; thumb?: BlobRef}
+  } = {},
+): Promise<{unregistered: CommunityRef[]}> {
+  const record: Record<string, unknown> = {
+    $type: BSKY_STATUS,
+    status: STATUS_LIVE,
+    ...(durationMinutes !== undefined ? {durationMinutes} : {}),
+    ...(link
+      ? {
+          embed: {
+            $type: 'app.bsky.embed.external',
+            external: {
+              uri: link.uri,
+              title: link.title ?? '',
+              description: link.description ?? '',
+              ...(link.thumb
+                ? {
+                    thumb: {
+                      $type: 'blob',
+                      ref: {$link: link.thumb.cid},
+                      mimeType: link.thumb.mimeType,
+                      size: link.thumb.size,
+                    },
+                  }
+                : {}),
+            },
+          },
+        }
+      : {}),
+    createdAt: new Date().toISOString(),
+  }
+  const space = ownProfileSpace(did)
+  const uri = space.record(did, BSKY_STATUS, SELF_RKEY)
+  if (!uri.ok) throw new ProfileScopeError(t`That status can’t be set.`)
+  try {
+    validateRecord(uri.value, record)
+  } catch {
+    throw new ProfileScopeError(t`That status can’t be set.`)
+  }
+  await ensureProfileSpace(pds, did)
+  await putSpaceRecord(pds, {
+    space: space.toString(),
+    repo: did,
+    collection: BSKY_STATUS,
+    rkey: SELF_RKEY,
+    record,
+  })
+  return {unregistered: await afterProfileSpaceWrite(pds, did)}
+}
+
+/** Clear your hidden status. Nothing if there's none. */
+export async function clearOwnStatus(
+  pds: Client,
+  did: string,
+): Promise<{unregistered: CommunityRef[]}> {
+  try {
+    await deleteSpaceRecord(pds, {
+      space: ownProfileSpace(did).toString(),
+      repo: did,
+      collection: BSKY_STATUS,
+      rkey: SELF_RKEY,
+    })
+  } catch (error) {
+    if (isNotFound(error) || isDeleted(error)) return {unregistered: []}
+    throw error
+  }
+  return {unregistered: await afterProfileSpaceWrite(pds, did)}
 }

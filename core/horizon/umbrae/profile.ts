@@ -26,17 +26,19 @@ import {ensureFollowersGroup, getFollowersGroup} from './followers'
 import {UmbraePdsError} from './pds'
 import {UMBRAE_METHODS, umbraeCall, umbraeCallBytes} from './prism'
 import {getSpaceRecord, putSpaceRecord} from './protocol'
-import {toImageUrl} from './read'
+import {blobCid, toImageUrl} from './read'
 import {type CommunityRef, readCommunityRef} from './rules/community-key'
-import {PROFILE, SELF_RKEY} from './rules/lexicons'
+import {POST, PROFILE, SELF_RKEY} from './rules/lexicons'
+import {statusShows} from './rules/reader'
 import {
   isHttps,
   MAX_PROFILE_LINKS,
   MAX_PRONOUN_FORMS,
   MAX_PRONOUN_SETS,
+  type Status,
 } from './rules/social'
 import {type SpaceRef} from './rules/uri'
-import {validateRecord} from './rules/validate'
+import {selfLabels, strongRef, validateRecord} from './rules/validate'
 
 /** A hidden profile as prism serves it; images are bare CIDs. */
 export type HiddenProfile = {
@@ -61,6 +63,110 @@ export type HiddenProfile = {
    */
   audience?: HiddenProfileAudience
   updatedAt?: string
+  /**
+   * A pinned post (v0.10.3), only when prism found the viewer may see it:
+   * a public post, a hidden post or a Private account's post.
+   */
+  pinnedPost?: {uri: string; cid: string}
+  /** The live status (v0.10.4), only while it shows. */
+  status?: HiddenStatus
+  /** Self-label values, as on the public profile. */
+  labels?: string[]
+}
+
+/** A hidden status as a reader shows it. */
+export type HiddenStatus = {
+  status: string
+  /** The link, an https URL. */
+  external?: {uri: string; title: string; description: string; thumb?: string}
+  durationMinutes?: number
+  createdAt: string
+}
+
+/** How long a status without a duration shows (prism's default). */
+export const STATUS_DEFAULT_MINUTES = 240
+
+/**
+ * A served status, checked: a value this version knows, current now, and
+ * an https link if any. `thumb` is the thumbnail's CID, fetched with
+ * `getHiddenProfileImage` while the status shows.
+ */
+export function readHiddenStatus(
+  v: unknown,
+  now: Date = new Date(),
+): HiddenStatus | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const r = v as Record<string, unknown>
+  const status = str(r.status)
+  const createdAt = str(r.createdAt)
+  if (!status || !createdAt) return undefined
+  const durationMinutes =
+    typeof r.durationMinutes === 'number' &&
+    Number.isInteger(r.durationMinutes) &&
+    r.durationMinutes >= 1
+      ? r.durationMinutes
+      : undefined
+  const read: Status = {
+    status,
+    external: undefined,
+    thumb: undefined,
+    durationMinutes,
+    createdAt,
+  }
+  if (!statusShows(read, now, STATUS_DEFAULT_MINUTES)) return undefined
+  const embed = (r.embed ?? {}) as {
+    $type?: unknown
+    external?: {
+      uri?: unknown
+      title?: unknown
+      description?: unknown
+      thumb?: unknown
+    }
+  }
+  const x =
+    embed.$type === 'app.bsky.embed.external' ? embed.external : undefined
+  const link = str(x?.uri)
+  const thumb = x?.thumb ? blobCid(x.thumb) : undefined
+  return {
+    status,
+    ...(link && isHttps(link)
+      ? {
+          external: {
+            uri: link,
+            title: str(x?.title) ?? '',
+            description: str(x?.description) ?? '',
+            ...(thumb ? {thumb} : {}),
+          },
+        }
+      : {}),
+    ...(durationMinutes ? {durationMinutes} : {}),
+    createdAt,
+  }
+}
+
+/** A served pinned post: a strong ref to a post, public or hidden. */
+function readPinnedPost(v: unknown): {uri: string; cid: string} | undefined {
+  try {
+    const r = strongRef(v)
+    const t = r.target
+    const ok =
+      t.kind === 'public'
+        ? t.uri.collection === 'app.bsky.feed.post'
+        : t.uri.collection === POST || t.uri.collection === 'app.bsky.feed.post'
+    return ok ? {uri: (v as {uri: string}).uri, cid: r.cid} : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Served self-labels: their values. */
+function readLabels(v: unknown): string[] | undefined {
+  try {
+    const values = selfLabels(v)
+    return values.length ? values : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -252,6 +358,13 @@ export async function getHiddenProfiles(
         bannerAlt: str(p.bannerAlt),
         audience: readProfileAudience(p.audience),
         updatedAt: str(p.updatedAt),
+        ...(readPinnedPost(p.pinnedPost)
+          ? {pinnedPost: readPinnedPost(p.pinnedPost)}
+          : {}),
+        ...(readHiddenStatus(p.status)
+          ? {status: readHiddenStatus(p.status)}
+          : {}),
+        ...(readLabels(p.labels) ? {labels: readLabels(p.labels)} : {}),
       })
     }
   }

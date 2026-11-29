@@ -104,7 +104,12 @@ function isGroupMethod(path: string): boolean {
  * already decide the viewer's access to those records. They're never
  * logged here, nor put in a link.
  */
-const UMBRAE_APP_METHODS = ['tools.umbrae.private.', 'tools.umbrae.community.']
+const UMBRAE_APP_METHODS = [
+  'tools.umbrae.private.',
+  'tools.umbrae.community.',
+  // A hidden feed generator's skeleton (v0.10.5), at the service it names.
+  'tools.umbrae.feed.',
+]
 
 function isUmbraeAppCall(path: string, init?: RequestInit): boolean {
   if (!UMBRAE_APP_METHODS.some(m => path.startsWith(`/xrpc/${m}`))) {
