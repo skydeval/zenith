@@ -336,6 +336,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       (has) => void import('#/horizon/posting-as/gates').then((g) => g.setPostingHasVideo(has)),
     ),
   )
+  const videoSrc = createMemo(() => video()?.asset?.uri)
   const videoDone = () => video()?.status === 'done'
   const videoBusy = () => !!video() && !videoDone() && video()!.status !== 'error'
   const addVideo = async (file: File | undefined) => {
@@ -1426,7 +1427,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   {(v) => (
                     <div class="compose-image compose-video">
                       <div class="cmp-thumb">
-                        <video src={v().asset?.uri} muted playsinline preload="metadata" aria-hidden="true" />
+                        {/* Its own memo: setting a video's src, even to the same address, reloads it, so typing alt text made it flicker. */}
+                        <video src={videoSrc()} muted playsinline preload="metadata" aria-hidden="true" />
                         <button
                           type="button"
                           class="cmp-thumb-x"
