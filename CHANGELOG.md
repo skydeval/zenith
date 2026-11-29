@@ -26,6 +26,7 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Thread Lens placeholders for posts blocked through a list name the list.
 - A reply you send opens in the column you wrote it in.
 - A video you're watching pops out into a floating player when you scroll
   away from it, by default. It can be turned off in Content and media.
