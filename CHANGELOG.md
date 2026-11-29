@@ -7,16 +7,87 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Link cards: Zenith links to posts, profiles, lists, feeds and starter packs
+  unfurl in Discord and other chat apps, with the post's text and pictures,
+  the profile's picture, or the list's picture, edged in Zenith's sun yellow.
+- List pictures: add, change or remove a list's picture. The list editor is
+  cleaner, with "who can see it" as a dropdown, what the list does as two
+  cards, and counts on the name and description.
+- Notifications show small pictures of the post they're about.
+- Profiles and hover cards say which way a block goes, on its own line: "You
+  blocked this account", "This account is blocking you", or both.
+- The notification count goes up to 999+.
+
+### Changed
+
+- Share links point at atzenith.social.
+- Quoted videos, GIFs and players take their own clicks and right-click menus,
+  instead of opening the quoted post.
+- Error messages clear themselves, after twice as long as an ordinary message.
+  Like any message, they wait while the pointer or focus is on them.
+- Notifications are marked seen by the site's clock, so a computer whose clock
+  is off no longer leaves the bell counting.
+
+### Fixed
+
+- The notification bell clears as soon as notifications are marked seen,
+  including with a long list or a live Notifications column open.
+- The video thumbnail in the composer no longer flickers while you type its
+  alt text.
+- A sign-in request that hangs gives up after 15 seconds, so one tab can't hold
+  up the others, and start-up shows the sign-in page after 20 seconds instead
+  of waiting forever.
+- An error while drawing the page shows what went wrong and a Reload button,
+  not a blank page.
+- Across a block, profiles show only the handle and pronouns, with no labels.
+- Typing in the people editor no longer makes its column flash.
+- Shared links to lists, feeds, short starter pack links and support pages
+  open in Zenith.
+
 ## [0.1.0] - 2026-11-28
+
+The first release of Zenith, a Bluesky client built as a deck.
 
 ### Added
 
-- A deck of columns for wide screens and a phone layout for narrow ones.
-- Home, feeds, lists, threads, profiles, search and notifications.
-- Chat.
-- A composer with drafts, images, video, GIFs and link cards.
-- Labels, content warnings, mutes, blocks and reports.
-- Several accounts at once.
-- Backdrops, themes and text size settings.
-- Right-click menus for posts, links and media.
-- Keyboard and screen reader support throughout.
+- **A deck of columns.** Home, feeds, notifications, threads, profiles, search,
+  chat and drafts in resizable columns side by side, with a menu column for
+  your feeds. Anything you open gets a new column beside the one you were
+  reading. Columns can be pinned, moved and closed in groups, and they slide in
+  and out. On narrow screens Zenith becomes a phone layout with tabs.
+- **Quick and steady.** Built with SolidJS, so only what changed is redrawn.
+  Likes, reposts and follows show the moment you press them, and the threads
+  and profiles you're likely to open next are fetched ahead of time.
+- **Thread Lens.** Shows the conversation around posts from people you've
+  blocked or who've blocked you, and around deleted posts.
+- **Backdrops and themes.** Gradient backdrops that bring their own colours, a
+  seasonal backdrop, a fine grain, your own custom backdrop, and buttons and
+  badges that can take on its colours, in light, dim and dark.
+- **Label colours.** Each labeler's labels in their own colour and look, and
+  labels that say who gave them.
+- **Hover cards** on every name and avatar: profile, pronouns and "Follows
+  you".
+- **Video.** Zenith's own player for uploaded and YouTube videos: captions,
+  loop, volume, save, and a pop-out player that keeps playing while you scroll.
+- **Composer.** Bold, italic, strikethrough and code shown as you type; up to
+  ten pictures as a gallery or carousel; video; a GIF picker; an emoji picker;
+  alt text in one panel; threads of several posts; drafts; and who can reply
+  and quote.
+- **Posts.** Bold, italic, strikethrough and code blocks with a copy button;
+  `||spoilers||` covered until pressed; the joined date on posts and profiles.
+- **Pronouns and plural systems.** Pronoun sets on profiles, posts and hover
+  cards, and fronters shown on what a system posts.
+- **Profiles.** Links under the bio, media and video grids, and pictures that
+  open with their descriptions.
+- **Notifications** with filters, new ones sliding in, and replies that say
+  what they answer.
+- **Chat,** including group chats and reactions with any emoji.
+- **Moderation.** Labels, content warnings, mutes, muted words, blocks,
+  reports and labeler subscriptions, with labelers in the order you choose.
+- **Several accounts at once,** switched from the top bar.
+- **Right-click menus** for posts, links, images and video.
+- **Accessibility throughout,** built to WCAG Level AA: full keyboard use with
+  J and K between posts, screen reader support, reduced motion, larger text and
+  higher contrast.
