@@ -9,7 +9,7 @@ import {phone} from '../lib/phone'
 import {UMBRAE_READ_ONLY_TEXT, umbraeAvailable} from '../horizon/umbrae'
 import type {PostView, StrongRef} from '../types'
 import {focusAfter} from '../lib/focus'
-import {composeColumnFor, openRoute} from './deck'
+import {columnIndexOf, composeColumnFor, openRoute, openRouteWhere} from './deck'
 import {forgetThread} from './threads'
 import {showPosted} from './posted'
 import {needAccount} from './guest'
@@ -261,16 +261,21 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
   }
   composer.drafts.delete(draftKey(target))
   const opener = openers.get(id)
+  /* Where the reply was written: the sent reply opens there. */
+  const col = composer.composes().find((c) => c.id === id)?.col
+  const colAt = columnIndexOf(col)
   closeCompose(id)
   try {
     const uris = await sendCompose(deps, target, text)
     /*
-     * On a wide screen a new post opens in a column of its own (the deck
-     * says so); otherwise, and for replies (shown under their post), the
-     * posted toast says it, with View.
+     * On a wide screen a new post opens in a column of its own, and a reply
+     * opens where it was written, in its composer's column (the deck says
+     * so); on a phone, the posted toast says it, with View.
      */
-    if (!parent && uris[0] && !phone()) openRoute(postPath(uris[0]))
-    else showPosted(parent ? 'Your reply was sent' : 'Your post was sent', uris[0])
+    if (uris[0] && !phone()) {
+      if (parent) openRouteWhere(postPath(uris[0]), col, colAt)
+      else openRoute(postPath(uris[0]))
+    } else showPosted(parent ? 'Your reply was sent' : 'Your post was sent', uris[0])
     if (target.quote) markQuoted(deps.clients.did, target.quote.uri)
     if (parent) {
       composer.setLocal((r) => r.key === key, {status: 'sent', uri: uris[0]})

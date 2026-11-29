@@ -270,6 +270,16 @@ export function composeSlot(slots: Slot[], fromId: string | undefined): {slots: 
 
 let composeKeys = 0
 /** A new compose column at `at` (into an empty slot there, else moving the rest along). */
+/** A new box with `c` at slot `at` (into an empty slot there, else pushing the rest right). */
+export function insertBox(slots: Slot[], at: number, c: BoxContent): {slots: Slot[]; index: number; id: string} {
+  const box = makeBox(c)
+  const next = [...slots]
+  while (next.length < at) next.push(empty())
+  if (next[at]?.kind === 'empty') next[at] = box
+  else next.splice(at, 0, box)
+  return {slots: normalize(next), index: at, id: box.id}
+}
+
 export function insertCompose(slots: Slot[], at: number, kind: 'new' | 'reply' | 'moved' = 'moved'): {slots: Slot[]; index: number; id: string} {
   const box = makeBox({kind: 'compose', key: `${kind}${++composeKeys}`})
   const next = [...slots]

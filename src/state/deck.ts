@@ -12,6 +12,7 @@ import {
   closeBox,
   closeSide,
   composeSlot,
+  insertBox,
   insertCompose,
   reorderTarget,
   contentKey,
@@ -223,6 +224,26 @@ export function openRoute(path: string, fromId?: string) {
   const r = from >= 0 ? openNext(store.slots(), from, c) : openBox(store.slots(), c)
   if (r.slots !== store.slots()) commit(r.slots)
   store.setFocusId({id: r.slots[r.index]!.id})
+  say(`Opened ${nameOf(c)} in column ${r.index + 2}`)
+}
+
+/** Where the column with box id `id` sits now; -1 when it isn't open. */
+export function columnIndexOf(id: string | undefined): number {
+  return id ? store.slots().findIndex((s) => s.id === id) : -1
+}
+
+/*
+ * Open `path` where a column was: beside it while it's still open, else in
+ * its place (slot `at`, where it was when it was noted). On a phone, as any
+ * page opens.
+ */
+export function openRouteWhere(path: string, colId: string | undefined, at: number) {
+  if (phoneOpener || at < 0) return openRoute(path, colId)
+  if (columnIndexOf(colId) >= 0) return openRoute(path, colId)
+  const c = {kind: 'route' as const, path}
+  const r = insertBox(store.slots(), at, c)
+  commit(r.slots)
+  store.setFocusId({id: r.id})
   say(`Opened ${nameOf(c)} in column ${r.index + 2}`)
 }
 
