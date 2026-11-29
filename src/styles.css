@@ -757,6 +757,14 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .feed-row-detail { font-size: calc(0.8125rem * var(--fs)); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Labels (Follows you, labeler labels, List, Fronting…): easy to read, with slightly rounded corners rather than a pill. */
 .pill { display: inline-block; font-size: calc(0.8125rem * var(--fs)); line-height: 1.45; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; }
+/* Umbrae live status: a red dot (a pulse only where motion is allowed), "Live", its link and when it ends. Not colour alone: the word says it. */
+.umbrae-live { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.umbrae-live-dot { width: 9px; height: 9px; border-radius: 50%; background: #e0245e; }
+.umbrae-live-label { font-weight: 700; color: #c81d52; }
+@media (prefers-reduced-motion: no-preference) { .umbrae-live-dot { animation: umbrae-live 1.6s ease-in-out infinite; } }
+@keyframes umbrae-live { 50% { opacity: 0.35; } }
+.umbrae-status-editor h3 { margin: 16px 0 4px; }
+.umbrae-status-editor .input { width: 100%; margin-bottom: 8px; }
 /* Labels in their labeler's colour: outline, soft tint, or filled (text picked to read). */
 .label-pill.label-outline { border-color: var(--lc); color: var(--lc-text, color-mix(in srgb, var(--lc) 70%, var(--fg))); }
 .label-pill.label-soft { border-color: color-mix(in srgb, var(--lc) 45%, transparent); background: color-mix(in srgb, var(--lc) 16%, transparent); color: var(--lc-text, color-mix(in srgb, var(--lc) 55%, var(--fg))); }

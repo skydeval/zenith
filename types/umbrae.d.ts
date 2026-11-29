@@ -238,7 +238,13 @@ declare module '#/horizon/umbrae/profile' {
     links?: {url: string; title?: string; icon?: string}[]
     avatarAlt?: string
     bannerAlt?: string
+    /* Umbrae v0.10.6: a live status, current now (readHiddenStatus). */
+    status?: HiddenStatus
   }
+  /** A live status: its link (https only) and how long it shows. */
+  export type HiddenStatus = {status: string; external?: {uri: string; title: string; description: string; thumb?: string}; durationMinutes?: number; createdAt: string}
+  export const STATUS_DEFAULT_MINUTES: number
+  export function readHiddenStatus(v: unknown, now?: Date): HiddenStatus | undefined
   export type Face = 'hidden' | 'public'
   export type ProfileLike = {did: string; displayName?: string; description?: string; avatar?: string; banner?: string}
   export function faceProfile<P extends ProfileLike>(profile: P, hidden: HiddenProfile | null, face: Face, images: {avatar?: string; banner?: string}): P
@@ -586,6 +592,10 @@ declare module '#/horizon/umbrae/own-profile' {
   export function getOwnProfileImage(pds: Client, did: string, cid: string): Promise<string>
   /** Your profile space when it's sound; undefined when there's none. */
   export function getProfileSpace(pds: Client, did: string): Promise<{toString(): string} | undefined>
+  /** Your Umbrae live status (v0.10.6), in your profile space; undefined without one. */
+  export function readOwnStatus(pds: Client, did: string): Promise<unknown>
+  export function setOwnStatus(pds: Client, did: string, status?: {durationMinutes?: number; link?: {uri: string; title?: string; description?: string}}): Promise<{unregistered: unknown[]}>
+  export function clearOwnStatus(pds: Client, did: string): Promise<{unregistered: unknown[]}>
 }
 
 declare module '#/horizon/umbrae/actor-profile' {

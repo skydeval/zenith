@@ -42,6 +42,7 @@ import {getServedHiddenLists, type ServedHiddenList} from '#/horizon/umbrae/list
 import {ProfileSharedLists} from './Community'
 import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, useHiddenFace} from '../components/UmbraeProfile'
 import {hiddenListsVersion} from '../state/umbrae-lists'
+import {LiveStatus} from '../components/UmbraeStatus'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
 type CollectionTab = 'feeds' | 'starterpacks' | 'lists'
@@ -442,6 +443,8 @@ export function Profile(props: {actor?: string}) {
             </ul>
             <Show when={p().description}>{(d) => <RichText text={d()} class="profile-bio" />}</Show>
             <HiddenFaceWebsite state={face} />
+            {/* Umbrae live status: on the Umbrae face, while it's current. */}
+            <Show when={face.face() === 'hidden' && face.hidden()?.status}>{(s) => <LiveStatus status={s()} />}</Show>
             <Show when={face.links()} fallback={<ProfileLinks profile={p()} />}>
               {(links) => <ProfileLinkList links={links()} did={p().did} />}
             </Show>

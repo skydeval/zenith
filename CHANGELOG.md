@@ -23,6 +23,9 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Profiles and hover cards say which way a block goes, on its own line: "You
   blocked this account", "This account is blocking you", or both.
 - The notification count goes up to 999+.
+- Umbrae live status: in Edit profile → Umbrae, share a link to where you're
+  live for 30 minutes to 4 hours. It shows as "Live" on your Umbrae profile,
+  only to the people who can see that profile.
 
 ### Changed
 
