@@ -22,7 +22,8 @@ import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
 import {followRequested, followsPrivately, setFollowPrivately, setFollowRequest} from '../state/umbrae-social'
 import {hiddenListAtView, setOnHiddenList} from '../state/umbrae-lists'
 import {exemptionsFor, type KeptExemption, unexempt} from '../state/umbrae-exemptions'
-import {setUmbraeBlock, umbraeBlocks} from '../state/umbrae-blocks'
+import {setUmbraeBlock, umbraeBlockGranted, umbraeBlocks} from '../state/umbrae-blocks'
+import {requestUmbraePermissions} from '../auth'
 
 /*
  * The profile's "More options" menu: copy link,
@@ -40,6 +41,17 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
   const v = (): Viewer => viewer() ?? ((props.profile.viewer ?? {}) as Viewer)
   const [confirmBlock, setConfirmBlock] = createSignal(false)
   const [confirmUmbraeBlock, setConfirmUmbraeBlock] = createSignal(false)
+  const [allowUmbraeBlock, setAllowUmbraeBlock] = createSignal(false)
+  const [allowing, setAllowing] = createSignal(false)
+  /* A sign-in from before Umbrae blocks: one fresh sign-in that also asks for their permission. */
+  const allowBlocks = () => {
+    if (allowing()) return
+    setAllowing(true)
+    requestUmbraePermissions(c.did).catch((e) => {
+      setAllowing(false)
+      showError(e instanceof Error ? e.message : 'Your server couldn’t be opened. Try again.')
+    })
+  }
   const [confirmLoggedOut, setConfirmLoggedOut] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
   const [lists, setLists] = createSignal(false)
@@ -168,7 +180,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       label: umbraeBlocks(props.profile.did) ? 'Unblock (Umbrae)' : 'Block (Umbrae)',
       hidden: !umbraeBlockShown(),
       danger: !umbraeBlocks(props.profile.did),
-      onSelect: () => (umbraeBlocks(props.profile.did) ? void toggleUmbraeBlock() : setConfirmUmbraeBlock(true)),
+      onSelect: () => (umbraeBlocks(props.profile.did) ? void toggleUmbraeBlock() : umbraeBlockGranted() === false ? setAllowUmbraeBlock(true) : setConfirmUmbraeBlock(true)),
     },
     /* Umbrae: labels you chose not to apply to this account, each with a way to apply it again. */
     {needsAccount: true, label: 'Label exemptions', hidden: self() || !exemptionsFor(props.profile.did).length, onSelect: () => setExemptions(true)},
@@ -222,6 +234,21 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
             }}
           >
             Block
+          </button>
+        </div>
+      </Dialog>
+      <Dialog
+        open={allowUmbraeBlock()}
+        onClose={() => setAllowUmbraeBlock(false)}
+        title="Allow Umbrae blocks?"
+        description="Umbrae blocks need one more permission from your server. You’ll sign in again to allow it, then come back here."
+      >
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setAllowUmbraeBlock(false)}>
+            Cancel
+          </button>
+          <button type="button" class="btn primary" aria-busy={allowing()} onClick={allowBlocks}>
+            {allowing() ? 'Opening your server…' : 'Sign in again'}
           </button>
         </div>
       </Dialog>
