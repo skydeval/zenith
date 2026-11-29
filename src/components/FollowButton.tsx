@@ -5,11 +5,11 @@ import {useApp} from '../state/api-context'
 import {isFollowing, toggleFollow} from '../state/follows'
 import {canSubscribe, isSubscribed, toggleSubscribe} from '../state/labeler-subscription'
 import type {ProfileDetailed} from '../types'
-import {asksToFollow, RequestFollowButton} from './PrivateAccountRequest'
+import {isOthersPrivateAccount, RequestFollowButton} from './PrivateAccountRequest'
 
 /*
- * Follow, or for a labeler Subscribe / Unsubscribe in its place, or for a
- * Private account you can't see yet Request to follow.
+ * Follow, or for a labeler Subscribe / Unsubscribe in its place, or for
+ * someone else's Private account its request button (Following once approved).
  * A labeler that can't be subscribed to (the app's own, always on)
  * gets neither. `tabIndex`: -1 on a hover card, whose profile link is the
  * way in by keyboard.
@@ -21,7 +21,7 @@ export function FollowButton(props: {profile: ProfileDetailed; tabIndex?: number
     <Show
       when={p().associated?.labeler}
       fallback={
-        <Show when={!asksToFollow(p().did)} fallback={<RequestFollowButton profile={p()} tabIndex={props.tabIndex} />}>
+        <Show when={!isOthersPrivateAccount(p().did)} fallback={<RequestFollowButton profile={p()} tabIndex={props.tabIndex} />}>
           <button
             type="button"
             class="btn follow-btn"
