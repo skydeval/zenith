@@ -114,6 +114,29 @@ export function hiddenListAction(
 }
 
 /**
+ * Public mod lists the account subscribes to in only-me (v0.10.3), with
+ * the action each applies with and their members from the AppView. They
+ * apply in Horizon only, like its own lists.
+ */
+let publicSubscribed:
+  {did: string; lists: {list: HiddenList; action: ListAction}[]} | undefined
+
+export function setPublicSubscribedLists(
+  did: string,
+  lists: {list: HiddenList; action: ListAction}[],
+) {
+  publicSubscribed = {did, lists}
+  if (store?.did === did) store = {...store, version: store.version + 1}
+  for (const listener of listeners) listener()
+}
+
+export function getPublicSubscribedLists(
+  did: string | undefined,
+): {list: HiddenList; action: ListAction}[] {
+  return did && publicSubscribed?.did === did ? publicSubscribed.lists : []
+}
+
+/**
  * The accounts `did` blocks in hidden mode (v0.10.4, `hidden-blocks.ts`).
  * In the account's own views they apply like a block list of its own,
  * shown as `HIDDEN_BLOCKS_LIST`.
@@ -180,6 +203,7 @@ export function resetHiddenLists() {
   subscribed = undefined
   uses = undefined
   blockSubjects = undefined
+  publicSubscribed = undefined
   for (const listener of listeners) listener()
 }
 
@@ -526,14 +550,22 @@ function byAction(did: string | undefined, action: ListAction) {
   const seen = new Set<string>()
   // The account's own lists first, then those it subscribes to.
   const blocks = did && action === 'block' ? hiddenBlocksList(did) : undefined
+  // Lists whose action is already resolved: hidden blocks, and public mod
+  // lists subscribed to.
+  const resolved = new Set<HiddenList>(blocks ? [blocks] : [])
+  const publics = getPublicSubscribedLists(did).flatMap(p =>
+    p.action === action ? [p.list] : [],
+  )
+  for (const list of publics) resolved.add(list)
   for (const list of [
     ...getHiddenLists(did),
     ...getSubscribedHiddenLists(did),
+    ...publics,
     ...(blocks ? [blocks] : []),
   ]) {
     if (seen.has(list.uri)) continue
     seen.add(list.uri)
-    if (list !== blocks && hiddenListAction(did, list) !== action) continue
+    if (!resolved.has(list) && hiddenListAction(did, list) !== action) continue
     for (const item of list.items) {
       if (!out.has(item.subject)) out.set(item.subject, list)
     }

@@ -21,16 +21,19 @@
 
 import {useSyncExternalStore} from 'react'
 import {type Client} from '@atproto/lex'
-import {toDatetimeString} from '@atproto/syntax'
+import {type AtUriString, toDatetimeString} from '@atproto/syntax'
 import {t} from '@lingui/core/macro'
 import {CID} from 'multiformats/cid'
 
 import {nextTidStr} from '#/horizon/tid-clock'
+import {app} from '#/lexicons'
 import {ensureOnlyMe} from './groups'
 import {
+  getPublicSubscribedLists,
   getSubscribedHiddenLists,
   type HiddenList,
   setHiddenListUses,
+  setPublicSubscribedLists,
   setSubscribedHiddenLists,
 } from './lists'
 import {UMBRAE_METHODS, umbraeCall} from './prism'
@@ -45,11 +48,11 @@ import {
   communitySkey,
   readCommunityRef,
 } from './rules/community-key'
-import {LIST, LIST_SUBSCRIPTION} from './rules/lexicons'
-import {type ListAction, type Purpose} from './rules/list'
+import {BSKY_LIST, LIST, LIST_SUBSCRIPTION} from './rules/lexicons'
+import {type ListAction, publicListAction, type Purpose} from './rules/list'
 import {type BlobRef} from './rules/social'
 import {isValidDid, SpaceRecordUri} from './rules/uri'
-import {validateRecord} from './rules/validate'
+import {parsePublicUri, validateRecord} from './rules/validate'
 
 export type HiddenListSubscription = {
   /** The subscription record's address. */
@@ -150,10 +153,13 @@ export async function loadHiddenListSubscriptions(pds: Client, did: string) {
           )
           if (read?.kind !== 'listSubscription') continue
           const target = read.subscription.list.target
-          if (target.kind !== 'hidden') continue
+          const listUri =
+            target.kind === 'hidden'
+              ? target.uri.toString()
+              : `at://${target.uri.did}/${target.uri.collection}/${target.uri.rkey}`
           subs.push({
             uri: uri.value.toString(),
-            list: {uri: target.uri.toString(), cid: read.subscription.list.cid},
+            list: {uri: listUri, cid: read.subscription.list.cid},
             ...(read.subscription.action
               ? {action: read.subscription.action}
               : {}),
@@ -202,7 +208,9 @@ export async function subscribeToHiddenList(
 ): Promise<HiddenListSubscription> {
   const did = pds.assertDid
   const target = SpaceRecordUri.parse(list.uri)
-  if (!target.ok || target.value.collection !== LIST) {
+  // A public list may be subscribed to the same way (v0.10.3).
+  const publicList = !target.ok && isPublicList(list.uri)
+  if (!publicList && (!target.ok || target.value.collection !== LIST)) {
     throw new HiddenListSubscriptionError(t`That list can’t be subscribed to.`)
   }
   if (!hiddenListSubscriptionsLoaded(did)) {
@@ -275,6 +283,16 @@ export async function unsubscribeFromHiddenList(pds: Client, listUri: string) {
     did,
     getSubscribedHiddenLists(did).filter(l => l.uri !== listUri),
   )
+  setPublicSubscribedLists(
+    did,
+    getPublicSubscribedLists(did).filter(l => l.list.uri !== listUri),
+  )
+}
+
+/** Whether `uri` names a public `app.bsky.graph.list`. */
+export function isPublicList(uri: string): boolean {
+  const parsed = parsePublicUri(uri)
+  return parsed?.collection === BSKY_LIST
 }
 
 /** A hidden list, as the serving app shows it to someone who can see it. */
@@ -531,17 +549,79 @@ async function allItems(pds: Client, listUri: string) {
 }
 
 /**
+ * A public list's purpose and members, every page (up to 50 pages of 100),
+ * from the AppView. Undefined when it can't be read.
+ */
+async function publicListMembers(appview: Client, listUri: string) {
+  const subjects: string[] = []
+  let purpose: string | undefined
+  let name = ''
+  let cursor: string | undefined
+  for (let page = 0; page < 50; page++) {
+    const out = await appview.call(app.bsky.graph.getList, {
+      list: listUri as AtUriString,
+      limit: 100,
+      ...(cursor ? {cursor} : {}),
+    })
+    purpose ??= out.list.purpose
+    name ||= out.list.name
+    for (const item of out.items) subjects.push(item.subject.did)
+    cursor = out.cursor
+    if (!cursor) break
+  }
+  return {purpose, name, subjects}
+}
+
+/**
  * Read the entries of the mod lists you subscribe to, so they apply with
  * your subscription's action (`hiddenListAction`). Your own lists are
- * already read; curate lists apply nothing. A list you can no longer see,
- * or that fails to load, drops out. Never throws.
+ * already read; curate lists apply nothing. A public mod list you subscribe
+ * to (v0.10.3) is read from the AppView with `appview`, and applies with
+ * its action in Horizon only: its accounts are hidden from you, never you
+ * from them. A list you can no longer see, or that fails to load, drops
+ * out. Never throws.
  */
-export async function applySubscribedHiddenLists(pds: Client, did: string) {
+export async function applySubscribedHiddenLists(
+  pds: Client,
+  did: string,
+  appview?: Client,
+) {
   if (!hiddenListSubscriptionsLoaded(did)) {
     await loadHiddenListSubscriptions(pds, did)
   }
   const applied: HiddenList[] = []
-  for (const sub of getHiddenListSubscriptions(did)) {
+  const publicApplied: {list: HiddenList; action: ListAction}[] = []
+  const subs = getHiddenListSubscriptions(did)
+  for (const sub of subs) {
+    if (!isPublicList(sub.list.uri)) continue
+    if (!appview) continue
+    try {
+      const got = await publicListMembers(appview, sub.list.uri)
+      const action = publicListAction(sub.list.uri, got.purpose, subs)
+      if (!action) continue
+      const rkey = sub.list.uri.split('/').pop() ?? ''
+      publicApplied.push({
+        action,
+        list: {
+          uri: sub.list.uri,
+          rkey,
+          list: {
+            purpose: action,
+            name: got.name,
+            description: undefined,
+            avatar: undefined,
+            createdAt: sub.createdAt,
+          },
+          items: got.subjects.map(subject => ({subject, uri: ''})),
+        },
+      })
+    } catch {
+      // Not readable now: left out until the next read.
+    }
+  }
+  setPublicSubscribedLists(did, publicApplied)
+  for (const sub of subs) {
+    if (isPublicList(sub.list.uri)) continue
     const at = SpaceRecordUri.parse(sub.list.uri)
     if (at.ok && at.value.author === did) continue
     try {

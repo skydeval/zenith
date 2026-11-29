@@ -208,7 +208,7 @@ export async function setSubscribed(list: {uri: string; cid?: string}, on: boole
     /* Readers match a subscription by address, never by CID. */
     await subscribeToHiddenList(c.pdsClient, {uri: list.uri, cid: list.cid ?? HIDDEN_LIST_VIEW_CID}, action ? {action} : {})
   } else await unsubscribeFromHiddenList(c.pdsClient, list.uri)
-  await applySubscribedHiddenLists(c.pdsClient, c.did).catch(() => undefined)
+  await applySubscribedHiddenLists(c.pdsClient, c.did, c.appviewClient).catch(() => undefined)
   bump()
 }
 

@@ -558,7 +558,8 @@ declare module '#/horizon/umbrae/list-subscriptions' {
     listUri: string,
     opts?: {limit?: number; cursor?: string},
   ): Promise<{list: ServedHiddenList; items: {subject: string; uri: string}[]; cursor?: string} | undefined>
-  export function applySubscribedHiddenLists(pds: Client, did: string): Promise<unknown>
+  export function applySubscribedHiddenLists(pds: Client, did: string, appview?: Client): Promise<unknown>
+  export function isPublicList(uri: string): boolean
 }
 
 declare module '#/horizon/umbrae/list-avatar' {
