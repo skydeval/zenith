@@ -90,6 +90,12 @@ export interface PostOpts {
    * PDS, never the appview.
    */
   pdsClient: Client
+  /*
+   * HORIZON: Umbrae: return a hidden post's addresses too. The stock
+   * composer leaves them out (it shows its own hidden-post success then);
+   * a caller that opens the sent post by its hidden address asks for them.
+   */
+  returnUris?: boolean
 }
 
 export async function post(queryClient: QueryClient, opts: PostOpts) {

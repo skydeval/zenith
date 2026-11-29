@@ -521,7 +521,9 @@ export async function postHidden(
       return typeof anchor === 'string' && isHiddenPostUri(anchor)
     },
   })
-  return {uris: []}
+  // The stock composer takes no address back (it shows its own success
+  // then); a caller that opens the sent post by its address asks for them.
+  return {uris: opts.returnUris ? wrote.map(w => w.ref.uri) : []}
 }
 
 type Written = {
