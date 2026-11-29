@@ -4,8 +4,10 @@ import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {handToPrism} from '#/horizon/umbrae/handoff'
 import {getHiddenBlocks, hiddenBlock, hiddenUnblock} from '#/horizon/umbrae/hidden-blocks'
 import {blocksSpace} from '#/horizon/umbrae/rules/space'
+import {umbraeCall} from '#/horizon/umbrae/prism'
 import {hasUmbraeParityScopes} from '#/horizon/umbrae/scopes'
 import {loadedOAuthClient} from '../auth'
+import {umbraeReadable} from '../horizon/umbrae'
 
 /*
  * Umbrae blocks: a block kept in your Umbrae block space, never written to
@@ -21,6 +23,48 @@ export const umbraeBlocksChanged = () => setVersion((v) => v + 1)
 export function umbraeBlocks(subject: string): boolean {
   version()
   return getHiddenBlocks(getCurrentClients()?.did).includes(subject)
+}
+
+/*
+ * Accounts that block you in Umbrae, as prism tells it
+ * (`tools.umbrae.actor.getRelationships`, Umbrae 0.10.8: hidden blocks only;
+ * public blocks come from the AppView's viewer fields). Each account is asked
+ * once a minute at most; until prism answers, nobody blocks you.
+ */
+const [blockedBy, setBlockedBy] = createSignal<ReadonlySet<string>>(new Set())
+const askedAt = new Map<string, number>()
+const ASK_AGAIN_MS = 60_000
+const GET_RELATIONSHIPS = 'tools.umbrae.actor.getRelationships'
+
+type Relationships = {relationships?: Array<{did?: string; blockedBy?: boolean; blocking?: boolean}>}
+
+function askRelationship(subject: string) {
+  const c = getCurrentClients()
+  if (!c?.did || subject === c.did || !umbraeReadable()) return
+  const at = askedAt.get(subject)
+  if (at !== undefined && Date.now() - at < ASK_AGAIN_MS) return
+  askedAt.set(subject, Date.now())
+  void umbraeCall<Relationships>(c.pdsClient, GET_RELATIONSHIPS, {method: 'GET', params: {actors: subject}}).then(
+    (out) => {
+      const row = out.relationships?.find((r) => r.did === subject)
+      noteUmbraeBlockedBy([subject], row?.blockedBy ? [subject] : [])
+    },
+    () => undefined,
+  )
+}
+
+/** Whether `subject` blocks you in Umbrae. */
+export function umbraeBlocksYou(subject: string): boolean {
+  askRelationship(subject)
+  return blockedBy().has(subject)
+}
+
+/** Record prism's answer for `subjects`: which of them block you. */
+export function noteUmbraeBlockedBy(subjects: string[], blocking: string[]) {
+  const next = new Set(blockedBy())
+  for (const s of subjects) next.delete(s)
+  for (const s of blocking) next.add(s)
+  setBlockedBy(next)
 }
 
 /*

@@ -2,6 +2,7 @@ import {type ModerationCause, type ModerationDecision, moderatePost, moderatePro
 
 import {moderationOpts as baseOpts} from '../horizon/moderation'
 import {settings} from '../state/settings'
+import {umbraeBlocks, umbraeBlocksYou} from '../state/umbrae-blocks'
 import type {EmbeddedRecord, Label, PostView, ProfileBasic} from '../types'
 
 /*
@@ -208,6 +209,18 @@ export function moderateProfileView(p: ProfileBasic): {blurAvatar: boolean; blur
  * their handle and pronouns only: no name, bio, counts or links, and their
  * pictures blurred.
  */
-export function blockWalled(p: {viewer?: {blocking?: string; blockedBy?: boolean}} | undefined): boolean {
-  return !!(p?.viewer?.blocking || p?.viewer?.blockedBy)
+export function blockWalled(p: BlockSubject | undefined): boolean {
+  return youBlock(p) || blocksYou(p)
+}
+
+type BlockSubject = {did?: string; viewer?: {blocking?: string; blockedBy?: boolean}}
+
+/** You block this account: publicly (Bluesky's answer) or in Umbrae (your block space). */
+export function youBlock(p: BlockSubject | undefined): boolean {
+  return !!(p?.viewer?.blocking || (p?.did && umbraeBlocks(p.did)))
+}
+
+/** This account blocks you: publicly (Bluesky's answer) or in Umbrae (prism's answer). */
+export function blocksYou(p: BlockSubject | undefined): boolean {
+  return !!(p?.viewer?.blockedBy || (p?.did && umbraeBlocksYou(p.did)))
 }

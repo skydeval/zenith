@@ -13,7 +13,7 @@ import {FrontPage} from '../components/PluralityEditor'
 import {memberImageUrl} from '../components/PostIdentity'
 import {formatFronterNames} from '#/horizon/identity/format'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
-import {blockWalled, moderateProfileView} from '../lib/moderation'
+import {blockWalled, blocksYou, moderateProfileView, youBlock} from '../lib/moderation'
 import {FollowButton} from '../components/FollowButton'
 import {LabelPill} from '../components/LabelPill'
 import {ProfileLinkList, ProfileLinks} from '../components/ProfileLinks'
@@ -314,7 +314,7 @@ export function Profile(props: {actor?: string}) {
       <Show when={face.shown()}>
         {(p) => (
           <header class="profile-head">
-            <Show when={!p().viewer?.blocking && !p().viewer?.blockedBy}>
+            <Show when={!blockWalled(p())}>
               <HiddenFaceSwitch state={face} own={own()} />
             </Show>
             {/* Across a block: the banner blurred, not openable. */}
@@ -341,7 +341,7 @@ export function Profile(props: {actor?: string}) {
             <div class="profile-bar">
               <div class="profile-actions">
                 <ProfileMenu profile={p()} onChanged={() => void refetch()} />
-                <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
+                <Show when={p().did !== bridge.clients.did && !blockWalled(p())}>
                   <ProfileActions profile={p()} />
                 </Show>
                 <Show when={p().did === bridge.clients.did}>
@@ -350,7 +350,7 @@ export function Profile(props: {actor?: string}) {
                   </button>
                 </Show>
               </div>
-              <Show when={p().did !== bridge.clients.did && !p().viewer?.blocking && !p().viewer?.blockedBy}>
+              <Show when={p().did !== bridge.clients.did && !blockWalled(p())}>
                 <FollowButton profile={p()} />
                 <PrivateAccountTag did={p().did} />
               </Show>
@@ -403,12 +403,12 @@ export function Profile(props: {actor?: string}) {
               </div>
             </div>
             {/* Each direction of a block on its own line, so a block both ways shows both. */}
-            <Show when={p().viewer?.blocking || p().viewer?.blockedBy}>
+            <Show when={blockWalled(p())}>
               <p class="profile-block-note">
-                <Show when={p().viewer?.blocking}>
+                <Show when={youBlock(p())}>
                   <span>You blocked this account.</span>
                 </Show>
-                <Show when={p().viewer?.blockedBy}>
+                <Show when={blocksYou(p())}>
                   <span>This account is blocking you.</span>
                 </Show>
               </p>
@@ -451,7 +451,7 @@ export function Profile(props: {actor?: string}) {
           </header>
         )}
       </Show>
-      <Show when={loaded() && !loaded()!.viewer?.blocking && !loaded()!.viewer?.blockedBy}>
+      <Show when={loaded() && !blockWalled(loaded())}>
         <div class="profile-tabs" role="tablist" aria-label="Profile sections">
           <For each={tabs()}>
             {(t, i) => (
