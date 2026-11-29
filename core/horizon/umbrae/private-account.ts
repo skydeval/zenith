@@ -104,6 +104,7 @@ export const PRIVATE_METHODS = {
   move: 'tools.umbrae.private.move',
   requestFollow: 'tools.umbrae.private.requestFollow',
   withdrawRequest: 'tools.umbrae.private.withdrawRequest',
+  unfollow: 'tools.umbrae.private.unfollow',
   listRequests: 'tools.umbrae.private.listRequests',
   getAccess: 'tools.umbrae.private.getAccess',
   listRecords: 'tools.umbrae.private.listRecords',
@@ -1106,6 +1107,11 @@ export async function changeServingApp(
   if (!isServiceRef(newApp)) throw new PrivateAccountError('NoServingApp')
   const declared = await getOwnPrivateDeclaration(pds, did)
   if (!declared) throw new PrivateAccountError('NotPrivate')
+  // v0.10.7: the unfollows stay behind at the old app, so its departures
+  // go first.
+  if (declared.servingApp !== newApp) {
+    await waitingAndDeparted(pds, did, declared.servingApp).catch(() => {})
+  }
   const space = ownSpace(did).toString()
   await updateSpace(pds, {space, policy: policyToObject(managedPolicy(newApp))})
   if (newAppClientId) {
@@ -1145,9 +1151,22 @@ export async function requestFollow(
   actor: string,
   {app}: {app?: string} = {},
 ): Promise<'requested' | 'allowed'> {
-  let out: {state?: unknown} | undefined
+  return (await requestFollowState(pds, actor, {app})).state
+}
+
+/**
+ * Ask to follow a Private account, with whether you now follow it
+ * (v0.10.7): `following` is true only when an approval of you counts.
+ * Throws `PrivateAccountError('BlockedByActor')` when its owner blocks you.
+ */
+export async function requestFollowState(
+  pds: Client,
+  actor: string,
+  {app}: {app?: string} = {},
+): Promise<{state: 'requested' | 'allowed'; following: boolean}> {
+  let out: {state?: unknown; following?: unknown} | undefined
   try {
-    out = await atApp<{state?: unknown} | undefined>(
+    out = await atApp<{state?: unknown; following?: unknown} | undefined>(
       pds,
       await appOf(actor, app),
       PRIVATE_METHODS.requestFollow,
@@ -1160,7 +1179,8 @@ export async function requestFollow(
     }
     throw error
   }
-  return out?.state === 'allowed' ? 'allowed' : 'requested'
+  const state = out?.state === 'allowed' ? 'allowed' : 'requested'
+  return {state, following: state === 'allowed' && out?.following === true}
 }
 
 /** Withdraw a follow request. */
@@ -1187,17 +1207,78 @@ export async function getPrivateAccess(
   actor: string,
   {app}: {app?: string} = {},
 ): Promise<PrivateAccess> {
-  const out = await queryApp<{state?: unknown}>(
+  return (await getPrivateAccessState(pds, actor, {app})).state
+}
+
+function accessOf(out: {state?: unknown; following?: unknown} | undefined): {
+  state: PrivateAccess
+  following: boolean
+} {
+  const state =
+    (['owner', 'allowed', 'requested', 'blocked'] as const).find(
+      s => s === out?.state,
+    ) ?? 'none'
+  return {state, following: state === 'allowed' && out?.following === true}
+}
+
+/**
+ * Your access to a Private account, with whether you follow it (v0.10.7):
+ * `following` is true only when you're allowed through an approval of you,
+ * not through its owner's other rules. Show "Following" and "Unfollow"
+ * only then.
+ */
+export async function getPrivateAccessState(
+  pds: Client,
+  actor: string,
+  {app}: {app?: string} = {},
+): Promise<{state: PrivateAccess; following: boolean}> {
+  const out = await queryApp<{state?: unknown; following?: unknown}>(
     pds,
     await appOf(actor, app),
     PRIVATE_METHODS.getAccess,
     {actor},
   )
-  return (
-    (['owner', 'allowed', 'requested', 'blocked'] as const).find(
-      s => s === out.state,
-    ) ?? 'none'
+  return accessOf(out)
+}
+
+/**
+ * Stop following a Private account (v0.10.7): its serving app records the
+ * unfollow, and none of its owner's approvals of you count until you ask
+ * again, when the owner approves anew. Your replies, likes and reposts
+ * inside then hide, unless its other rules admit you: say so first. A
+ * public follow you wrote (`publicFollow`, its address) and a hidden follow
+ * of it go too. Returns your new access.
+ */
+export async function unfollowPrivate(
+  pds: Client,
+  actor: string,
+  {app, publicFollow}: {app?: string; publicFollow?: string} = {},
+): Promise<{state: PrivateAccess; following: boolean}> {
+  const out = await atApp<{state?: unknown; following?: unknown} | undefined>(
+    pds,
+    await appOf(actor, app),
+    PRIVATE_METHODS.unfollow,
+    {actor},
   )
+  const did = pds.assertDid
+  // Only your own public follow, by its address.
+  const follow = publicFollow?.match(
+    /^at:\/\/([^/]+)\/app\.bsky\.graph\.follow\/([^/]+)$/,
+  )
+  if (follow && follow[1] === did) {
+    try {
+      await pdsProcedure(pds, REPO.deleteRecord, {
+        repo: did,
+        collection: 'app.bsky.graph.follow',
+        rkey: follow[2],
+      })
+    } catch (error) {
+      if (!isNotFound(error)) throw error
+    }
+  }
+  const {unfollowHidden} = await import('./follows')
+  await unfollowHidden(pds, actor)
+  return {...accessOf(out), following: false}
 }
 
 /** One account asking to follow you. */
@@ -1213,12 +1294,17 @@ export async function listFollowRequests(
     did,
     app ?? (await getOwnPrivateDeclaration(pds, did))?.servingApp,
   )
-  const out = await queryApp<{requests?: unknown; cursor?: unknown}>(
-    pds,
-    at,
-    PRIVATE_METHODS.listRequests,
-    {...(cursor ? {cursor} : {}), ...(limit ? {limit: String(limit)} : {})},
-  )
+  const out = await queryApp<{
+    requests?: unknown
+    cursor?: unknown
+    departures?: unknown
+  }>(pds, at, PRIVATE_METHODS.listRequests, {
+    ...(cursor ? {cursor} : {}),
+    ...(limit ? {limit: String(limit)} : {}),
+  })
+  // Departures (v0.10.7), on a call without a cursor: delete exactly those
+  // approvals, quietly.
+  if (!cursor) await clearDepartures(pds, did, readDepartures(out.departures))
   const requests = Array.isArray(out.requests)
     ? out.requests.flatMap(r => {
         const each = (r ?? {}) as Record<string, unknown>
@@ -1241,6 +1327,94 @@ export async function listFollowRequests(
     requests,
     ...(typeof out.cursor === 'string' ? {cursor: out.cursor} : {}),
   }
+}
+
+/** An account that unfollowed, and its approvals that no longer count. */
+type Departure = {did: string; approvals: string[]}
+
+function readDepartures(v: unknown): Departure[] {
+  if (!Array.isArray(v)) return []
+  return v.flatMap(raw => {
+    const d = (raw ?? {}) as {did?: unknown; approvals?: unknown}
+    if (typeof d.did !== 'string' || !isValidDid(d.did)) return []
+    const approvals = Array.isArray(d.approvals)
+      ? d.approvals.filter((k): k is string => typeof k === 'string')
+      : []
+    return approvals.length ? [{did: d.did, approvals}] : []
+  })
+}
+
+/**
+ * Delete departed approvals: exactly the listed keys, and only those that
+ * are approvals of the account they're listed for, so a newer approval of
+ * anyone is never touched. Never throws; what's left is listed again.
+ */
+async function clearDepartures(
+  pds: Client,
+  did: string,
+  departures: Departure[],
+) {
+  if (!departures.length) return
+  try {
+    const mine = new Map(
+      (await ownApprovals(pds, did)).map(a => [a.rkey, a.subject]),
+    )
+    const gone = departures.flatMap(d =>
+      d.approvals.filter(rkey => mine.get(rkey) === d.did),
+    )
+    const space = ownSpace(did).toString()
+    for (let i = 0; i < gone.length; i += APPROVALS_BATCH) {
+      await applySpaceWrites(pds, {
+        space,
+        repo: did,
+        writes: gone
+          .slice(i, i + APPROVALS_BATCH)
+          .map(rkey => spaceWrite('delete', PRIVATE_APPROVAL, rkey)),
+      })
+    }
+  } catch {
+    // Listed again at the next read.
+  }
+}
+
+/**
+ * Every request waiting at your serving app, and the accounts in its
+ * departures, clearing those (`listFollowRequests`). Up to 20 pages.
+ */
+async function waitingAndDeparted(
+  pds: Client,
+  did: string,
+  app?: string,
+): Promise<{requests: Set<string>; departed: Set<string>}> {
+  const at = await appOf(
+    did,
+    app ?? (await getOwnPrivateDeclaration(pds, did))?.servingApp,
+  )
+  const requests = new Set<string>()
+  const departed = new Set<string>()
+  let cursor: string | undefined
+  for (let page = 0; page < 20; page++) {
+    const out = await queryApp<{
+      requests?: unknown
+      cursor?: unknown
+      departures?: unknown
+    }>(pds, at, PRIVATE_METHODS.listRequests, {
+      ...(cursor ? {cursor} : {}),
+      limit: '100',
+    })
+    if (!cursor) {
+      const departures = readDepartures(out.departures)
+      for (const d of departures) departed.add(d.did)
+      await clearDepartures(pds, did, departures)
+    }
+    for (const r of Array.isArray(out.requests) ? out.requests : []) {
+      const each = (r ?? {}) as {did?: unknown}
+      if (typeof each.did === 'string') requests.add(each.did)
+    }
+    cursor = typeof out.cursor === 'string' ? out.cursor : undefined
+    if (!cursor) break
+  }
+  return {requests, departed}
 }
 
 /** One account you've approved, with its approval records. */
@@ -1348,9 +1522,12 @@ export async function approveFollowRequests(
   dids: string[],
   now = () => new Date().toISOString(),
 ) {
+  // Only from requests (v0.10.7): an account that unfollowed asks again
+  // before an approval of it counts. Reading them clears departures first.
+  const {requests} = await waitingAndDeparted(pds, did)
   const have = new Set((await ownApprovals(pds, did)).map(a => a.subject))
   const todo = [...new Set(dids)].filter(
-    d => isValidDid(d) && d !== did && !have.has(d),
+    d => isValidDid(d) && d !== did && !have.has(d) && requests.has(d),
   )
   const space = ownSpace(did).toString()
   const at = now()
@@ -1404,10 +1581,14 @@ export async function migrateToApprovals(
   const marker = approvalsInSpace(rules)
   // Marked (or a marker the account can't read): never again.
   if (marker !== false) return {ran: false, copied: 0}
+  // v0.10.7: never an account waiting in requests or that unfollowed.
+  const {requests, departed} = await waitingAndDeparted(pds, did)
   const have = new Set((await ownApprovals(pds, did)).map(a => a.subject))
   const members = (await listFollowers(pds, did))
     .map(m => m.did)
-    .filter(d => d !== did && !have.has(d))
+    .filter(
+      d => d !== did && !have.has(d) && !requests.has(d) && !departed.has(d),
+    )
   const at = now()
   const approvals = [...new Set(members)].map(d =>
     approvalWrite(d, nextTidStr(did), at),
