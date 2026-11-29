@@ -72,6 +72,31 @@ function who(n: NotificationView) {
   return others > 0 ? `${displayName(first)} and ${others} other${others === 1 ? '' : 's'}` : displayName(first)
 }
 
+type Thumb = {src: string; alt: string}
+
+/*
+ * The pictures a post shows, small, for a notification about it: images,
+ * a video's still, a link card's picture, gallery items, and the media
+ * beside a quote. At most four.
+ */
+function postThumbs(embed: unknown): Thumb[] {
+  const e = (embed ?? {}) as {$type?: string; [k: string]: unknown}
+  const t = e.$type ?? ''
+  if (t === 'app.bsky.embed.images#view') return ((e.images as {thumb: string; alt?: string}[]) ?? []).map((i) => ({src: i.thumb, alt: i.alt ?? ''}))
+  if (t === 'app.bsky.embed.video#view') return e.thumbnail ? [{src: e.thumbnail as string, alt: (e.alt as string) ?? ''}] : []
+  if (t === 'app.bsky.embed.external#view') {
+    const x = e.external as {thumb?: string; title?: string} | undefined
+    return x?.thumb ? [{src: x.thumb, alt: x.title ?? ''}] : []
+  }
+  if (t === 'app.bsky.embed.gallery#view')
+    return ((e.items as {thumbnail?: string; alt?: string}[]) ?? []).filter((i) => i.thumbnail).map((i) => ({src: i.thumbnail!, alt: i.alt ?? ''}))
+  if (t === 'app.bsky.embed.recordWithMedia#view') return postThumbs(e.media)
+  return []
+}
+
+/* Labels that cover media: their thumbnails stay blurred here too. */
+const COVERING_LABELS = new Set(['porn', 'sexual', 'nudity', 'graphic-media', 'gore'])
+
 /** An actor-group row: who, what, and the post it's about. */
 function GroupRow(props: {n: NotificationView}) {
   const subject = () => props.n.post ?? props.n.posts?.[0]
@@ -121,7 +146,14 @@ function GroupRow(props: {n: NotificationView}) {
         {(p) => (
           /* Named short; the post's text is its description (the whole post read as a link name was too much). */
           <A href={postPath(p().uri)} class="notif-subject" id={`ns-${props.n.id}`} aria-label="Open post" aria-describedby={`ns-${props.n.id}`}>
-            {p().record.text || 'Your post'}
+            <Show when={p().record.text || !postThumbs(p().embed).length}>
+              <span class="notif-subject-text">{p().record.text || 'Your post'}</span>
+            </Show>
+            <Show when={postThumbs(p().embed).length}>
+              <span class="notif-thumbs" classList={{covered: !!p().labels?.some((l) => COVERING_LABELS.has(l.val))}}>
+                <For each={postThumbs(p().embed).slice(0, 4)}>{(t) => <img src={t.src} alt={t.alt} loading="lazy" />}</For>
+              </span>
+            </Show>
           </A>
         )}
       </Show>
