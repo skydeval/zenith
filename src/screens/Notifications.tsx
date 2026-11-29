@@ -214,10 +214,10 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
   )
 }
 
-const MODE_LABEL: Record<NotificationsMode, string> = {public: 'Public', kryphocron: 'Kryphocron', hidden: 'Hidden'}
+const MODE_LABEL: Record<NotificationsMode, string> = {public: 'Public', kryphocron: 'Kryphocron', hidden: 'Umbrae'}
 
 /*
- * Notifications, Public and (for a member) Kryphocron, and Hidden where
+ * Notifications, Public and (for a member) Kryphocron, and Umbrae where
  * Umbrae is on, as the shared code shows them:
  * grouped likes, reposts and follows; replies, quotes and mentions as posts.
  * Opening a mode marks it seen up to the first page's request time.
@@ -257,7 +257,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const [filter, setFilter] = createSignal<NotificationsFilter>('all')
   const features = useTick(subscribePrismFeatures)
   const activityShown = () => (features(), servesFeature(ACTIVITY_FEATURE, bridge.clients.did))
-  /* Hidden (Umbrae) has one list: no pills. */
+  /* Umbrae has one list: no pills. */
   const filters = (): Array<{key: NotificationsFilter; label: string}> =>
     mode() === 'public' ? PUBLIC_FILTERS : mode() === 'hidden' ? [{key: 'all', label: 'All'}] : kryphocronFilters(activityShown())
   const [items, setItems] = createSignal<NotificationView[]>([])
@@ -465,14 +465,14 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     onCleanup(() => io.disconnect())
   })
 
-  /* Public, then Kryphocron for a member, then Hidden where Umbrae is on. */
+  /* Public, then Kryphocron for a member, then Umbrae where it's on. */
   const modes = (): NotificationsMode[] => {
     const out: NotificationsMode[] = ['public']
     if (bridge.source()) out.push('kryphocron')
     if (umbraeReadable()) out.push('hidden')
     return out
   }
-  /* Hidden went (signed out of Umbrae, prism's switch off): back to Public. */
+  /* Umbrae went: back to Public. */
   createEffect(() => {
     if (!modes().includes(mode())) setMode('public')
   })
