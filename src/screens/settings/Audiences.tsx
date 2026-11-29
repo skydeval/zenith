@@ -317,10 +317,21 @@ export function ListEditor(props: {
         }
         setSearching(true)
         searchTimer = setTimeout(() => {
-          bridge.clients.appviewClient.call(app.bsky.actor.searchActorsTypeahead, {q, limit: 8}).then(
-            (res) => {
+          /* A whole handle or DID is also looked up directly and put first: search may not know a new account yet. */
+          const exact = q.replace(/^@/, '')
+          const looksExact = /^did:[a-z]+:/.test(exact) || /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(exact)
+          const direct = looksExact
+            ? bridge.clients.appviewClient.call(app.bsky.actor.getProfile, {actor: exact as never}).then(
+                (p) => p as unknown as ProfileBasic,
+                () => undefined,
+              )
+            : Promise.resolve(undefined)
+          Promise.all([bridge.clients.appviewClient.call(app.bsky.actor.searchActorsTypeahead, {q, limit: 8}), direct]).then(
+            ([res, hit]) => {
               if (n !== searchSeq) return
-              setResults((res as unknown as {actors: ProfileBasic[]}).actors.filter((a) => a.did !== bridge.clients.did))
+              const listed = (res as unknown as {actors: ProfileBasic[]}).actors
+              const all = hit && !listed.some((a) => a.did === hit.did) ? [hit, ...listed] : listed
+              setResults(all.filter((a) => a.did !== bridge.clients.did))
               setSearchFailed(false)
               setSearching(false)
             },

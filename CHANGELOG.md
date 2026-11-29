@@ -38,6 +38,8 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Adding people to a group or list finds an account by its exact handle even
+  when search doesn't know it yet.
 - A post you've just sent, opened from "Posted", says Loading until it's ready
   instead of "This post was deleted".
 - A video or YouTube player stops when you open something on top of its post
