@@ -43,6 +43,8 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A thread whose earlier post is from someone you muted no longer looks as
+  if nothing came before: that post shows a cover with Show, as on Bluesky.
 - On a post with quotes turned off, the quote count sits by its button again.
 - The report form's reasons stack in a list again, instead of running off the
   side of the dialog.

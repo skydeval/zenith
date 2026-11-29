@@ -226,7 +226,8 @@ export function PostCard(props: {
     <Show when={!isDeleted(props.post.uri)} fallback={<Show when={variant() === 'focus'}><p class="muted pad">This post has been deleted.</p></Show>}>
     {/* An Umbrae block either way: an opened post or a thread's parent shows the blocked card, as Bluesky sends one across a public block. Lists drop it. */}
     <Show when={!umbraeWalledCard()} fallback={<div class="post post-hidden">Post from an account you blocked or that blocked you.</div>}>
-    <Show when={!(mod().filter && variant() !== 'focus')}>
+    {/* A thread's parent is never dropped, as on Bluesky: a muted or filtered one gets its cover, with Show. */}
+    <Show when={!(mod().filter && variant() !== 'focus' && variant() !== 'parent')}>
     <Show
       when={!mod().blur || revealed()}
       fallback={
