@@ -14,6 +14,8 @@ declare module '#/horizon/umbrae/scopes' {
   export function hasUmbraeScopes(granted: string | undefined): boolean
   export function hasUmbraeAccountScopes(granted: string | undefined): boolean
   export function hasUmbraePrivateScopes(granted: string | undefined): boolean
+  /** Whether the optional v0.10.6 set was granted: status, blocks, starter packs, feed generators, verification, opt-outs, list subscriptions. */
+  export function hasUmbraeParityScopes(granted: string | undefined): boolean
 }
 
 declare module '#/horizon/umbrae/sign-in' {
@@ -117,6 +119,27 @@ declare module '#/horizon/umbrae/rules/space' {
   export function communitySpace(author: string, community: {app: string; key: string}): Result<SpaceRef, UriError>
   /** Whether a space has a community space's shape (a `c-` key). */
   export function isCommunitySpace(space: SpaceRef): boolean
+  /** Your hidden blocks' space (skey `blocks`, v0.10.4). */
+  export function blocksSpace(author: string): Result<SpaceRef, UriError>
+  export function isBlocksSpace(space: SpaceRef): boolean
+}
+
+declare module '#/horizon/umbrae/hidden-blocks' {
+  import type {Client} from '@atproto/lex'
+  import type {CommunityRef} from '#/horizon/umbrae/rules/community-key'
+  export class HiddenBlockWriteError extends Error {}
+  /** The DIDs you block in Umbrae. */
+  export function getHiddenBlocks(did: string | undefined): string[]
+  export function hiddenBlocksLoaded(did: string | undefined): boolean
+  /** Which of `accounts` you block in Umbrae: warn before adding them back to a group. */
+  export function hiddenlyBlocked(did: string | undefined, accounts: string[]): string[]
+  export function resetHiddenBlocks(): void
+  export function loadHiddenBlocks(pds: Client, did: string): Promise<void>
+  /** Communities your block list went to for the first time, to tell you about once. */
+  export function takeHiddenBlockNotices(did: string): CommunityRef[]
+  export function hiddenBlock(pds: Client, subject: string): Promise<{newlyShared: CommunityRef[]; failed: CommunityRef[]; removedFrom: string[]}>
+  export function hiddenUnblock(pds: Client, subject: string): Promise<{newlyShared: CommunityRef[]; failed: CommunityRef[]}>
+  export function shareHiddenBlocksWith(pds: Client, did: string, community: CommunityRef): Promise<{newlyShared: boolean}>
 }
 
 declare module '#/horizon/umbrae/exemptions' {
@@ -522,10 +545,14 @@ declare module '#/horizon/umbrae/list-subscriptions' {
     purpose: import('#/horizon/umbrae/rules/list').Purpose
     name: string
     description?: string
+    /** Its picture, fetched from the serving app with the list's address (`getServedListAvatar`). */
+    avatar?: import('#/horizon/umbrae/rules/social').BlobRef
+    /** The community it's shared with, when it lives in a community space. */
+    community?: import('#/horizon/umbrae/rules/community-key').CommunityRef
     itemCount?: number
     indexedAt?: string
   }
-  export function getServedHiddenLists(pds: Client, opts?: {space?: string; actor?: string}): Promise<ServedHiddenList[]>
+  export function getServedHiddenLists(pds: Client, opts?: {space?: string; actor?: string; community?: string}): Promise<ServedHiddenList[]>
   export function getServedHiddenList(
     pds: Client,
     listUri: string,
@@ -539,6 +566,8 @@ declare module '#/horizon/umbrae/list-avatar' {
   /** A list's picture as an object URL, fetched through the list's own space; undefined without one. */
   export function getHiddenListAvatar(pds: Client, list: {uri: string; list: {avatar?: {cid: string}}}): Promise<string | undefined>
   export class HiddenListAvatarError extends Error {}
+  /** A served list's picture through the serving app (community lists included); undefined without one. */
+  export function getServedListAvatar(pds: Client, view: {uri: string; avatar?: {cid: string}}): Promise<string> | undefined
 }
 
 declare module '#/horizon/umbrae/own-profile' {

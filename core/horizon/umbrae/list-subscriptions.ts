@@ -23,6 +23,7 @@ import {useSyncExternalStore} from 'react'
 import {type Client} from '@atproto/lex'
 import {toDatetimeString} from '@atproto/syntax'
 import {t} from '@lingui/core/macro'
+import {CID} from 'multiformats/cid'
 
 import {nextTidStr} from '#/horizon/tid-clock'
 import {ensureOnlyMe} from './groups'
@@ -39,8 +40,14 @@ import {
   listSpaceRecords,
   putSpaceRecord,
 } from './protocol'
+import {
+  type CommunityRef,
+  communitySkey,
+  readCommunityRef,
+} from './rules/community-key'
 import {LIST, LIST_SUBSCRIPTION} from './rules/lexicons'
 import {type ListAction, type Purpose} from './rules/list'
+import {type BlobRef} from './rules/social'
 import {isValidDid, SpaceRecordUri} from './rules/uri'
 import {validateRecord} from './rules/validate'
 
@@ -282,8 +289,42 @@ export type ServedHiddenList = {
   purpose: Purpose
   name: string
   description?: string
+  /**
+   * Its picture (prism's Umbrae v0.10 build): fetched from the serving app
+   * with the list's address (`getServedListAvatar`).
+   */
+  avatar?: BlobRef
+  /** The community it's shared with, when it lives in a community space. */
+  community?: CommunityRef
   itemCount?: number
   indexedAt?: string
+}
+
+const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+
+/** A served picture: a CID, an image type, at most 1 MB. */
+function servedAvatar(v: unknown): BlobRef | undefined {
+  const a = (v ?? {}) as {cid?: unknown; mimeType?: unknown; size?: unknown}
+  if (
+    typeof a.cid !== 'string' ||
+    typeof a.mimeType !== 'string' ||
+    !AVATAR_TYPES.includes(a.mimeType) ||
+    typeof a.size !== 'number' ||
+    !Number.isInteger(a.size) ||
+    a.size < 0 ||
+    a.size > 1_000_000
+  ) {
+    return undefined
+  }
+  try {
+    return {
+      cid: CID.parse(a.cid).toString(),
+      mimeType: a.mimeType,
+      size: a.size,
+    }
+  } catch {
+    return undefined
+  }
 }
 
 const PURPOSES: Purpose[] = ['mod', 'curate', 'block', 'mute', 'reference']
@@ -294,7 +335,9 @@ function text(v: unknown): string | undefined {
 
 /**
  * A served list view, checked: a `tools.umbrae.list` address, its space
- * (matching the address when given) and a purpose.
+ * (matching the address when given) and a purpose. A `community` must be
+ * the one its space is for, or the view is dropped; a malformed `avatar`
+ * is left out.
  */
 export function parseServedList(raw: unknown): ServedHiddenList | undefined {
   const l = (raw ?? {}) as Record<string, unknown>
@@ -312,6 +355,16 @@ export function parseServedList(raw: unknown): ServedHiddenList | undefined {
   ) {
     return undefined
   }
+  let community: CommunityRef | undefined
+  if (l.community !== undefined) {
+    try {
+      community = readCommunityRef(l.community)
+    } catch {
+      return undefined
+    }
+    if (parsed.value.space.skey !== communitySkey(community)) return undefined
+  }
+  const avatar = servedAvatar(l.avatar)
   const audience = (l.audience ?? {}) as {kind?: unknown}
   return {
     uri,
@@ -322,6 +375,8 @@ export function parseServedList(raw: unknown): ServedHiddenList | undefined {
     purpose,
     name,
     ...(text(l.description) ? {description: text(l.description)} : {}),
+    ...(avatar ? {avatar} : {}),
+    ...(community ? {community} : {}),
     ...(typeof l.itemCount === 'number' && l.itemCount >= 0
       ? {itemCount: l.itemCount}
       : {}),
@@ -331,18 +386,27 @@ export function parseServedList(raw: unknown): ServedHiddenList | undefined {
 
 /**
  * Hidden lists you can see: in one space with `space`, by one account with
- * `actor`, or every one you can see.
+ * `actor`, shared with one community (prism's serving app) with
+ * `community`, by its key, or every one you can see.
  */
 export async function getServedHiddenLists(
   pds: Client,
-  {space, actor}: {space?: string; actor?: string} = {},
+  {
+    space,
+    actor,
+    community,
+  }: {space?: string; actor?: string; community?: string} = {},
 ): Promise<ServedHiddenList[]> {
   const out = await umbraeCall<{lists?: unknown}>(
     pds,
     UMBRAE_METHODS.getLists,
     {
       method: 'POST',
-      body: {...(space ? {space} : {}), ...(actor ? {actor} : {})},
+      body: {
+        ...(space ? {space} : {}),
+        ...(actor ? {actor} : {}),
+        ...(community ? {community} : {}),
+      },
     },
   )
   return Array.isArray(out.lists)
@@ -424,15 +488,19 @@ export async function getServedListSubscriptions(
         const s = (raw ?? {}) as {
           uri?: unknown
           list?: unknown
+          action?: unknown
           createdAt?: unknown
         }
         const uri = text(s.uri)
         const view = parseServedList(s.list)
+        const action: ListAction | undefined =
+          s.action === 'mute' || s.action === 'block' ? s.action : undefined
         return uri && view?.cid
           ? [
               {
                 uri,
                 list: {uri: view.uri, cid: view.cid},
+                ...(action ? {action} : {}),
                 createdAt: text(s.createdAt) ?? '',
                 view,
               },
@@ -489,7 +557,7 @@ export async function applySubscribedHiddenLists(pds: Client, did: string) {
           purpose: got.list.purpose,
           name: got.list.name,
           description: got.list.description,
-          avatar: undefined,
+          avatar: got.list.avatar,
           createdAt: sub.createdAt,
         },
         items: got.items,

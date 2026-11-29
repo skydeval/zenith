@@ -23,12 +23,18 @@
  *    replying, liking, reposting and gating their replies in other
  *    private accounts' spaces. The `tools.umbrae.private` lexicon is
  *    published, so a PDS can resolve the scope.
+ * 7. Lexicon parity (v0.10.6, published by prism): verifications, feed
+ *    generators, starter packs, opt-outs and list subscriptions in the
+ *    user's own spaces; opting out of others' reference lists; the hidden
+ *    status beside the profile; and the block space (create and delete it,
+ *    block and unblock). Removing a blocked account from the user's groups
+ *    and followers is the existing `manage=update`.
  *
  * The first two are what hidden posts need; a session without the third
  * keeps hidden posts and only lacks the v0.4.2 features until the user
  * agrees again (so testers who turned hidden posts on aren't switched off),
- * and likewise for the fourth (the one profile), the fifth (communities)
- * and the sixth (the Private account).
+ * and likewise for the fourth (the one profile), the fifth (communities),
+ * the sixth (the Private account) and the seventh (lexicon parity).
  *
  * `space:` is the protocol's scope name; Horizon calls these groups.
  */
@@ -60,6 +66,14 @@ const UMBRAE_PRIVATE_SCOPES = [
   'space:tools.umbrae.private?authority=*&collection=app.bsky.feed.post&collection=app.bsky.feed.repost&collection=app.bsky.feed.like&collection=app.bsky.feed.postgate',
 ] as const
 
+/** Lexicon parity: blocks, status, verifications, generators, packs (v0.10.6). */
+const UMBRAE_PARITY_SCOPES = [
+  'space:tools.umbrae.space?collection=app.bsky.graph.verification&collection=tools.umbrae.feedGenerator&collection=tools.umbrae.starterpack&collection=tools.umbrae.listOptOut&collection=tools.umbrae.listSubscription',
+  'space:tools.umbrae.space?authority=*&collection=tools.umbrae.listOptOut',
+  'space:tools.umbrae.space?skey=profile&collection=app.bsky.actor.status',
+  'space:tools.umbrae.space?skey=blocks&collection=app.bsky.graph.block&manage=create&manage=delete',
+] as const
+
 /** Every Umbrae permission a sign-in asks for. */
 export const UMBRAE_SCOPES = [
   ...UMBRAE_CORE_SCOPES,
@@ -67,6 +81,7 @@ export const UMBRAE_SCOPES = [
   ...UMBRAE_PROFILE_SCOPES,
   ...UMBRAE_COMMUNITY_SCOPES,
   ...UMBRAE_PRIVATE_SCOPES,
+  ...UMBRAE_PARITY_SCOPES,
 ] as const
 
 /**
@@ -197,4 +212,13 @@ export async function sessionScope(session: {
  */
 export function hasUmbraePrivateScopes(granted: string | undefined): boolean {
   return grantsAll(granted, [...UMBRAE_CORE_SCOPES, ...UMBRAE_PRIVATE_SCOPES])
+}
+
+/**
+ * Whether a granted scope string also carries v0.10.6's permissions:
+ * hidden blocks and status, verifications, generators, starter packs and
+ * opt-outs.
+ */
+export function hasUmbraeParityScopes(granted: string | undefined): boolean {
+  return grantsAll(granted, [...UMBRAE_CORE_SCOPES, ...UMBRAE_PARITY_SCOPES])
 }

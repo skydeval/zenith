@@ -113,6 +113,40 @@ export function hiddenListAction(
   return resolveListAction(did, uri.value, list.list, mine, false)
 }
 
+/**
+ * The accounts `did` blocks in hidden mode (v0.10.4, `hidden-blocks.ts`).
+ * In the account's own views they apply like a block list of its own,
+ * shown as `HIDDEN_BLOCKS_LIST`.
+ */
+let blockSubjects: {did: string; subjects: string[]} | undefined
+
+export function setHiddenBlockSubjects(did: string, subjects: string[]) {
+  blockSubjects = {did, subjects}
+  if (store?.did === did) store = {...store, version: store.version + 1}
+  for (const listener of listeners) listener()
+}
+
+/**
+ * The block list hidden blocks show as in the account's own views: never a
+ * record, and named only to the account itself.
+ */
+function hiddenBlocksList(did: string): HiddenList | undefined {
+  const subjects = blockSubjects?.did === did ? blockSubjects.subjects : []
+  if (subjects.length === 0) return undefined
+  return {
+    uri: `at:space/${did}/tools.umbrae.space/blocks/${did}/${LIST}/blocks`,
+    rkey: 'blocks',
+    list: {
+      purpose: 'block',
+      name: 'Umbrae',
+      description: undefined,
+      avatar: undefined,
+      createdAt: '',
+    },
+    items: subjects.map(subject => ({subject, uri: ''})),
+  }
+}
+
 export function getSubscribedHiddenLists(
   did: string | undefined,
 ): HiddenList[] {
@@ -145,6 +179,7 @@ export function resetHiddenLists() {
   store = undefined
   subscribed = undefined
   uses = undefined
+  blockSubjects = undefined
   for (const listener of listeners) listener()
 }
 
@@ -490,13 +525,15 @@ function byAction(did: string | undefined, action: ListAction) {
   const out = new Map<string, HiddenList>()
   const seen = new Set<string>()
   // The account's own lists first, then those it subscribes to.
+  const blocks = did && action === 'block' ? hiddenBlocksList(did) : undefined
   for (const list of [
     ...getHiddenLists(did),
     ...getSubscribedHiddenLists(did),
+    ...(blocks ? [blocks] : []),
   ]) {
     if (seen.has(list.uri)) continue
     seen.add(list.uri)
-    if (hiddenListAction(did, list) !== action) continue
+    if (list !== blocks && hiddenListAction(did, list) !== action) continue
     for (const item of list.items) {
       if (!out.has(item.subject)) out.set(item.subject, list)
     }

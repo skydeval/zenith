@@ -32,6 +32,8 @@ import type {ProfileBasic} from '../types'
 import {ListEditor as PeopleEditor} from './settings/Audiences'
 import {ListPeople} from './HiddenList'
 import {getServedHiddenList, getServedHiddenLists, type ServedHiddenList} from '#/horizon/umbrae/list-subscriptions'
+import {getServedListAvatar} from '#/horizon/umbrae/list-avatar'
+import {ListIcon} from '../components/Icons'
 import {HIDDEN_PURPOSE_LABEL, isModPurpose, type ListAction, setSubscribed, subscribedTo, subscriptionAction} from '../state/umbrae-lists'
 import {type Purpose} from '#/horizon/umbrae/rules/list'
 
@@ -787,6 +789,7 @@ function SharedLists(props: {space: string; label: string}) {
               {(l) => (
                 <li class="person">
                   <A href={sharedListPath(l.uri)} class="person-link">
+                    <ServedListPicture list={l} size={40} />
                     <span class="person-names">
                       <b>{l.name}</b>
                       <span class="handle">
@@ -804,6 +807,36 @@ function SharedLists(props: {space: string; label: string}) {
         </Show>
       )}
     </Show>
+  )
+}
+
+/* A shared list's picture, fetched from the serving app with the list's address (community lists too), or a list mark. */
+function ServedListPicture(props: {list: ServedHiddenList; size: number}) {
+  const [src, setSrc] = createSignal<string>()
+  createEffect(
+    on(
+      () => props.list.avatar?.cid,
+      () => {
+        setSrc(undefined)
+        const c = getCurrentClients()
+        const got = c ? getServedListAvatar(c.pdsClient, props.list) : undefined
+        void got?.then(setSrc, () => setSrc(undefined))
+      },
+    ),
+  )
+  return (
+    <span class="list-pic-preview" classList={{empty: !src()}} style={{width: `${props.size}px`, height: `${props.size}px`, 'border-radius': `${Math.round(props.size / 6)}px`}}>
+      <Show
+        when={src()}
+        fallback={
+          <span class="list-pic-empty" aria-hidden="true">
+            <ListIcon />
+          </span>
+        }
+      >
+        {(s) => <img src={s()} alt="" />}
+      </Show>
+    </span>
   )
 }
 
@@ -835,6 +868,7 @@ export function SharedListScreen() {
           {(g) => (
             <>
               <header class="list-head">
+                <ServedListPicture list={g().list} size={88} />
                 <div>
                   <h1 id={`${id}-title`}>{g().list.name}</h1>
                   <p class="muted">
@@ -868,6 +902,7 @@ export function ProfileSharedLists(props: {lists: ServedHiddenList[]; name: stri
           {(l) => (
             <li class="person">
               <A href={sharedListPath(l.uri)} class="person-link">
+                <ServedListPicture list={l} size={40} />
                 <span class="person-names">
                   <b>{l.name}</b>
                   <span class="handle">

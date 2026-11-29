@@ -55,6 +55,7 @@ export const COMMUNITY_METHODS = {
   leave: 'tools.umbrae.community.leave',
   registerSpace: 'tools.umbrae.community.registerSpace',
   registerProfile: 'tools.umbrae.community.registerProfile',
+  registerBlocks: 'tools.umbrae.community.registerBlocks',
   listMembers: 'tools.umbrae.community.listMembers',
   decide: 'tools.umbrae.community.decide',
   invite: 'tools.umbrae.community.invite',
@@ -70,6 +71,7 @@ const COMMUNITY_ERRORS = [
   'NoRequest',
   'SpaceNotFound',
   'ProfileNotFound',
+  'BlocksNotFound',
 ] as const
 
 /** The errors a community's app answers with. */
@@ -110,7 +112,11 @@ export type CommunityDetail = {
   joinMode: JoinMode
   /** Shown to anyone the app admits; an unlisted one only to members. */
   listed: boolean
-  /** The community's hidden labeler, if it has one. */
+  /**
+   * The DID of the account behind the community's labeler (prism's Umbrae
+   * v0.10 build: cairn's writer), absent while it names none. It isn't the
+   * labeler's Umbrae id.
+   */
   labeler?: string
   /**
    * The app's OAuth client ID. A profile space limited by `allowedApps`
@@ -385,7 +391,15 @@ export async function joinCommunity(
     ),
   )
   rememberCommunity(ref)
-  return out?.state === 'member' ? 'member' : 'requested'
+  const state = out?.state === 'member' ? 'member' : 'requested'
+  // A member's app gets the block list too (v0.10.4). Loaded here so the
+  // community calls don't pull in the block writes.
+  if (state === 'member') {
+    void import('./hidden-blocks')
+      .then(m => m.shareHiddenBlocksWith(pds, pds.assertDid, ref))
+      .catch(() => {})
+  }
+  return state
 }
 
 /** Leave, withdraw a request, or decline an invitation. */
@@ -418,6 +432,27 @@ export async function registerCommunityProfile(
     pdsProcedure(
       pds,
       COMMUNITY_METHODS.registerProfile,
+      {key, delegationToken},
+      proxy,
+    ),
+  )
+}
+
+/**
+ * Hand the app your hidden block list (v0.10.4), with a fresh delegation
+ * token for your block space (members only). The app answers
+ * `BlocksNotFound` when it can't sync the space, and drops the list it
+ * held.
+ */
+export async function registerCommunityBlocks(
+  pds: Client,
+  ref: CommunityRef,
+  delegationToken: string,
+) {
+  await call(ref, (key, proxy) =>
+    pdsProcedure(
+      pds,
+      COMMUNITY_METHODS.registerBlocks,
       {key, delegationToken},
       proxy,
     ),

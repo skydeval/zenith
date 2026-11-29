@@ -94,6 +94,54 @@ async function imagesView(
   } as app.bsky.embed.images.View
 }
 
+/**
+ * A gallery (Umbrae v0.10.1; prism serves it as stored): each `#image`
+ * item with an aspect ratio, its image from prism. Items of other types,
+ * and images that fail to load, are left out.
+ */
+async function galleryView(
+  pdsClient: Client,
+  uri: string,
+  items: unknown[],
+): Promise<app.bsky.embed.gallery.View | undefined> {
+  const viewed = await Promise.all(
+    items.map(async raw => {
+      const item = (raw ?? {}) as RecordImage & {$type?: unknown}
+      if (item.$type !== 'app.bsky.embed.gallery#image') return undefined
+      const ratio = item.aspectRatio
+      const cid = blobCid(item.image)
+      if (
+        !cid ||
+        !ratio ||
+        !Number.isInteger(ratio.width) ||
+        !Number.isInteger(ratio.height) ||
+        ratio.width < 1 ||
+        ratio.height < 1
+      ) {
+        return undefined
+      }
+      try {
+        const url = await hiddenImageUrl(pdsClient, uri, cid)
+        return {
+          $type: 'app.bsky.embed.gallery#viewImage',
+          thumbnail: url,
+          fullsize: url,
+          alt: typeof item.alt === 'string' ? item.alt : '',
+          aspectRatio: {width: ratio.width, height: ratio.height},
+        }
+      } catch {
+        return undefined
+      }
+    }),
+  )
+  const shown = viewed.filter(each => each !== undefined)
+  if (shown.length === 0) return undefined
+  return {
+    $type: 'app.bsky.embed.gallery#view',
+    items: shown,
+  } as app.bsky.embed.gallery.View
+}
+
 async function externalView(
   pdsClient: Client,
   uri: string,
@@ -135,11 +183,13 @@ async function embedView(
   const e = embed as {
     $type?: string
     images?: RecordImage[]
+    items?: unknown[]
     external?: Parameters<typeof externalView>[2]
     record?: {uri?: unknown; record?: {uri?: unknown}}
     media?: {
       $type?: string
       images?: RecordImage[]
+      items?: unknown[]
       external?: Parameters<typeof externalView>[2]
     }
   }
@@ -160,6 +210,9 @@ async function embedView(
   if (e.$type === 'app.bsky.embed.images' && Array.isArray(e.images)) {
     return imagesView(pdsClient, uri, e.images)
   }
+  if (e.$type === 'app.bsky.embed.gallery' && Array.isArray(e.items)) {
+    return galleryView(pdsClient, uri, e.items)
+  }
   if (e.$type === 'app.bsky.embed.external' && e.external) {
     return externalView(pdsClient, uri, e.external)
   }
@@ -168,6 +221,7 @@ async function embedView(
 
 type StockEmbedView =
   | app.bsky.embed.images.View
+  | app.bsky.embed.gallery.View
   | app.bsky.embed.external.View
   | app.bsky.embed.record.View
   | app.bsky.embed.recordWithMedia.View

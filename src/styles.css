@@ -473,7 +473,7 @@ button.ep-icon-btn[aria-disabled="true"]:hover { background: none; }
 .list-edit-main + .ep-frame { margin: 0; }
 /* An Umbrae list page: its picture with Change and Remove under it, beside the title. */
 .hidden-list-pic { display: grid; gap: 4px; justify-items: stretch; width: 112px; flex: none; }
-.list-head:has(.hidden-list-pic) { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.list-head:has(.hidden-list-pic), .list-head:has(> .list-pic-preview) { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 .person-link .list-pic-preview { flex: none; }
 /* A shared moderation list's subscribe controls. */
 .sub-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }

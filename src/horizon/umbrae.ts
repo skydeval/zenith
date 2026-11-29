@@ -19,7 +19,8 @@ import {loadHiddenBookmarks} from '#/horizon/umbrae/bookmarks'
 import {loadHiddenFollows} from '#/horizon/umbrae/follows'
 import {UMBRAE_METHODS, umbraeCall} from '#/horizon/umbrae/prism'
 import {getDelegationToken} from '#/horizon/umbrae/protocol'
-import {onlyMeSpace} from '#/horizon/umbrae/rules/space'
+import {blocksSpace, onlyMeSpace} from '#/horizon/umbrae/rules/space'
+import {getHiddenBlocks, loadHiddenBlocks} from '#/horizon/umbrae/hidden-blocks'
 import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 import {onHiddenTimelineLanded, prewarmHiddenTimeline, resetHiddenTimeline} from '#/horizon/umbrae/timeline'
 
@@ -175,6 +176,15 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
     /* Your Umbrae bookmarks and follows (Following reads the follows' public posts in). */
     void loadHiddenBookmarks(pdsClient, did)
     void loadHiddenFollows(pdsClient, did)
+    /* Hidden blocks: applied in your own views, and the block space kept in sync with prism, which enforces them (v0.10.4). */
+    void loadHiddenBlocks(pdsClient, did).then(
+      () => {
+        if (!live || getHiddenBlocks(did).length === 0) return
+        const blocks = blocksSpace(did)
+        if (blocks.ok) handToPrism(pdsClient, blocks.value.toString())
+      },
+      () => {},
+    )
     void loadExemptions(pdsClient, did).then(() => import('../state/umbrae-exemptions').then((m) => m.exemptionsChanged()))
     /* Only me holds the account's lists, exemptions and bookmarks; prism enforces hidden block lists from it, so it's delegated too. */
     /* Lists live in Only me, and (v0.7.0) in your groups and communities too: read them all. */
