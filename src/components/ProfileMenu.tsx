@@ -20,7 +20,7 @@ import {openActAs} from '../state/act-as-request'
 import {canActAsOthers} from '../state/system-accounts-store'
 import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
 import {followRequested, followsPrivately, setFollowPrivately, setFollowRequest} from '../state/umbrae-social'
-import {hiddenListAtView, setOnHiddenList} from '../state/umbrae-lists'
+import {hiddenListAtView, isHiddenListViewUri, setOnHiddenList} from '../state/umbrae-lists'
 import {exemptionsFor, type KeptExemption, unexempt} from '../state/umbrae-exemptions'
 import {setUmbraeBlock, umbraeBlockGranted, umbraeBlocks} from '../state/umbrae-blocks'
 import {requestUmbraePermissions} from '../auth'
@@ -104,6 +104,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       ? run({...v(), mutedOnlyReposts: false}, () => c.appviewClient.call(unmuteActor, {actor: did()}), 'Reposts will be shown in feeds')
       : run({...v(), mutedOnlyReposts: true}, () => c.appviewClient.call(muteActor, {actor: did(), onlyReposts: true}), 'Reposts will be hidden in feeds')
   const toggleBlock = () => {
+    if (blockIsUmbrae()) return void toggleUmbraeBlock()
     if (hiddenBlock()) return offHiddenList('block')
     const uri = v().blocking
     if (uri) {
@@ -150,7 +151,18 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
   }
 
   /* Umbrae: a block kept in Umbrae, not published on your public account. */
-  const umbraeBlockShown = () => umbraeAvailable() && !self() && !v().blocking
+  /*
+   * The block the profile shows is your Umbrae block: hidden blocks reach your
+   * views as a block list named `blocks` that's never a record, so it's
+   * undone as an Umbrae block, never as a public one or a list entry.
+   */
+  const blockIsUmbrae = () => {
+    const uri = v().blocking
+    if (!uri || !isHiddenListViewUri(uri) || !umbraeBlocks(props.profile.did)) return false
+    const list = hiddenBlock()
+    return !list || list.rkey === 'blocks'
+  }
+  const umbraeBlockShown = () => umbraeAvailable() && !self() && (!v().blocking || blockIsUmbrae())
   const toggleUmbraeBlock = async () => {
     const on = !umbraeBlocks(props.profile.did)
     try {
@@ -177,7 +189,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
     {needsAccount: true, label: 'Add to lists', hidden: self(), onSelect: () => setLists(true)},
     {needsAccount: true, label: v().mutedOnlyReposts ? 'Show reposts' : 'Hide reposts', hidden: self() || !!v().blocking, onSelect: () => void toggleReposts()},
     {needsAccount: true, label: v().muted ? 'Unmute account' : 'Mute account', hidden: self() || !!v().blocking, onSelect: () => void toggleMute()},
-    {needsAccount: true, label: v().blocking ? 'Unblock account' : 'Block account', hidden: self(), danger: !v().blocking, onSelect: () => (v().blocking ? void toggleBlock() : setConfirmBlock(true))},
+    {needsAccount: true, label: v().blocking ? 'Unblock account' : 'Block account', hidden: self() || blockIsUmbrae(), danger: !v().blocking, onSelect: () => (v().blocking ? void toggleBlock() : setConfirmBlock(true))},
     {
       needsAccount: true,
       label: umbraeBlocks(props.profile.did) ? 'Unblock (Umbrae)' : 'Block (Umbrae)',
