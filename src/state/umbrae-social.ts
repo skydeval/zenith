@@ -10,7 +10,7 @@ import {
   requestToFollow,
 } from '#/horizon/umbrae/follow-requests'
 import {approveFollowers, followsMePrivately, listFollowers, removeFollowers} from '#/horizon/umbrae/followers'
-import {followHidden, isFollowingHidden, subscribeHiddenFollows, unfollowHidden} from '#/horizon/umbrae/follows'
+import {followHidden, isFollowingHidden, loadHiddenFollows, subscribeHiddenFollows, unfollowHidden} from '#/horizon/umbrae/follows'
 import {
   getHiddenProfileImage,
   getHiddenProfiles,
@@ -421,5 +421,15 @@ export async function setFollowPrivately(did: string, on: boolean): Promise<void
   const c = getCurrentClients()
   if (!c) throw new Error('Signed out.')
   if (on) await followHidden(c.pdsClient, did)
-  else await unfollowHidden(c.pdsClient, did)
+  else {
+    /*
+     * prism shows one private follow per account, so extra copies (left by
+     * retries) come to light one at a time: unfollow until none is left.
+     */
+    for (let round = 0; round < 5; round++) {
+      await unfollowHidden(c.pdsClient, did)
+      await loadHiddenFollows(c.pdsClient, c.did)
+      if (!isFollowingHidden(c.did, did)) break
+    }
+  }
 }
