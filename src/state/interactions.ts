@@ -50,20 +50,20 @@ export const clearInteractionError = () => state.setError(undefined)
 
 /*
  * Messages in the shared message area (toasts from the core code land here too).
- * Ordinary messages clear themselves after a few seconds,
- * but never while the pointer or focus is on them; errors stay
- * until dismissed, so nobody misses one (WCAG 2.2.1).
+ * Every message clears itself, never while the pointer or focus is on it;
+ * errors stay twice as long, so they're harder to miss.
  */
 let clearTimer: ReturnType<typeof setTimeout> | undefined
 const TOAST_MS = 6_000
+const ERROR_MS = 12_000
 let held = false
 let sticky = false
 
 function arm() {
   if (clearTimer) clearTimeout(clearTimer)
   clearTimer = undefined
-  if (sticky || held) return
-  clearTimer = setTimeout(() => state.setError(undefined), TOAST_MS)
+  if (held) return
+  clearTimer = setTimeout(() => state.setError(undefined), sticky ? ERROR_MS : TOAST_MS)
 }
 
 /** Show a message; it clears itself after a few seconds. */
@@ -73,7 +73,7 @@ export function showMessage(text: string) {
   arm()
 }
 
-/** Show an error; it stays until dismissed. */
+/** Show an error; it clears itself, more slowly than a message. */
 export function showError(text: string) {
   sticky = true
   state.setError(text)
