@@ -4,7 +4,7 @@ import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {handToPrism} from '#/horizon/umbrae/handoff'
 import {getHiddenBlocks, hiddenBlock, hiddenUnblock} from '#/horizon/umbrae/hidden-blocks'
 import {blocksSpace} from '#/horizon/umbrae/rules/space'
-import {umbraeCall} from '#/horizon/umbrae/prism'
+import {getHiddenRelationships} from '#/horizon/umbrae/actor-profile'
 import {hasUmbraeParityScopes} from '#/horizon/umbrae/scopes'
 import {loadedOAuthClient} from '../auth'
 import {umbraeReadable} from '../horizon/umbrae'
@@ -34,9 +34,10 @@ export function umbraeBlocks(subject: string): boolean {
 const [blockedBy, setBlockedBy] = createSignal<ReadonlySet<string>>(new Set())
 const askedAt = new Map<string, number>()
 const ASK_AGAIN_MS = 60_000
-const GET_RELATIONSHIPS = 'tools.umbrae.actor.getRelationships'
 
-type Relationships = {relationships?: Array<{did?: string; blockedBy?: boolean; blocking?: boolean}>}
+/* Accounts asked about in the same moment go in one batch (the shared call sends 25 at a time). */
+let waiting = new Set<string>()
+let flushing = false
 
 function askRelationship(subject: string) {
   const c = getCurrentClients()
@@ -44,13 +45,18 @@ function askRelationship(subject: string) {
   const at = askedAt.get(subject)
   if (at !== undefined && Date.now() - at < ASK_AGAIN_MS) return
   askedAt.set(subject, Date.now())
-  void umbraeCall<Relationships>(c.pdsClient, GET_RELATIONSHIPS, {method: 'GET', params: {actors: subject}}).then(
-    (out) => {
-      const row = out.relationships?.find((r) => r.did === subject)
-      noteUmbraeBlockedBy([subject], row?.blockedBy ? [subject] : [])
-    },
-    () => undefined,
-  )
+  waiting.add(subject)
+  if (flushing) return
+  flushing = true
+  queueMicrotask(() => {
+    const batch = [...waiting]
+    waiting = new Set()
+    flushing = false
+    void getHiddenRelationships(c.pdsClient, batch).then(
+      (out) => noteUmbraeBlockedBy(batch, batch.filter((d) => out.get(d)?.blockedBy)),
+      () => undefined,
+    )
+  })
 }
 
 /** Whether `subject` blocks you in Umbrae. */

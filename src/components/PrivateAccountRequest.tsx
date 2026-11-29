@@ -5,6 +5,7 @@ import {displayName} from '../lib/paths'
 import {umbraeReadable} from '../horizon/umbrae'
 import {showError, showMessage} from '../state/interactions'
 import {accessTo, askToFollow, isPrivateAccount, privateErrorText} from '../state/private-account'
+import {noteUmbraeBlockedBy} from '../state/umbrae-blocks'
 import type {ProfileDetailed} from '../types'
 
 /*
@@ -26,7 +27,11 @@ function privateInfo(did: string): {access: PrivateAccess} | undefined {
     loading.add(did)
     void (async () => ((await isPrivateAccount(did)) ? {access: await accessTo(did).catch(() => 'none' as const)} : null))()
       .catch(() => null)
-      .then((v) => store.setMap((m) => m.set(did, v)))
+      .then((v) => {
+        /* They block you in Umbrae: the profile shows it as a block, with no follow button. */
+        if (v?.access === 'blocked') noteUmbraeBlockedBy([did], [did])
+        store.setMap((m) => m.set(did, v))
+      })
       .finally(() => loading.delete(did))
   }
   return undefined
@@ -37,7 +42,7 @@ const setAccess = (did: string, access: PrivateAccess) => store.setMap((m) => m.
 /** Whether this is someone else's Private account, so its follow button is the request one. */
 export function isOthersPrivateAccount(did: string): boolean {
   const a = privateInfo(did)?.access
-  return !!a && a !== 'owner'
+  return !!a && a !== 'owner' && a !== 'blocked'
 }
 
 /** "Private account" beside the buttons on someone else's Private account. */

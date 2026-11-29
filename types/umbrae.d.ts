@@ -588,6 +588,12 @@ declare module '#/horizon/umbrae/own-profile' {
   export function getProfileSpace(pds: Client, did: string): Promise<{toString(): string} | undefined>
 }
 
+declare module '#/horizon/umbrae/actor-profile' {
+  import type {Client} from '@atproto/lex'
+  /** Hidden blocks between you and each of `actors`, from the serving app (Umbrae 0.10.8), 25 per call. */
+  export function getHiddenRelationships(pds: Client, actors: string[], opts?: {app?: string}): Promise<Map<string, {blockedBy: boolean; blocking: boolean}>>
+}
+
 declare module '#/horizon/umbrae/private-account' {
   import type {Client} from '@atproto/lex'
   export type PrivateRule = {kind: 'approvedFollowers'} | {kind: 'following'} | {kind: 'mutuals'} | {kind: 'list'; list: string}
@@ -604,7 +610,7 @@ declare module '#/horizon/umbrae/private-account' {
   export function getPrivateStatus(pds: Client, did: string): Promise<PrivateStatus>
   export function savePrivateRules(pds: Client, did: string, allow: PrivateRule[]): Promise<void>
   export function readOwnPrivateRules(pds: Client, did: string): Promise<Record<string, unknown> | undefined>
-  export type PrivateAccess = 'owner' | 'allowed' | 'requested' | 'none'
+  export type PrivateAccess = 'owner' | 'allowed' | 'requested' | 'blocked' | 'none'
   export function getPrivateAccess(pds: Client, actor: string, opts?: {app?: string}): Promise<PrivateAccess>
   export function requestFollow(pds: Client, actor: string, opts?: {app?: string}): Promise<'requested' | 'allowed'>
   export function withdrawRequest(pds: Client, actor: string, opts?: {app?: string}): Promise<void>
@@ -619,7 +625,7 @@ declare module '#/horizon/umbrae/private-account' {
   export type PrivateDeclaration = {servingApp: string; createdAt: string}
   export function getPrivateDeclaration(did: string): Promise<PrivateDeclaration | undefined>
   export class PrivateAccountError extends Error {
-    readonly reason: 'NoServingApp' | 'WrongPolicy' | 'NotPrivate' | 'Unknown'
+    readonly reason: 'NoServingApp' | 'WrongPolicy' | 'NotPrivate' | 'BlockedByActor' | 'Unknown'
   }
 }
 

@@ -257,6 +257,8 @@ export function privateErrorText(e: unknown): string {
         return 'Your private space is set up for another service. Change it there first.'
       case 'NotPrivate':
         return 'This account isn’t private.'
+      case 'BlockedByActor':
+        return 'This account has blocked you, so you can’t ask to follow it.'
     }
   }
   if (e instanceof Error && /ScopeMissing/.test(e.message)) return MISSING_PERMISSION
