@@ -19,6 +19,7 @@ import {
   PUBLIC_FILTERS,
 } from '../horizon/notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
+import {umbraeWalled} from '../lib/moderation'
 import {shareList} from '../lib/keep-same'
 import {AT_TOP_PX, countNew, keepGroupKeys, mergeFresh, seenMark} from '../lib/notif-new'
 import {ago, fullDate, now} from '../lib/time'
@@ -108,7 +109,7 @@ function GroupRow(props: {n: NotificationView}) {
     >
       {/* Each picture links to that person, by keyboard too: the line below names only the first. */}
       <div class="notif-avatars" role="group" aria-label="Everyone who did this">
-        <For each={(props.n.actors ?? (props.n.actor ? [props.n.actor] : [])).slice(0, 6)}>
+        <For each={(props.n.actors ?? (props.n.actor ? [props.n.actor] : [])).filter((a) => !umbraeWalled(a.did)).slice(0, 6)}>
           {(a) => (
             <A href={profilePath(a.handle)} aria-label={`${displayName(a)}, @${a.handle}`}>
               <Avatar profile={a} size={28} />
@@ -212,6 +213,12 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
       </div>
     </li>
   )
+}
+
+/** Every account in a notification is in an Umbrae block with you. */
+function notifWalled(n: NotificationView): boolean {
+  const who = n.actors ?? (n.actor ? [n.actor] : [])
+  return who.length > 0 && who.every((a) => umbraeWalled(a.did))
 }
 
 const MODE_LABEL: Record<NotificationsMode, string> = {public: 'Public', kryphocron: 'Kryphocron', hidden: 'Umbrae'}
@@ -541,7 +548,12 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
         aria-busy={loading()}
       >
         <KeyedFor each={items()} by={(n) => n.id}>
-          {(n) => <Row n={n()} arrived={arrived.has(n().id)} />}
+          {(n) => (
+            /* Everyone in it is in an Umbrae block with you: dropped, as the AppView drops notifications across a public block. */
+            <Show when={!notifWalled(n())}>
+              <Row n={n()} arrived={arrived.has(n().id)} />
+            </Show>
+          )}
         </KeyedFor>
       </ol>
       <div ref={sentinel} class="feed-end">

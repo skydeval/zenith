@@ -177,7 +177,7 @@ export function moderatePostView(post: PostView, context: 'list' | 'view'): Deci
 }
 
 /** An Umbrae block between you and `did`, either way (public blocks are the AppView's to apply). */
-function umbraeWalled(did: string): boolean {
+export function umbraeWalled(did: string): boolean {
   return umbraeBlocks(did) || umbraeBlocksYou(did)
 }
 

@@ -4,7 +4,7 @@ import {createEffect, createMemo, createSignal, For, Show, useContext, onCleanup
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {shownReplyRules} from '#/horizon/umbrae/gates'
 
-import {moderatePostView, moderateProfileView} from '../lib/moderation'
+import {moderatePostView, moderateProfileView, umbraeWalled} from '../lib/moderation'
 import type {AllowSetting} from '../lib/settings-edits'
 import {whoCanReplyText} from '../lib/who-can-reply'
 import {umbraeAvailable} from '../horizon/umbrae'
@@ -94,6 +94,7 @@ export function PostCard(props: {
   createEffect(() => notePost(props.post))
   const variant = () => props.variant ?? 'feed'
   const mod = createMemo(() => moderatePostView(props.post, variant() === 'focus' ? 'view' : 'list'))
+  const umbraeWalledCard = () => (variant() === 'focus' || variant() === 'parent') && umbraeWalled(props.post.author.did)
   /* The text's facets, with ||spoilers|| from other apps added when that's on. */
   const textFacets = createMemo(() => postFacets(props.post.record.text ?? '', props.post.record.facets))
   const [revealed, setRevealed] = createSignal(false)
@@ -223,6 +224,8 @@ export function PostCard(props: {
 
   return (
     <Show when={!isDeleted(props.post.uri)} fallback={<Show when={variant() === 'focus'}><p class="muted pad">This post has been deleted.</p></Show>}>
+    {/* An Umbrae block either way: an opened post or a thread's parent shows the blocked card, as Bluesky sends one across a public block. Lists drop it. */}
+    <Show when={!umbraeWalledCard()} fallback={<div class="post post-hidden">Post from an account you blocked or that blocked you.</div>}>
     <Show when={!(mod().filter && variant() !== 'focus')}>
     <Show
       when={!mod().blur || revealed()}
@@ -544,6 +547,7 @@ export function PostCard(props: {
           </div>
         </div>
       </article>
+    </Show>
     </Show>
     </Show>
     </Show>
