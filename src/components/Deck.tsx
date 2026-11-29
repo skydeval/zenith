@@ -691,6 +691,18 @@ const UNDER_SHIFT = 'translateX(-22%)'
 export const slidesOn = () => !reducedMotion()
 
 /*
+ * A layer covered by the next page stays in the page, only invisible, so its
+ * players never see themselves leave the screen: what's playing in it is
+ * paused here instead (its videos, and YouTube players through their own
+ * pause). A floating player of that layer pauses too: covered, it would be
+ * hidden and out of reach (the layer is inert), but still playing.
+ */
+function pauseMediaIn(layer: HTMLElement) {
+  for (const v of layer.querySelectorAll('video')) if (!v.paused) v.pause()
+  for (const f of layer.querySelectorAll('iframe')) f.contentWindow?.postMessage({hz: 'yt', cmd: 'pause'}, location.origin)
+}
+
+/*
  * One scrolling layer of a column. Layers under the top one keep their
  * place (hidden, not removed), and a column that's moved gets its scroll
  * back. `enter`: it slides in when it opens.
@@ -727,6 +739,7 @@ function Layer(props: {index: () => number; under: boolean; enter?: boolean; onT
         /* Going forward shows the new layer at once; only Back slides. */
         if (under) {
           setHidden(true)
+          pauseMediaIn(el)
           return
         } else {
           setHidden(false)

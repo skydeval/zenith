@@ -36,6 +36,8 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A video or YouTube player stops when you open something on top of its post
+  in the same column, such as the quoted post it's in.
 - A muted account's profile and hover card say so: "You muted this account",
   or the mute list it came through.
 - The notification bell clears as soon as notifications are marked seen,
