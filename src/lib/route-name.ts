@@ -54,7 +54,7 @@ export function routeName(path: string): string {
     const who = parts[1].startsWith('did:') ? 'Profile' : `@${parts[1]}`
     if (parts[2] === 'followers') return `${who}: followers`
     if (parts[2] === 'follows') return `${who}: following`
-    if (parts[2] === 'post' || parts[2] === 'ppost') return parts[4] ? cap(parts[4]) : 'Post'
+    if (parts[2] === 'post' || parts[2] === 'ppost' || parts[2] === 'hpost') return parts[4] ? cap(parts[4]) : 'Post'
     return who
   }
   if (parts[0] === 'feed') return parts[3] === 'liked-by' ? 'Liked by' : 'Feed'

@@ -15,6 +15,7 @@ import {displayName, postPath, postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {noteHiddenReplies} from '../state/gates'
 import {shareList} from '../lib/keep-same'
+import {tidTime} from '../lib/tid'
 import {type TreeRails, treeRails} from '../lib/thread-tree'
 import {composer, localRepliesTo, localReplyUris} from '../state/reply'
 import {forgetThread, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
@@ -42,15 +43,6 @@ const renderedBelow = (view: 'tree' | 'linear') => (view === 'linear' ? 10 : 6)
 
 type PostItem = ThreadItem & {value: Extract<ThreadItem['value'], {post: PostView}>}
 const isPost = (i: ThreadItem): i is PostItem => i.value.$type === 'app.bsky.unspecced.defs#threadItemPost'
-
-/** When a record key (a TID) was made, in ms; undefined for any other key. */
-export function tidTime(rkey: string): number | undefined {
-  if (!/^[2-7a-z]{13}$/.test(rkey)) return undefined
-  const S32 = '234567abcdefghijklmnopqrstuvwxyz'
-  let n = 0n
-  for (const ch of rkey) n = n * 32n + BigInt(S32.indexOf(ch))
-  return Number(n >> 10n) / 1000
-}
 
 /** `uri` is a post `did` wrote in the last two minutes. */
 function justWrittenBy(uri: string, did: string | undefined): boolean {

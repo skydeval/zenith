@@ -4,6 +4,7 @@ import {RichText} from '@bsky/sdk/richtext'
 import {nanoid} from 'nanoid'
 
 import {post as corePost} from '#/lib/api/index'
+import {isHidden} from '../lib/paths'
 import {postUriToRelativePath, toBskyAppUrl} from '#/lib/strings/url-helpers'
 import {type AudienceEntry, loadAudiences} from '#/horizon/private/api/audiences'
 import {
@@ -259,10 +260,13 @@ export async function sendCompose(
     thread: thread as never,
     replyTo: target.replyTo?.uri,
     langs: langs.length ? langs : undefined,
+    /* An Umbrae post gives back where it went too, so a sent reply can open in its column. */
+    returnUris: true,
     ...clients,
     onStateChange,
   })
-  receipt?.afterPublish(res.uris[0])
+  /* Umbrae posts never move the front (as before they gave an address back). */
+  receipt?.afterPublish(isHidden(res.uris[0]) ? undefined : res.uris[0])
   if (receipt?.postedAs) showMessage(`Posted as @${receipt.postedAs}`)
   return res.uris
 }

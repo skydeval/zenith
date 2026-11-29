@@ -11,6 +11,7 @@ import {KeyedFor} from '../components/KeyedFor'
 import {LocalReplies} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
 import {share} from '../lib/keep-same'
+import {tidTime} from '../lib/tid'
 import {displayName} from '../lib/paths'
 import {composer, localRepliesTo, localReplyUris} from '../state/reply'
 import type {PostView} from '../types'
@@ -66,15 +67,28 @@ async function hiddenAnchor(actor: string, rkey: string): Promise<string | undef
  */
 export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
   const params = useParams<{actor: string; rkey: string}>()
-  const [linked] = createResource(
+  const [linked, {refetch: refetchLinked}] = createResource(
     () => (props.hidden && !props.uri ? ([decodeURIComponent(params.actor), decodeURIComponent(params.rkey)] as const) : undefined),
     ([actor, rkey]) => hiddenAnchor(actor, rkey),
   )
+  /*
+   * Your own Umbrae post, just sent: prism may not have it for a moment.
+   * Until two minutes after it was written it reads as Loading, and is
+   * asked for again every 1.5 s, never "deleted".
+   */
+  const freshOwn = () => {
+    if (!props.hidden || props.uri) return false
+    const me = getCurrentClients()
+    const actor = decodeURIComponent(params.actor)
+    if (!me || (actor !== me.did && actor !== (me as {handle?: string}).handle)) return false
+    const at = tidTime(decodeURIComponent(params.rkey))
+    return at !== undefined && Date.now() - at < 120_000
+  }
   const anchor = () =>
     props.uri ?? (props.hidden ? linked() : `at://${decodeURIComponent(params.actor)}/${PP_COLLECTION}/${decodeURIComponent(params.rkey)}`)
   const load = (a: string) => (props.hidden ? loadHiddenThread(a) : loadKryphocronThread(a))
   /* Read ahead (hover, or a moment in view) when it can be: then it's there at once. */
-  const [thread, {mutate}] = createResource(anchor, (a) => load(a) as unknown as ReturnType<typeof fetchPrivateThreadV2>)
+  const [thread, {mutate, refetch: refetchThread}] = createResource(anchor, (a) => load(a) as unknown as ReturnType<typeof fetchPrivateThreadV2>)
   /* Read again while shown, so new replies come in; unchanged rows stay as they are. */
   let refreshing = false
   const refresh = async () => {
@@ -94,6 +108,15 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
       refreshing = false
     }
   }
+  const notYet = () => freshOwn() && !linked.loading && (!linked() || (!thread.loading && !items().length))
+  createEffect(() => {
+    if (!notYet()) return
+    const again = setInterval(() => {
+      if (!linked()) void refetchLinked()
+      else void refetchThread()
+    }, 1500)
+    onCleanup(() => clearInterval(again))
+  })
   const timer = setInterval(() => void refresh(), REFRESH_MS)
   onCleanup(() => clearInterval(timer))
   const soon: ReturnType<typeof setTimeout>[] = []
@@ -162,6 +185,9 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
   return (
     <section aria-label={props.hidden ? 'Umbrae thread' : 'Kryphocron thread'}>
       <Switch>
+        <Match when={notYet()}>
+          <p class="muted pad">Loading…</p>
+        </Match>
         <Match when={props.hidden && !props.uri && linked.loading}>
           <p class="muted pad">Looking for this post…</p>
         </Match>

@@ -319,6 +319,8 @@ declare module '#/lib/api/index' {
     replyTo?: string
     onStateChange?: (state: string) => void
     langs?: string[]
+    /** Umbrae: return the addresses of what was written (Zenith opens them); without it, none. */
+    returnUris?: boolean
     appviewClient: Client
     chatClient: Client
     pdsClient: Client

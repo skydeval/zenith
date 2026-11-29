@@ -6,6 +6,7 @@ import {IdentityWriteConflictError, saveFront} from '#/horizon/identity/writes'
 import {endPostingRecord, getPostingState, startPostingRecord, subscribePosting, updatePosting} from '#/horizon/posting-as/compose-store'
 import {postingFronters} from '#/horizon/posting-as/fronters'
 import {isPrivatePostUri} from '#/horizon/private/uri'
+import {isHidden} from '../lib/paths'
 
 /*
  * Posting as members of your plural system, through the core posting-as
@@ -115,7 +116,7 @@ async function writeFront(w: Writer, previous: IdentityAnswer<PluralFront>, chos
 
 /** After a public post as `chosen`: the front follows (read again and retried once if it changed meanwhile). */
 export async function frontAfterPost(w: Writer, postUri: string | undefined, chosen: readonly string[]) {
-  if (!postUri || isPrivatePostUri(postUri) || !chosen.length) return
+  if (!postUri || isPrivatePostUri(postUri) || isHidden(postUri) || !chosen.length) return
   try {
     await writeFront(w, await readFront(w), chosen)
   } catch (e) {
