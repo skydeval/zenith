@@ -158,7 +158,10 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       showMessage(on ? 'Blocked in Umbrae' : 'Unblocked in Umbrae')
       props.onChanged()
     } catch (e) {
-      showError(e instanceof Error ? e.message : 'That didn’t work. Try again.')
+      const text = e instanceof Error ? e.message : 'That didn’t work. Try again.'
+      /* The server says this sign-in lacks the permission: offer the sign-in that grants it. */
+      if (/ScopeMissing/i.test(text)) setAllowUmbraeBlock(true)
+      else showError(text)
     }
   }
 
