@@ -1,5 +1,5 @@
 import {Router} from '@solidjs/router'
-import {createResource, ErrorBoundary, Match, onCleanup, Switch} from 'solid-js'
+import {createResource, ErrorBoundary, Match, onCleanup, Show, Switch} from 'solid-js'
 import {render} from 'solid-js/web'
 
 import {makeApi} from './api'
@@ -105,7 +105,9 @@ function App() {
   const [booted] = createResource(() =>
     Promise.race([
       boot(),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`Starting took too long (stuck at: ${bootStage()}). Please sign in again.`)), 20_000)),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`Starting took too long${import.meta.env.DEV ? ` (stuck at: ${bootStage()})` : ''}. Please sign in again.`)), 20_000),
+      ),
     ]),
   )
 
@@ -113,7 +115,12 @@ function App() {
     <Switch fallback={<SignIn />}>
       <Match when={booted.loading}>
         <p class="muted pad boot" role="status">
-          Loading… <span class="boot-stage">({bootStage()})</span>
+          {/* Which start-up step it's on shows in development builds only. */}
+          Loading…
+          <Show when={import.meta.env.DEV}>
+            {' '}
+            <span class="boot-stage">({bootStage()})</span>
+          </Show>
         </p>
       </Match>
       {/* A sign-in popup (adding a system account): the window that opened it has the result; this one closes. */}
