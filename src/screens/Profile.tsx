@@ -13,7 +13,7 @@ import {FrontPage} from '../components/PluralityEditor'
 import {memberImageUrl} from '../components/PostIdentity'
 import {formatFronterNames} from '#/horizon/identity/format'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
-import {blockWalled, blocksYou, moderateProfileView, youBlock} from '../lib/moderation'
+import {blockWalled, blocksYou, moderateProfileView, muteNote, youBlock} from '../lib/moderation'
 import {FollowButton} from '../components/FollowButton'
 import {LabelPill} from '../components/LabelPill'
 import {ProfileLinkList, ProfileLinks} from '../components/ProfileLinks'
@@ -412,6 +412,10 @@ export function Profile(props: {actor?: string}) {
                   <span>This account is blocking you.</span>
                 </Show>
               </p>
+            </Show>
+            {/* A mute, said where a block would be (a block says more, so it shows instead). */}
+            <Show when={!blockWalled(p()) && muteNote(p())}>
+              {(note) => <p class="profile-block-note">{note()}</p>}
             </Show>
             <Show when={!blockWalled(p())}>
             <ul class="profile-stats">

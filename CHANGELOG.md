@@ -36,6 +36,8 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A muted account's profile and hover card say so: "You muted this account",
+  or the mute list it came through.
 - The notification bell clears as soon as notifications are marked seen,
   including with a long list or a live Notifications column open.
 - The video thumbnail in the composer no longer flickers while you type its

@@ -2,7 +2,7 @@ import {A} from '@solidjs/router'
 import {createEffect, createResource, createSignal, type JSX, onCleanup, Show, Suspense} from 'solid-js'
 import {Portal} from 'solid-js/web'
 
-import {blockWalled, blocksYou, youBlock} from '../lib/moderation'
+import {blockWalled, blocksYou, muteNote, youBlock} from '../lib/moderation'
 import {displayName, profilePath} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
@@ -122,6 +122,9 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
                         <span>This account is blocking you.</span>
                       </Show>
                     </p>
+                  </Show>
+                  <Show when={!blockWalled(pr()) && muteNote(pr())}>
+                    {(note) => <p class="profile-block-note hover-card-block-note">{note()}</p>}
                   </Show>
                   <Show when={!blockWalled(pr())}>
                   <p class="hover-card-stats">

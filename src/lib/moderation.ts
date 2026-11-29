@@ -222,6 +222,18 @@ export function blockWalled(p: BlockSubject | undefined): boolean {
 
 type BlockSubject = {did?: string; viewer?: {blocking?: string; blockedBy?: boolean}}
 
+/**
+ * You've muted this account, in words: by yourself, or through a mute list
+ * (one of yours in Umbrae included, which comes as a list too). Undefined
+ * when it isn't muted.
+ */
+export function muteNote(p: {viewer?: {muted?: boolean; mutedByList?: {name?: string}}} | undefined): string | undefined {
+  const v = p?.viewer
+  if (!v?.muted) return undefined
+  const list = v.mutedByList?.name
+  return list ? `You muted this account through the list “${list}”.` : 'You muted this account.'
+}
+
 /** You block this account: publicly (Bluesky's answer) or in Umbrae (your block space). */
 export function youBlock(p: BlockSubject | undefined): boolean {
   return !!(p?.viewer?.blocking || (p?.did && umbraeBlocks(p.did)))
