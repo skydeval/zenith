@@ -14,6 +14,7 @@ import {loadHiddenLists} from '#/horizon/umbrae/lists'
 import {listOwnGroups} from '#/horizon/umbrae/groups'
 import {getMyCommunities} from '#/horizon/umbrae/communities'
 import {applySubscribedHiddenLists} from '#/horizon/umbrae/list-subscriptions'
+import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {SpaceRef} from '#/horizon/umbrae/rules/uri'
 import {loadHiddenBookmarks} from '#/horizon/umbrae/bookmarks'
 import {loadHiddenFollows} from '#/horizon/umbrae/follows'
@@ -179,6 +180,7 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
     /* Hidden blocks: applied in your own views, and the block space kept in sync with prism, which enforces them (v0.10.4). */
     void loadHiddenBlocks(pdsClient, did).then(
       () => {
+        void import('../state/umbrae-blocks').then((m) => m.umbraeBlocksChanged())
         if (!live || getHiddenBlocks(did).length === 0) return
         const blocks = blocksSpace(did)
         if (blocks.ok) handToPrism(pdsClient, blocks.value.toString())
@@ -200,7 +202,7 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
       void delegator.run()
       })
     /* Lists you subscribe to: their mutes and blocks apply as your own lists' do. Nothing until it's served. */
-    void applySubscribedHiddenLists(pdsClient, did)
+    void applySubscribedHiddenLists(pdsClient, did, getCurrentClients()?.appviewClient)
       .catch(() => undefined)
       .then(() => import('../state/umbrae-lists').then((m) => m.hiddenListsChanged()))
     /* A private account's followers group, kept in sync like a group. */

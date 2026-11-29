@@ -22,6 +22,7 @@ import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
 import {followRequested, followsPrivately, setFollowPrivately, setFollowRequest} from '../state/umbrae-social'
 import {hiddenListAtView, setOnHiddenList} from '../state/umbrae-lists'
 import {exemptionsFor, type KeptExemption, unexempt} from '../state/umbrae-exemptions'
+import {setUmbraeBlock, umbraeBlocks} from '../state/umbrae-blocks'
 
 /*
  * The profile's "More options" menu: copy link,
@@ -38,6 +39,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
   const [viewer, setViewer] = createSignal<Viewer>()
   const v = (): Viewer => viewer() ?? ((props.profile.viewer ?? {}) as Viewer)
   const [confirmBlock, setConfirmBlock] = createSignal(false)
+  const [confirmUmbraeBlock, setConfirmUmbraeBlock] = createSignal(false)
   const [confirmLoggedOut, setConfirmLoggedOut] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
   const [lists, setLists] = createSignal(false)
@@ -135,6 +137,19 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
     }
   }
 
+  /* Umbrae: a block kept in Umbrae, not published on your public account. */
+  const umbraeBlockShown = () => umbraeAvailable() && !self() && !v().blocking
+  const toggleUmbraeBlock = async () => {
+    const on = !umbraeBlocks(props.profile.did)
+    try {
+      await setUmbraeBlock(props.profile.did, on)
+      showMessage(on ? 'Blocked in Umbrae' : 'Unblocked in Umbrae')
+      props.onChanged()
+    } catch (e) {
+      showError(e instanceof Error ? e.message : 'That didn’t work. Try again.')
+    }
+  }
+
   const items = (): MenuItem[] => [
     {label: 'Copy link to profile', onSelect: () => (loggedOutHidden() ? setConfirmLoggedOut(true) : shareLink())},
     {label: 'Search posts', onSelect: () => navigate(`/search?q=${encodeURIComponent(`from:${props.profile.handle}`)}`)},
@@ -148,6 +163,13 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
     {needsAccount: true, label: v().mutedOnlyReposts ? 'Show reposts' : 'Hide reposts', hidden: self() || !!v().blocking, onSelect: () => void toggleReposts()},
     {needsAccount: true, label: v().muted ? 'Unmute account' : 'Mute account', hidden: self() || !!v().blocking, onSelect: () => void toggleMute()},
     {needsAccount: true, label: v().blocking ? 'Unblock account' : 'Block account', hidden: self(), danger: !v().blocking, onSelect: () => (v().blocking ? void toggleBlock() : setConfirmBlock(true))},
+    {
+      needsAccount: true,
+      label: umbraeBlocks(props.profile.did) ? 'Unblock (Umbrae)' : 'Block (Umbrae)',
+      hidden: !umbraeBlockShown(),
+      danger: !umbraeBlocks(props.profile.did),
+      onSelect: () => (umbraeBlocks(props.profile.did) ? void toggleUmbraeBlock() : setConfirmUmbraeBlock(true)),
+    },
     /* Umbrae: labels you chose not to apply to this account, each with a way to apply it again. */
     {needsAccount: true, label: 'Label exemptions', hidden: self() || !exemptionsFor(props.profile.did).length, onSelect: () => setExemptions(true)},
     {needsAccount: true, label: 'Report account', hidden: self(), danger: true, onSelect: () => setReporting(true)},
@@ -175,6 +197,28 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
             onClick={() => {
               setConfirmBlock(false)
               void toggleBlock()
+            }}
+          >
+            Block
+          </button>
+        </div>
+      </Dialog>
+      <Dialog
+        open={confirmUmbraeBlock()}
+        onClose={() => setConfirmUmbraeBlock(false)}
+        title="Block in Umbrae?"
+        description="Blocked accounts cannot reply in your threads, mention you, or otherwise interact with you. The block stays in Umbrae, so it isn’t published on your public account. They’re also taken out of your Umbrae groups and followers."
+      >
+        <div class="dialog-actions">
+          <button type="button" class="btn" onClick={() => setConfirmUmbraeBlock(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="btn danger"
+            onClick={() => {
+              setConfirmUmbraeBlock(false)
+              void toggleUmbraeBlock()
             }}
           >
             Block
