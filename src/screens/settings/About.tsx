@@ -8,7 +8,7 @@ import {Choice, Group, LinkRows, SettingsPage} from '../../components/settings'
 import {announceDeck} from '../../state/deck'
 
 /*
- * About: the terms and privacy policy (Horizon's own text), and the
+ * About: the terms and privacy policy (Zenith's own text), and the
  * version. Patch notes aren't shown here. Also the AppView switcher:
  * Bluesky's public AppView or a custom one.
  */

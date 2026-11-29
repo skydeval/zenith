@@ -1,5 +1,5 @@
 /*
- * Each preset backdrop's own colours for Horizon's buttons, tabs, badges and
+ * Each preset backdrop's own colours for Zenith's buttons, tabs, badges and
  * player, in light, dim and dark: the palettes from the
  * Backdrop Themes sample page. Generated from that page's data;
  * every text colour was checked to 4.5:1 and every filled shape to 3:1

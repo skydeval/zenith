@@ -12,7 +12,7 @@ import {MenuList, type MenuItem} from './Menu'
 
 /*
  * Catches right-clicks (and the menu key, or Shift+F10) across the app and
- * opens Horizon's menu for whatever was clicked: the nearest thing that
+ * opens Zenith's menu for whatever was clicked: the nearest thing that
  * registered one, or for a plain link, Open, Open in a new tab and Copy
  * link. Anything else, and anything with Shift held, gets the browser's.
  * An app link inside a column can also open in a new column, right after it.

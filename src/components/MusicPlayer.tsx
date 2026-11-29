@@ -50,7 +50,7 @@ import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
  * SoundCloud link, reorder, remove, and tick the ones that play for others
  * too). The song plays in a small window of its own you can move (never
  * below the 200px YouTube's rules ask for), shown while it plays and out
- * of the way while paused; it keeps playing as you move around Horizon.
+ * of the way while paused; it keeps playing as you move around Zenith.
  * The strip itself can be dragged anywhere along the header by its grip.
  */
 const svg = (...d: string[]) => (
@@ -92,7 +92,7 @@ const sharingOn = () => (featureTick(), servesFeature('music.share') && servesFe
  * Each player's own shape, so none is clipped: videos (and SoundCloud's
  * artwork) 16:9 and never under 200 high; Mixcloud's and Bandcamp's players
  * 120 high, as wide as there's room; an audio file has no
- * window at all (Horizon Amp's display is the whole player).
+ * window at all (Zenith Amp's display is the whole player).
  */
 const FIXED_HEIGHT: Partial<Record<SongKind, number>> = {mixcloud: 120, bandcamp: 120}
 const fixedHeight = (k?: SongKind) => (k ? FIXED_HEIGHT[k] : undefined)
@@ -278,7 +278,7 @@ function Grip(props: {wrap: () => HTMLElement | undefined}) {
 function Controls() {
   const song = currentSong
   const whyId = createUniqueId()
-  /* A player Horizon Amp can't start or stop: the button stays (and keeps focus), saying why. */
+  /* A player Zenith Amp can't start or stop: the button stays (and keeps focus), saying why. */
   const theirPlay = () => (song() && uncontrolled(song()!.kind) ? KIND_NAME[song()!.kind] : undefined)
   return (
     <>
@@ -322,7 +322,7 @@ function Controls() {
 }
 
 /* Mute, and the level: a slider (arrow keys, Page Up and Down, Home and End move it). */
-/* Players whose loudness Horizon Amp can't set: their own volume control does it. */
+/* Players whose loudness Zenith Amp can't set: their own volume control does it. */
 const NO_VOLUME = new Set<SongKind>(['mixcloud', 'bandcamp'])
 
 function Volume() {
@@ -654,7 +654,7 @@ export function VideoPage() {
   )
 }
 
-/* Horizon Amp's video button on a phone: to the video's page (opening it there the first time). */
+/* Zenith Amp's video button on a phone: to the video's page (opening it there the first time). */
 function PhoneVideoButton() {
   return (
     <Show when={phone() && hasPicture()}>
@@ -1019,7 +1019,7 @@ function MusicPanel(props: {id: string; open: boolean; inline?: boolean; detacha
 /*
  * The playing song's own window, mounted once for the whole app so music
  * carries on wherever you go. One engine per song: YouTube through
- * Horizon's own player page, SoundCloud through its widget.
+ * Zenith's own player page, SoundCloud through its widget.
  */
 export function MusicStage() {
   const song = currentSong
@@ -1152,7 +1152,7 @@ export function MusicStage() {
   })
   onCleanup(() => cancelAnimationFrame(raf))
   const audioOnly = () => song()?.kind === 'audio'
-  /* Shown while it plays; one Horizon Amp can't drive stays in sight (its own play starts it). An audio file never shows. */
+  /* Shown while it plays; one Zenith Amp can't drive stays in sight (its own play starts it). An audio file never shows. */
   const resting = () => audioOnly() || (inHeader() && !playing() && !(song() && uncontrolled(song()!.kind)))
   const box = () => {
     if (!inHeader()) {
@@ -1246,7 +1246,7 @@ export function MusicStage() {
             </Switch>
             {/*
              * On a phone the window is for listening: the whole of it moves
-             * it (Horizon Amp's buttons play and pause), not only its bar.
+             * it (Zenith Amp's buttons play and pause), not only its bar.
              * Not over a player Amp can't drive (Bandcamp: its own play is
              * needed). The bar's still the keyboard's way to move it.
              */}
@@ -1447,7 +1447,7 @@ function MixcloudEngine(props: {song: Song}) {
 
 /*
  * Bandcamp's own player: shown as it is. It takes no commands and says
- * nothing back, so you press its play; Horizon Amp's next and previous
+ * nothing back, so you press its play; Zenith Amp's next and previous
  * still move along the list.
  */
 function BandcampEngine(props: {song: Song}) {
@@ -1457,7 +1457,7 @@ function BandcampEngine(props: {song: Song}) {
   return <iframe class="music-iframe" title={`Bandcamp player: ${songName(props.song)}`} src={src} seamless />
 }
 
-/* An audio file, played by the browser itself (no window: Horizon Amp is the whole player). */
+/* An audio file, played by the browser itself (no window: Zenith Amp is the whole player). */
 function AudioEngine(props: {song: Song}) {
   let el: HTMLAudioElement | undefined
   onMount(() => {

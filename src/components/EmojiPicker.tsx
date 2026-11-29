@@ -14,7 +14,7 @@ import {SmileIcon} from './Icons'
  * The emoji picker: every current Unicode emoji, searchable, by category,
  * with a skin-tone choice it remembers and the ones used most first
  * (emoji-picker-element, made to work with keyboards and screen readers).
- * Its data comes from Horizon's own address, not a third party's, and it
+ * Its data comes from Zenith's own address, not a third party's, and it
  * loads the first time it's opened. Emoji the device can't draw are left
  * out.
  */
@@ -27,7 +27,7 @@ type PickerEl = HTMLElement & {
 }
 
 /*
- * Horizon's own section: Favorites, the emoji you pin. Each entry's name is
+ * Zenith's own section: Favorites, the emoji you pin. Each entry's name is
  * what screen readers say for it (and what search finds); the text it puts
  * in the post is looked up by that name.
  */

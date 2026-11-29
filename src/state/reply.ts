@@ -51,7 +51,7 @@ export function replyBlockedReason(parent: PostView, canKryphocron: boolean): st
   /* An Umbrae reply is written on your own server: read-only until it supports spaces. */
   if ((isHidden(parent.uri) || isHidden(rootOf(parent).uri)) && !umbraeAvailable()) return UMBRAE_READ_ONLY_TEXT
   if (parent.viewer?.replyDisabled) return 'The author limits who can reply to this post.'
-  /* Horizon doesn't send a reply across a block with the post's author. */
+  /* Zenith doesn't send a reply across a block with the post's author. */
   const v = parent.author.viewer as {blocking?: string; blockedBy?: boolean} | undefined
   if (v?.blocking) return 'You’ve blocked this account. Unblock them to reply.'
   if (v?.blockedBy) return 'This account has blocked you, so you can’t reply.'

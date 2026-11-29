@@ -7,7 +7,7 @@ import {formatTime} from '../lib/media-time'
 import type {MenuItem} from './Menu'
 
 /*
- * Horizon's own video controls, the same for a post's video and a YouTube
+ * Zenith's own video controls, the same for a post's video and a YouTube
  * player: a bar along the bottom (shown while the pointer is over the video,
  * while focus is in it, or while it's paused) and a right-click menu.
  * A click on the picture plays or pauses; a double-click goes full screen.

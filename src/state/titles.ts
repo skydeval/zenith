@@ -4,7 +4,7 @@ import {createContext, createRoot, createSignal, useContext} from 'solid-js'
  * Titles. A screen names what it shows ("Post by @alice.test", "@bob.test",
  * "Settings"); that name heads its column, and while you're working in that
  * column it's the browser tab's title too:
- * "(3) Post by @alice.test — Horizon", the number being unread
+ * "(3) Post by @alice.test — Zenith", the number being unread
  * notifications.
  */
 

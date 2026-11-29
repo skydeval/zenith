@@ -7,7 +7,7 @@ import {ampAllowed} from '../state/amp'
 import {applySyncedLists, listStamp, type ListValue, listValue, musicState, onListChange} from '../state/music'
 
 /*
- * Your Horizon Amp lists between your own devices, through prism's music
+ * Your Zenith Amp lists between your own devices, through prism's music
  * module (`music.sync`), which an operator turns on for their install.
  * Where it's off, lists stay on the device and
  * none of this runs.

@@ -117,7 +117,7 @@ export function linkLabel(link: ProfileLink): string {
 /**
  * A site's favicon, fetched through cardyb and uploaded to the account's
  * PDS (so it's scanned like any profile image), with a data URI to show
- * until it's saved. Never for a payment link: Horizon sends those nowhere
+ * until it's saved. Never for a payment link: Zenith sends those nowhere
  * (a payment page can show the account's legal name). Undefined when the
  * site has no usable icon; the link shows a globe.
  */

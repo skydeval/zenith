@@ -2,7 +2,7 @@ import {createRoot, createSignal} from 'solid-js'
 
 /*
  * Posts you've quoted. Bluesky doesn't say whether you've quoted a post (it
- * does for likes and reposts), so Horizon remembers the ones you quote from
+ * does for likes and reposts), so Zenith remembers the ones you quote from
  * here, per account, on this device, and colours their quote button.
  */
 const KEY = (did: string) => `horizon-solid:quoted:${did}`

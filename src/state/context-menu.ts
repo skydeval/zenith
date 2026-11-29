@@ -1,5 +1,5 @@
 /*
- * Horizon's own right-click menus. Things in the app (a post, a link, a
+ * Zenith's own right-click menus. Things in the app (a post, a link, a
  * column's title bar) register what their menu does; a right-click on one
  * opens it in place of the browser's. The browser's menu stays for
  * everything else: text you've selected, text boxes, empty space, media
@@ -29,7 +29,7 @@ export function leaveToBrowser(e: MouseEvent): boolean {
   if (e.shiftKey) return true
   const t = e.target as Element | null
   if (!t || !(t instanceof Element)) return true
-  /* Selected post text in the composer gets Horizon's style menu; any other text box keeps the browser's (spelling and all). */
+  /* Selected post text in the composer gets Zenith's style menu; any other text box keeps the browser's (spelling and all). */
   const ta = t.closest('textarea')
   if (ta && ta.dataset.styleMenu !== undefined && ta.selectionStart !== ta.selectionEnd) return false
   if (t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return true

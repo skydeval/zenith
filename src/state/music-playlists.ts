@@ -2,7 +2,7 @@ import {loadScApi, type ScSound} from './soundcloud'
 
 /*
  * A playlist link (YouTube, YouTube Music or SoundCloud) read as its songs,
- * so Horizon Amp can add the whole list at once. Nothing plays while it's
+ * so Zenith Amp can add the whole list at once. Nothing plays while it's
  * read: the site's player is loaded out of sight only to list the songs,
  * then removed.
  */

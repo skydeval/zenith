@@ -3,7 +3,7 @@ import {createSignal} from 'solid-js'
 import type {Song} from './music'
 
 /*
- * Each video's own shape (its width over its height), so Horizon Amp's
+ * Each video's own shape (its width over its height), so Zenith Amp's
  * window plays a YouTube Short tall and a 4:3 clip as 4:3, instead of
  * everything in a wide box. Looked up once per video and remembered on
  * this device, so a song played again opens in its shape at once.

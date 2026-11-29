@@ -39,7 +39,7 @@ import {LabelColours} from './LabelColours'
 import {setSettings, settings} from '../../state/settings'
 
 /*
- * Appearance, with its Horizon sections, on the app's own settings.
+ * Appearance, with its Zenith sections, on the app's own settings.
  * Everything applies as it changes. The phone frame waits for the phone
  * layout.
  */

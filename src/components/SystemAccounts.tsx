@@ -314,7 +314,7 @@ function ConfirmDialog(props: {title: string; body: string[]; cta: string; ctaLa
 
 /*
  * The registered account's own view (5.4.1): when some list holds this
- * account, "At least one account can post as @lala in Horizon." and Leave
+ * account, "At least one account can post as @lala in Zenith." and Leave
  * every system. Never which accounts, never how many.
  */
 function SystemAccountStatus(props: {did: string; handle: string; served: boolean}) {

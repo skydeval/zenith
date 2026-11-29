@@ -5,7 +5,7 @@ import {HORIZON_PUSH_SERVICE} from '#/horizon/push/config'
 import {getCurrentPdsClient} from '#/horizon/routing/current-clients'
 
 /*
- * Feedback to Horizon's team, as horizon/feedback/api sends it:
+ * Feedback to Zenith's team, as horizon/feedback/api sends it:
  * through the account's PDS to Horizon's push service, so the service knows
  * who sent it. The technical details name this client and its build, so
  * reports from the new interface can be told apart.

@@ -1,5 +1,5 @@
 /*
- * Horizon's own section in the emoji picker: Favorites, the emoji you pin,
+ * Zenith's own section in the emoji picker: Favorites, the emoji you pin,
  * kept on this device.
  */
 const FAV_KEY = 'horizon-solid:emoji-favorites'
