@@ -93,8 +93,8 @@ export function ListEditor(props: {
   const communitiesToShare = () => (myCommunities() ?? []).filter((c) => c.role === 'writer').map((c) => ({value: c.space, label: `Everyone in ${c.name}`}))
   const [hiddenKind, setHiddenKind] = createSignal<'mute' | 'block'>('mute')
   const offerHidden = () => !props.list && !!props.onSavedHidden && umbraeAvailable()
-  /* Only a public list has a picture. */
-  const pictured = () => !offerHidden() || where() === 'public'
+  /* Every list can have a picture: public lists, and Umbrae lists since Umbrae 0.10. */
+  const pictured = () => true
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string>()
   /* The name field is the one a missing name points at (WCAG 3.3.1). */
@@ -128,17 +128,23 @@ export function ListEditor(props: {
       setError(err instanceof Error ? err.message : String(err))
     }
   }
-  /* The record's `avatar`: a new blob, gone, or as it was. */
-  const avatarField = async (): Promise<{set: unknown} | {remove: true} | undefined> => {
+  /* The new picture, framed and compressed to the 1 MB both kinds of list allow: undefined keeps it, null removes it. */
+  const preparedPicture = async (): Promise<{path: string; mime: string} | null | undefined> => {
     const p = picked()
-    if (p === undefined) return undefined
-    if (p === null) return {remove: true}
+    if (p === undefined || p === null) return p
     const framed = drawFrame(p.img, AVATAR, p.frame)
     const out = await compressImage(
       {alt: '', source: {id: 'list-avatar', path: framed.path, width: framed.width, height: framed.height, mime: 'image/png'}},
       {maxDimension: AVATAR.width, maxSize: 1_000_000},
     )
-    return {set: (await uploadBlob(c.pdsClient, out.path, out.mime)).blob}
+    return {path: out.path, mime: out.mime}
+  }
+  /* A public list record's `avatar`: a new blob, gone, or as it was. */
+  const avatarField = async (): Promise<{set: unknown} | {remove: true} | undefined> => {
+    const pic = await preparedPicture()
+    if (pic === undefined) return undefined
+    if (pic === null) return {remove: true}
+    return {set: (await uploadBlob(c.pdsClient, pic.path, pic.mime)).blob}
   }
 
   const save = async (e: Event) => {
@@ -154,17 +160,14 @@ export function ListEditor(props: {
     setBusy(true)
     setError(undefined)
     try {
-      /* Hidden lists have no picture. */
-      const avatar = offerHidden() && where() !== 'public' ? undefined : await avatarField()
       if (offerHidden() && where() !== 'public') {
-        const made = await makeHiddenList({
-          purpose: purpose() === MOD ? hiddenKind() : 'curate',
-          name: name().trim(),
-          description: description().trim() || undefined,
-          space: where() === 'umbrae' ? undefined : where(),
-        })
+        /* Umbrae: the picture goes up with the list; a moderation list applies to you as you chose here. */
+        const picture = (await preparedPicture()) ?? undefined
+        const common = {name: name().trim(), description: description().trim() || undefined, space: where() === 'umbrae' ? undefined : where(), picture}
+        const made = await makeHiddenList(purpose() === MOD ? {...common, purpose: 'mod', action: hiddenKind()} : {...common, purpose: 'curate'})
         props.onSavedHidden!(hiddenListPath(made))
       } else if (props.list) {
+        const avatar = await avatarField()
         const rkey = props.list.uri.split('/').pop()!
         const got = (await c.pdsClient.call(com.atproto.repo.getRecord, {repo: c.did as never, collection: 'app.bsky.graph.list' as never, rkey})) as unknown as {
           value: Record<string, unknown>
@@ -175,6 +178,7 @@ export function ListEditor(props: {
         await c.pdsClient.call(com.atproto.repo.putRecord, {repo: c.did as never, collection: 'app.bsky.graph.list' as never, rkey, record: record as never})
         props.onSaved(props.list.uri)
       } else {
+        const avatar = await avatarField()
         const res = (await c.pdsClient.call(com.atproto.repo.createRecord, {
           repo: c.did as never,
           collection: 'app.bsky.graph.list' as never,
@@ -234,12 +238,12 @@ export function ListEditor(props: {
           </div>
           <Show when={where() !== 'public' && purpose() === MOD}>
             <OptionCards
-              legend="What it does"
+              legend="For you, it"
               name="list-hidden-kind"
               value={hiddenKind()}
               options={[
-                {value: 'mute', label: 'Mutes', detail: 'Mutes everyone on it'},
-                {value: 'block', label: 'Blocks', detail: 'Blocks everyone on it'},
+                {value: 'mute', label: 'Mutes', detail: 'Mutes everyone on it; you can switch later'},
+                {value: 'block', label: 'Blocks', detail: 'Blocks everyone on it; you can switch later'},
               ]}
               onChange={(v) => setHiddenKind(v)}
             />
@@ -408,7 +412,7 @@ export function MyLists(props: {kind: 'all' | 'mod'}) {
           </ul>
         </Show>
       </Show>
-      <HiddenListRows purposes={props.kind === 'mod' ? ['mute', 'block'] : ['curate']} label={props.kind === 'mod' ? 'Umbrae moderation lists' : 'Umbrae user lists'} />
+      <HiddenListRows purposes={props.kind === 'mod' ? ['mod', 'mute', 'block'] : ['curate']} label={props.kind === 'mod' ? 'Umbrae moderation lists' : 'Umbrae user lists'} />
       <Show when={creating()}>
         <ListEditor
           purpose={props.kind === 'mod' ? MOD : CURATE}

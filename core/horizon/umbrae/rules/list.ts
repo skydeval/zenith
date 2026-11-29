@@ -16,6 +16,11 @@
  *   record, except an exemption's `kind.list`: a public
  *   `app.bsky.graph.list`, one of the owner's own personal lists, or a
  *   shared list's `self` record.
+ * - v0.10.0 (2ad3b0a): a list is a mod list or a curate list (`Purpose`).
+ *   Whoever applies a mod list chooses mute or block (`ListAction`) in
+ *   their own `tools.umbrae.listSubscription`; `listAction` resolves it.
+ *   Legacy `block` and `mute` lists are mod lists with that default, kept
+ *   on edit. A list may carry an avatar, read only through its space.
  */
 
 import {
@@ -28,6 +33,7 @@ import {
   SELF_RKEY,
   SPACE_TYPE,
 } from './lexicons'
+import {type BlobRef, imageBlob} from './social'
 import {isSpaceUri, isValidDid, isValidTid, SpaceRecordUri} from './uri'
 import {
   datetime,
@@ -43,12 +49,42 @@ type Obj = Record<string, unknown>
 
 const PUBLIC_LIST = 'app.bsky.graph.list'
 
-export type Purpose = 'block' | 'mute' | 'curate'
+/**
+ * What a list is for. New lists are `mod` or `curate`; `block` and `mute`
+ * are legacy: mod lists whose default action is that value, kept on edit.
+ */
+export type Purpose = 'mod' | 'curate' | 'block' | 'mute'
+
+/** How a mod list applies to whoever applies it. `block` is the stronger. */
+export type ListAction = 'mute' | 'block'
+
+/** Whether this is a moderation list, legacy or not. */
+export function isModPurpose(purpose: Purpose): boolean {
+  return purpose !== 'curate'
+}
+
+/** A legacy list's default action; none for `mod` and `curate`. */
+export function legacyDefault(purpose: Purpose): ListAction | undefined {
+  return purpose === 'block' || purpose === 'mute' ? purpose : undefined
+}
+
+/** The stronger of two actions: `block` over `mute`. */
+export function strongerAction(
+  a: ListAction | undefined,
+  b: ListAction | undefined,
+): ListAction | undefined {
+  return a === 'block' || b === 'block' ? 'block' : (a ?? b)
+}
 
 export type List = {
   purpose: Purpose
   name: string
   description: string | undefined
+  /**
+   * The list's picture: png, jpeg or webp, at most 1 MB. Readable only
+   * where the list lives, through that space's `getBlob`.
+   */
+  avatar: BlobRef | undefined
   createdAt: string
 }
 
@@ -126,8 +162,15 @@ export function list(m: Obj): List {
   noHidden(m)
   const purpose = m.purpose
   if (purpose === undefined) throw new Invalid('list purpose is required')
-  if (purpose !== 'block' && purpose !== 'mute' && purpose !== 'curate') {
-    throw new Invalid('list purpose must be block, mute or curate')
+  if (
+    purpose !== 'mod' &&
+    purpose !== 'curate' &&
+    purpose !== 'block' &&
+    purpose !== 'mute'
+  ) {
+    throw new Invalid(
+      'list purpose must be mod or curate (or legacy block or mute)',
+    )
   }
   const name = string(m, 'name', 1, 640, 64)
   if (name === undefined) throw new Invalid('name is required')
@@ -135,8 +178,75 @@ export function list(m: Obj): List {
     purpose,
     name,
     description: string(m, 'description', 0, 3000, 300),
+    avatar: imageBlob(m.avatar),
     createdAt: datetime(m, 'createdAt'),
   }
+}
+
+/** A subscription's `action`, when present: `mute` or `block`. */
+export function listAction(v: unknown): ListAction | undefined {
+  if (v === undefined) return undefined
+  if (v === 'mute' || v === 'block') return v
+  throw new Invalid('a subscription’s action must be mute or block')
+}
+
+/**
+ * Whether `u` is a shared list's record: `self` in a list space with a
+ * TID key, by its authority.
+ */
+export function isSharedList(u: SpaceRecordUri): boolean {
+  const sp = u.space
+  return (
+    sp.spaceType === LIST_SPACE_TYPE &&
+    isValidTid(sp.skey) &&
+    u.author === sp.authority &&
+    u.collection === LIST &&
+    u.rkey === SELF_RKEY
+  )
+}
+
+/**
+ * How `viewer` applies `list`, the record at `listUri`, given the viewer's
+ * own subscriptions (those naming another list are skipped; matched by
+ * URI, the CID ignored). `listSpaceMember`: the viewer is a member of the
+ * list's list space, which matters only for a legacy list there. Ported
+ * from `umbrae::list::list_action` (2ad3b0a).
+ *
+ * - curate: nothing.
+ * - mod: the strongest `action` among the viewer's subscriptions to it;
+ *   nothing if none has one.
+ * - legacy `block` or `mute`: each subscription counts as its `action`, or
+ *   the default without one, and the strongest applies. With no
+ *   subscription, the owner and a list-space member apply the default.
+ *
+ * It doesn't decide visibility: apply only lists the viewer may still see.
+ */
+export function resolveListAction(
+  viewer: string,
+  listUri: SpaceRecordUri,
+  list: List,
+  subscriptions: Iterable<{
+    /** The list subscribed to, by its address. */
+    list: {uri: string}
+    action?: ListAction
+  }>,
+  listSpaceMember: boolean,
+): ListAction | undefined {
+  if (!isModPurpose(list.purpose)) return undefined
+  const fallback = legacyDefault(list.purpose)
+  const at = listUri.toString()
+  let any = false
+  let strongest: ListAction | undefined
+  for (const s of subscriptions) {
+    if (s.list.uri !== at) continue
+    any = true
+    strongest = strongerAction(strongest, s.action ?? fallback)
+  }
+  if (any) return strongest
+  const implicit =
+    viewer === listUri.author ||
+    (listSpaceMember && listUri.space.spaceType === LIST_SPACE_TYPE)
+  return implicit ? fallback : undefined
 }
 
 /** `personal`: in only-me, where `list` is required. */
@@ -205,12 +315,7 @@ function listRef(v: unknown, owner: string): ListRef {
     sp.authority === owner &&
     u.author === owner &&
     isValidTid(u.rkey)
-  const shared =
-    sp.spaceType === LIST_SPACE_TYPE &&
-    isValidTid(sp.skey) &&
-    u.author === sp.authority &&
-    u.rkey === SELF_RKEY
-  if (u.collection === LIST && (personal || shared)) {
+  if ((u.collection === LIST && personal) || isSharedList(u)) {
     return {kind: 'hidden', uri: u}
   }
   throw new Invalid('a hidden list must be the owner’s own or a shared list')

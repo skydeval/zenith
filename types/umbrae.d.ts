@@ -133,19 +133,42 @@ declare module '#/horizon/umbrae/exemptions' {
   export function isLabelExempt(items: KeptExemption[], subject: string, labeler: string, val: string): boolean
 }
 
+declare module '#/horizon/umbrae/rules/social' {
+  export type BlobRef = {cid: string; mimeType: string; size: number}
+}
+
 declare module '#/horizon/umbrae/rules/list' {
-  export type Purpose = 'block' | 'mute' | 'curate'
-  export type List = {purpose: Purpose; name: string; description?: string; createdAt: string}
+  import type {BlobRef} from '#/horizon/umbrae/rules/social'
+  /** `mod` and `curate` for new lists; `block` and `mute` are legacy mod lists. */
+  export type Purpose = 'mod' | 'curate' | 'block' | 'mute'
+  export type ListAction = 'mute' | 'block'
+  export type List = {purpose: Purpose; name: string; description?: string; avatar?: BlobRef; createdAt: string}
+  export function isModPurpose(purpose: Purpose): boolean
+  export function legacyDefault(purpose: Purpose): ListAction | undefined
 }
 
 declare module '#/horizon/umbrae/lists' {
   import type {Client} from '@atproto/lex'
-  import type {List, Purpose} from '#/horizon/umbrae/rules/list'
+  import type {List, ListAction} from '#/horizon/umbrae/rules/list'
+  import type {BlobRef} from '#/horizon/umbrae/rules/social'
   export type HiddenList = {uri: string; space?: string; rkey: string; list: List; items: {subject: string; uri: string}[]}
   export function loadHiddenLists(pds: Client, did: string, spaces?: import('#/horizon/umbrae/rules/uri').SpaceRef[]): Promise<void>
   export function getHiddenLists(did: string | undefined): HiddenList[]
-  export function createHiddenList(pds: Client, did: string, opts: {purpose: Purpose; name: string; description?: string; space?: import('#/horizon/umbrae/rules/uri').SpaceRef}): Promise<HiddenList>
-  export function updateHiddenList(pds: Client, did: string, target: HiddenList, opts: {name: string; description?: string}): Promise<void>
+  export function createHiddenList(
+    pds: Client,
+    did: string,
+    input: ({purpose: 'mod'; action: ListAction} | {purpose: 'curate'; action?: undefined}) & {
+      name: string
+      description?: string
+      avatar?: BlobRef
+      space?: import('#/horizon/umbrae/rules/uri').SpaceRef
+    },
+  ): Promise<HiddenList>
+  export function updateHiddenList(pds: Client, did: string, target: HiddenList, opts: {name: string; description?: string; avatar?: BlobRef | null}): Promise<void>
+  /** Stands in for a list's CID where only its address counts. */
+  export const HIDDEN_LIST_VIEW_CID: string
+  /** How the account applies the list: through its own subscription, or a legacy list's default. */
+  export function hiddenListAction(did: string | undefined, list: HiddenList): ListAction | undefined
   export function deleteHiddenList(pds: Client, did: string, target: HiddenList): Promise<void>
   export function addToHiddenList(pds: Client, did: string, target: HiddenList, subject: string): Promise<void>
   export function removeFromHiddenList(pds: Client, did: string, target: HiddenList, subject: string): Promise<void>
@@ -481,13 +504,14 @@ declare module '#/horizon/umbrae/feeds' {
 
 declare module '#/horizon/umbrae/list-subscriptions' {
   import type {Client} from '@atproto/lex'
-  export type HiddenListSubscription = {uri: string; list: {uri: string; cid: string}; createdAt: string}
+  export type HiddenListSubscription = {uri: string; list: {uri: string; cid: string}; action?: import('#/horizon/umbrae/rules/list').ListAction; createdAt: string}
   export class HiddenListSubscriptionError extends Error {}
   export function subscribeHiddenListSubscriptions(listener: () => void): () => void
   export function getHiddenListSubscriptions(did: string | undefined): HiddenListSubscription[]
   export function isSubscribedToHiddenList(did: string | undefined, listUri: string): boolean | undefined
   export function loadHiddenListSubscriptions(pds: Client, did: string): Promise<void>
-  export function subscribeToHiddenList(pds: Client, list: {uri: string; cid: string}): Promise<HiddenListSubscription>
+  /** Your one subscription to a list; called again with another action, it edits it; with none, it keeps the current one. */
+  export function subscribeToHiddenList(pds: Client, list: {uri: string; cid: string}, opts?: {action?: import('#/horizon/umbrae/rules/list').ListAction}): Promise<HiddenListSubscription>
   export function unsubscribeFromHiddenList(pds: Client, listUri: string): Promise<void>
   export type ServedHiddenList = {
     uri: string
@@ -495,7 +519,7 @@ declare module '#/horizon/umbrae/list-subscriptions' {
     space: string
     audience?: string
     creator: string
-    purpose: 'block' | 'mute' | 'curate'
+    purpose: import('#/horizon/umbrae/rules/list').Purpose
     name: string
     description?: string
     itemCount?: number
@@ -508,6 +532,13 @@ declare module '#/horizon/umbrae/list-subscriptions' {
     opts?: {limit?: number; cursor?: string},
   ): Promise<{list: ServedHiddenList; items: {subject: string; uri: string}[]; cursor?: string} | undefined>
   export function applySubscribedHiddenLists(pds: Client, did: string): Promise<unknown>
+}
+
+declare module '#/horizon/umbrae/list-avatar' {
+  import type {Client} from '@atproto/lex'
+  /** A list's picture as an object URL, fetched through the list's own space; undefined without one. */
+  export function getHiddenListAvatar(pds: Client, list: {uri: string; list: {avatar?: {cid: string}}}): Promise<string | undefined>
+  export class HiddenListAvatarError extends Error {}
 }
 
 declare module '#/horizon/umbrae/own-profile' {

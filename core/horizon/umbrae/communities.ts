@@ -25,6 +25,7 @@
 import {type Client} from '@atproto/lex'
 
 import {getGroupPolicy, UmbraeMisconfiguredError} from './groups'
+import {createHiddenList, type HiddenList} from './lists'
 import {pdsProcedure, pdsQuery, UmbraePdsError} from './pds'
 import {createSpace} from './protocol'
 import {
@@ -563,4 +564,29 @@ export async function ensureOwnCommunitySpace(
   rememberCommunity(community)
   ownSpaces.add(at)
   return space
+}
+
+/**
+ * Share a hidden list with a community (Umbrae v0.10.0): the list and its
+ * entries go in your own space for it, made and announced if needed. Only
+ * writers can share, since only a writer's space is served: a reader
+ * throws `CommunityError('NotAllowed')`, so hide the option for readers.
+ * Members read it through the community's app. A mod list also subscribes
+ * you to it with `action`.
+ */
+export async function createCommunityList(
+  pds: Client,
+  community: CommunityRef,
+  input: Omit<Parameters<typeof createHiddenList>[2], 'space'>,
+): Promise<HiddenList> {
+  const did = pds.assertDid
+  const ref = checkedRef(community)
+  const mine = await getMyCommunities(pds, {apps: [ref.app]})
+  const membership = mine.find(m => sameCommunity(m.community, ref))
+  if (membership?.role !== 'writer') throw new CommunityError('NotAllowed')
+  const space = await ensureOwnCommunitySpace(pds, did, ref)
+  return createHiddenList(pds, did, {
+    ...input,
+    space,
+  } as Parameters<typeof createHiddenList>[2])
 }

@@ -12,6 +12,11 @@
  * umbrae-communities-v1); and applying the mute and block lists you
  * subscribe to, as your own lists apply (`applySubscribedHiddenLists`).
  * prism also adds subscribed block lists to your blocked set itself.
+ *
+ * v0.10.0 (2ad3b0a): a subscription carries the `action` a mod list applies
+ * with, mute or block, and you subscribe to your own mod lists the same way.
+ * One subscription per list: changing mute to block edits it. It may also
+ * name a shared list's `self` record. Matching is by the list's address.
  */
 
 import {useSyncExternalStore} from 'react'
@@ -24,6 +29,7 @@ import {ensureOnlyMe} from './groups'
 import {
   getSubscribedHiddenLists,
   type HiddenList,
+  setHiddenListUses,
   setSubscribedHiddenLists,
 } from './lists'
 import {UMBRAE_METHODS, umbraeCall} from './prism'
@@ -31,9 +37,10 @@ import {
   createSpaceRecord,
   deleteSpaceRecord,
   listSpaceRecords,
+  putSpaceRecord,
 } from './protocol'
 import {LIST, LIST_SUBSCRIPTION} from './rules/lexicons'
-import {type Purpose} from './rules/list'
+import {type ListAction, type Purpose} from './rules/list'
 import {isValidDid, SpaceRecordUri} from './rules/uri'
 import {validateRecord} from './rules/validate'
 
@@ -42,6 +49,8 @@ export type HiddenListSubscription = {
   uri: string
   /** The list subscribed to. */
   list: {uri: string; cid: string}
+  /** How a mod list applies to you; a legacy list applies its default. */
+  action?: ListAction
   createdAt: string
 }
 
@@ -60,6 +69,8 @@ const listeners = new Set<() => void>()
 
 function set(did: string, subs: HiddenListSubscription[]) {
   store = {did, subs, version: (store?.version ?? 0) + 1}
+  // They decide how each mod list applies.
+  setHiddenListUses(did, subs)
   for (const listener of listeners) listener()
 }
 
@@ -101,6 +112,7 @@ export function isSubscribedToHiddenList(
 }
 
 export function resetHiddenListSubscriptions() {
+  if (store) setHiddenListUses(store.did, undefined)
   store = undefined
   for (const listener of listeners) listener()
 }
@@ -135,6 +147,9 @@ export async function loadHiddenListSubscriptions(pds: Client, did: string) {
           subs.push({
             uri: uri.value.toString(),
             list: {uri: target.uri.toString(), cid: read.subscription.list.cid},
+            ...(read.subscription.action
+              ? {action: read.subscription.action}
+              : {}),
             createdAt: read.subscription.createdAt,
           })
         } catch {
@@ -153,21 +168,35 @@ export async function loadHiddenListSubscriptions(pds: Client, did: string) {
   }
 }
 
+function subscriptionRecord(
+  list: {uri: string; cid: string},
+  action: ListAction | undefined,
+  createdAt: string,
+) {
+  return {
+    $type: LIST_SUBSCRIPTION,
+    list: {uri: list.uri, cid: list.cid},
+    ...(action ? {action} : {}),
+    createdAt,
+  }
+}
+
 /**
- * Subscribe to a hidden list, by strong ref. Writes nothing if you already
- * do. Your own lists aren't subscribed to; they already apply.
+ * Subscribe to a hidden list, by strong ref, your own included. `action`:
+ * how a mod list applies to you, mute or block; ask before subscribing to
+ * a mod list, since without one it applies nothing. You keep one
+ * subscription per list: if you already have one, a different `action`
+ * edits it and no `action` leaves it as it is.
  */
 export async function subscribeToHiddenList(
   pds: Client,
   list: {uri: string; cid: string},
+  {action}: {action?: ListAction} = {},
 ): Promise<HiddenListSubscription> {
   const did = pds.assertDid
   const target = SpaceRecordUri.parse(list.uri)
   if (!target.ok || target.value.collection !== LIST) {
     throw new HiddenListSubscriptionError(t`That list can’t be subscribed to.`)
-  }
-  if (target.value.author === did) {
-    throw new HiddenListSubscriptionError(t`That’s one of your own lists.`)
   }
   if (!hiddenListSubscriptionsLoaded(did)) {
     await loadHiddenListSubscriptions(pds, did)
@@ -175,37 +204,40 @@ export async function subscribeToHiddenList(
   const existing = getHiddenListSubscriptions(did).find(
     s => s.list.uri === list.uri,
   )
-  if (existing) return existing
+  if (existing && (!action || existing.action === action)) return existing
   const space = await ensureOnlyMe(pds, did)
-  const rkey = nextTidStr(did)
-  const uri = space.record(did, LIST_SUBSCRIPTION, rkey)
-  if (!uri.ok) {
+  const held = existing ? SpaceRecordUri.parse(existing.uri) : undefined
+  const rkey = held ? (held.ok ? held.value.rkey : undefined) : nextTidStr(did)
+  const uri = rkey ? space.record(did, LIST_SUBSCRIPTION, rkey) : undefined
+  if (!rkey || !uri?.ok) {
     throw new HiddenListSubscriptionError(t`That list can’t be subscribed to.`)
   }
-  const createdAt = toDatetimeString(new Date())
-  const record = {
-    $type: LIST_SUBSCRIPTION,
-    list: {uri: list.uri, cid: list.cid},
-    createdAt,
-  }
+  const createdAt = existing?.createdAt ?? toDatetimeString(new Date())
+  const record = subscriptionRecord(list, action, createdAt)
   try {
     validateRecord(uri.value, record)
   } catch {
     throw new HiddenListSubscriptionError(t`That list can’t be subscribed to.`)
   }
-  await createSpaceRecord(pds, {
+  const ref = {
     space: space.toString(),
     repo: did,
     collection: LIST_SUBSCRIPTION,
     rkey,
     record,
-  })
+  }
+  // Changing mute to block is an edit to the one subscription.
+  await (existing ? putSpaceRecord(pds, ref) : createSpaceRecord(pds, ref))
   const made: HiddenListSubscription = {
     uri: uri.value.toString(),
     list: {uri: list.uri, cid: list.cid},
+    ...(action ? {action} : {}),
     createdAt,
   }
-  set(did, [made, ...getHiddenListSubscriptions(did)])
+  set(did, [
+    made,
+    ...getHiddenListSubscriptions(did).filter(s => s.uri !== made.uri),
+  ])
   return made
 }
 
@@ -254,7 +286,7 @@ export type ServedHiddenList = {
   indexedAt?: string
 }
 
-const PURPOSES: Purpose[] = ['block', 'mute', 'curate']
+const PURPOSES: Purpose[] = ['mod', 'curate', 'block', 'mute']
 
 function text(v: unknown): string | undefined {
   return typeof v === 'string' && v.length > 0 ? v : undefined
@@ -431,9 +463,10 @@ async function allItems(pds: Client, listUri: string) {
 }
 
 /**
- * Read the entries of the mute and block lists you subscribe to and apply
- * them as your own lists apply. A list you can no longer see, or that
- * fails to load, drops out. Never throws.
+ * Read the entries of the mod lists you subscribe to, so they apply with
+ * your subscription's action (`hiddenListAction`). Your own lists are
+ * already read; curate lists apply nothing. A list you can no longer see,
+ * or that fails to load, drops out. Never throws.
  */
 export async function applySubscribedHiddenLists(pds: Client, did: string) {
   if (!hiddenListSubscriptionsLoaded(did)) {
@@ -441,6 +474,8 @@ export async function applySubscribedHiddenLists(pds: Client, did: string) {
   }
   const applied: HiddenList[] = []
   for (const sub of getHiddenListSubscriptions(did)) {
+    const at = SpaceRecordUri.parse(sub.list.uri)
+    if (at.ok && at.value.author === did) continue
     try {
       const got = await allItems(pds, sub.list.uri)
       if (!got || got.list.purpose === 'curate') continue
@@ -454,6 +489,7 @@ export async function applySubscribedHiddenLists(pds: Client, did: string) {
           purpose: got.list.purpose,
           name: got.list.name,
           description: got.list.description,
+          avatar: undefined,
           createdAt: sub.createdAt,
         },
         items: got.items,

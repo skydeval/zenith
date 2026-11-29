@@ -14,11 +14,14 @@
  *   names who may send posts to it; posts in any member's space for the
  *   same community name it in `feeds`.
  * - `tools.umbrae.listSubscription`: in the subscriber's own only-me
- *   space, naming a `tools.umbrae.list` in any Umbrae space.
+ *   space, naming a `tools.umbrae.list` in any Umbrae space or a list
+ *   space's `self`, with the `action` a mod list applies with (v0.10.0,
+ *   2ad3b0a).
  */
 
 import {isCommunitySkey} from './community-key'
 import {LIST, SELF_RKEY, SPACE_TYPE} from './lexicons'
+import {isSharedList, type ListAction, listAction} from './list'
 import {type BlobRef, imageBlob} from './social'
 import {isValidDid, type SpaceRecordUri} from './uri'
 import {
@@ -58,10 +61,18 @@ export type Feed = {
   createdAt: string
 }
 
-/** A subscription to a hidden list. */
+/** A subscription to a hidden list, the owner's own included. */
 export type ListSubscription = {
-  /** A `tools.umbrae.list` in a `tools.umbrae.space` space. */
+  /**
+   * A `tools.umbrae.list` in a `tools.umbrae.space` space, or a list
+   * space's `self` record. Matched by URI; the CID is ignored.
+   */
   list: StrongRef
+  /**
+   * How a mod list applies. A mod list with none applies nothing; a legacy
+   * list applies its default. Ignored for a curate list.
+   */
+  action: ListAction | undefined
   createdAt: string
 }
 
@@ -105,14 +116,22 @@ export function listSubscription(
     throw new Invalid('a list subscription names a hidden record only in list')
   }
   const list = strongRef(m.list)
+  const target = list.target
   if (
-    list.target.kind !== 'hidden' ||
-    list.target.uri.space.spaceType !== SPACE_TYPE ||
-    list.target.uri.collection !== LIST
+    target.kind !== 'hidden' ||
+    !(
+      (target.uri.space.spaceType === SPACE_TYPE &&
+        target.uri.collection === LIST) ||
+      isSharedList(target.uri)
+    )
   ) {
     throw new Invalid(
-      'a list subscription names a tools.umbrae.list in an Umbrae space',
+      'a list subscription names a tools.umbrae.list in an Umbrae space, or a list space’s self',
     )
   }
-  return {list, createdAt: datetime(m, 'createdAt')}
+  return {
+    list,
+    action: listAction(m.action),
+    createdAt: datetime(m, 'createdAt'),
+  }
 }

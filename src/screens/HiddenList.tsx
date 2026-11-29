@@ -10,18 +10,70 @@ import {displayName, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {showError, showMessage} from '../state/interactions'
 import {setScreenTitle} from '../state/titles'
-import {editHiddenList, HIDDEN_PURPOSE_LABEL, hiddenListAudience, type HiddenList, hiddenListByKey, hiddenListPath, hiddenLists, removeHiddenList} from '../state/umbrae-lists'
+import {
+  editHiddenList,
+  HIDDEN_PURPOSE_LABEL,
+  hiddenListAudience,
+  type HiddenList,
+  hiddenListByKey,
+  hiddenListPath,
+  hiddenLists,
+  isModPurpose,
+  type ListAction,
+  listPicture,
+  myListAction,
+  removeHiddenList,
+  setMyListAction,
+} from '../state/umbrae-lists'
+import {OptionCards} from '../components/OptionCards'
+import {ListIcon} from '../components/Icons'
+import {compressImage} from '../../shims/gallery'
+import {AVATAR, drawFrame, loadImage} from '../lib/crop'
 import type {ProfileBasic} from '../types'
 import {ListEditor as PeopleEditor} from './settings/Audiences'
 
 /*
- * One of your Umbrae lists (block, mute or user list in your Only me
- * group): seen by no one else, and nobody can tell who's on it. Its people,
- * with Edit (name and people, in place) and Delete. A block or mute list
- * applies at once wherever Horizon reads; an Umbrae user list has no feed
- * yet (prism serves none).
+ * One of your Umbrae lists: seen only by you, or the group or community it's
+ * shared with, and nobody else can tell who's on it. Its picture, its people,
+ * with Edit (name and people, in place) and Delete. A moderation list
+ * applies to you as you choose here, mute or block (your own subscription to
+ * it, Umbrae 0.10); an Umbrae user list has no feed yet (prism serves none).
  */
 const MAX_LIST_MEMBERS = 5000
+
+/* A new picture for a list, centred and squared (the list editor frames one by hand). */
+async function squarePicture(file: File): Promise<{path: string; mime: string}> {
+  if (!file.type.startsWith('image/')) throw new Error('Please choose an image.')
+  const src = URL.createObjectURL(file)
+  try {
+    const framed = drawFrame(await loadImage(src), AVATAR, {zoom: 1, x: 0.5, y: 0.5})
+    const out = await compressImage(
+      {alt: '', source: {id: 'list-avatar', path: framed.path, width: framed.width, height: framed.height, mime: 'image/png'}},
+      {maxDimension: AVATAR.width, maxSize: 1_000_000},
+    )
+    return {path: out.path, mime: out.mime}
+  } finally {
+    URL.revokeObjectURL(src)
+  }
+}
+
+/** The list's picture, or a list mark where it has none. */
+function ListPicture(props: {list: HiddenList; size: number}) {
+  return (
+    <span class="list-pic-preview" classList={{empty: !listPicture(props.list)}} style={{width: `${props.size}px`, height: `${props.size}px`, 'border-radius': `${Math.round(props.size / 6)}px`}}>
+      <Show
+        when={listPicture(props.list)}
+        fallback={
+          <span class="list-pic-empty" aria-hidden="true">
+            <ListIcon />
+          </span>
+        }
+      >
+        {(src) => <img src={src()} alt="" />}
+      </Show>
+    </span>
+  )
+}
 
 export function HiddenListScreen() {
   const params = useParams<{rkey: string}>()
@@ -35,6 +87,30 @@ export function HiddenListScreen() {
     const l = list()
     if (l) setScreenTitle(l.list.name)
   })
+
+  let fileInput: HTMLInputElement | undefined
+  let pictureBtn: HTMLButtonElement | undefined
+  const [pictureBusy, setPictureBusy] = createSignal(false)
+  const changePicture = async (l: HiddenList, file: File | null) => {
+    setPictureBusy(true)
+    try {
+      await editHiddenList(l, {name: l.list.name, description: l.list.description, picture: file ? await squarePicture(file) : null})
+      showMessage(file ? 'Picture changed' : 'Picture removed')
+      focusAfter(() => pictureBtn)
+    } catch (e) {
+      showError(`Couldn’t change the picture: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setPictureBusy(false)
+    }
+  }
+  const switchAction = async (l: HiddenList, action: ListAction) => {
+    try {
+      await setMyListAction(l, action)
+      showMessage(action === 'mute' ? 'This list now mutes the people on it, for you' : 'This list now blocks the people on it, for you')
+    } catch (e) {
+      showError(`Couldn’t change it: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
 
   const remove = async (l: HiddenList) => {
     setConfirmDelete(false)
@@ -60,6 +136,32 @@ export function HiddenListScreen() {
         {(l) => (
           <>
             <header class="list-head">
+              <div class="hidden-list-pic">
+                <ListPicture list={l()} size={88} />
+                <Show when={umbraeAvailable()}>
+                  <input
+                    ref={fileInput}
+                    class="sr"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    onChange={(e) => {
+                      const file = e.currentTarget.files?.[0]
+                      e.currentTarget.value = ''
+                      if (file) void changePicture(l(), file)
+                    }}
+                  />
+                  <button ref={pictureBtn} type="button" class="list-pic-btn" aria-busy={pictureBusy()} onClick={() => fileInput?.click()}>
+                    {l().list.avatar ? 'Change picture' : 'Add picture'}
+                  </button>
+                  <Show when={l().list.avatar}>
+                    <button type="button" class="list-pic-btn" aria-busy={pictureBusy()} onClick={() => void changePicture(l(), null)}>
+                      Remove picture
+                    </button>
+                  </Show>
+                </Show>
+              </div>
               <div>
                 <h1 id={titleId}>{l().list.name}</h1>
                 <p class="muted">
@@ -89,6 +191,24 @@ export function HiddenListScreen() {
                 </div>
               </Show>
             </header>
+            {/* A moderation list applies to you as you choose, and you can switch (Umbrae 0.10). */}
+            <Show when={isModPurpose(l().list.purpose) && umbraeAvailable()}>
+              <div class="pad">
+                <OptionCards
+                  legend="For you, this list"
+                  name={`${titleId}-action`}
+                  value={myListAction(l()) ?? ('' as ListAction)}
+                  options={[
+                    {value: 'mute', label: 'Mutes', detail: 'Mutes everyone on it'},
+                    {value: 'block', label: 'Blocks', detail: 'Blocks everyone on it'},
+                  ]}
+                  onChange={(v) => void switchAction(l(), v)}
+                />
+                <Show when={!myListAction(l())}>
+                  <p class="muted setting-desc">It doesn’t apply to you yet. Choose Mutes or Blocks to use it.</p>
+                </Show>
+              </div>
+            </Show>
             <Show when={editing()}>
               <div class="inline-editor pad" role="group" aria-label={`Edit ${l().list.name}`}>
                 <PeopleEditor
@@ -182,6 +302,7 @@ export function HiddenListRows(props: {purposes: HiddenList['list']['purpose'][]
           {(l) => (
             <li class="person">
               <A href={hiddenListPath(l)} class="person-link">
+                <ListPicture list={l} size={40} />
                 <span class="person-names">
                   <b>{l.list.name}</b>
                   <span class="handle">

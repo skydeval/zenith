@@ -32,7 +32,7 @@ import {
   SpaceRef,
   type UriError,
 } from './uri'
-import {Invalid, isObj, parseTarget, type Target} from './validate'
+import {Invalid, isObj, parseTarget, strongRef, type Target} from './validate'
 
 /** The private space's type and key. */
 export const PRIVATE_SPACE_TYPE = 'tools.umbrae.private'
@@ -206,7 +206,9 @@ export type PrivateRecord =
  * - another account's record counts only acting on the owner's thread: a
  *   reply whose root is the owner's post and whose parent is in this space,
  *   or a quote of a record here; a like or repost of a record here; a
- *   postgate on its own post here. Only the owner's threadgates count.
+ *   postgate on its own post here. Only the owner's threadgates count;
+ * - a like's or repost's `via` (v0.10.1), if any, is a strong ref; a hidden
+ *   one is a repost in this space.
  */
 export function validatePrivateRecord(
   uri: SpaceRecordUri,
@@ -265,6 +267,14 @@ export function validatePrivateRecord(
         throw new Invalid(
           'another account’s like or repost counts only on a record in this space',
         )
+      }
+      // `via`, as upstream: a strong ref to the repost it came through. A
+      // hidden one is a repost in this space; other spaces were refused above.
+      if (value.via !== undefined) {
+        const via = strongRef(value.via).target
+        if (via.kind === 'hidden' && via.uri.collection !== FEED_REPOST) {
+          throw new Invalid('a hidden via must be a repost in this space')
+        }
       }
       return {kind, collection}
     }

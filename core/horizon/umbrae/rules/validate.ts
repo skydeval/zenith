@@ -27,6 +27,11 @@
  * space of the same type and community key (`inReach`): each member writes
  * in their own space, so a reply, like, repost, quote or feed names
  * records in others' spaces for the same community.
+ *
+ * v0.10.1 (13a589c): a gallery embed (`app.bsky.embed.gallery`, on its own
+ * or as recordWithMedia's media) holds at most 20 items, each image an
+ * `image/*` blob of at most 2 MB with alt text and an aspect ratio; a
+ * like's or repost's `via` is a public record or a hidden repost in reach.
  */
 
 import {CID} from 'multiformats/cid'
@@ -197,9 +202,17 @@ export type UmbraeRecord =
   /** A list subscription, in only-me (v0.7.0). */
   | {kind: 'listSubscription'; subscription: ListSubscription}
 
+const GALLERY = 'app.bsky.embed.gallery'
+const GALLERY_IMAGE = 'app.bsky.embed.gallery#image'
+/** At most this many items in a gallery embed. */
+export const MAX_GALLERY_ITEMS = 20
+/** A gallery image is at most this many bytes. */
+export const MAX_GALLERY_IMAGE = 2_000_000
+
 const EMBEDS = [
   'app.bsky.embed.images',
   'app.bsky.embed.video',
+  GALLERY,
   'app.bsky.embed.external',
   'app.bsky.embed.record',
   'app.bsky.embed.recordWithMedia',
@@ -208,6 +221,7 @@ const EMBEDS = [
 const MEDIA = [
   'app.bsky.embed.images',
   'app.bsky.embed.video',
+  GALLERY,
   'app.bsky.embed.external',
 ]
 
@@ -401,7 +415,10 @@ function embed(e: Obj, space: SpaceRef): StrongRef | undefined {
     if (typeof media.$type !== 'string' || !MEDIA.includes(media.$type)) {
       throw new Invalid('unsupported media embed type')
     }
+    if (media.$type === GALLERY) gallery(media)
     rest.record = inner
+  } else if (type === GALLERY) {
+    gallery(e)
   }
   if (mentionsSpaceUri(rest)) {
     throw new Invalid('an embed can’t point at a hidden record')
@@ -413,6 +430,67 @@ function embed(e: Obj, space: SpaceRef): StrongRef | undefined {
     }
   }
   return quoted
+}
+
+/**
+ * Check `app.bsky.embed.gallery` against its lexicon: at most 20 items, each
+ * an `#image` with an `image/*` blob of at most 2 MB, alt text and an aspect
+ * ratio. The items union is open, so an item of a newer type passes
+ * unchecked here; the embed's hidden-URI check still covers it.
+ */
+function gallery(m: Obj) {
+  const items = m.items
+  if (!Array.isArray(items) || items.length > MAX_GALLERY_ITEMS) {
+    throw new Invalid('a gallery’s items are an array of at most 20')
+  }
+  for (const item of items) {
+    if (!isObj(item)) throw new Invalid('a gallery item must be an object')
+    if (typeof item.$type !== 'string') {
+      throw new Invalid('a gallery item needs a $type')
+    }
+    if (item.$type === GALLERY_IMAGE) galleryImage(item)
+  }
+}
+
+function isBlobLink(ref: unknown): boolean {
+  if (CID.asCID(ref)) return true
+  if (!isObj(ref) || typeof ref.$link !== 'string') return false
+  try {
+    CID.parse(ref.$link)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function galleryImage(i: Obj) {
+  const blob = i.image
+  if (!isObj(blob)) throw new Invalid('a gallery image needs an image blob')
+  if (
+    blob.$type !== 'blob' ||
+    !isBlobLink(blob.ref) ||
+    typeof blob.mimeType !== 'string' ||
+    typeof blob.size !== 'number' ||
+    !Number.isInteger(blob.size)
+  ) {
+    throw new Invalid('malformed blob')
+  }
+  const isImage =
+    blob.mimeType.startsWith('image/') && blob.mimeType.length > 'image/'.length
+  if (!isImage || blob.size < 0 || blob.size > MAX_GALLERY_IMAGE) {
+    throw new Invalid('a gallery image must be image/*, at most 2 MB')
+  }
+  if (typeof i.alt !== 'string') {
+    throw new Invalid('a gallery image needs alt text')
+  }
+  const ratio = i.aspectRatio
+  if (!isObj(ratio)) throw new Invalid('a gallery image needs an aspect ratio')
+  for (const side of ['width', 'height']) {
+    const n = ratio[side]
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) {
+      throw new Invalid('an aspect ratio’s width and height are at least 1')
+    }
+  }
 }
 
 /**
@@ -438,7 +516,7 @@ function like(m: Obj, space: SpaceRef): Like {
   ) {
     throw new Invalid('a like’s subject must be a post in the same space')
   }
-  onlySubjectIsHidden(m)
+  onlySubjectIsHidden(m, space)
   return {subject, createdAt: datetime(m, 'createdAt')}
 }
 
@@ -452,17 +530,34 @@ function repost(m: Obj, space: SpaceRef): Repost {
   ) {
     throw new Invalid('a repost’s subject must be a post in the same space')
   }
-  onlySubjectIsHidden(m)
+  onlySubjectIsHidden(m, space)
   return {subject, createdAt: datetime(m, 'createdAt')}
 }
 
 /**
- * Refuse a record that names a hidden record anywhere but `subject.uri`
- * (an extra field such as `via`): it would tell the group's members that a
- * post elsewhere exists, and where.
+ * Check a like's or repost's `via` (a strong ref to the repost it came
+ * through, as upstream) and refuse a record that names a hidden record
+ * anywhere but `subject.uri` and `via.uri`: it would tell the space's
+ * members that a record elsewhere exists, and where. A hidden `via` is a
+ * repost in the record's own space (or, in a community, the same
+ * community), like the subject; a public one is any record.
  */
-function onlySubjectIsHidden(m: Obj) {
+function onlySubjectIsHidden(m: Obj, space: SpaceRef) {
   const rest: Obj = {...m}
+  if (m.via !== undefined) {
+    const via = strongRef(m.via)
+    if (
+      via.target.kind === 'hidden' &&
+      (!inReach(space, via.target.uri.space) ||
+        via.target.uri.collection !== REPOST)
+    ) {
+      throw new Invalid('a hidden via must be a repost in the same space')
+    }
+    if (isObj(rest.via)) {
+      const {uri: _uri, ...others} = rest.via
+      rest.via = others
+    }
+  }
   if (isObj(rest.subject)) {
     const {uri: _uri, ...others} = rest.subject
     rest.subject = others

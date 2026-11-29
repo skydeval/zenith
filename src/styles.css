@@ -471,6 +471,12 @@ button.ep-icon-btn[aria-disabled="true"]:hover { background: none; }
 .list-pic-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .list-pic-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .list-edit-main + .ep-frame { margin: 0; }
+/* An Umbrae list page: its picture with Change and Remove under it, beside the title. */
+.hidden-list-pic { display: grid; gap: 4px; justify-items: stretch; width: 112px; flex: none; }
+.list-head:has(.hidden-list-pic) { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.person-link .list-pic-preview { flex: none; }
+/* A shared moderation list's subscribe controls. */
+.sub-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .list-edit-main.no-pic { grid-template-columns: 1fr; }
 @media (max-width: 480px) {
   .list-edit-main { grid-template-columns: 1fr; }

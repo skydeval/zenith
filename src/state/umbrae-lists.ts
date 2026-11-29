@@ -5,7 +5,10 @@ import {type Client} from '@atproto/lex'
 import {CommunityError, communityForSpace, ensureOwnCommunitySpace} from '#/horizon/umbrae/communities'
 import {isCommunitySpace} from '#/horizon/umbrae/rules/space'
 import {SpaceRef} from '#/horizon/umbrae/rules/uri'
-import {applySubscribedHiddenLists, isSubscribedToHiddenList, subscribeHiddenListSubscriptions, subscribeToHiddenList, unsubscribeFromHiddenList} from '#/horizon/umbrae/list-subscriptions'
+import {applySubscribedHiddenLists, getHiddenListSubscriptions, isSubscribedToHiddenList, subscribeHiddenListSubscriptions, subscribeToHiddenList, unsubscribeFromHiddenList} from '#/horizon/umbrae/list-subscriptions'
+import {getHiddenListAvatar} from '#/horizon/umbrae/list-avatar'
+import {type BlobRef} from '#/horizon/umbrae/rules/social'
+import {uploadBlob} from '#/lib/api/upload-blob'
 import {groupName} from './umbrae-groups'
 import {myCommunity} from './umbrae-communities'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
@@ -14,14 +17,16 @@ import {
   createHiddenList,
   deleteHiddenList,
   getHiddenLists,
+  HIDDEN_LIST_VIEW_CID,
   type HiddenList,
+  hiddenListAction,
   hiddenListViewUri,
   isHiddenListViewUri,
   loadHiddenLists,
   removeFromHiddenList,
   updateHiddenList,
 } from '#/horizon/umbrae/lists'
-import {type Purpose} from '#/horizon/umbrae/rules/list'
+import {isModPurpose, type ListAction, type Purpose} from '#/horizon/umbrae/rules/list'
 
 /*
  * Your Umbrae lists (v0.4.1), as the shared `umbrae/lists.ts` keeps them:
@@ -59,10 +64,33 @@ export function hiddenListPath(list: HiddenList): string {
   return `/lists/umbrae/${encodeURIComponent(list.rkey)}`
 }
 
+/* An older block or mute list is a moderation list too (Umbrae 0.10), with that as its default. */
 export const HIDDEN_PURPOSE_LABEL: Record<Purpose, string> = {
-  block: 'Umbrae block list',
-  mute: 'Umbrae mute list',
+  mod: 'Umbrae moderation list',
+  block: 'Umbrae moderation list',
+  mute: 'Umbrae moderation list',
   curate: 'Umbrae user list',
+}
+
+/** The purposes a moderation list can have, older ones included. */
+export const HIDDEN_MOD_PURPOSES: Purpose[] = ['mod', 'block', 'mute']
+
+export {isModPurpose}
+export type {ListAction}
+
+/* An uploaded blob, as the list record names it. */
+function listBlob(blob: unknown): BlobRef {
+  const b = blob as {ref?: {$link?: string; toString(): string}; mimeType?: string; size?: number}
+  const cid = b.ref?.$link ?? String(b.ref)
+  if (!cid || !b.mimeType || typeof b.size !== 'number') throw new Error('The picture couldn’t be uploaded.')
+  return {cid, mimeType: b.mimeType, size: b.size}
+}
+
+/** A picture ready to upload: its data address and type. */
+export type ListPicture = {path: string; mime: string}
+
+async function uploadListPicture(pds: Client, picture: ListPicture): Promise<BlobRef> {
+  return listBlob((await uploadBlob(pds, picture.path, picture.mime)).blob)
 }
 
 /* The list as the store has it now: the shared writes take entries from the object passed. */
@@ -101,22 +129,35 @@ async function readyCommunitySpace(pds: Client, did: string, space: SpaceRef) {
   }
 }
 
-/** `space`: a group or community to share it with (v0.7.0); Only me without one. */
-export async function makeHiddenList(opts: {purpose: Purpose; name: string; description?: string; members?: string[]; space?: string}): Promise<HiddenList> {
+/*
+ * `space`: a group or community to share it with (v0.7.0); Only me without
+ * one. A moderation list applies to you through your own subscription to
+ * it, made with `action` (Umbrae 0.10); a list nobody subscribes to applies
+ * to nobody. `picture` is uploaded and written with the list in one go.
+ */
+export async function makeHiddenList(
+  opts: ({purpose: 'mod'; action: ListAction} | {purpose: 'curate'}) & {name: string; description?: string; members?: string[]; space?: string; picture?: ListPicture},
+): Promise<HiddenList> {
   const c = need()
   const ref = opts.space ? SpaceRef.parse(opts.space) : undefined
   if (ref && !ref.ok) throw new Error('That group can’t hold a list.')
   if (ref && isCommunitySpace(ref.value)) await readyCommunitySpace(c.pdsClient, c.did, ref.value)
-  const made = await createHiddenList(c.pdsClient, c.did, {purpose: opts.purpose, name: opts.name, description: opts.description, space: ref?.value})
+  const avatar = opts.picture ? await uploadListPicture(c.pdsClient, opts.picture) : undefined
+  const common = {name: opts.name, description: opts.description, avatar, space: ref?.value}
+  const made = await createHiddenList(c.pdsClient, c.did, opts.purpose === 'mod' ? {...common, purpose: 'mod', action: opts.action} : {...common, purpose: 'curate'})
   for (const did of opts.members ?? []) await addToHiddenList(c.pdsClient, c.did, fresh(made), did)
   bump()
   return fresh(made)
 }
 
-export async function editHiddenList(list: HiddenList, opts: {name: string; description?: string; members?: string[]}): Promise<void> {
+/** `picture`: a new one to upload, null to remove it, or left out to keep it. */
+export async function editHiddenList(list: HiddenList, opts: {name: string; description?: string; members?: string[]; picture?: ListPicture | null}): Promise<void> {
   const c = need()
-  if (opts.name !== list.list.name || (opts.description ?? '') !== (list.list.description ?? '')) {
-    await updateHiddenList(c.pdsClient, c.did, list, {name: opts.name, description: opts.description})
+  const renamed = opts.name !== list.list.name || (opts.description ?? '') !== (list.list.description ?? '')
+  if (renamed || opts.picture !== undefined) {
+    const avatar = opts.picture === undefined ? undefined : opts.picture === null ? null : await uploadListPicture(c.pdsClient, opts.picture)
+    await updateHiddenList(c.pdsClient, c.did, list, {name: opts.name, description: opts.description, ...(avatar !== undefined ? {avatar} : {})})
+    forgetListPicture(list.uri)
   }
   if (opts.members) {
     const was = list.items.map((i) => i.subject)
@@ -154,15 +195,67 @@ export function subscribedTo(listUri: string): boolean | undefined {
   return isSubscribedToHiddenList(getCurrentClients()?.did, listUri)
 }
 
-/** Subscribe or unsubscribe; a subscribed mute or block list applies at once. */
-export async function setSubscribed(list: {uri: string; cid?: string}, on: boolean): Promise<void> {
+/*
+ * Subscribe or unsubscribe. A moderation list needs `action`, mute or block,
+ * asked before subscribing (a subscription without one applies nothing);
+ * subscribing again with the other action switches it. A user list takes
+ * none. It applies at once.
+ */
+export async function setSubscribed(list: {uri: string; cid?: string}, on: boolean, action?: ListAction): Promise<void> {
   const c = need()
   if (on) {
-    if (!list.cid) throw new Error('This list can’t be subscribed to yet.')
-    await subscribeToHiddenList(c.pdsClient, {uri: list.uri, cid: list.cid})
+    /* Readers match a subscription by address, never by CID. */
+    await subscribeToHiddenList(c.pdsClient, {uri: list.uri, cid: list.cid ?? HIDDEN_LIST_VIEW_CID}, action ? {action} : {})
   } else await unsubscribeFromHiddenList(c.pdsClient, list.uri)
   await applySubscribedHiddenLists(c.pdsClient, c.did).catch(() => undefined)
   bump()
+}
+
+/** How a list applies to you now: mute, block or nothing. */
+export function myListAction(list: HiddenList): ListAction | undefined {
+  subs()
+  version()
+  return hiddenListAction(getCurrentClients()?.did, list)
+}
+
+/** Your subscription's action on any list, yours or someone else's; undefined without one. */
+export function subscriptionAction(listUri: string): ListAction | undefined {
+  subs()
+  return getHiddenListSubscriptions(getCurrentClients()?.did).find((s) => s.list.uri === listUri)?.action
+}
+
+/** Switch how one of your own moderation lists applies to you. */
+export async function setMyListAction(list: HiddenList, action: ListAction): Promise<void> {
+  await setSubscribed({uri: list.uri}, true, action)
+}
+
+/* ---- List pictures (Umbrae 0.10): only through the list's own space ---- */
+
+const pictures = createRoot(() => {
+  const [map, setMap] = createSignal(new Map<string, string | null>(), {equals: false})
+  return {map, setMap}
+})
+const loadingPictures = new Set<string>()
+
+function forgetListPicture(uri: string) {
+  const old = pictures.map().get(uri)
+  if (old) URL.revokeObjectURL(old)
+  pictures.setMap((m) => (m.delete(uri), m))
+}
+
+/** A list's picture as an image address, once loaded; undefined while loading or without one. */
+export function listPicture(list: HiddenList): string | undefined {
+  const known = pictures.map().get(list.uri)
+  if (known !== undefined) return known ?? undefined
+  if (!list.list.avatar || loadingPictures.has(list.uri)) return undefined
+  const c = getCurrentClients()
+  if (!c) return undefined
+  loadingPictures.add(list.uri)
+  void getHiddenListAvatar(c.pdsClient, list).then(
+    (url) => pictures.setMap((m) => m.set(list.uri, url ?? null)),
+    () => pictures.setMap((m) => m.set(list.uri, null)),
+  ).finally(() => loadingPictures.delete(list.uri))
+  return undefined
 }
 
 /** Who can see one of your lists, in words: only you, or the group or community it's shared with. */

@@ -164,7 +164,7 @@ export type Postgate = {
   createdAt: string
 }
 
-const IMAGE_TYPES = ['image/png', 'image/jpeg']
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const MAX_IMAGE = 1_000_000
 
 export function profile(record: Obj, uri: SpaceRecordUri): Profile {
@@ -462,7 +462,7 @@ function replyRule(v: unknown): ReplyRule {
   }
 }
 
-/** An optional image blob: png or jpeg, at most 1 MB. */
+/** An optional image blob: png, jpeg or webp (v0.10.0), at most 1 MB. */
 export function imageBlob(v: unknown): BlobRef | undefined {
   return blob(v)
 }
@@ -481,7 +481,7 @@ function blob(v: unknown): BlobRef | undefined {
     throw new Invalid('malformed blob')
   }
   if (!IMAGE_TYPES.includes(v.mimeType) || v.size < 0 || v.size > MAX_IMAGE) {
-    throw new Invalid('image must be png or jpeg, at most 1 MB')
+    throw new Invalid('image must be png, jpeg or webp, at most 1 MB')
   }
   return {cid, mimeType: v.mimeType, size: v.size}
 }

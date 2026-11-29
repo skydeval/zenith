@@ -32,7 +32,8 @@ import type {ProfileBasic} from '../types'
 import {ListEditor as PeopleEditor} from './settings/Audiences'
 import {ListPeople} from './HiddenList'
 import {getServedHiddenList, getServedHiddenLists, type ServedHiddenList} from '#/horizon/umbrae/list-subscriptions'
-import {HIDDEN_PURPOSE_LABEL, setSubscribed, subscribedTo} from '../state/umbrae-lists'
+import {HIDDEN_PURPOSE_LABEL, isModPurpose, type ListAction, setSubscribed, subscribedTo, subscriptionAction} from '../state/umbrae-lists'
+import {type Purpose} from '#/horizon/umbrae/rules/list'
 
 /*
  * Umbrae communities (v0.8.0): a community is a membership its app keeps,
@@ -698,34 +699,73 @@ function CommunityMembers(props: {community: CommunityDetail}) {
 
 export const sharedListPath = (uri: string) => `/lists/umbrae-shared/${encodeURIComponent(uri)}`
 
-/** A shared list's Subscribe button: a subscribed mute or block list applies as your own does. */
-function SubscribeButton(props: {list: {uri: string; cid?: string; name: string; creator: string}}) {
+/*
+ * A shared list's Subscribe controls. A moderation list asks first whether
+ * it mutes or blocks for you (a subscription without one applies nothing,
+ * Umbrae 0.10), and once subscribed shows which, with a switch. A user list
+ * subscribes as it is.
+ */
+function SubscribeButton(props: {list: {uri: string; cid?: string; name: string; creator: string; purpose?: Purpose}}) {
   const [busy, setBusy] = createSignal(false)
   const on = () => subscribedTo(props.list.uri)
+  const mod = () => !!props.list.purpose && isModPurpose(props.list.purpose)
+  const action = () => subscriptionAction(props.list.uri)
+  const run = async (subscribe: boolean, how?: ListAction) => {
+    if (busy()) return
+    setBusy(true)
+    try {
+      await setSubscribed(props.list, subscribe, how)
+      showMessage(
+        !subscribe
+          ? `Unsubscribed from ${props.list.name}`
+          : how === 'block'
+            ? `${props.list.name} now blocks the people on it, for you`
+            : how === 'mute'
+              ? `${props.list.name} now mutes the people on it, for you`
+              : `Subscribed to ${props.list.name}`,
+      )
+    } catch (e) {
+      showError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <Show when={props.list.creator !== getCurrentClients()?.did && on() !== undefined}>
-      <button
-        type="button"
-        class="btn"
-        classList={{primary: !on()}}
-        aria-pressed={!!on()}
-        aria-busy={busy()}
-        onClick={async () => {
-          if (busy()) return
-          setBusy(true)
-          try {
-            await setSubscribed(props.list, !on())
-            showMessage(on() ? `Subscribed to ${props.list.name}` : `Unsubscribed from ${props.list.name}`)
-          } catch (e) {
-            showError(e instanceof Error ? e.message : String(e))
-          } finally {
-            setBusy(false)
-          }
-        }}
+      <Show
+        when={mod()}
+        fallback={
+          <button type="button" class="btn" classList={{primary: !on()}} aria-pressed={!!on()} aria-busy={busy()} onClick={() => void run(!on())}>
+            {on() ? 'Subscribed' : 'Subscribe'}
+            <span class="sr"> to {props.list.name}</span>
+          </button>
+        }
       >
-        {on() ? 'Subscribed' : 'Subscribe'}
-        <span class="sr"> to {props.list.name}</span>
-      </button>
+        <span class="sub-actions" role="group" aria-label={`Use ${props.list.name}`}>
+          <Show
+            when={on()}
+            fallback={
+              <>
+                <button type="button" class="btn primary" aria-busy={busy()} onClick={() => void run(true, 'mute')}>
+                  Subscribe to mute<span class="sr"> the people on {props.list.name}</span>
+                </button>
+                <button type="button" class="btn" aria-busy={busy()} onClick={() => void run(true, 'block')}>
+                  Subscribe to block<span class="sr"> the people on {props.list.name}</span>
+                </button>
+              </>
+            }
+          >
+            <span class="pill">{action() === 'block' ? 'Blocking with it' : action() === 'mute' ? 'Muting with it' : 'Not applied yet'}</span>
+            <button type="button" class="btn" aria-busy={busy()} onClick={() => void run(true, action() === 'block' ? 'mute' : 'block')}>
+              {action() === 'block' ? 'Mute instead' : 'Block instead'}
+              <span class="sr"> with {props.list.name}</span>
+            </button>
+            <button type="button" class="btn" aria-busy={busy()} onClick={() => void run(false)}>
+              Unsubscribe<span class="sr"> from {props.list.name}</span>
+            </button>
+          </Show>
+        </span>
+      </Show>
     </Show>
   )
 }

@@ -13,6 +13,13 @@
  * it (`list-subscriptions.ts`). Its entries live beside it, in the same
  * space and repo. `createHiddenList` takes the space; the other writes use
  * the list's own; `loadHiddenLists` reads Only me plus any spaces named.
+ *
+ * v0.10.0 (2ad3b0a): new lists are `mod` or `curate`. Whoever applies a mod
+ * list chooses mute or block in their own subscription, the owner too, so
+ * making a mod list subscribes its maker with the action chosen. Legacy
+ * `block` and `mute` lists keep their purpose on edit and apply their
+ * default to their owner until the owner subscribes. A list may carry a
+ * picture (`avatar`), read only through its space (`getHiddenListAvatar`).
  */
 
 import {useSyncExternalStore} from 'react'
@@ -28,7 +35,13 @@ import {
   putSpaceRecord,
 } from './protocol'
 import {LIST, LISTITEM} from './rules/lexicons'
-import {type List, type Purpose} from './rules/list'
+import {
+  type List,
+  type ListAction,
+  type Purpose,
+  resolveListAction,
+} from './rules/list'
+import {type BlobRef} from './rules/social'
 import {isOnlyMe} from './rules/space'
 import {SpaceRecordUri, type SpaceRef} from './rules/uri'
 import {validateRecord} from './rules/validate'
@@ -70,6 +83,36 @@ export function setSubscribedHiddenLists(did: string, lists: HiddenList[]) {
   for (const listener of listeners) listener()
 }
 
+/**
+ * The account's own list subscriptions (v0.10.0), each naming a list by its
+ * address with the action it applies with. Set by `list-subscriptions.ts`
+ * whenever they change; they decide how every mod list applies.
+ */
+type ListUse = {list: {uri: string}; action?: ListAction}
+let uses: {did: string; uses: ListUse[]} | undefined
+
+export function setHiddenListUses(did: string, next: ListUse[] | undefined) {
+  uses = next ? {did, uses: next} : undefined
+  if (store?.did === did) store = {...store, version: store.version + 1}
+  for (const listener of listeners) listener()
+}
+
+/**
+ * How the account `did` applies `list`: mute, block or nothing
+ * (`resolveListAction`). Curate lists apply nothing; a mod list applies
+ * through the account's subscription to it.
+ */
+export function hiddenListAction(
+  did: string | undefined,
+  list: HiddenList,
+): ListAction | undefined {
+  if (!did) return undefined
+  const uri = SpaceRecordUri.parse(list.uri)
+  if (!uri.ok) return undefined
+  const mine = uses?.did === did ? uses.uses : []
+  return resolveListAction(did, uri.value, list.list, mine, false)
+}
+
 export function getSubscribedHiddenLists(
   did: string | undefined,
 ): HiddenList[] {
@@ -101,6 +144,7 @@ export function hiddenListsLoaded(did: string | undefined): boolean {
 export function resetHiddenLists() {
   store = undefined
   subscribed = undefined
+  uses = undefined
   for (const listener of listeners) listener()
 }
 
@@ -206,6 +250,7 @@ function listRecord(
   purpose: Purpose,
   name: string,
   description: string | undefined,
+  avatar: BlobRef | undefined,
   createdAt: string,
 ) {
   return {
@@ -213,6 +258,16 @@ function listRecord(
     purpose,
     name,
     ...(description ? {description} : {}),
+    ...(avatar
+      ? {
+          avatar: {
+            $type: 'blob',
+            ref: {$link: avatar.cid},
+            mimeType: avatar.mimeType,
+            size: avatar.size,
+          },
+        }
+      : {}),
     createdAt,
   }
 }
@@ -232,23 +287,24 @@ async function spaceOf(pds: Client, did: string, target: HiddenList) {
 /**
  * Make a hidden list, in Only me or, with `space`, in an audience space (a
  * group, a community or your everyone space) whose audience can see it.
- * Returns it. Throws on failure.
+ * A mod list also subscribes you to it with `action`, which is how it
+ * applies to you. `avatar`: an image already uploaded to your PDS (png,
+ * jpeg or webp, at most 1 MB). Returns it. Throws on failure.
  */
 export async function createHiddenList(
   pds: Client,
   did: string,
-  {
-    purpose,
-    name,
-    description,
-    space: audience,
-  }: {
-    purpose: Purpose
+  input: (
+    | {purpose: 'mod'; action: ListAction}
+    | {purpose: 'curate'; action?: undefined}
+  ) & {
     name: string
     description?: string
+    avatar?: BlobRef
     space?: SpaceRef
   },
 ): Promise<HiddenList> {
+  const {purpose, name, description, avatar, space: audience} = input
   const space =
     audience && !isOnlyMe(audience) ? audience : await ensureOnlyMe(pds, did)
   const rkey = nextTidStr(did)
@@ -258,11 +314,12 @@ export async function createHiddenList(
     purpose,
     name.trim(),
     description?.trim() || undefined,
+    avatar,
     toDatetimeString(new Date()),
   )
   const read = validateRecord(uri.value, record)
   if (read?.kind !== 'list') throw new Error('That list can’t be made.')
-  await createSpaceRecord(pds, {
+  const wrote = await createSpaceRecord(pds, {
     space: space.toString(),
     repo: did,
     collection: LIST,
@@ -277,15 +334,34 @@ export async function createHiddenList(
     items: [],
   }
   set(did, [made, ...getHiddenLists(did)])
+  if (input.action) {
+    // Loaded here so the write paths don't pull in the serving app's calls.
+    const {subscribeToHiddenList} = await import('./list-subscriptions')
+    // Readers match a subscription by address and ignore its CID.
+    const cid = wrote?.cid ?? HIDDEN_LIST_VIEW_CID
+    await subscribeToHiddenList(
+      pds,
+      {uri: made.uri, cid},
+      {action: input.action},
+    )
+  }
   return made
 }
 
-/** Rename a hidden list or change its description. */
+/**
+ * Rename a hidden list, change its description or, with `avatar`, its
+ * picture (null removes it; left out, it stays). A legacy `block` or `mute`
+ * list keeps its purpose.
+ */
 export async function updateHiddenList(
   pds: Client,
   did: string,
   target: HiddenList,
-  {name, description}: {name: string; description?: string},
+  {
+    name,
+    description,
+    avatar,
+  }: {name: string; description?: string; avatar?: BlobRef | null},
 ) {
   const space = await spaceOf(pds, did, target)
   const uri = space.record(did, LIST, target.rkey)
@@ -294,6 +370,7 @@ export async function updateHiddenList(
     target.list.purpose,
     name.trim(),
     description?.trim() || undefined,
+    avatar === null ? undefined : (avatar ?? target.list.avatar),
     target.list.createdAt,
   )
   const read = validateRecord(uri.value, record)
@@ -409,14 +486,17 @@ export async function removeFromHiddenList(
   )
 }
 
-function byPurpose(did: string | undefined, purpose: Purpose) {
+function byAction(did: string | undefined, action: ListAction) {
   const out = new Map<string, HiddenList>()
+  const seen = new Set<string>()
   // The account's own lists first, then those it subscribes to.
   for (const list of [
     ...getHiddenLists(did),
     ...getSubscribedHiddenLists(did),
   ]) {
-    if (list.list.purpose !== purpose) continue
+    if (seen.has(list.uri)) continue
+    seen.add(list.uri)
+    if (hiddenListAction(did, list) !== action) continue
     for (const item of list.items) {
       if (!out.has(item.subject)) out.set(item.subject, list)
     }
@@ -429,7 +509,7 @@ function byPurpose(did: string | undefined, purpose: Purpose) {
  * account `did`.
  */
 export function hiddenMutes(did: string | undefined): Map<string, HiddenList> {
-  return byPurpose(did, 'mute')
+  return byAction(did, 'mute')
 }
 
 /**
@@ -438,7 +518,7 @@ export function hiddenMutes(did: string | undefined): Map<string, HiddenList> {
  * hears of them.
  */
 export function hiddenBlocks(did: string | undefined): Map<string, HiddenList> {
-  return byPurpose(did, 'block')
+  return byAction(did, 'block')
 }
 
 /**
