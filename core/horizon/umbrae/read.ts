@@ -468,7 +468,10 @@ const isBlockedType = (t: unknown) =>
  * A served blocked post, checked: a `blockedPost` with an address and an
  * author's DID, on its own or as a thread node's `post`, as Bluesky's.
  */
-export function readBlockedPost(v: unknown): BlockedPostView | undefined {
+export function readBlockedPost(
+  v: unknown,
+  me?: string,
+): BlockedPostView | undefined {
   if (!v || typeof v !== 'object') return undefined
   const node = v as {$type?: unknown; post?: unknown}
   const b = (isBlockedType(node.$type) ? v : node.post) as
@@ -483,9 +486,17 @@ export function readBlockedPost(v: unknown): BlockedPostView | undefined {
     blockedBy?: unknown
     blocking?: unknown
   }
+  // A public block's address as sent; a hidden one's `true` as the block
+  // list hidden blocks show as in your own views, at `me`.
+  const blocking =
+    typeof viewer.blocking === 'string'
+      ? viewer.blocking
+      : viewer.blocking === true && me
+        ? `at://${me}/tools.umbrae.list/blocks`
+        : undefined
   const view = {
     ...(viewer.blockedBy === true ? {blockedBy: true} : {}),
-    ...(typeof viewer.blocking === 'string' ? {blocking: viewer.blocking} : {}),
+    ...(blocking ? {blocking} : {}),
   }
   return {
     $type: 'app.bsky.feed.defs#blockedPost',
@@ -536,7 +547,7 @@ export async function getHiddenThread(
     UMBRAE_METHODS.getPostThread,
     {method: 'POST', body: {uri}},
   )
-  return threadRows(answer.thread, sort)
+  return threadRows(answer.thread, sort, pdsClient.assertDid)
 }
 
 /** Siblings in the reader's chosen order: oldest (prism's), newest, or top. */
@@ -558,12 +569,13 @@ function sortReplies(nodes: ThreadNode[], sort: string): ThreadNode[] {
 export function threadRows(
   thread: ThreadNode | undefined,
   sort: string = 'oldest',
+  me?: string,
 ): HiddenThreadRow[] {
   if (!thread) return []
   const above: HiddenThreadRow[] = []
   for (let node = thread.parent; node; node = node.parent) {
     // Across a block, as in a stock thread: nothing above it shows.
-    const blocked = readBlockedPost(node)
+    const blocked = readBlockedPost(node, me)
     if (blocked) {
       above.unshift({kind: 'blocked', post: blocked, depth: 0})
       break
@@ -587,7 +599,7 @@ export function threadRows(
     above.unshift({kind: 'hidden', post: view, role: 'parent', depth: 0})
   }
   const rows = [...above]
-  const blockedAnchor = readBlockedPost(thread)
+  const blockedAnchor = readBlockedPost(thread, me)
   if (blockedAnchor) {
     rows.push({kind: 'blocked', post: blockedAnchor, depth: 0})
     return rows
@@ -597,7 +609,7 @@ export function threadRows(
     rows.push({kind: 'hidden', post: anchor, role: 'anchor', depth: 0})
   const down = (nodes: ThreadNode[] | undefined, depth: number) => {
     for (const node of sortReplies(nodes ?? [], sort)) {
-      const blocked = readBlockedPost(node)
+      const blocked = readBlockedPost(node, me)
       if (blocked) {
         rows.push({kind: 'blocked', post: blocked, depth})
         continue
@@ -641,7 +653,7 @@ export async function getHiddenPostsAndBlocked(
     )
     posts.push(...feedPosts(page.posts))
     for (const raw of Array.isArray(page.posts) ? page.posts : []) {
-      const b = readBlockedPost(raw)
+      const b = readBlockedPost(raw, pdsClient.assertDid)
       if (b) blocked.push(b)
     }
   }
