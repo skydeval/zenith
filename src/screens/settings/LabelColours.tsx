@@ -51,7 +51,7 @@ export function LabelColours() {
   )
   return (
     <ul class="label-colours">
-      {/* Horizon's own: when an account joined (from Bluesky, shown on posts and profiles). */}
+      {/* Zenith's own: when an account joined (from Bluesky, shown on posts and profiles). */}
       <LabelColourRow id={JOINED_STYLE} name="Joined date" sample={joinedText(new Date())} icon={<ZenithLogo />} />
       <Show when={!labelers.error} fallback={<li class="muted">The labelers couldn’t be loaded, so their colours can’t be set right now.</li>}>
         <Show when={!labelers.loading} fallback={<li class="muted" role="status">Loading…</li>}>
@@ -64,7 +64,7 @@ export function LabelColours() {
   )
 }
 
-/* One row: a colour and look for one labeler's labels (or Horizon's Joined date), with a sample. */
+/* One row: a colour and look for one labeler's labels (or Zenith's Joined date), with a sample. */
 function LabelColourRow(props: {id: string; name: string; icon: JSX.Element; sample?: string}) {
   const did = props.id
   const name = () => props.name
