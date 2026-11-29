@@ -240,6 +240,10 @@ declare module '#/horizon/umbrae/profile' {
     bannerAlt?: string
     /* Umbrae v0.10.6: a live status, current now (readHiddenStatus). */
     status?: HiddenStatus
+    /* Umbrae v0.10.3: a pinned post, only when the viewer may see it; self-label values. */
+    pinnedPost?: {uri: string; cid: string}
+    labels?: string[]
+    updatedAt?: string
   }
   /** A live status: its link (https only) and how long it shows. */
   export type HiddenStatus = {status: string; external?: {uri: string; title: string; description: string; thumb?: string}; durationMinutes?: number; createdAt: string}
@@ -427,6 +431,8 @@ declare module '#/horizon/umbrae/gates' {
 declare module '#/horizon/umbrae/adapt' {
   import type {Client} from '@atproto/lex'
   export function toStockPostViews(pdsClient: Client, appview: Client, views: unknown[], withQuotes?: boolean): Promise<unknown[]>
+  /** Posts by address, Umbrae ones from prism and public ones from the AppView; ones you can't see left out. */
+  export function fetchPostViews(pdsClient: Client, appview: Client, uris: string[]): Promise<Map<string, unknown>>
 }
 
 declare module '#/horizon/umbrae/profile-scopes' {
@@ -596,6 +602,8 @@ declare module '#/horizon/umbrae/own-profile' {
   export function readOwnStatus(pds: Client, did: string): Promise<unknown>
   export function setOwnStatus(pds: Client, did: string, status?: {durationMinutes?: number; link?: {uri: string; title?: string; description?: string}}): Promise<{unregistered: unknown[]}>
   export function clearOwnStatus(pds: Client, did: string): Promise<{unregistered: unknown[]}>
+  /** Pin (or with null unpin) a post on your Umbrae profile; set (or with null clear) its self-labels. Left out, each stays. */
+  export function updateOwnProfileExtras(pds: Client, did: string, extras: {pinnedPost?: {uri: string; cid: string} | null; labels?: string[] | null}): Promise<{unregistered: unknown[]}>
 }
 
 declare module '#/horizon/umbrae/actor-profile' {

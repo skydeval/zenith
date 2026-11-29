@@ -1,12 +1,15 @@
-import {createSignal, Show} from 'solid-js'
+import {createResource, createSignal, Show} from 'solid-js'
 
 import {isInsecureLink, isShortenerLink, normalizeProfileLinkUrl} from '#/features/profileLinks/providers'
 import {type ProfileLink} from '#/features/profileLinks/types'
 import {formatSets} from '#/horizon/identity/format'
+import {fetchPostViews} from '#/horizon/umbrae/adapt'
 import {faceProfile, type Face, type HiddenProfile} from '#/horizon/umbrae/profile'
+import {getCurrentClients} from '#/horizon/routing/current-clients'
 
 import {followsYouPrivately, hiddenProfile, hiddenProfileImage} from '../state/umbrae-social'
-import type {ProfileDetailed} from '../types'
+import type {PostView, ProfileDetailed} from '../types'
+import {PostCard} from './PostCard'
 
 /*
  * Umbrae's people on a profile (v0.4.2),
@@ -39,10 +42,15 @@ export function useHiddenFace(profile: () => ProfileDetailed | undefined): FaceS
     const p = profile()
     if (!p) return undefined
     const h = hidden() ?? null
-    return faceProfile(p, h, face(), {
+    const out = faceProfile(p, h, face(), {
       avatar: h ? hiddenProfileImage(p.did, h.avatar) : undefined,
       banner: h ? hiddenProfileImage(p.did, h.banner) : undefined,
     })
+    if (!h || face() !== 'hidden') return out
+    /* The Umbrae profile's own self-labels in place of the public profile's; labelers' stay. */
+    const uri = `at://${p.did}/app.bsky.actor.profile/self`
+    const self = (h.labels ?? []).map((val) => ({src: p.did, uri, val, cts: h.updatedAt ?? ''}))
+    return {...out, labels: [...(p.labels ?? []).filter((l) => l.src !== p.did), ...self]} as ProfileDetailed
   }
   return {
     hidden,
@@ -114,6 +122,33 @@ export function FollowsYouPrivately(props: {did: string; blocked?: boolean}) {
   return (
     <Show when={followsYouPrivately(props.did, props.blocked)}>
       <span class="pill profile-follows">Follows you privately</span>
+    </Show>
+  )
+}
+
+/**
+ * The post pinned to an Umbrae profile (v0.10.3), at the top of its Posts
+ * while that face shows. Prism names it only to people who may see the
+ * post; one that can't be read now just isn't shown.
+ */
+export function UmbraePinnedPost(props: {pin: {uri: string; cid: string}}) {
+  const [post] = createResource(
+    () => props.pin.uri,
+    async (uri) => {
+      const c = getCurrentClients()
+      if (!c) return undefined
+      const found = await fetchPostViews(c.pdsClient, c.appviewClient, [uri]).catch(() => undefined)
+      return found?.get(uri) as PostView | undefined
+    },
+  )
+  return (
+    <Show when={post()}>
+      {(p) => (
+        <div class="umbrae-pinned">
+          <p class="umbrae-pinned-label muted">Pinned</p>
+          <PostCard post={p()} />
+        </div>
+      )}
     </Show>
   )
 }

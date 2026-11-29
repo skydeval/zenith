@@ -40,7 +40,7 @@ import {umbraeReadable} from '../horizon/umbrae'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {getServedHiddenLists, type ServedHiddenList} from '#/horizon/umbrae/list-subscriptions'
 import {ProfileSharedLists} from './Community'
-import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, useHiddenFace} from '../components/UmbraeProfile'
+import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, UmbraePinnedPost, useHiddenFace} from '../components/UmbraeProfile'
 import {hiddenListsVersion} from '../state/umbrae-lists'
 import {LiveStatus} from '../components/UmbraeStatus'
 
@@ -510,6 +510,7 @@ export function Profile(props: {actor?: string}) {
               />
             )}
           </Show>
+          <Show when={selected() === 'posts' && face.face() === 'hidden' && face.hidden()?.pinnedPost}>{(pin) => <UmbraePinnedPost pin={pin()} />}</Show>
           <Show when={feed() && selected() !== 'media' && selected() !== 'videos' && feed()} keyed>
             {(f) => (
               <FeedList

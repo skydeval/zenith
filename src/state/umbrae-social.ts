@@ -28,6 +28,7 @@ import {
   type OwnProfile,
   readOwnProfile as readOwnProfile_,
   saveOwnProfile,
+  updateOwnProfileExtras,
 } from '#/horizon/umbrae/own-profile'
 import {uploadBlob} from '#/lib/api/upload-blob'
 
@@ -221,7 +222,20 @@ function fromRecord(did: string, r: Record<string, unknown>): HiddenProfile {
     links: links?.flatMap((l) => (typeof l.url === 'string' ? [{url: l.url, title: text(l.title), icon: cidOf(l.icon)}] : [])),
     avatarAlt: text(r.avatarAlt),
     bannerAlt: text(r.bannerAlt),
+    pinnedPost: strongRefOf(r.pinnedPost),
+    labels: selfLabelsOf(r.labels),
   }
+}
+
+function strongRefOf(v: unknown): {uri: string; cid: string} | undefined {
+  const r = v as {uri?: unknown; cid?: unknown} | undefined
+  return typeof r?.uri === 'string' && typeof r.cid === 'string' ? {uri: r.uri, cid: r.cid} : undefined
+}
+
+function selfLabelsOf(v: unknown): string[] | undefined {
+  const values = (v as {values?: {val?: unknown}[]} | undefined)?.values
+  const out = Array.isArray(values) ? values.flatMap((l) => (typeof l?.val === 'string' ? [l.val] : [])) : []
+  return out.length ? out : undefined
 }
 
 /*
@@ -358,6 +372,17 @@ export async function saveOwnHiddenProfile(input: HiddenProfileInput, audiences:
   await saveHiddenProfileScopes(c.pdsClient, c.did, input, {on: audiences, off})
   await afterSave(c)
   return []
+}
+
+/**
+ * Pin a post to your Umbrae profile (null unpins it), or set its
+ * self-labels (null or [] clears them). Left out, each stays.
+ */
+export async function setUmbraeProfileExtras(extras: {pinnedPost?: {uri: string; cid: string} | null; labels?: string[] | null}): Promise<void> {
+  const c = getCurrentClients()
+  if (!c) throw new Error('Signed out.')
+  await updateOwnProfileExtras(c.pdsClient, c.did, extras)
+  await afterSave(c)
 }
 
 /** The old copies still stored (after moving to the one record), by audience. */

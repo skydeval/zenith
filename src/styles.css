@@ -760,6 +760,10 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 /* Umbrae live status: a red dot (a pulse only where motion is allowed), "Live", its link and when it ends. Not colour alone: the word says it. */
 .umbrae-live { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .umbrae-live-dot { width: 9px; height: 9px; border-radius: 50%; background: #e0245e; }
+.umbrae-pinned-label { margin: 0; padding: 8px 16px 0; font-size: 0.85em; font-weight: 600; }
+.check-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.umbrae-labels-editor { border: 0; margin: 0; }
+.umbrae-labels-editor legend h3 { margin: 0; }
 .umbrae-live-label { font-weight: 700; color: #c81d52; }
 @media (prefers-reduced-motion: no-preference) { .umbrae-live-dot { animation: umbrae-live 1.6s ease-in-out infinite; } }
 @keyframes umbrae-live { 50% { opacity: 0.35; } }

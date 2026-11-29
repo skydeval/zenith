@@ -40,6 +40,7 @@ import {ProfileLinksEditor} from './ProfileLinksEditor'
 import {PronounSets} from './PronounSets'
 import {Choice, Toggle} from './settings'
 import {ProfileScopeError} from '#/horizon/umbrae/profile-scopes'
+import {UmbraeLabelsEditor} from './UmbraeLabels'
 import {UmbraeStatusEditor} from './UmbraeStatus'
 
 /*
@@ -498,6 +499,7 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
       {/* A live status sits on the saved Umbrae profile, so it's offered once there is one. */}
       <Show when={record()}>
         <UmbraeStatusEditor />
+        <UmbraeLabelsEditor />
       </Show>
     </Show>
   )

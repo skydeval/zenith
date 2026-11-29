@@ -14,6 +14,7 @@ import {readHiddenInteraction, readInteraction, setQuoteDetached, setReplyHidden
 import {allowFrom, keepListsWhere, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {umbraeAvailable} from '../horizon/umbrae'
 import {hiddenLists, hiddenListViewUri, isHiddenListViewUri} from '../state/umbrae-lists'
+import {hiddenProfile, ownHiddenProfile, setUmbraeProfileExtras} from '../state/umbrae-social'
 import {authorOf, displayName, isHidden, postPath, profilePath, readableLink} from '../lib/paths'
 import {phone} from '../lib/phone'
 import {segments, textWithFullLinks} from '../lib/richtext'
@@ -49,7 +50,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
   const {bridge} = useApp()
   const c = bridge.clients
   const navigate = useNavigate()
-  const [confirm, setConfirm] = createSignal<'delete' | 'hide' | 'block' | 'hideReply' | 'detach'>()
+  const [confirm, setConfirm] = createSignal<'delete' | 'hide' | 'block' | 'hideReply' | 'detach' | 'pinGroup'>()
   const [editing, setEditing] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
   const p = () => props.post
@@ -135,6 +136,22 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       : []
 
   const say = (done: string) => () => showMessage(done)
+  /*
+   * Umbrae pinned post (v0.10.3): one of your public posts, or one of your
+   * Umbrae posts in your own spaces, on your Umbrae profile. Readers show it
+   * only to people who may see the post. A group's or community's post names
+   * that space to every app that reads the profile, so that one asks first.
+   */
+  const umbraePinned = () => hiddenProfile(c.did)?.pinnedPost?.uri === p().uri
+  const inGroup = () => {
+    const m = /^at:space\/[^/]+\/tools\.umbrae\.space\/([^/]+)\//.exec(p().uri)
+    return !!m && m[1] !== 'followers'
+  }
+  const pinUmbrae = (pin: boolean) =>
+    void setUmbraeProfileExtras({pinnedPost: pin ? {uri: p().uri, cid: p().cid} : null}).then(
+      say(pin ? 'Pinned to your Umbrae profile' : 'Unpinned from your Umbrae profile'),
+      fail,
+    )
   const fail = (e: unknown) => showError(`There was an issue! ${e instanceof Error ? e.message : String(e)}`)
   const copy = (text: string) => void navigator.clipboard?.writeText(text).then(say('Copied to clipboard'), fail)
 
@@ -150,6 +167,12 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       label: isPinned(p()) ? 'Unpin from profile' : 'Pin to your profile',
       hidden: !isAuthor() || isPrivatePostUri(p().uri) || isHiddenPost(),
       onSelect: () => void setPinned(c.pdsClient, p(), !isPinned(p())).then(say(isPinned(p()) ? 'Post pinned' : 'Post unpinned'), fail),
+    },
+    {
+      needsAccount: true,
+      label: umbraePinned() ? 'Unpin from Umbrae profile' : 'Pin to Umbrae profile',
+      hidden: !isAuthor() || !umbraeAvailable() || !ownHiddenProfile() || isPrivatePostUri(p().uri) || (isHiddenPost() && !isHidden(p().uri)),
+      onSelect: () => (umbraePinned() ? pinUmbrae(false) : inGroup() ? setConfirm('pinGroup') : pinUmbrae(true)),
     },
     {
       label: 'Translate',
@@ -220,6 +243,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
     }
     if (what === 'hideReply') toggleReplyHidden()
     if (what === 'detach') toggleDetached()
+    if (what === 'pinGroup') pinUmbrae(true)
     if (what === 'block') void c.pdsClient.call(blockActor, {did: p().author.did as DidString}).then(say('Account blocked'), fail)
   }
   const TEXT = {
@@ -231,6 +255,11 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       go: 'Yes, hide',
     },
     detach: {title: 'Detach quote post?', body: 'This will remove your post from this quote post for all users, and replace it with a placeholder.', go: 'Yes, detach'},
+    pinGroup: {
+      title: 'Pin this post?',
+      body: 'Only people who can see this post will see it on your Umbrae profile, but apps that read your profile will learn which group or community it’s from.',
+      go: 'Pin',
+    },
     block: {title: 'Block account?', body: 'Blocked accounts cannot reply in your threads, mention you, or otherwise interact with you.', go: 'Block'},
   }
 
@@ -244,7 +273,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
               <button type="button" class="btn" onClick={() => setConfirm(undefined)}>
                 Cancel
               </button>
-              <button type="button" class="btn danger" onClick={act}>
+              <button type="button" class={w() === 'pinGroup' ? 'btn primary' : 'btn danger'} onClick={act}>
                 {TEXT[w()].go}
               </button>
             </div>
