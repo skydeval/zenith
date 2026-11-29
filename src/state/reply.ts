@@ -14,6 +14,7 @@ import {forgetThread} from './threads'
 import {showPosted} from './posted'
 import {needAccount} from './guest'
 import {markQuoted} from './quoted'
+import {umbraeBlocks, umbraeBlocksYou} from './umbrae-blocks'
 
 /*
  * Composing: new posts, replies and quotes. Sending goes through the core
@@ -53,8 +54,8 @@ export function replyBlockedReason(parent: PostView, canKryphocron: boolean): st
   if (parent.viewer?.replyDisabled) return 'The author limits who can reply to this post.'
   /* Zenith doesn't send a reply across a block with the post's author. */
   const v = parent.author.viewer as {blocking?: string; blockedBy?: boolean} | undefined
-  if (v?.blocking) return 'You’ve blocked this account. Unblock them to reply.'
-  if (v?.blockedBy) return 'This account has blocked you, so you can’t reply.'
+  if (v?.blocking || umbraeBlocks(parent.author.did)) return 'You’ve blocked this account. Unblock them to reply.'
+  if (v?.blockedBy || umbraeBlocksYou(parent.author.did)) return 'This account has blocked you, so you can’t reply.'
   return undefined
 }
 

@@ -10,7 +10,7 @@ import {GAP_GENERIC, GAP_TEXT, ROW_FAILED, STILL_UNAVAILABLE} from '#/horizon/th
 import {mediaItemKeys, mediaSpoilerState} from '#/horizon/media-spoilers/read'
 
 import {focusAfter} from '../lib/focus'
-import {moderateQuoted} from '../lib/moderation'
+import {blockWalled, moderateQuoted} from '../lib/moderation'
 import {useApp} from '../state/api-context'
 import {announceDeck} from '../state/deck'
 import {lensSwitches} from '../state/thread-lens'
@@ -238,7 +238,26 @@ const CARD_TYPES = new Set([
   'app.bsky.labeler.defs#labelerView',
 ])
 
+/*
+ * A quote of an account in an Umbrae block with you shows as a blocked quote,
+ * as Bluesky sends one across a public block. Umbrae's answer can come after
+ * the first draw, so this is checked as it changes.
+ */
 function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean}) {
+  const author = () =>
+    props.record.$type === 'app.bsky.embed.record#viewRecord' ? (props.record as {author?: {did?: string}}).author?.did : undefined
+  const walled = () => {
+    const did = author()
+    return !!did && blockWalled({did})
+  }
+  return (
+    <Show when={!walled()} fallback={<BlockedQuote uri={(props.record as {uri: string}).uri} depth={props.depth} />}>
+      <QuoteBody {...props} />
+    </Show>
+  )
+}
+
+function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boolean}) {
   if (CARD_TYPES.has(props.record.$type)) return <RecordCard view={props.record as unknown as CardView} />
   if (props.record.$type === 'app.bsky.embed.record#viewBlocked') return <BlockedQuote uri={(props.record as {uri: string}).uri} depth={props.depth} />
   type ViewRecord = Extract<EmbeddedRecord, {$type: 'app.bsky.embed.record#viewRecord'}>
