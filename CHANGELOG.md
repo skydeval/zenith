@@ -39,6 +39,8 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The report form's reasons stack in a list again, instead of running off the
+  side of the dialog.
 - A profile opened as Zenith starts picks up mutes and blocks from your lists
   once they've loaded.
 - Adding people to a group or list finds an account by its exact handle even

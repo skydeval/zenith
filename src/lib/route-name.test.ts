@@ -32,4 +32,10 @@ describe('page columns', () => {
     expect(routeName(`/community/founders/feed/${encodeURIComponent('at:space/did:plc:c/tools.umbrae.space/community/did:plc:a/tools.umbrae.feed/3k')}`)).toBe('Community feed')
     expect(routeName(`/lists/umbrae-shared/${encodeURIComponent('at:space/did:plc:c/x')}`)).toBe('Shared list')
   })
+
+  it('names Umbrae lists, posts and settings', () => {
+    expect(routeName('/lists/umbrae/3n3i3t7uzhc2e')).toBe('List')
+    expect(routeName('/profile/did:plc:abc/hpost/3n3i6ecmp4s22')).toBe('Post')
+    expect(routeName('/settings/hidden-posts')).toBe('Umbrae')
+  })
 })

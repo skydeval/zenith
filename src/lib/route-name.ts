@@ -60,6 +60,7 @@ export function routeName(path: string): string {
   if (parts[0] === 'feed') return parts[3] === 'liked-by' ? 'Liked by' : 'Feed'
   if (parts[0] === 'list') return 'List'
   if (parts[0] === 'lists' && parts[1] === 'umbrae-shared') return 'Shared list'
+  if (parts[0] === 'lists' && parts[1] === 'umbrae') return 'List'
   if (parts[0] === 'community') return parts[2] === 'feed' ? 'Community feed' : 'Community'
   if (parts[0] === 'starter-pack' || parts[0] === 'start') return 'Starter pack'
   if (parts[0] === 'messages') return 'Chat'

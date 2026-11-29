@@ -305,7 +305,7 @@ main:focus { outline: none; }
 .back-link { font-size: calc(0.8125rem * var(--fs)); color: var(--muted); }
 .setting-tip { margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: calc(0.875rem * var(--fs)); max-width: 62ch; }
 .setting-error { margin: 12px 16px 0; color: var(--danger); font-weight: 600; }
-.seg-stacked { display: grid; border-radius: 10px; }
+.seg.seg-stacked { display: grid; width: 100%; border-radius: 10px; }
 .seg-stacked .seg-opt + .seg-opt { border-left: 0; border-top: 1px solid var(--line); }
 .chip-grid { border: 0; margin: 12px 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-size: calc(0.875rem * var(--fs)); font-weight: 600; }
