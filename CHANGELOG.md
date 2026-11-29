@@ -26,6 +26,8 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A video you're watching pops out into a floating player when you scroll
+  away from it, by default. It can be turned off in Content and media.
 - Share links point at atzenith.social.
 - Quoted videos, GIFs and players take their own clicks and right-click menus,
   instead of opening the quoted post.

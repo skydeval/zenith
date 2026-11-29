@@ -19,7 +19,7 @@ import {DEFAULT_PRIVATE_DEFAULTS, type PrivateDefaults} from '#/horizon/private/
  * are not here: they belong to the account.
  */
 export type AppSettings = {
-  v: 1
+  v: 2
   appearance: Appearance
   /** Device-only: backdrop softness in dim and dark. */
   softness: SoftnessValues
@@ -110,7 +110,7 @@ function prefersReducedMotion() {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  v: 1,
+  v: 2,
   appearance: DEFAULT_APPEARANCE,
   softness: DEFAULT_SOFTNESS,
   grain: false,
@@ -122,7 +122,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   largeAltBadge: false,
   externalEmbeds: {},
   disableAutoplay: prefersReducedMotion(),
-  popOutOnScroll: false,
+  popOutOnScroll: true,
   subtitlesEnabled: true,
   bskyModerationOff: false,
   hiddenPosts: [],
@@ -155,7 +155,13 @@ function read(did: string): AppSettings {
       languages: {...DEFAULT_SETTINGS.languages, ...(parsed.languages ?? {})},
       externalEmbeds: {...(parsed.externalEmbeds ?? {})},
       labelStyles: {...(parsed.labelStyles ?? {})},
-      v: 1,
+      /*
+       * v2: popping out videos on scroll became the default. Every copy saved
+       * before it holds `false` (the old default, saved with everything
+       * else), so it's turned on once; changed afterwards, it stays as set.
+       */
+      ...(Number(parsed.v ?? 0) < 2 ? {popOutOnScroll: true} : {}),
+      v: 2,
     }
   } catch {
     return structuredClone(DEFAULT_SETTINGS)
