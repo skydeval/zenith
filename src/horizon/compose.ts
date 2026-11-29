@@ -177,10 +177,12 @@ export type ComposeExtra = {
   /** Quotes allowed; the account's default when left out. */
   quotes?: boolean
   langs?: string[]
+  /** The first post's link card: the link it's made from (the core post() reads the page and uploads its picture). */
+  firstLink?: string
 }
 
 export function buildThread(text: string, quote: PostView | undefined, images: ComposeImage[] = [], extra: ComposeExtra = {}) {
-  const post = (p: DraftPost, withQuote: boolean) => {
+  const post = (p: DraftPost, withQuote: boolean, link?: string) => {
     const richtext = new RichText({text: p.text.trim()})
     return {
       id: p.id,
@@ -198,14 +200,14 @@ export function buildThread(text: string, quote: PostView | undefined, images: C
                 ? {type: 'gallery' as const, images: p.images}
                 : {type: 'images' as const, images: p.images}
               : undefined,
-        link: undefined,
+        link: link ? {type: 'link' as const, uri: link} : undefined,
       },
     }
   }
   const first: DraftPost = {id: extra.firstId ?? nanoid(), text, images, carousel: extra.firstCarousel, labels: extra.firstLabels, gif: extra.firstGif, video: extra.firstVideo}
   const quotesOff = extra.quotes === undefined ? undefined : !extra.quotes
   return {
-    posts: [post(first, true), ...(extra.more ?? []).map((p) => post(p, false))],
+    posts: [post(first, true, extra.firstLink), ...(extra.more ?? []).map((p) => post(p, false))],
     /* The composer's choice, else the account's interaction defaults. */
     postgate: createPostgateRecord({
       post: '',

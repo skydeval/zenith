@@ -1566,6 +1566,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cmp-thumb-x .icon { width: 16px; height: 16px; }
 .cmp-thumb-x:hover { background: rgb(0 0 0 / 0.85); }
 .cmp-thumb-x:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.cmp-link-card { position: relative; margin-top: 8px; }
+.cmp-link-card .external { cursor: default; }
+.cmp-link-reading { margin-top: 8px; }
 .cmp .compose-gif, .cmp .compose-video { max-width: 280px; }
 .cmp-video-status { margin: 0; font-size: calc(0.8125rem * var(--fs)); }
 .cmp-cw { display: grid; gap: 4px; }

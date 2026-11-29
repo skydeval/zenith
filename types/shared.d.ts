@@ -529,6 +529,16 @@ declare module '#/state/queries/postgate/util' {
   export function getMaybeDetachedQuoteEmbed(input: {viewerDid: string; post: never}): unknown
 }
 
+declare module '#/state/queries/resolve-link' {
+  import type {Client} from '@atproto/lex'
+  /** A link as the composer's card reads it: what the core post() makes of the same link. */
+  export type ResolvedLink =
+    | {type: 'external'; uri: string; title: string; description: string; thumb?: {source: {path: string}}}
+    | {type: 'record'; kind: 'post' | 'feed' | 'list' | 'starter-pack'; record: {uri: string; cid: string}; view: unknown}
+    | {type: 'chat-invite'; uri: string; code: string; view?: unknown}
+  export function fetchResolveLinkQuery(queryClient: never, clients: {appviewClient: Client; chatClient: Client}, url: string): Promise<ResolvedLink>
+}
+
 declare module '#/state/queries/threadgate/util' {
   export function threadgateRecordToAllowUISetting(record: unknown): unknown
   export function createThreadgateRecord(input: unknown): unknown

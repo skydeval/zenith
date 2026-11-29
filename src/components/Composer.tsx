@@ -7,6 +7,7 @@ import {clearComposerEdit, editRestoreFor, takeStagedOutboxEdit} from '#/horizon
 import {recordHasMedia, recordHasMediaFlags} from '#/horizon/private/outbox/record'
 import {mediaDroppedText} from '#/horizon/private/outbox/texts'
 import {LANGUAGES_MAP_CODE2} from '#/locale/languages'
+import {fetchResolveLinkQuery} from '#/state/queries/resolve-link'
 import {threadgateAllowUISettingToAllowRecordValue, threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 
 import {
@@ -87,6 +88,23 @@ const MORE_LANGUAGES = '__more'
 const NO_TELEMETRY = new Proxy({}, {get: () => () => {}})
 const VIDEO_TYPES = 'video/mp4,video/mpeg,video/webm,video/quicktime'
 const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif'
+
+/** The first web link in `text`, without the punctuation that usually ends a sentence after it. */
+export function firstLink(text: string): string | undefined {
+  const m = /\bhttps?:\/\/[^\s<>"]+/i.exec(text)
+  if (!m) return undefined
+  const url = m[0].replace(/[.,;:!?'")\]}]+$/, '')
+  return url.length > 'https://'.length ? url : undefined
+}
+
+/** A link's site, as a link card names it. */
+function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
 
 const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : undefined
 function graphemes(s: string) {
@@ -577,6 +595,47 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const hiddenLocked = () => isHidden(target().replyTo?.uri) || isHidden(target().quote?.uri)
   const isHid = () => hiddenLocked() || hid().on
   const isKryph = () => !isHid() && vis().visibility === 'private'
+
+  /*
+   * A link card for the first link in the first post, as Bluesky's composer
+   * makes one: read once typing pauses, through the same lookup the core
+   * post() uses, so the card shown is the card sent. A post carries one
+   * embed, so pictures, a GIF, a video or a quote take its place; an Umbrae
+   * post has none. Removed with its ✕, it stays away for that link.
+   */
+  const [linkText, setLinkText] = createSignal('')
+  let linkTimer: ReturnType<typeof setTimeout> | undefined
+  createEffect(
+    on(text, (value) => {
+      if (linkTimer) clearTimeout(linkTimer)
+      linkTimer = setTimeout(() => setLinkText(value), 500)
+    }),
+  )
+  onCleanup(() => linkTimer && clearTimeout(linkTimer))
+  const [dismissedLinks, setDismissedLinks] = createSignal<ReadonlySet<string>>(new Set())
+  const linkCardUrl = createMemo(() => {
+    if (images().length || gif() || video() || target().quote || isHid()) return undefined
+    const url = firstLink(linkText())
+    return url && !dismissedLinks().has(url) ? url : undefined
+  })
+  const [linkCard] = createResource(linkCardUrl, (url) =>
+    fetchResolveLinkQuery(bridge.clients.queryClient as never, {appviewClient: bridge.clients.appviewClient, chatClient: bridge.chatClient}, url).catch(() => undefined),
+  )
+  /* What the card shows: an external page's title, text and picture, or a Bluesky record's name. */
+  const linkPreview = () => {
+    const url = linkCardUrl()
+    const r = linkCard()
+    if (!url || !r || linkCard.loading) return undefined
+    if (r.type === 'external') return {url, title: r.title || url, description: r.description, thumb: r.thumb?.source.path}
+    if (r.type === 'record') {
+      const v = r.view as {author?: {handle?: string}; displayName?: string; name?: string; record?: {text?: string; name?: string}}
+      if (r.kind === 'post') return {url, title: `Quote of a post by @${v.author?.handle ?? ''}`, description: v.record?.text ?? ''}
+      return {url, title: v.displayName ?? v.name ?? v.record?.name ?? url, description: ''}
+    }
+    return undefined
+  }
+  const dismissLink = (url: string) => setDismissedLinks((s) => new Set([...s, url]))
+
   /* Who can see a Hidden post: Only me, Followers (with v0.4.2's permissions), and your own groups. */
   const hiddenGroups = () => {
     const out: Array<{value: string; label: string}> = [{value: ONLY_ME, label: 'Only me'}]
@@ -860,6 +919,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             firstGif: gif(),
             firstCarousel: asCarousel(),
             firstVideo: videoDone() ? video() : undefined,
+            /* The link card shown is the one sent: none while it's still being read, or after its ✕. */
+            firstLink: linkPreview()?.url,
             more: more().map((p) => ({...p, labels: p.images.length ? imageLabels : []})),
             /* An Umbrae post always sends its effective choice, so a default naming a public list never reaches it. */
             threadgate: t.replyTo || (!gate() && !isHid()) ? undefined : (allowFrom(shownGate()) as unknown[]),
@@ -1460,6 +1521,39 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                           setVideo((cur) => (cur ? videoReducer(cur, {type: 'update_alt_text', altText, signal: cur.abortController.signal}) : cur))
                         }}
                       />
+                    </div>
+                  )}
+                </Show>
+                {/* The link card, as the post will show it, with its ✕. */}
+                <Show when={linkCardUrl() && linkCard.loading}>
+                  <p class="muted cmp-link-reading">Reading the link…</p>
+                </Show>
+                <Show when={linkPreview()}>
+                  {(lp) => (
+                    <div class="cmp-link-card" role="group" aria-label="Link card">
+                      <div class="external">
+                        <Show when={lp().thumb}>
+                          <img src={lp().thumb} alt="" />
+                        </Show>
+                        <span class="external-body">
+                          <span class="external-host">{linkHost(lp().url)}</span>
+                          <span class="external-title">{lp().title}</span>
+                          <Show when={lp().description}>
+                            <span class="external-desc">{lp().description}</span>
+                          </Show>
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        class="cmp-thumb-x"
+                        aria-label="Remove link card"
+                        onClick={() => {
+                          focusAfter(field)
+                          dismissLink(lp().url)
+                        }}
+                      >
+                        <CloseIcon />
+                      </button>
                     </div>
                   )}
                 </Show>

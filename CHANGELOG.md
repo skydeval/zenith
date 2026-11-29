@@ -9,6 +9,9 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Link cards in the composer: the first link in a post gets a card with the
+  page's title, description and picture, shown as it will be posted, with a ✕
+  to leave it off. A link to a Bluesky post becomes a quote of it.
 - Link cards: Zenith links to posts, profiles, lists, feeds and starter packs
   unfurl in Discord and other chat apps, with the post's text and pictures,
   the profile's picture, or the list's picture, edged in Zenith's sun yellow.
