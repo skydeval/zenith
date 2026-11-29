@@ -1,5 +1,5 @@
 /*
- * Personal hidden lists in the stock list code, stage 1b):
+ * Personal hidden lists in the stock list code (, stage 1b):
  * each one as an `app.bsky.graph.defs#listView`, so the stock list screen,
  * "My lists", the create and edit dialogs and "Add to lists" show it like
  * any list. The stock list queries and mutations route a hidden list here.
@@ -44,7 +44,9 @@ function creatorView(creator: Creator): app.bsky.actor.defs.ProfileView {
 export function stockPurpose(purpose: Purpose) {
   return purpose === 'curate'
     ? 'app.bsky.graph.defs#curatelist'
-    : 'app.bsky.graph.defs#modlist'
+    : purpose === 'reference'
+      ? 'app.bsky.graph.defs#referencelist'
+      : 'app.bsky.graph.defs#modlist'
 }
 
 /** A hidden list as a stock list view. */

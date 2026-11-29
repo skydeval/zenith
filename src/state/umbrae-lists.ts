@@ -70,6 +70,7 @@ export const HIDDEN_PURPOSE_LABEL: Record<Purpose, string> = {
   block: 'Umbrae moderation list',
   mute: 'Umbrae moderation list',
   curate: 'Umbrae user list',
+  reference: 'Umbrae starter pack list',
 }
 
 /** The purposes a moderation list can have, older ones included. */

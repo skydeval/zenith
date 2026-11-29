@@ -14,20 +14,25 @@
  *   names who may send posts to it; posts in any member's space for the
  *   same community name it in `feeds`.
  * - `tools.umbrae.listSubscription`: in the subscriber's own only-me
- *   space, naming a `tools.umbrae.list` in any Umbrae space or a list
- *   space's `self`, with the `action` a mod list applies with (v0.10.0,
- *   2ad3b0a).
+ *   space, naming a `tools.umbrae.list` in any Umbrae space, a list
+ *   space's `self` or (v0.10.3) a public `app.bsky.graph.list`, with the
+ *   `action` a mod list applies with (v0.10.0, 2ad3b0a).
+ * - `tools.umbrae.feedGenerator` (v0.10.5): by an audience space's
+ *   authority, naming the service that answers `getFeedSkeleton` for it.
  */
 
-import {isCommunitySkey} from './community-key'
-import {LIST, SELF_RKEY, SPACE_TYPE} from './lexicons'
+import {isCommunitySkey, isServiceRef} from './community-key'
+import {BSKY_LIST, LIST, SELF_RKEY, SPACE_TYPE} from './lexicons'
 import {isSharedList, type ListAction, listAction} from './list'
 import {type BlobRef, imageBlob} from './social'
-import {isValidDid, type SpaceRecordUri} from './uri'
+import {isValidDid, isValidTid, type SpaceRecordUri} from './uri'
 import {
   datetime,
+  facets,
   Invalid,
+  isAudienceSpace,
   mentionsSpaceUri,
+  selfLabels,
   string,
   type StrongRef,
   strongRef,
@@ -61,11 +66,63 @@ export type Feed = {
   createdAt: string
 }
 
-/** A subscription to a hidden list, the owner's own included. */
+/**
+ * A hidden feed generator (v0.10.5): by an audience space's authority,
+ * naming the service that answers `tools.umbrae.feed.getFeedSkeleton` for
+ * it. Which service may answer depends on the space; validation sees only
+ * the key, so readers check it with `generatorServiceOk`.
+ */
+export type FeedGenerator = {
+  /** A `did#serviceId` service ref. */
+  service: string
+  displayName: string
+  description: string | undefined
+  avatar: BlobRef | undefined
+  contentMode: string | undefined
+  /** Self-label values. */
+  labels: string[]
+  createdAt: string
+}
+
+export function feedGenerator(m: Obj, uri: SpaceRecordUri): FeedGenerator {
+  const space = uri.space
+  if (!isAudienceSpace(space) || uri.author !== space.authority) {
+    throw new Invalid(
+      'a feed generator is by the authority of a group, followers, community or everyone space',
+    )
+  }
+  if (!isValidTid(uri.rkey)) throw new Invalid('record key must be a TID')
+  if (mentionsSpaceUri(m)) {
+    throw new Invalid('a feed generator names no hidden record')
+  }
+  if (typeof m.service !== 'string' || !isServiceRef(m.service)) {
+    throw new Invalid('a feed generator’s service is a did#serviceId reference')
+  }
+  facets(m.descriptionFacets)
+  if (m.contentMode !== undefined && typeof m.contentMode !== 'string') {
+    throw new Invalid('contentMode must be a string')
+  }
+  const displayName = string(m, 'displayName', 1, 240, 24)
+  if (displayName === undefined) {
+    throw new Invalid('a feed generator needs a displayName')
+  }
+  return {
+    service: m.service,
+    displayName,
+    description: string(m, 'description', 0, 3000, 300),
+    avatar: imageBlob(m.avatar),
+    contentMode: m.contentMode,
+    labels: selfLabels(m.labels),
+    createdAt: datetime(m, 'createdAt'),
+  }
+}
+
+/** A subscription to a list, the owner's own included. */
 export type ListSubscription = {
   /**
-   * A `tools.umbrae.list` in a `tools.umbrae.space` space, or a list
-   * space's `self` record. Matched by URI; the CID is ignored.
+   * A `tools.umbrae.list` in a `tools.umbrae.space` space, a list space's
+   * `self` record, or (v0.10.3) a public `app.bsky.graph.list`, which
+   * `publicListAction` resolves. Matched by URI; the CID is ignored.
    */
   list: StrongRef
   /**
@@ -117,16 +174,15 @@ export function listSubscription(
   }
   const list = strongRef(m.list)
   const target = list.target
-  if (
-    target.kind !== 'hidden' ||
-    !(
-      (target.uri.space.spaceType === SPACE_TYPE &&
-        target.uri.collection === LIST) ||
-      isSharedList(target.uri)
-    )
-  ) {
+  const ok =
+    target.kind === 'hidden'
+      ? (target.uri.space.spaceType === SPACE_TYPE &&
+          target.uri.collection === LIST) ||
+        isSharedList(target.uri)
+      : target.uri.collection === BSKY_LIST
+  if (!ok) {
     throw new Invalid(
-      'a list subscription names a tools.umbrae.list in an Umbrae space, or a list space’s self',
+      'a list subscription names a tools.umbrae.list in an Umbrae space, a list space’s self, or a public app.bsky.graph.list',
     )
   }
   return {

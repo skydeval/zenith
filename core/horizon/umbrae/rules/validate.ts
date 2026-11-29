@@ -32,6 +32,12 @@
  * or as recordWithMedia's media) holds at most 20 items, each image an
  * `image/*` blob of at most 2 MB with alt text and an aspect ratio; a
  * like's or repost's `via` is a public record or a hidden repost in reach.
+ *
+ * v0.10.6 (ddb077c), with 0.10.2 to 0.10.5: self-labels and tags on posts;
+ * the block space (key `blocks`) holds only the owner's native blocks; the
+ * hidden status at `self` in the profile space; hidden verifications, feed
+ * generators and starter packs by an audience space's authority; list
+ * opt-outs.
  */
 
 import {CID} from 'multiformats/cid'
@@ -40,28 +46,40 @@ import {countGraphemes} from 'unicode-segmenter/grapheme'
 import {
   type Feed,
   feed,
+  type FeedGenerator,
+  feedGenerator,
   type ListSubscription,
   listSubscription,
   MAX_FEEDS_PER_POST,
 } from './community'
 import {isCommunitySkey} from './community-key'
 import {
+  BLOCKS_SKEY,
   BOOKMARK,
+  BSKY_BLOCK,
+  BSKY_STATUS,
+  BSKY_VERIFICATION,
+  EVERYONE_SKEY,
   EXEMPTION,
   FEED,
+  FEED_GENERATOR,
   FOLLOW,
+  FOLLOWERS_SKEY,
   GROUP,
   GROUP_RKEY,
   LIKE,
   LIST,
+  LIST_OPT_OUT,
   LIST_SUBSCRIPTION,
   LISTITEM,
   POST,
   POSTGATE,
   PROFILE,
   REPOST,
+  SELF_LABELS,
   SELF_RKEY,
   SPACE_TYPE,
+  STARTERPACK,
   THREADGATE,
 } from './lexicons'
 import {
@@ -71,16 +89,26 @@ import {
   list,
   type ListItem,
   listitem,
+  type ListOptOut,
+  listOptOut,
+  type Starterpack,
+  starterpack,
 } from './list'
 import {
+  type Block,
+  block,
   type Follow,
   follow,
   type Postgate,
   postgate,
   type Profile,
   profile,
+  type Status,
+  status,
   type Threadgate,
   threadgate,
+  type Verification,
+  verification,
 } from './social'
 import {
   containsSpaceUri,
@@ -170,6 +198,10 @@ export type Post = {
   quote: StrongRef | undefined
   /** Feeds in this post's own community it's sent to; at most 3. */
   feeds: StrongRef[]
+  /** Self-label values, as on a public post; at most 10 (v0.10.3). */
+  labels: string[]
+  /** Additional hashtags, as on a public post; at most 8 (v0.10.3). */
+  tags: string[]
 }
 
 export type Like = {subject: StrongRef; createdAt: string}
@@ -201,6 +233,18 @@ export type UmbraeRecord =
   | {kind: 'feed'; feed: Feed}
   /** A list subscription, in only-me (v0.7.0). */
   | {kind: 'listSubscription'; subscription: ListSubscription}
+  /** A hidden block, in the owner's block space (v0.10.4). */
+  | {kind: 'block'; block: Block}
+  /** A hidden status, at `self` in the profile space (v0.10.4). */
+  | {kind: 'status'; status: Status}
+  /** A hidden verification, by an audience space's authority (v0.10.5). */
+  | {kind: 'verification'; verification: Verification}
+  /** A hidden feed generator, by an audience space's authority (v0.10.5). */
+  | {kind: 'feedGenerator'; generator: FeedGenerator}
+  /** A hidden starter pack, by an audience space's authority (v0.10.6). */
+  | {kind: 'starterpack'; starterpack: Starterpack}
+  /** A request to be left out of a hidden reference list (v0.10.6). */
+  | {kind: 'listOptOut'; optOut: ListOptOut}
 
 const GALLERY = 'app.bsky.embed.gallery'
 const GALLERY_IMAGE = 'app.bsky.embed.gallery#image'
@@ -256,9 +300,19 @@ export function validateRecord(
       POSTGATE,
       FEED,
       LIST_SUBSCRIPTION,
+      BSKY_BLOCK,
+      BSKY_STATUS,
+      BSKY_VERIFICATION,
+      FEED_GENERATOR,
+      STARTERPACK,
+      LIST_OPT_OUT,
     ].includes(collection)
   ) {
     return undefined
+  }
+  // The block space holds the owner's blocks and nothing else of Umbrae's.
+  if (space.skey === BLOCKS_SKEY && collection !== BSKY_BLOCK) {
+    throw new Invalid('the block space holds only blocks')
   }
   if (value.$type !== collection) {
     throw new Invalid('$type must match the collection')
@@ -272,6 +326,18 @@ export function validateRecord(
       return {kind: 'like', like: like(value, space)}
     case PROFILE:
       return {kind: 'profile', profile: profile(value, uri)}
+    case BSKY_BLOCK:
+      return {kind: 'block', block: block(value, uri)}
+    case BSKY_STATUS:
+      return {kind: 'status', status: status(value, uri)}
+    case BSKY_VERIFICATION:
+      return {kind: 'verification', verification: verification(value, uri)}
+    case FEED_GENERATOR:
+      return {kind: 'feedGenerator', generator: feedGenerator(value, uri)}
+    case STARTERPACK:
+      return {kind: 'starterpack', starterpack: starterpack(value, uri)}
+    case LIST_OPT_OUT:
+      return {kind: 'listOptOut', optOut: listOptOut(value, uri)}
     case FOLLOW:
       tidKey(uri)
       return {kind: 'follow', follow: follow(value, uri)}
@@ -387,7 +453,71 @@ function post(m: Obj, space: SpaceRef): Post {
       return r
     })
   }
-  return {text, createdAt, reply, langs, hasEmbed, quote, feeds}
+  const labels = selfLabels(m.labels)
+  const tags = postTags(m.tags)
+  if (mentionsSpaceUri(m.labels) || mentionsSpaceUri(m.tags)) {
+    throw new Invalid('labels and tags may not name a hidden record')
+  }
+  return {text, createdAt, reply, langs, hasEmbed, quote, feeds, labels, tags}
+}
+
+/**
+ * `labels`, when present: `com.atproto.label.defs#selfLabels`, with at
+ * most 10 values of at most 128 bytes each. The values, in order.
+ */
+export function selfLabels(v: unknown): string[] {
+  if (v === undefined) return []
+  if (!isObj(v) || v.$type !== SELF_LABELS) {
+    throw new Invalid('labels must be selfLabels')
+  }
+  const values = v.values
+  if (!Array.isArray(values) || values.length > 10) {
+    throw new Invalid('self-labels are an array of at most 10 values')
+  }
+  return values.map(l => {
+    if (!isObj(l)) throw new Invalid('a self-label must be an object')
+    if (typeof l.val !== 'string' || utf8.encode(l.val).length > 128) {
+      throw new Invalid('a self-label’s val is a string of at most 128 bytes')
+    }
+    return l.val
+  })
+}
+
+/** `tags`, when present: at most 8 strings of at most 64 graphemes. */
+function postTags(v: unknown): string[] {
+  if (v === undefined) return []
+  if (!Array.isArray(v) || v.length > 8) {
+    throw new Invalid('tags must be an array of at most 8')
+  }
+  return v.map(t => bounded(t, 0, 640, 64))
+}
+
+/**
+ * `facets` or `descriptionFacets`, when present: an array of objects.
+ * Their contents are rendering hints; a facet naming a hidden record is
+ * refused with the record, by the caller's hidden-URI rule.
+ */
+export function facets(v: unknown) {
+  if (v === undefined) return
+  if (!Array.isArray(v) || !v.every(isObj)) {
+    throw new Invalid('facets must be an array of objects')
+  }
+}
+
+/**
+ * Whether `space` is an audience space whose authority writes for others:
+ * a group (a TID key), followers, the authority's own community space, or
+ * everyone. Not only-me, the profile, the block space or any other key.
+ */
+export function isAudienceSpace(space: SpaceRef): boolean {
+  const k = space.skey
+  return (
+    space.spaceType === SPACE_TYPE &&
+    (isValidTid(k) ||
+      k === FOLLOWERS_SKEY ||
+      k === EVERYONE_SKEY ||
+      isCommunitySkey(k))
+  )
 }
 
 /**

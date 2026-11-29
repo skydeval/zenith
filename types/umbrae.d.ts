@@ -139,8 +139,8 @@ declare module '#/horizon/umbrae/rules/social' {
 
 declare module '#/horizon/umbrae/rules/list' {
   import type {BlobRef} from '#/horizon/umbrae/rules/social'
-  /** `mod` and `curate` for new lists; `block` and `mute` are legacy mod lists. */
-  export type Purpose = 'mod' | 'curate' | 'block' | 'mute'
+  /** `mod` and `curate` for new lists; `block` and `mute` are legacy mod lists; `reference` backs a starter pack. */
+  export type Purpose = 'mod' | 'curate' | 'block' | 'mute' | 'reference'
   export type ListAction = 'mute' | 'block'
   export type List = {purpose: Purpose; name: string; description?: string; avatar?: BlobRef; createdAt: string}
   export function isModPurpose(purpose: Purpose): boolean

@@ -35,6 +35,9 @@ import {
   AUDIENCE_FOLLOWERS,
   AUDIENCE_GROUP,
   AUDIENCE_PRIVATE,
+  BLOCKS_SKEY,
+  BSKY_POST,
+  BSKY_STARTERPACK,
   MAX_PROFILE_AUDIENCES,
   POST,
   PROFILE_SKEY,
@@ -45,6 +48,7 @@ import {
   RULE_MENTION,
   SELF_RKEY,
   SPACE_TYPE,
+  STARTERPACK,
 } from './lexicons'
 import {
   isSpaceUri,
@@ -58,11 +62,18 @@ import {
   datetime,
   inReach,
   Invalid,
+  isAudienceSpace,
   isDatetime,
   isObj,
   mentionsSpaceUri,
+  selfLabels,
   string,
+  type StrongRef,
+  strongRef,
 } from './validate'
+
+/** A private account's space type (as in `private.ts`, kept here to avoid a cycle). */
+const PRIVATE_SPACE_TYPE = 'tools.umbrae.private'
 
 type Obj = Record<string, unknown>
 
@@ -133,6 +144,57 @@ export type Profile = {
    * version doesn't know are dropped, so they grant nothing.
    */
   audiences: Audience[] | undefined
+  /**
+   * A pinned post (v0.10.3): a public `app.bsky.feed.post`, a
+   * `tools.umbrae.post` by the owner in one of its own `tools.umbrae.space`
+   * spaces, or the owner's `app.bsky.feed.post` in its private space (either
+   * form). Show it only to a viewer who may see that post
+   * (`canViewPinnedPost`).
+   */
+  pinnedPost: StrongRef | undefined
+  /** Self-label values, as on the public profile; at most 10 (v0.10.3). */
+  labels: string[]
+}
+
+/**
+ * A hidden block (v0.10.4): the native `app.bsky.graph.block`, at a TID in
+ * its owner's block space. Nobody but the owner and the apps it hands the
+ * space to reads it.
+ */
+export type Block = {
+  /** The blocked account, never the owner. */
+  subject: string
+  createdAt: string
+}
+
+/**
+ * A hidden status (v0.10.4): the native `app.bsky.actor.status`, at `self`
+ * in the owner's profile space, shown exactly where the profile is.
+ */
+export type Status = {
+  /** Such as `STATUS_LIVE`. A value the reader doesn't know shows nothing. */
+  status: string
+  /** The external embed's https `uri`, if any. */
+  external: string | undefined
+  /** The external embed's thumb, served while the status shows. */
+  thumb: BlobRef | undefined
+  /** How long it lasts; without it, the reader applies its own limit. */
+  durationMinutes: number | undefined
+  createdAt: string
+}
+
+/**
+ * A hidden verification (v0.10.5): the native `app.bsky.graph.verification`,
+ * by an audience space's authority, at a TID. A vouch to that audience; a
+ * reader treats it as a verification only from a verifier it trusts, and
+ * only while the subject's current public handle and display name match.
+ */
+export type Verification = {
+  /** The verified account, never the authority. */
+  subject: string
+  handle: string
+  displayName: string
+  createdAt: string
 }
 
 /** A hidden follow. */
@@ -191,8 +253,14 @@ export function profile(record: Obj, uri: SpaceRecordUri): Profile {
       throw new Invalid('only the profile in the profile space lists audiences')
     }
   }
-  // Audiences name spaces; nothing else in a profile may.
+  // Audiences name spaces, and the pinned post's URI may name a post;
+  // nothing else in a profile may name anything hidden.
+  const pinnedPost = pinned(record.pinnedPost, space.authority)
   const {audiences: _audiences, ...m} = record
+  if (isObj(m.pinnedPost)) {
+    const {uri: _uri, ...others} = m.pinnedPost
+    m.pinnedPost = others
+  }
   noHidden(m)
   const website = string(m, 'website', 0, 2048, 2048)
   if (website !== undefined && !isHttps(website)) {
@@ -213,7 +281,39 @@ export function profile(record: Obj, uri: SpaceRecordUri): Profile {
     createdAt: datetime(m, 'createdAt'),
     updatedAt: updatedAt(m.updatedAt),
     audiences: listed,
+    pinnedPost,
+    labels: selfLabels(m.labels),
   }
+}
+
+/**
+ * A profile's `pinnedPost`: a strong ref to a public `app.bsky.feed.post`,
+ * to `owner`'s `tools.umbrae.post` in one of its own `tools.umbrae.space`
+ * spaces, or to `owner`'s `app.bsky.feed.post` in its private space.
+ */
+function pinned(v: unknown, owner: string): StrongRef | undefined {
+  if (v === undefined) return undefined
+  const r = strongRef(v)
+  const t = r.target
+  let ok: boolean
+  if (t.kind === 'public') {
+    ok = t.uri.collection === BSKY_POST
+  } else {
+    const s = t.uri.space
+    const own = t.uri.author === owner && s.authority === owner
+    const umbrae = s.spaceType === SPACE_TYPE && t.uri.collection === POST
+    const inPrivate =
+      s.spaceType === PRIVATE_SPACE_TYPE &&
+      s.skey === SELF_RKEY &&
+      t.uri.collection === BSKY_POST
+    ok = own && (umbrae || inPrivate)
+  }
+  if (!ok) {
+    throw new Invalid(
+      'a pinned post is a public post, or the owner’s own hidden or private post',
+    )
+  }
+  return r
 }
 
 function audienceSpace(a: Obj): SpaceRef {
@@ -339,12 +439,154 @@ function links(v: unknown): ProfileLink[] {
   })
 }
 
+export function block(m: Obj, uri: SpaceRecordUri): Block {
+  const space = uri.space
+  if (space.skey !== BLOCKS_SKEY || uri.author !== space.authority) {
+    throw new Invalid('a hidden block lives in its owner’s block space')
+  }
+  if (!isValidTid(uri.rkey)) throw new Invalid('record key must be a TID')
+  noHidden(m)
+  const subject = m.subject
+  if (
+    typeof subject !== 'string' ||
+    !isValidDid(subject) ||
+    subject === space.authority
+  ) {
+    throw new Invalid('a block’s subject is a DID other than its owner’s')
+  }
+  return {subject, createdAt: datetime(m, 'createdAt')}
+}
+
+export function verification(m: Obj, uri: SpaceRecordUri): Verification {
+  const space = uri.space
+  if (!isAudienceSpace(space) || uri.author !== space.authority) {
+    throw new Invalid(
+      'a verification is by the authority of a group, followers, community or everyone space',
+    )
+  }
+  if (!isValidTid(uri.rkey)) throw new Invalid('record key must be a TID')
+  noHidden(m)
+  const subject = m.subject
+  if (
+    typeof subject !== 'string' ||
+    !isValidDid(subject) ||
+    subject === space.authority
+  ) {
+    throw new Invalid(
+      'a verification’s subject is a DID other than the authority’s',
+    )
+  }
+  if (typeof m.handle !== 'string' || !isHandle(m.handle)) {
+    throw new Invalid('a verification needs the subject’s handle')
+  }
+  if (typeof m.displayName !== 'string') {
+    throw new Invalid('a verification needs the subject’s display name')
+  }
+  return {
+    subject,
+    handle: m.handle,
+    displayName: m.displayName,
+    createdAt: datetime(m, 'createdAt'),
+  }
+}
+
+/**
+ * The atproto handle syntax: at most 253 characters, two or more labels of
+ * letters, digits and hyphens, none starting or ending with a hyphen, the
+ * last not starting with a digit.
+ */
+export function isHandle(h: string): boolean {
+  const labels = h.split('.')
+  return (
+    h.length <= 253 &&
+    labels.length >= 2 &&
+    labels.every(
+      l =>
+        l.length >= 1 &&
+        l.length <= 63 &&
+        /^[A-Za-z0-9-]+$/.test(l) &&
+        !l.startsWith('-') &&
+        !l.endsWith('-'),
+    ) &&
+    /^[A-Za-z]/.test(labels[labels.length - 1])
+  )
+}
+
+const EXTERNAL = 'app.bsky.embed.external'
+
+export function status(m: Obj, uri: SpaceRecordUri): Status {
+  const space = uri.space
+  if (
+    space.skey !== PROFILE_SKEY ||
+    uri.author !== space.authority ||
+    uri.rkey !== SELF_RKEY
+  ) {
+    throw new Invalid(
+      'a hidden status is its owner’s, at self in the profile space',
+    )
+  }
+  noHidden(m)
+  if (typeof m.status !== 'string' || m.status.length === 0) {
+    throw new Invalid('a status needs a status value')
+  }
+  let durationMinutes: number | undefined
+  if (m.durationMinutes !== undefined) {
+    const n = m.durationMinutes
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) {
+      throw new Invalid('durationMinutes is a positive integer')
+    }
+    durationMinutes = n
+  }
+  // The PDS takes any embed here (the union is open); Umbrae takes only an
+  // external one, with an https link.
+  let external: string | undefined
+  let thumb: BlobRef | undefined
+  if (m.embed !== undefined) {
+    const e = m.embed
+    if (!isObj(e)) throw new Invalid('embed must be an object')
+    if (e.$type !== EXTERNAL) {
+      throw new Invalid('a status embed is app.bsky.embed.external only')
+    }
+    const x = e.external
+    if (!isObj(x)) throw new Invalid('an external embed needs external')
+    if (typeof x.uri !== 'string' || !isHttps(x.uri)) {
+      throw new Invalid('a status link must be an https URL')
+    }
+    external = x.uri
+    thumb = blob(x.thumb)
+  }
+  return {
+    status: m.status,
+    external,
+    thumb,
+    durationMinutes,
+    createdAt: datetime(m, 'createdAt'),
+  }
+}
+
 export function follow(m: Obj, uri: SpaceRecordUri): Follow {
   const space = uri.space
   if (space.skey !== SELF_RKEY || uri.author !== space.authority) {
     throw new Invalid('a hidden follow lives in its owner’s only-me space')
   }
-  noHidden(m)
+  // `via` (v0.10.6), as upstream, names the starter pack the follow came
+  // from: a hidden one by its at:space URI, or a public one. Checked, not
+  // returned. Nothing else names a hidden record.
+  const rest: Obj = {...m}
+  if (m.via !== undefined) {
+    const via = strongRef(m.via).target
+    const ok =
+      via.kind === 'hidden'
+        ? via.uri.space.spaceType === SPACE_TYPE &&
+          via.uri.collection === STARTERPACK
+        : via.uri.collection === BSKY_STARTERPACK
+    if (!ok) throw new Invalid('a follow’s via is a starter pack')
+    if (isObj(rest.via)) {
+      const {uri: _uri, ...others} = rest.via
+      rest.via = others
+    }
+  }
+  noHidden(rest)
   if (typeof m.subject !== 'string' || !isValidDid(m.subject)) {
     throw new Invalid('a follow’s subject must be a DID')
   }

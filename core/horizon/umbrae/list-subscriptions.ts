@@ -286,7 +286,7 @@ export type ServedHiddenList = {
   indexedAt?: string
 }
 
-const PURPOSES: Purpose[] = ['mod', 'curate', 'block', 'mute']
+const PURPOSES: Purpose[] = ['mod', 'curate', 'block', 'mute', 'reference']
 
 function text(v: unknown): string | undefined {
   return typeof v === 'string' && v.length > 0 ? v : undefined

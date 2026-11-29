@@ -64,6 +64,36 @@ export const LIST_SPACE_TYPE = 'tools.umbrae.listSpace'
 export const EXEMPTION_LABEL = 'tools.umbrae.exemption#label'
 export const EXEMPTION_LABELER = 'tools.umbrae.exemption#labeler'
 export const EXEMPTION_LIST = 'tools.umbrae.exemption#list'
+/** A public list, as a `#list` rule or a list subscription names it. */
+export const BSKY_LIST = 'app.bsky.graph.list'
+/** A public post. */
+export const BSKY_POST = 'app.bsky.feed.post'
+/** A public starter pack, as a follow's `via` may name it (v0.10.6). */
+export const BSKY_STARTERPACK = 'app.bsky.graph.starterpack'
+/** A public list's moderation purpose. */
+export const PUBLIC_MODLIST = 'app.bsky.graph.defs#modlist'
+/** A hidden block: the native record, in the owner's block space (v0.10.4). */
+export const BSKY_BLOCK = 'app.bsky.graph.block'
+/** A hidden status: the native record, at `self` in the profile space. */
+export const BSKY_STATUS = 'app.bsky.actor.status'
+/** The one status value this version knows; readers show no other. */
+export const STATUS_LIVE = 'app.bsky.actor.status#live'
+/** A hidden verification, by an audience space's authority (v0.10.5). */
+export const BSKY_VERIFICATION = 'app.bsky.graph.verification'
+/** A hidden feed generator, served by `getFeedSkeleton` (v0.10.5). */
+export const FEED_GENERATOR = 'tools.umbrae.feedGenerator'
+/** A hidden feed generator's skeleton, at the service it names. */
+export const FEED_GET_SKELETON = 'tools.umbrae.feed.getFeedSkeleton'
+/** A hidden starter pack (v0.10.6). */
+export const STARTERPACK = 'tools.umbrae.starterpack'
+/** Leaving a hidden reference list's presentation (v0.10.6). */
+export const LIST_OPT_OUT = 'tools.umbrae.listOptOut'
+/** The block space's key: the owner's hidden blocks, and nothing else. */
+export const BLOCKS_SKEY = 'blocks'
+/** Handing a community app the caller's block list (v0.10.4). */
+export const COMMUNITY_REGISTER_BLOCKS = 'tools.umbrae.community.registerBlocks'
+/** Self-labels, as on public records. */
+export const SELF_LABELS = 'com.atproto.label.defs#selfLabels'
 /** The record key for singletons. */
 export const SELF_RKEY = 'self'
 /** The group record's only record key. */

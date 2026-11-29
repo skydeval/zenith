@@ -40,6 +40,7 @@ import {
   isCommunitySkey,
 } from './community-key'
 import {
+  BLOCKS_SKEY,
   EVERYONE_SKEY,
   FOLLOWERS_SKEY,
   PROFILE_SKEY,
@@ -265,6 +266,21 @@ export function isProfileSpace(space: SpaceRef): boolean {
   return space.spaceType === SPACE_TYPE && space.skey === PROFILE_SKEY
 }
 
+/**
+ * An account's block space (v0.10.4): its hidden blocks (native
+ * `app.bsky.graph.block` records) and nothing else. Created with the
+ * personalspace policy before the first block. The owner hands it to every
+ * app that gates its hidden content, and to community apps through
+ * `tools.umbrae.community.registerBlocks`.
+ */
+export function blocksSpace(owner: string): Result<SpaceRef, UriError> {
+  return SpaceRef.create(owner, SPACE_TYPE, BLOCKS_SKEY)
+}
+
+export function isBlocksSpace(space: SpaceRef): boolean {
+  return space.spaceType === SPACE_TYPE && space.skey === BLOCKS_SKEY
+}
+
 /** Whether the space's members come from a managing app. */
 export function isManaged(space: SpaceRef): boolean {
   return isCommunitySpace(space) || isEveryoneSpace(space)
@@ -332,7 +348,7 @@ export function checkPolicy(
     if (policy.kind !== 'managed') return 'WrongPolicy'
     return policy.publishPolicy ? undefined : 'Unpublished'
   }
-  if (isOnlyMe(space)) {
+  if (isOnlyMe(space) || isBlocksSpace(space)) {
     return policy.kind === 'personal' ? undefined : 'WrongPolicy'
   }
   if (policy.kind !== 'member') return 'WrongPolicy'

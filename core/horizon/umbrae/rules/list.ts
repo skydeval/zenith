@@ -21,15 +21,23 @@
  *   their own `tools.umbrae.listSubscription`; `listAction` resolves it.
  *   Legacy `block` and `mute` lists are mod lists with that default, kept
  *   on edit. A list may carry an avatar, read only through its space.
+ * - v0.10.3: `descriptionFacets` and `labels`, checked; a subscription may
+ *   name a public `app.bsky.graph.list` (`publicListAction`).
+ * - v0.10.6: the `reference` purpose, starter packs (`tools.umbrae.starterpack`)
+ *   and opt-outs (`tools.umbrae.listOptOut`), and `starterpackAccounts`.
  */
 
+import {isCommunitySkey} from './community-key'
 import {
   EXEMPTION_LABEL,
   EXEMPTION_LABELER,
   EXEMPTION_LIST,
+  FEED,
+  FEED_GENERATOR,
   LIST,
   LIST_SPACE_TYPE,
   LISTITEM,
+  PUBLIC_MODLIST,
   SELF_RKEY,
   SPACE_TYPE,
 } from './lexicons'
@@ -37,12 +45,18 @@ import {type BlobRef, imageBlob} from './social'
 import {isSpaceUri, isValidDid, isValidTid, SpaceRecordUri} from './uri'
 import {
   datetime,
+  facets,
+  inReach,
   Invalid,
+  isAudienceSpace,
   isObj,
   mentionsSpaceUri,
   parsePublicUri,
   type PublicUri,
+  selfLabels,
   string,
+  type StrongRef,
+  strongRef,
 } from './validate'
 
 type Obj = Record<string, unknown>
@@ -53,14 +67,14 @@ const PUBLIC_LIST = 'app.bsky.graph.list'
  * What a list is for. New lists are `mod` or `curate`; `block` and `mute`
  * are legacy: mod lists whose default action is that value, kept on edit.
  */
-export type Purpose = 'mod' | 'curate' | 'block' | 'mute'
+export type Purpose = 'mod' | 'curate' | 'block' | 'mute' | 'reference'
 
 /** How a mod list applies to whoever applies it. `block` is the stronger. */
 export type ListAction = 'mute' | 'block'
 
 /** Whether this is a moderation list, legacy or not. */
 export function isModPurpose(purpose: Purpose): boolean {
-  return purpose !== 'curate'
+  return purpose === 'mod' || purpose === 'block' || purpose === 'mute'
 }
 
 /** A legacy list's default action; none for `mod` and `curate`. */
@@ -166,12 +180,16 @@ export function list(m: Obj): List {
     purpose !== 'mod' &&
     purpose !== 'curate' &&
     purpose !== 'block' &&
-    purpose !== 'mute'
+    purpose !== 'mute' &&
+    purpose !== 'reference'
   ) {
     throw new Invalid(
-      'list purpose must be mod or curate (or legacy block or mute)',
+      'list purpose must be mod, curate or reference (or legacy block or mute)',
     )
   }
+  // As upstream; checked, not returned.
+  facets(m.descriptionFacets)
+  selfLabels(m.labels)
   const name = string(m, 'name', 1, 640, 64)
   if (name === undefined) throw new Invalid('name is required')
   return {
@@ -181,6 +199,206 @@ export function list(m: Obj): List {
     avatar: imageBlob(m.avatar),
     createdAt: datetime(m, 'createdAt'),
   }
+}
+
+/** A hidden starter pack (v0.10.6): by an audience space's authority, at a TID. */
+export type Starterpack = {
+  name: string
+  description: string | undefined
+  /**
+   * The TID key of a `tools.umbrae.list` in the same repo and space. Its
+   * purpose must be `reference` or `curate`; readers check, since
+   * validation sees only the key.
+   */
+  list: string
+  /**
+   * Up to 3: `tools.umbrae.feedGenerator` records in the pack's own space,
+   * or in a community, generators or `tools.umbrae.feed` records in any
+   * space of the same community.
+   */
+  feeds: StrongRef[]
+  createdAt: string
+}
+
+/** A request to be left out of a hidden reference list's presentation. */
+export type ListOptOut = {
+  /**
+   * A `tools.umbrae.list`: in this record's own space, or in a community,
+   * in any space of the same community.
+   */
+  subject: StrongRef
+  createdAt: string
+}
+
+export function starterpack(m: Obj, uri: SpaceRecordUri): Starterpack {
+  const space = uri.space
+  if (!isAudienceSpace(space) || uri.author !== space.authority) {
+    throw new Invalid(
+      'a starter pack is by the authority of a group, followers, community or everyone space',
+    )
+  }
+  if (!isValidTid(uri.rkey)) throw new Invalid('record key must be a TID')
+  let feeds: StrongRef[] = []
+  if (m.feeds !== undefined) {
+    if (!Array.isArray(m.feeds) || m.feeds.length > 3) {
+      throw new Invalid('feeds must be an array of at most 3')
+    }
+    const community = isCommunitySkey(space.skey)
+    feeds = m.feeds.map(f => {
+      const r = strongRef(f)
+      const t = r.target
+      if (
+        t.kind !== 'hidden' ||
+        !inReach(space, t.uri.space) ||
+        !(
+          t.uri.collection === FEED_GENERATOR ||
+          (community && t.uri.collection === FEED)
+        )
+      ) {
+        throw new Invalid(
+          'a starter pack’s feeds are generators in its own space, or feeds of its community',
+        )
+      }
+      return r
+    })
+  }
+  const rest: Obj = {...m}
+  if (Array.isArray(rest.feeds)) {
+    rest.feeds = rest.feeds.map(f => {
+      if (!isObj(f)) return f
+      const {uri: _uri, ...others} = f
+      return others
+    })
+  }
+  noHidden(rest)
+  facets(m.descriptionFacets)
+  if (typeof m.list !== 'string' || !isValidTid(m.list)) {
+    throw new Invalid('a starter pack names its list by TID key')
+  }
+  const name = string(m, 'name', 1, 500, 50)
+  if (name === undefined) throw new Invalid('a starter pack needs a name')
+  return {
+    name,
+    description: string(m, 'description', 0, 3000, 300),
+    list: m.list,
+    feeds,
+    createdAt: datetime(m, 'createdAt'),
+  }
+}
+
+export function listOptOut(m: Obj, uri: SpaceRecordUri): ListOptOut {
+  const space = uri.space
+  if (!isAudienceSpace(space) || !isValidTid(uri.rkey)) {
+    throw new Invalid(
+      'an opt-out lives at a TID in a group, followers, community or everyone space',
+    )
+  }
+  // In a community everyone writes only into their own space.
+  if (isCommunitySkey(space.skey) && uri.author !== space.authority) {
+    throw new Invalid('in a community, an opt-out is in the opter’s own space')
+  }
+  const subject = strongRef(m.subject)
+  const t = subject.target
+  if (
+    t.kind !== 'hidden' ||
+    !inReach(space, t.uri.space) ||
+    t.uri.collection !== LIST
+  ) {
+    throw new Invalid(
+      'an opt-out names a list in its own space, or in its community',
+    )
+  }
+  const rest: Obj = {...m}
+  if (isObj(rest.subject)) {
+    const {uri: _uri, ...others} = rest.subject
+    rest.subject = others
+  }
+  noHidden(rest)
+  return {subject, createdAt: datetime(m, 'createdAt')}
+}
+
+/**
+ * The accounts a hidden starter pack shows `viewer`, in the list's order,
+ * or undefined when it shows none. Ported from
+ * `umbrae::list::starterpack_accounts` (v0.10.6):
+ * - the pack at `packUri` names, by key, the list at `listUri`, in the same
+ *   repo and space, whose purpose is `reference` or `curate`;
+ * - the viewer may see the list (`maySeeList`);
+ * - `entries` are the list's items, from the same repo and space; those
+ *   naming another list are skipped;
+ * - for a reference list, an opt-out leaves its author out, but only from
+ *   an account that is on the list and may see it.
+ *
+ * "Follow all" writes ordinary follows and grants no membership of
+ * anything; a public follow made from a hidden pack carries no `via`.
+ */
+export function starterpackAccounts(
+  viewer: string | undefined,
+  packUri: SpaceRecordUri,
+  pack: Starterpack,
+  listUri: SpaceRecordUri,
+  list: List,
+  entries: Iterable<ListItem>,
+  optOuts: Iterable<{uri: SpaceRecordUri; optOut: ListOptOut}>,
+  maySeeList: (account: string) => boolean,
+): string[] | undefined {
+  const named =
+    listUri.space.equals(packUri.space) &&
+    listUri.author === packUri.author &&
+    listUri.collection === LIST &&
+    listUri.rkey === pack.list
+  const usable = list.purpose === 'reference' || list.purpose === 'curate'
+  if (!named || !usable || viewer === undefined || !maySeeList(viewer)) {
+    return undefined
+  }
+  const accounts: string[] = []
+  for (const e of entries) {
+    if (e.list === listUri.rkey && !accounts.includes(e.subject)) {
+      accounts.push(e.subject)
+    }
+  }
+  if (list.purpose !== 'reference') return accounts
+  const at = listUri.toString()
+  const out = new Set<string>()
+  for (const {uri, optOut} of optOuts) {
+    const t = optOut.subject.target
+    const a = uri.author
+    if (
+      t.kind === 'hidden' &&
+      t.uri.toString() === at &&
+      accounts.includes(a) &&
+      maySeeList(a)
+    ) {
+      out.add(a)
+    }
+  }
+  return accounts.filter(a => !out.has(a))
+}
+
+/**
+ * How the viewer applies the public `app.bsky.graph.list` at `listUri`,
+ * whose `purpose` the client read from the public list itself, given the
+ * viewer's own subscriptions (those naming another list are skipped).
+ * Ported from `umbrae::list::public_list_action` (v0.10.3):
+ * - `#modlist`: the strongest `action` among the viewer's subscriptions to
+ *   it; undefined if none has one;
+ * - any other purpose: undefined.
+ *
+ * It applies in the viewer's own client only: a `block` hides the list's
+ * accounts from the viewer, and never the viewer from them.
+ */
+export function publicListAction(
+  listUri: string,
+  purpose: string | undefined,
+  subscriptions: Iterable<{list: {uri: string}; action?: ListAction}>,
+): ListAction | undefined {
+  if (purpose !== PUBLIC_MODLIST) return undefined
+  let strongest: ListAction | undefined
+  for (const s of subscriptions) {
+    if (s.list.uri !== listUri || !s.action) continue
+    strongest = strongerAction(strongest, s.action)
+  }
+  return strongest
 }
 
 /** A subscription's `action`, when present: `mute` or `block`. */

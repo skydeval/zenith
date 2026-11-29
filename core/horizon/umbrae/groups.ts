@@ -33,6 +33,7 @@ import {
   checkPolicy,
   groupPolicy,
   groupSpace,
+  isBlocksSpace,
   isFollowersSpace,
   isManaged,
   isOnlyMe,
@@ -115,14 +116,16 @@ export async function listOwnGroups(
     for (const view of out.spaces ?? []) {
       if (typeof view.space !== 'string') continue
       const space = SpaceRef.parse(view.space)
-      // Only-me, the followers audience, the profile space and managed
-      // spaces (everyone, a community) aren't groups the account names.
+      // Only-me, the followers audience, the profile space, the block
+      // space and managed spaces (everyone, a community) aren't groups the
+      // account names.
       if (
         space.ok &&
         space.value.authority === did &&
         !isOnlyMe(space.value) &&
         !isFollowersSpace(space.value) &&
         !isProfileSpace(space.value) &&
+        !isBlocksSpace(space.value) &&
         !isManaged(space.value)
       ) {
         spaces.push(space.value)
