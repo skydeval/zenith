@@ -601,7 +601,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
    * makes one: read once typing pauses, through the same lookup the core
    * post() uses, so the card shown is the card sent. A post carries one
    * embed, so pictures, a GIF, a video or a quote take its place; an Umbrae
-   * post has none. Removed with its ✕, it stays away for that link.
+   * post has none. Once a card is attached it stays, whatever else is typed
+   * or linked, until its ✕; removed, it stays away for that link.
    */
   const [linkText, setLinkText] = createSignal('')
   let linkTimer: ReturnType<typeof setTimeout> | undefined
@@ -613,8 +614,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   )
   onCleanup(() => linkTimer && clearTimeout(linkTimer))
   const [dismissedLinks, setDismissedLinks] = createSignal<ReadonlySet<string>>(new Set())
+  /* The link whose card is attached: set once its card is read, and kept. */
+  const [attachedLink, setAttachedLink] = createSignal<string>()
   const linkCardUrl = createMemo(() => {
     if (images().length || gif() || video() || target().quote || isHid()) return undefined
+    const held = attachedLink()
+    if (held) return held
     const url = firstLink(linkText())
     return url && !dismissedLinks().has(url) ? url : undefined
   })
@@ -634,7 +639,15 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     }
     return undefined
   }
-  const dismissLink = (url: string) => setDismissedLinks((s) => new Set([...s, url]))
+  /* A card read and shown is attached: later links and edits leave it be. */
+  createEffect(() => {
+    const p = linkPreview()
+    if (p && !untrack(attachedLink)) setAttachedLink(p.url)
+  })
+  const dismissLink = (url: string) => {
+    setAttachedLink(undefined)
+    setDismissedLinks((s) => new Set([...s, url]))
+  }
 
   /* Who can see a Hidden post: Only me, Followers (with v0.4.2's permissions), and your own groups. */
   const hiddenGroups = () => {
