@@ -60,6 +60,7 @@ const VERB: Record<string, string> = {
   starterPackJoined: 'joined through your starter pack',
   contactMatch: 'is on Zenith from your contacts',
   privateRequest: 'asked to follow your Private account',
+  privateApproved: 'approved your follow request',
 }
 
 /** How many others did it besides the first. */

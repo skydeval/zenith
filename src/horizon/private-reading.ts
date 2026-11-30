@@ -17,6 +17,8 @@ import {
   getPrivateRecords,
   getPrivateTimeline,
   getPrivateUnreadCount,
+  listPrivateNotifications,
+  updatePrivateSeen,
   listOwnPrivateNotifications,
   listPrivateInteractions,
   listPrivateRecords,
@@ -428,7 +430,7 @@ export async function privateThread(uri: string): Promise<{thread: ThreadItem[]}
 
 /* ---- Your Private account's notifications ---- */
 
-type RawNotification = {reason?: string; author?: string; record?: PrivateRecordView; indexedAt?: string}
+type RawNotification = {reason: string; author: string; record?: PrivateRecordView; indexedAt: string; isRead?: boolean}
 
 /** One notification as the Notifications screen draws it (its NotificationView). */
 export type PrivateNotification = {
@@ -442,25 +444,44 @@ export type PrivateNotification = {
   parent?: {type: 'post'; post: PostView} | {type: 'notFound'}
 }
 
+const REASON_TYPE: Record<string, string> = {request: 'privateRequest', 'follow-request': 'privateRequest', 'follow-approved': 'privateApproved'}
+
+/** One page from the serving app: the standard Umbrae call, or (until it's served) the owner-only one. */
+async function rawNotifications(c: Clients, app: string, cursor: string | undefined): Promise<{items: RawNotification[]; cursor?: string; standard: boolean}> {
+  try {
+    const out = await listPrivateNotifications(c.pdsClient, app, cursor ? {cursor} : {})
+    const items = out.notifications.map((n): RawNotification => ({
+      reason: n.reason,
+      author: n.author,
+      indexedAt: n.indexedAt,
+      isRead: n.isRead,
+      ...(n.uri && n.value ? {record: {uri: n.uri, cid: n.cid ?? '', author: n.author, value: n.value}} : {}),
+    }))
+    return {items, ...(out.cursor ? {cursor: out.cursor} : {}), standard: true}
+  } catch {
+    /* Not served yet: an owner's own, from the older call. */
+    if (!(await canReadPrivate(c.did))) return {items: [], standard: false}
+    const out = await listOwnPrivateNotifications(c.pdsClient, {app, ...(cursor ? {cursor} : {})})
+    return {items: out.notifications, ...(out.cursor ? {cursor: out.cursor} : {}), standard: false}
+  }
+}
+
 /**
- * A page of your Private account's notifications: likes, reposts, replies
- * and quotes inside it, and follow requests. Empty when you aren't
- * Private. `seenAt` marks what's read (prism keeps no read state for them).
+ * A page of your Private-account notifications: as an owner, likes,
+ * reposts, replies, quotes and follow requests on yours; for anyone,
+ * mentions in Private accounts that let you in, and approved follow
+ * requests. `seenAt` marks what's read where the app doesn't say.
  */
 export async function privateNotificationsPage(cursor: string | undefined, seenAt: string | undefined): Promise<{notifications: PrivateNotification[]; cursor?: string}> {
   const c = getCurrentClients()
   if (!c?.did) return {notifications: []}
-  /*
-   * Everyone's, not only an owner's: mentions of you in Private accounts
-   * that let you in come here too. Asked of the serving app you know.
-   */
   const app = await servingApp()
   if (!app) return {notifications: []}
-  const out: {notifications: RawNotification[]; cursor?: string} = await listOwnPrivateNotifications(c.pdsClient, {app, ...(cursor ? {cursor} : {})})
-  const raw = (out.notifications ?? []).filter((n) => typeof n.author === 'string' && typeof n.reason === 'string' && typeof n.indexedAt === 'string')
-  const authors = await profilesOf(c, raw.map((n) => n.author!))
+  const out = await rawNotifications(c, app, cursor)
+  const raw = out.items
+  const authors = await profilesOf(c, raw.map((n) => n.author))
   /* What each is about: the reply, quote or mentioning post itself, and the post of yours it's on. */
-  const ownPost = (reason: string | undefined) => reason === 'reply' || reason === 'quote' || reason === 'mention'
+  const ownPost = (reason: string) => reason === 'reply' || reason === 'quote' || reason === 'mention'
   const records = raw.flatMap((n) => (n.record && ownPost(n.reason) ? [n.record] : []))
   const views = new Map((await toPostViews(c, records, {counts: false})).map((v) => [v.uri, v]))
   const subjectOf = (n: RawNotification) => {
@@ -472,15 +493,15 @@ export async function privateNotificationsPage(cursor: string | undefined, seenA
   }
   const subjects = await postsAnywhere(c, raw.flatMap((n) => subjectOf(n) ?? []))
   const notifications = raw.map((n): PrivateNotification => {
-    const actor = authors.get(n.author!)!
+    const actor = authors.get(n.author)!
     const subject = subjectOf(n)
     const about = subject ? subjects.get(subject) : undefined
     const own = n.record ? views.get(n.record.uri) : undefined
-    const type = n.reason === 'request' ? 'privateRequest' : n.reason!
+    const type = REASON_TYPE[n.reason] ?? n.reason
     return {
       id: `private:${n.record?.uri ?? `${n.reason}:${n.author}:${n.indexedAt}`}`,
-      isRead: !!seenAt && n.indexedAt! <= seenAt,
-      indexedAt: n.indexedAt!,
+      isRead: n.isRead ?? (!!seenAt && n.indexedAt <= seenAt),
+      indexedAt: n.indexedAt,
       type,
       actor,
       actors: [actor],
@@ -489,6 +510,22 @@ export async function privateNotificationsPage(cursor: string | undefined, seenA
     }
   })
   return {notifications, ...(out.cursor ? {cursor: out.cursor} : {})}
+}
+
+/** How many Private-account notifications are unread (0 when it can't be read). */
+export async function privateUnreadCount(): Promise<number> {
+  const c = getCurrentClients()
+  if (!c?.did) return 0
+  const app = await servingApp()
+  return app ? getPrivateUnreadCount(c.pdsClient, app).catch(() => 0) : 0
+}
+
+/** Mark Private-account notifications seen, with the Umbrae ones. Never throws. */
+export async function markPrivateSeen(seenAt: string): Promise<void> {
+  const c = getCurrentClients()
+  if (!c?.did) return
+  const app = await servingApp()
+  if (app) await updatePrivateSeen(c.pdsClient, app, seenAt).catch(() => {})
 }
 
 /* ---- Your own likes and reposts inside your Private account ---- */
@@ -639,38 +676,4 @@ export function withPrivateAccounts<T extends FeedAPILike>(feedDesc: string, api
   const c = getCurrentClients()
   if (feedDesc !== 'following' || !c?.did) return api
   return new PrivateTimelineFeedAPI(api, c) as unknown as T
-}
-
-/* ---- Seen, for Private-account notifications ---- */
-
-/*
- * When you last marked your Umbrae notifications seen, kept on this device
- * too: a Private account's readers needn't be prism members, so prism may
- * hold no seen time for them.
- */
-const seenKey = (did: string) => `zenith.umbrae.privateSeen.${did}`
-
-export function privateSeenAt(did: string): string | undefined {
-  try {
-    return localStorage.getItem(seenKey(did)) ?? undefined
-  } catch {
-    return undefined
-  }
-}
-
-export function setPrivateSeenAt(did: string, at: string) {
-  try {
-    localStorage.setItem(seenKey(did), at)
-  } catch {
-    /* Counted from prism's own time instead. */
-  }
-}
-
-/** How many Private-account notifications are new since you last looked (0 when it can't be read). */
-export async function privateUnreadCount(): Promise<number> {
-  const c = getCurrentClients()
-  if (!c?.did) return 0
-  const app = await servingApp()
-  if (!app) return 0
-  return getPrivateUnreadCount(c.pdsClient, app, privateSeenAt(c.did)).catch(() => 0)
 }

@@ -8,7 +8,7 @@ import {app} from '../lexicons'
 import {serverNow} from '../lib/server-clock'
 import type {PostView, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
-import {privateNotificationsPage, privateSeenAt, privateUnreadCount, setPrivateSeenAt} from './private-reading'
+import {markPrivateSeen, privateNotificationsPage, privateUnreadCount} from './private-reading'
 import {umbraeReadable} from './umbrae'
 
 /*
@@ -97,8 +97,7 @@ export async function fetchNotificationsPage(
       at.p === null ? undefined : privateNotificationsPage(at.p, undefined).catch(() => undefined),
     ])
     const seenAt = page?.seenAt
-    const ownSeen = privateSeenAt(viewerDid) ?? seenAt
-    const mine = (own?.notifications ?? []).map((n) => ({...n, isRead: !!ownSeen && n.indexedAt <= ownSeen}))
+    const mine = own?.notifications ?? []
     const notifications = [...(page?.notifications ?? []), ...(mine as unknown as NotificationView[])].sort((a, b) => b.indexedAt.localeCompare(a.indexedAt))
     const next = {h: page ? (page.cursor ?? null) : null, p: own ? (own.cursor ?? null) : null}
     return {
@@ -131,8 +130,8 @@ export async function fetchNotificationsPage(
 export async function markSeen(bridge: Bridge, mode: NotificationsMode, requestedAt: number): Promise<boolean> {
   const {appviewClient, pdsClient, prismClient, did, queryClient} = bridge.clients
   if (mode === 'hidden') {
-    /* Private-account notifications go by the same time, kept here too. */
-    setPrivateSeenAt(did, new Date(requestedAt).toISOString())
+    /* Private-account notifications are marked seen with them. */
+    void markPrivateSeen(new Date(requestedAt).toISOString())
     return updateHiddenSeen(pdsClient, new Date(requestedAt).toISOString()).then(
       () => true,
       () => false,

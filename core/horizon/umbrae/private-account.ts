@@ -1804,22 +1804,70 @@ export async function getPrivateTimeline(
 }
 
 /**
- * How many of your Private-account notifications are newer than `since`
- * (capped at 100), at a serving app. Without `since`, prism's own seen
- * time for a member, else all of them.
+ * Your Private-account notifications at a serving app (Umbrae 0.10.11),
+ * newest first: as an owner, likes, reposts, replies, quotes and follow
+ * requests on yours; for anyone, mentions in Private accounts that let you
+ * in, and your follow requests approved. Each with the record's address,
+ * its value, and whether it's read.
  */
-export async function getPrivateUnreadCount(
+export type PrivateNotificationItem = {
+  /** The record's address and CID: not on follow-request or follow-approved. */
+  uri?: string
+  cid?: string
+  /** The other party: the one who acted, or for follow-approved the owner. */
+  author: string
+  reason: string
+  reasonSubject?: string
+  value?: Record<string, unknown>
+  isRead: boolean
+  indexedAt: string
+}
+
+export async function listPrivateNotifications(
   pds: Client,
   app: string,
-  since?: string,
-): Promise<number> {
-  const out = await queryApp<{count?: unknown}>(
+  {cursor, limit}: {cursor?: string; limit?: number} = {},
+): Promise<{notifications: PrivateNotificationItem[]; cursor?: string; seenAt?: string}> {
+  const out = await queryApp<{notifications?: unknown; cursor?: unknown; seenAt?: unknown}>(
     pds,
     app,
-    'app.nearhorizon.umbrae.getPrivateUnreadCount',
-    since ? {since} : {},
+    'tools.umbrae.private.listNotifications',
+    {...(limit ? {limit: String(limit)} : {}), ...(cursor ? {cursor} : {})},
   )
+  const list = Array.isArray(out.notifications) ? out.notifications : []
+  const notifications = list.flatMap((raw): PrivateNotificationItem[] => {
+    const n = (raw ?? {}) as Record<string, unknown>
+    const author = (n.author ?? {}) as Record<string, unknown>
+    if (typeof n.reason !== 'string' || typeof n.indexedAt !== 'string' || typeof author.did !== 'string') return []
+    return [
+      {
+        ...(typeof n.uri === 'string' ? {uri: n.uri} : {}),
+        ...(typeof n.cid === 'string' ? {cid: n.cid} : {}),
+        author: author.did,
+        reason: n.reason,
+        ...(typeof n.reasonSubject === 'string' ? {reasonSubject: n.reasonSubject} : {}),
+        ...(n.record && typeof n.record === 'object' ? {value: n.record as Record<string, unknown>} : {}),
+        isRead: n.isRead === true,
+        indexedAt: n.indexedAt,
+      },
+    ]
+  })
+  return {
+    notifications,
+    ...(typeof out.cursor === 'string' ? {cursor: out.cursor} : {}),
+    ...(typeof out.seenAt === 'string' ? {seenAt: out.seenAt} : {}),
+  }
+}
+
+/** How many of your Private-account notifications are unread, at a serving app. */
+export async function getPrivateUnreadCount(pds: Client, app: string): Promise<number> {
+  const out = await queryApp<{count?: unknown}>(pds, app, 'tools.umbrae.private.getUnreadCount', {})
   return typeof out.count === 'number' ? out.count : 0
+}
+
+/** Mark your Private-account notifications seen up to `seenAt`, at a serving app. */
+export async function updatePrivateSeen(pds: Client, app: string, seenAt: string): Promise<void> {
+  await atApp(pds, app, 'tools.umbrae.private.updateSeen', {seenAt})
 }
 
 /** A raw notification of your own Private account: an interaction inside it, or a follow request. */
