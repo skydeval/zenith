@@ -44,6 +44,7 @@ import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, UmbraePinnedPo
 import {hiddenListsVersion} from '../state/umbrae-lists'
 import {LiveStatus} from '../components/UmbraeStatus'
 import {VouchLine} from '../components/UmbraeVouch'
+import {LabelerLabelSettings} from '../components/LabelerLabelSettings'
 import {UmbraePackRows, useUmbraePacks} from './UmbraePack'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
@@ -470,6 +471,10 @@ export function Profile(props: {actor?: string}) {
             </Show>
           </header>
         )}
+      </Show>
+      {/* A labeler's own labels, each set to hide, warn or show. */}
+      <Show when={loaded()?.associated?.labeler && loaded()}>
+        {(l) => <LabelerLabelSettings did={l().did} name={displayName(l())} />}
       </Show>
       <Show when={loaded() && !blockWalled(loaded())}>
         <div class="profile-tabs" role="tablist" aria-label="Profile sections">

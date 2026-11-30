@@ -13,6 +13,7 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   community, a Private account, an Umbrae profile with a live status, a
   pinned post and content labels, Umbrae blocks, and vouches, starter packs
   and feeds.
+- A labeler's profile lists its labels, each set to hide, warn or show.
 
 ### Changed
 

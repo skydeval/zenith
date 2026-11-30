@@ -768,6 +768,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .umbrae-live-dot { width: 9px; height: 9px; border-radius: 50%; background: #e0245e; }
 .umbrae-vouches { margin: 4px 0; }
 .pack-feeds { border: 0; margin: 0; padding: 0; }
+.labeler-labels { display: grid; gap: 12px; }
+.labeler-labels .list-section-title { margin: 0; }
 .umbrae-pinned-label { margin: 0; padding: 8px 16px 0; font-size: 0.85em; font-weight: 600; }
 .check-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 .umbrae-labels-editor { border: 0; margin: 0; }
