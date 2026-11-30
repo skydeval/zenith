@@ -5,12 +5,14 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-11-30
 
 ### Added
 
-- Umbrae: a live status, a pinned post and content labels on your Umbrae
-  profile, and vouches, starter packs and feeds.
+- **Umbrae.** Posts and lists for your followers, your groups or a
+  community, a Private account, an Umbrae profile with a live status, a
+  pinned post and content labels, Umbrae blocks, and vouches, starter packs
+  and feeds.
 
 ### Fixed
 
