@@ -9,6 +9,13 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Umbrae: a live status, a pinned post and content labels on your Umbrae
+  profile, and vouches, starter packs and feeds.
+
+## [0.1.1] - 2026-11-30
+
+### Added
+
 - Link cards in the composer: the first link in a post gets a card with the
   page's title, description and picture, shown as it will be posted. It stays
   put while you write and add other links, until you remove it with its ✕. A
@@ -17,14 +24,12 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   unfurl in Discord and other chat apps, with the post's text and pictures,
   the profile's picture, or the list's picture, edged in Zenith's sun yellow.
 - List pictures: add, change or remove a list's picture. The list editor is
-  cleaner, with "who can see it" as a dropdown, what the list does as two
-  cards, and counts on the name and description.
+  cleaner, with what the list does as two cards, and counts on the name and
+  description.
 - Notifications show small pictures of the post they're about.
 - Profiles and hover cards say which way a block goes, on its own line: "You
   blocked this account", "This account is blocking you", or both.
 - The notification count goes up to 999+.
-- Umbrae: a live status, a pinned post and content labels on your Umbrae
-  profile, and vouches, starter packs and feeds.
 
 ### Changed
 
@@ -49,8 +54,6 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On a post with quotes turned off, the quote count sits by its button again.
 - The report form's reasons stack in a list again, instead of running off the
   side of the dialog.
-- A profile opened as Zenith starts picks up mutes and blocks from your lists
-  once they've loaded.
 - Adding people to a group or list finds an account by its exact handle even
   when search doesn't know it yet.
 - A post you've just sent, opened from "Posted", says Loading until it's ready
