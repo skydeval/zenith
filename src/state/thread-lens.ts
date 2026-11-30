@@ -9,7 +9,8 @@ import {subscribeLocalPrefix} from '#/horizon/session/local-store'
 import {type LensState} from '#/horizon/thread-lens/adapt'
 import {getAsterPreference, setAsterPreference} from '#/horizon/thread-lens/aster-preference'
 import {isLensServed} from '#/horizon/thread-lens/availability'
-import {getThreadLensPreference, setThreadLensPreference} from '#/horizon/thread-lens/preference'
+import {readLensPreference, threadLensPreferenceKey} from '#/horizon/thread-lens/preference'
+import {writeLocal} from '#/horizon/session/local-store'
 import {createThreadLens, renderedBelow} from '#/horizon/thread-lens/query'
 import {hasLensGap} from '#/horizon/thread-lens/registry'
 
@@ -51,6 +52,19 @@ export const lensTick = store.tick
  *   for this visit. Either way the thread stays.
  */
 const LENS_ENABLED = true
+
+/*
+ * In Zenith the lens is on by default for every account where it's served,
+ * not only once membership reads as settled; your choice on this device,
+ * either way, is kept as written.
+ */
+function getThreadLensPreference(did: string | undefined): boolean {
+  if (!did) return false
+  return readLensPreference(did) ?? true
+}
+function setThreadLensPreference(did: string | undefined, on: boolean) {
+  if (did) writeLocal(threadLensPreferenceKey(did), on ? '1' : '0')
+}
 
 /* Lens reads that failed recently; three in five minutes turn the lens off until reload. */
 const failures: number[] = []

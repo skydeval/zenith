@@ -977,6 +977,8 @@ declare module '#/horizon/routing/aster' {
 declare module '#/horizon/session/local-store' {
   export function subscribeLocalPrefix(prefix: string, listener: (key: string) => void): () => void
   export function readLocal(key: string): string | undefined
+  /** Undefined removes the key. */
+  export function writeLocal(key: string, value: string | undefined): void
   export function listLocalKeys(prefix: string): string[]
 }
 
@@ -1004,6 +1006,9 @@ declare module '#/horizon/thread-lens/aster-preference' {
 declare module '#/horizon/thread-lens/preference' {
   export function getThreadLensPreference(did: string | undefined): boolean
   export function setThreadLensPreference(did: string | undefined, on: boolean): void
+  /** `did`'s stored choice on this device, if any. */
+  export function readLensPreference(did: string): boolean | undefined
+  export function threadLensPreferenceKey(did: string): string
 }
 
 declare module '#/horizon/thread-lens/availability' {
