@@ -115,6 +115,7 @@ declare module '#/horizon/umbrae/rules/space' {
   import type {Result, SpaceRef, UriError} from '#/horizon/umbrae/rules/uri'
   export function onlyMeSpace(author: string): Result<SpaceRef, UriError>
   export function isFollowersSpace(space: SpaceRef): boolean
+  export function followersSpace(author: string): Result<SpaceRef, UriError>
   /** Your own space for a community (v0.8.0). */
   export function communitySpace(author: string, community: {app: string; key: string}): Result<SpaceRef, UriError>
   /** Whether a space has a community space's shape (a `c-` key). */
@@ -604,6 +605,40 @@ declare module '#/horizon/umbrae/own-profile' {
   export function clearOwnStatus(pds: Client, did: string): Promise<{unregistered: unknown[]}>
   /** Pin (or with null unpin) a post on your Umbrae profile; set (or with null clear) its self-labels. Left out, each stays. */
   export function updateOwnProfileExtras(pds: Client, did: string, extras: {pinnedPost?: {uri: string; cid: string} | null; labels?: string[] | null}): Promise<{unregistered: unknown[]}>
+}
+
+declare module '#/horizon/umbrae/audience-records' {
+  import type {Client} from '@atproto/lex'
+  import type {SpaceRef} from '#/horizon/umbrae/rules/uri'
+  type BlobRef = {cid: string; mimeType: string; size: number}
+  export class AudienceRecordError extends Error {}
+  export type AudienceRecordView = {
+    uri: string
+    cid: string
+    space: string
+    /** group, followers, community or everyone. */
+    audience: string
+    creator: {did: string; handle: string}
+    indexedAt: string
+    community?: {app: string; key: string}
+  }
+  export type VerificationView = AudienceRecordView & {subject: string; handle: string; displayName: string; createdAt: string}
+  export type FeedGeneratorView = AudienceRecordView & {service: string; displayName: string; description?: string; avatar?: BlobRef; contentMode?: string; labels: string[]; createdAt: string}
+  export type StarterPackView = AudienceRecordView & {name: string; description?: string; list?: string; feeds: string[]; createdAt: string}
+  export type ListOptOutView = {uri: string; cid: string; space: string; list: string; createdAt: string}
+  type Scope = {space?: string; community?: string}
+  export function listHiddenVerifications(pds: Client, opts?: Scope & {subject?: string}): Promise<VerificationView[]>
+  export function verificationHolds(v: VerificationView, trusted: (verifier: string) => boolean, subject: {handle?: string; displayName?: string}): boolean
+  export function listHiddenFeedGenerators(pds: Client, scope?: Scope): Promise<FeedGeneratorView[]>
+  export function listHiddenStarterPacks(pds: Client, scope?: Scope): Promise<StarterPackView[]>
+  export function getHiddenStarterPack(pds: Client, pack: string): Promise<(StarterPackView & {accounts: string[]}) | undefined>
+  export function listOwnListOptOuts(pds: Client): Promise<ListOptOutView[]>
+  export function getHiddenFeedSkeleton(pds: Client, generator: {uri: string; service: string}, opts?: {limit?: number; cursor?: string}): Promise<{posts: string[]; cursor?: string} | undefined>
+  export function createHiddenVerification(pds: Client, space: SpaceRef, subject: {did: string; handle: string; displayName: string}): Promise<{uri: string; cid?: string}>
+  export function createHiddenFeedGenerator(pds: Client, space: SpaceRef, input: {service: string; displayName: string; description?: string; avatar?: BlobRef}): Promise<{uri: string; cid?: string}>
+  export function createHiddenStarterPack(pds: Client, space: SpaceRef, input: {name: string; description?: string; list: string; feeds?: {uri: string; cid: string}[]}): Promise<{uri: string; cid?: string}>
+  export function optOutOfHiddenList(pds: Client, list: {uri: string; cid: string}, space?: SpaceRef): Promise<{uri: string; cid?: string}>
+  export function deleteAudienceRecord(pds: Client, uri: string): Promise<void>
 }
 
 declare module '#/horizon/umbrae/actor-profile' {

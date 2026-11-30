@@ -121,7 +121,7 @@ export const hiddenListsVersion = version
  * which is made and announced to the community's app the first time it's
  * needed (writers only), as a post there does.
  */
-async function readyCommunitySpace(pds: Client, did: string, space: SpaceRef) {
+export async function readyCommunitySpace(pds: Client, did: string, space: SpaceRef) {
   if (space.authority !== did) throw new Error('In a community, you can only write in your own space.')
   const community = await communityForSpace(pds, space)
   if (!community) throw new Error('You’re not in that community.')

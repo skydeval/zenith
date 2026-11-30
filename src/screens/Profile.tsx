@@ -43,6 +43,7 @@ import {ProfileSharedLists} from './Community'
 import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, UmbraePinnedPost, useHiddenFace} from '../components/UmbraeProfile'
 import {hiddenListsVersion} from '../state/umbrae-lists'
 import {LiveStatus} from '../components/UmbraeStatus'
+import {VouchLine} from '../components/UmbraeVouch'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
 type CollectionTab = 'feeds' | 'starterpacks' | 'lists'
@@ -445,6 +446,8 @@ export function Profile(props: {actor?: string}) {
             <HiddenFaceWebsite state={face} />
             {/* Umbrae live status: on the Umbrae face, while it's current. */}
             <Show when={face.face() === 'hidden' && face.hidden()?.status}>{(s) => <LiveStatus status={s()} />}</Show>
+            {/* Umbrae vouches you may see; the public profile's handle and name are what they vouch for. */}
+            <Show when={!blockWalled(p()) && loaded()}>{(pub) => <VouchLine profile={pub()} />}</Show>
             <Show when={face.links()} fallback={<ProfileLinks profile={p()} />}>
               {(links) => <ProfileLinkList links={links()} did={p().did} />}
             </Show>

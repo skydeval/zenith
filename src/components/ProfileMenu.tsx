@@ -25,6 +25,7 @@ import {hiddenListAtView, isHiddenListViewUri, setOnHiddenList} from '../state/u
 import {exemptionsFor, type KeptExemption, unexempt} from '../state/umbrae-exemptions'
 import {setUmbraeBlock, umbraeBlockGranted, umbraeBlocks} from '../state/umbrae-blocks'
 import {requestUmbraePermissions} from '../auth'
+import {VouchDialog} from './UmbraeVouch'
 
 /*
  * The profile's "More options" menu: copy link,
@@ -56,6 +57,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
   const [confirmLoggedOut, setConfirmLoggedOut] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
   const [lists, setLists] = createSignal(false)
+  const [vouching, setVouching] = createSignal(false)
   const [exemptions, setExemptions] = createSignal(false)
   const self = () => props.profile.did === c.did
   /* A block either way, public or Umbrae: nothing that reaches across it is offered. */
@@ -200,6 +202,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       danger: !umbraeBlocks(props.profile.did),
       onSelect: () => (umbraeBlocks(props.profile.did) ? void toggleUmbraeBlock() : umbraeBlockGranted() === false ? setAllowUmbraeBlock(true) : setConfirmUmbraeBlock(true)),
     },
+    {needsAccount: true, label: 'Vouch (Umbrae)', hidden: !umbraeAvailable() || self() || walled(), onSelect: () => setVouching(true)},
     /* Umbrae: labels you chose not to apply to this account, each with a way to apply it again. */
     {needsAccount: true, label: 'Label exemptions', hidden: self() || !exemptionsFor(props.profile.did).length, onSelect: () => setExemptions(true)},
     {needsAccount: true, label: 'Report account', hidden: self(), danger: true, onSelect: () => setReporting(true)},
@@ -314,6 +317,9 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       </Dialog>
       <Show when={lists()}>
         <ListsDialog profile={props.profile} open onClose={() => setLists(false)} />
+      </Show>
+      <Show when={vouching()}>
+        <VouchDialog profile={props.profile} onClose={() => setVouching(false)} />
       </Show>
     </>
   )
