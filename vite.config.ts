@@ -1,4 +1,4 @@
-import {existsSync} from 'node:fs'
+import {existsSync, readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
@@ -151,8 +151,8 @@ export default defineConfig(({mode}) => {
     esbuild: {tsconfigRaw: JSON.stringify({compilerOptions: {target: 'es2022', useDefineForClassFields: true}})},
     define: {
       __DEV__: JSON.stringify(dev),
-      /* Shown in Settings > About, so a report says which build it came from. */
-      __ZENITH_BUILD__: JSON.stringify(dev ? 'dev' : `build ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`),
+      /* Shown in Settings > About, so a report says which version it came from: package.json's. */
+      __ZENITH_BUILD__: JSON.stringify(dev ? 'dev' : (JSON.parse(readFileSync(here('package.json'), 'utf8')) as {version: string}).version),
       /*
        * Umbrae (hidden posts in groups): on for the dev server, and for a
        * build only when HORIZON_UMBRAE=1 asks for it.

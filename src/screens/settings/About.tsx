@@ -28,7 +28,7 @@ export function AboutSettings() {
         ]}
       />
       <Group title="Version">
-        <p>Zenith ({VERSION})</p>
+        <p>Zenith {VERSION}</p>
         <button
           type="button"
           class="btn"
@@ -36,13 +36,13 @@ export function AboutSettings() {
             void navigator.clipboard?.writeText(`Zenith ${VERSION}; ${navigator.userAgent}`).then(
               () => {
                 setCopied(true)
-                announceDeck('Build version copied')
+                announceDeck('Version copied')
               },
-              () => announceDeck('Couldn’t copy the build version'),
+              () => announceDeck('Couldn’t copy the version'),
             )
           }}
         >
-          {copied() ? 'Copied' : 'Copy build version'}
+          {copied() ? 'Copied' : 'Copy version'}
         </button>
       </Group>
     </SettingsPage>
