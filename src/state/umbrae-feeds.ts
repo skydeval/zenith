@@ -1,5 +1,7 @@
 import {createRoot} from 'solid-js'
 
+import {type Client} from '@atproto/lex'
+
 import {fetchPostViews} from '#/horizon/umbrae/adapt'
 import {getHiddenFeedSkeleton} from '#/horizon/umbrae/audience-records'
 import {servingManagingApp} from '#/horizon/umbrae/profile-scopes'
@@ -7,7 +9,7 @@ import {getCurrentClients} from '#/horizon/routing/current-clients'
 
 import type {PostView} from '../types'
 import {createFeed, type Feed} from './feed'
-import {makeUmbraeFeed} from './umbrae-records'
+import {justMade, makeUmbraeFeed} from './umbrae-records'
 
 /*
  * Umbrae feeds (v0.10.6 feed generators): a feed for one of your audiences,
@@ -18,6 +20,20 @@ import {makeUmbraeFeed} from './umbrae-records'
 
 const feeds = new Map<string, Feed>()
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/* A feed made moments ago isn't known to prism yet: ask again until it is. */
+async function skeleton(pds: Client, generator: {uri: string; service: string}, cursor: string | undefined) {
+  for (;;) {
+    try {
+      return await getHiddenFeedSkeleton(pds, generator, {limit: 30, cursor})
+    } catch (e) {
+      if (!justMade(generator.uri)) throw e
+      await wait(2000)
+    }
+  }
+}
+
 /** The posts of an Umbrae feed, paged, kept while you move around. */
 export function umbraeFeedOf(generator: {uri: string; service: string}): Feed {
   const key = `umbrae-feed|${generator.uri}|${getCurrentClients()?.did ?? ''}`
@@ -27,7 +43,7 @@ export function umbraeFeedOf(generator: {uri: string; service: string}): Feed {
       createFeed(async (cursor) => {
         const c = getCurrentClients()
         if (!c) return {feed: []}
-        const page = await getHiddenFeedSkeleton(c.pdsClient, generator, {limit: 30, cursor})
+        const page = await skeleton(c.pdsClient, generator, cursor)
         if (!page) return {feed: []}
         const views = await fetchPostViews(c.pdsClient, c.appviewClient, page.posts)
         const feed = page.posts.flatMap((uri) => {
@@ -47,9 +63,4 @@ export async function makePrismUmbraeFeed(input: {audience: string; displayName:
   const service = await servingManagingApp()
   if (!service) throw new Error('Umbrae feeds aren’t available just now.')
   return makeUmbraeFeed({...input, service})
-}
-
-/** Whether a feed is one prism answers (so it can be read here). */
-export async function readableFeed(service: string): Promise<boolean> {
-  return (await servingManagingApp()) === service
 }

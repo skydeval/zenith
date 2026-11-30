@@ -8,6 +8,7 @@ import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup
 import {uploadBlob} from '#/lib/api/upload-blob'
 
 import {forgetBlockList} from '#/horizon/blocks/state'
+import {followersSpace} from '#/horizon/umbrae/rules/space'
 import {withListMuteNoted} from '#/horizon/mutes/track'
 
 import {Avatar} from '../components/Avatar'
@@ -89,6 +90,10 @@ export function ListEditor(props: {
   /* Umbrae: public, or only you (in your Only me group). An Umbrae moderation list mutes or blocks by its own kind. */
   /* 'public', 'umbrae' (Only me), or a group's or community's space to share it with (v0.7.0). */
   const [where, setWhere] = createSignal<string>('public')
+  const followersToShare = () => {
+    const f = c.did ? followersSpace(c.did) : undefined
+    return f?.ok ? f.value.toString() : undefined
+  }
   const groupsToShare = () => (ownGroups() ?? []).map((g) => ({value: g.space.toString(), label: g.name?.trim() || 'Unnamed group'}))
   const communitiesToShare = () => (myCommunities() ?? []).filter((c) => c.role === 'writer').map((c) => ({value: c.space, label: `Everyone in ${c.name}`}))
   const [hiddenKind, setHiddenKind] = createSignal<'mute' | 'block'>('mute')
@@ -225,6 +230,7 @@ export function ListEditor(props: {
               <select id={`${fid}-where`} class="form-select" value={where()} onChange={(e) => setWhere(e.currentTarget.value)}>
                 <option value="public">Everyone (a public list)</option>
                 <option value="umbrae">Only you (Umbrae)</option>
+                <Show when={followersToShare()}>{(f) => <option value={f()}>Your Umbrae followers</option>}</Show>
                 <Show when={groupsToShare().length}>
                   <optgroup label="Your Umbrae groups">
                     <For each={groupsToShare()}>{(g) => <option value={g.value}>{g.label}</option>}</For>

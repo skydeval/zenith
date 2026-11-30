@@ -1,5 +1,5 @@
 import {A, useNavigate, useParams} from '@solidjs/router'
-import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, onCleanup, Show} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, onCleanup, Show, useContext} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 
@@ -7,9 +7,11 @@ import {Dialog} from '../components/Dialog'
 import {FeedList} from '../components/FeedList'
 import {umbraeAvailable, umbraeReadable} from '../horizon/umbrae'
 import {profilePath} from '../lib/paths'
+import {openRoute} from '../state/deck'
 import {showError, showMessage} from '../state/interactions'
+import {ColumnBox} from '../state/open-post'
 import {setScreenTitle} from '../state/titles'
-import {makePrismUmbraeFeed, readableFeed, umbraeFeedOf} from '../state/umbrae-feeds'
+import {makePrismUmbraeFeed, umbraeFeedOf} from '../state/umbrae-feeds'
 import {audienceChoices, type FeedGeneratorView, removeUmbraeRecord, umbraeFeeds, umbraeRecordsVersion} from '../state/umbrae-records'
 
 /*
@@ -74,7 +76,7 @@ export function UmbraeFeedRows() {
 
 function MakeFeedDialog(props: {onClose: () => void}) {
   const id = createUniqueId()
-  const navigate = useNavigate()
+  const box = useContext(ColumnBox)
   const [name, setName] = createSignal('')
   const [description, setDescription] = createSignal('')
   const [audience, setAudience] = createSignal<string>()
@@ -89,7 +91,7 @@ function MakeFeedDialog(props: {onClose: () => void}) {
       const made = await makePrismUmbraeFeed({audience: a, displayName: name(), description: description()})
       showMessage('Umbrae feed made')
       props.onClose()
-      navigate(umbraeFeedPath(made.uri))
+      openRoute(umbraeFeedPath(made.uri), box)
     } catch (err) {
       showError(err instanceof Error ? err.message : 'The feed couldn’t be made.')
     } finally {
@@ -156,10 +158,9 @@ export function UmbraeFeedScreen() {
     const g = found()
     if (g) setScreenTitle(g.displayName)
   })
-  const [readable] = createResource(() => found()?.service, (s) => readableFeed(s))
   const posts = createMemo(() => {
     const g = found()
-    return g && readable() ? umbraeFeedOf(g) : undefined
+    return g ? umbraeFeedOf(g) : undefined
   })
   const own = () => found()?.creator.did === getCurrentClients()?.did
   const [confirmDelete, setConfirmDelete] = createSignal(false)
@@ -204,10 +205,8 @@ export function UmbraeFeedScreen() {
                   </div>
                 </Show>
               </header>
-              <Show when={readable() !== false} fallback={<p class="muted pad">This feed is answered by another app, so it can’t be read here.</p>}>
-                <Show when={posts()} keyed fallback={<p class="muted pad">Loading…</p>}>
-                  {(f) => <FeedList feed={f} label={`Posts in ${g().displayName}`} empty="No Umbrae posts here you can see yet." />}
-                </Show>
+              <Show when={posts()} keyed fallback={<p class="muted pad">Loading…</p>}>
+                {(f) => <FeedList feed={f} label={`Posts in ${g().displayName}`} empty="No Umbrae posts here you can see yet." />}
               </Show>
               <Dialog open={confirmDelete()} onClose={() => setConfirmDelete(false)} title="Delete this feed?" description="The posts in it stay where they are.">
                 <div class="dialog-actions">

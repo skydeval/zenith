@@ -417,8 +417,7 @@ export const privatePutNotificationPreferences = l.procedure(
 )
 
 /*
- * Private appearance (appearance storage choice design, section 3; the prism
- * handoff `prism-private-appearance.md`), behind `private.appearance`. The
+ * Private appearance (appearance storage choice design, section 3), behind `private.appearance`. The
  * value is an `app.nearhorizon.actor.appearance` record value, `$type`
  * included: `unknown` in prism's lexicon (a record def can't be a `ref`
  * target), any map here, parsed leniently by `appearance/record.ts`.
@@ -573,7 +572,7 @@ export const privateListAudiences = l.query(
 
 /*
  * Activity subscriptions for private posts (activity subscriptions design
- * section 3, PR-AS-1; the prism handoff, section 2): Bluesky's shapes for
+ * section 3, PR-AS-1): Bluesky's shapes for
  * prism's own store. The flags are stock
  * `app.bsky.notification.defs#activitySubscription`.
  */

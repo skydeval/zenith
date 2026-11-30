@@ -6,7 +6,7 @@ import {getMembership, subscribeMembership} from '#/horizon/routing/membership'
 import {Delegator, type PutDelegationsOutput, startDelegations} from '#/horizon/umbrae/delegations'
 import {loadExemptions} from '#/horizon/umbrae/exemptions'
 import {getFollowersGroup} from '#/horizon/umbrae/followers'
-import {communitySpace} from '#/horizon/umbrae/rules/space'
+import {communitySpace, followersSpace} from '#/horizon/umbrae/rules/space'
 import {getProfileSpace} from '#/horizon/umbrae/own-profile'
 import {prismServesUmbrae, setUmbraeReadWithoutGrant, umbraeAccountsGranted, umbraeGranted} from '#/horizon/umbrae/gate'
 import {connectHandoff, handToPrism} from '#/horizon/umbrae/handoff'
@@ -115,10 +115,12 @@ const foreground = {
 }
 
 /** The spaces besides Only me where your lists can live: your groups, and your communities once they're served. */
-async function listSpacesForLists(pdsClient: Client, did: string): Promise<SpaceRef[]> {
+export async function listSpacesForLists(pdsClient: Client, did: string): Promise<SpaceRef[]> {
   const groups = await listOwnGroups(pdsClient, did).catch(() => [])
   const communities = await getMyCommunities(pdsClient).catch(() => [])
+  const followers = followersSpace(did)
   return [
+    ...(followers.ok && !groups.some((g) => g.space.toString() === followers.value.toString()) ? [followers.value] : []),
     ...groups.map((g) => g.space),
     /* v0.8.0: your own space for each community. */
     ...communities.flatMap((c) => {

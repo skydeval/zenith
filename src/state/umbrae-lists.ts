@@ -3,12 +3,14 @@ import {createRoot, createSignal} from 'solid-js'
 import {type Client} from '@atproto/lex'
 
 import {CommunityError, communityForSpace, ensureOwnCommunitySpace} from '#/horizon/umbrae/communities'
-import {isCommunitySpace} from '#/horizon/umbrae/rules/space'
+import {ensureFollowersGroup} from '#/horizon/umbrae/followers'
+import {isCommunitySpace, isFollowersSpace} from '#/horizon/umbrae/rules/space'
 import {SpaceRef} from '#/horizon/umbrae/rules/uri'
 import {applySubscribedHiddenLists, getHiddenListSubscriptions, isSubscribedToHiddenList, subscribeHiddenListSubscriptions, subscribeToHiddenList, unsubscribeFromHiddenList} from '#/horizon/umbrae/list-subscriptions'
 import {getHiddenListAvatar} from '#/horizon/umbrae/list-avatar'
 import {type BlobRef} from '#/horizon/umbrae/rules/social'
 import {uploadBlob} from '#/lib/api/upload-blob'
+import {listSpacesForLists} from '../horizon/umbrae'
 import {groupName} from './umbrae-groups'
 import {myCommunity} from './umbrae-communities'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
@@ -106,7 +108,7 @@ function need() {
 /** Read them again (the host reads them at start). */
 export async function reloadHiddenLists(): Promise<void> {
   const c = need()
-  await loadHiddenLists(c.pdsClient, c.did)
+  await loadHiddenLists(c.pdsClient, c.did, await listSpacesForLists(c.pdsClient, c.did))
   bump()
 }
 
@@ -146,6 +148,7 @@ export async function makeHiddenList(
   const ref = opts.space ? SpaceRef.parse(opts.space) : undefined
   if (ref && !ref.ok) throw new Error('That group can’t hold a list.')
   if (ref && isCommunitySpace(ref.value)) await readyCommunitySpace(c.pdsClient, c.did, ref.value)
+  if (ref && isFollowersSpace(ref.value)) await ensureFollowersGroup(c.pdsClient, c.did)
   const avatar = opts.picture ? await uploadListPicture(c.pdsClient, opts.picture) : undefined
   const common = {name: opts.name, description: opts.description, avatar, space: ref?.value}
   /* A reference list (v0.10.6) is a user list for starter packs, whose people can ask to be left out; the shared writer takes its purpose as given. */

@@ -1,5 +1,5 @@
 import {A, useNavigate, useParams} from '@solidjs/router'
-import {createEffect, createResource, createSignal, createUniqueId, For, onCleanup, Show} from 'solid-js'
+import {createEffect, createResource, createSignal, createUniqueId, For, onCleanup, Show, useContext} from 'solid-js'
 
 import {getServedHiddenList} from '#/horizon/umbrae/list-subscriptions'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
@@ -12,7 +12,9 @@ import {app} from '../lexicons'
 import {profilePath} from '../lib/paths'
 import {markFollowed} from '../state/follows'
 import type {ProfileBasic} from '../types'
+import {openRoute} from '../state/deck'
 import {showError, showMessage} from '../state/interactions'
+import {ColumnBox} from '../state/open-post'
 import {setScreenTitle} from '../state/titles'
 import {type HiddenList} from '../state/umbrae-lists'
 import {makeUmbraeStarterPack, myListOptOuts, optOutOfList, removeUmbraeRecord, type StarterPackView, umbraeRecordsVersion, umbraeStarterPack, umbraeStarterPacks} from '../state/umbrae-records'
@@ -30,7 +32,7 @@ export const umbraePackPath = (uri: string) => `/umbrae-pack/${encodeURIComponen
 /** Umbrae list → Make starter pack: a name and description, in the list's own audience. */
 export function MakePackDialog(props: {list: HiddenList; onClose: () => void}) {
   const id = createUniqueId()
-  const navigate = useNavigate()
+  const box = useContext(ColumnBox)
   const [name, setName] = createSignal(props.list.list.name)
   const [description, setDescription] = createSignal('')
   const [busy, setBusy] = createSignal(false)
@@ -39,11 +41,15 @@ export function MakePackDialog(props: {list: HiddenList; onClose: () => void}) {
     if (busy() || !name().trim() || !props.list.space) return
     setBusy(true)
     try {
-      /* The pack names its list by key: the list is always in the pack's own repo and space. */
-      const made = await makeUmbraeStarterPack({audience: props.list.space, name: name(), description: description(), list: props.list.rkey})
+      const made = await makeUmbraeStarterPack({
+        audience: props.list.space,
+        name: name(),
+        description: description(),
+        list: {uri: props.list.uri, rkey: props.list.rkey, members: props.list.items.map((i) => i.subject)},
+      })
       showMessage('Starter pack made')
       props.onClose()
-      navigate(umbraePackPath(made.uri))
+      openRoute(umbraePackPath(made.uri), box)
     } catch (err) {
       showError(err instanceof Error ? err.message : 'The starter pack couldn’t be made.')
     } finally {
