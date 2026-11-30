@@ -69,6 +69,7 @@ const Conversation = lazy(() => chatPages().then((m) => ({default: m.Conversatio
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
 import {SpacePostThread, Thread} from './screens/Thread'
+import {InboxNoticeScreen, InboxReportScreen, InboxSettingsScreen, ModInbox} from './screens/ModInbox'
 import {
   AliasFeed,
   AliasFeedLikes,
@@ -125,6 +126,10 @@ export function AppRoutes() {
           <Route path="/moderation" component={ModerationSettings} />
           {/* A sent reply's column while it posts: Loading…, then the reply. */}
           <Route path="/sending" component={() => <p class="muted pad" role="status">Loading…</p>} />
+          <Route path="/moderation/inbox" component={ModInbox} />
+          <Route path="/moderation/inbox/settings" component={InboxSettingsScreen} />
+          <Route path="/moderation/inbox/report/:src/:id" component={InboxReportScreen} />
+          <Route path="/moderation/inbox/notice/:src/:subject" component={InboxNoticeScreen} />
           <Route path="/moderation/verification-settings" component={VerificationSettings} />
           <Route path="/moderation/muted-words" component={MutedWordsSettings} />
           <Route path="/moderation/interaction-settings" component={InteractionSettings} />

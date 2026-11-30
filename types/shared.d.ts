@@ -265,7 +265,7 @@ declare module '#/horizon/member-labelers/labels' {
 declare module '#/horizon/member-labelers/store' {
   import type {Client} from '@atproto/lex'
   import type {InterpretedLabelValueDefinition} from '@bsky/sdk/moderation'
-  export type MemberLabeler = {id: string; defs: InterpretedLabelValueDefinition[]; view: unknown}
+  export type MemberLabeler = {id: string; name: string; defs: InterpretedLabelValueDefinition[]; view: unknown}
   export type MemberLabelersSnapshot = {account: string | undefined; labelers: readonly MemberLabeler[]}
   export function getMemberLabelersSnapshot(): MemberLabelersSnapshot
   export function getMemberLabelers(): readonly MemberLabeler[]
@@ -825,6 +825,8 @@ declare module '#/horizon/member-labelers/reports' {
     pdsClient: Client,
     input: {labeler: string; subject: {$type: string; did?: string; uri?: string; cid?: string}; reasonType: string; reason?: string},
   ): Promise<unknown>
+  /** Your own reports sent by the direct route, newest first. */
+  export function getMyDirectReports(pdsClient: Client, params?: {cursor?: string; limit?: number}): Promise<{reports: {id: number | string; labeler: string; reasonType: string; subject: unknown; state: string; createdAt: string; updatedAt?: string}[]; cursor?: string}>
 }
 
 declare module '#/horizon/report/kryphocron-report' {

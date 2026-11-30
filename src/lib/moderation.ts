@@ -67,6 +67,14 @@ function fallback(labels: Label[] | undefined, author: ProfileBasic): Decision {
   }
 }
 
+/** A label's name as its labeler defines it, in your language where it can; its value otherwise. */
+export function labelNameFor(val: string, src: string): string {
+  const defs = (moderationOpts()?.labelDefs as Record<string, Array<{identifier?: string; locales?: Array<{lang: string; name: string}>}>> | undefined)?.[src]
+  const def = defs?.find((d) => d.identifier === val)
+  const lang = navigator.language?.split('-')[0]
+  return def?.locales?.find((l) => l.lang === lang)?.name ?? def?.locales?.[0]?.name ?? val
+}
+
 function causeName(c: ModerationCause): string {
   switch (c.type) {
     case 'label': {

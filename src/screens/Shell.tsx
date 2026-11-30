@@ -20,7 +20,8 @@ import {Lightbox} from '../components/Lightbox'
 import {LabelInfoHost} from '../components/LabelInfo'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 import {composer, draftKey, openComposer} from '../state/reply'
-import {BellIcon, ChatIcon, CheckIcon, CloseIcon, GearIcon, ZenithLogo, SearchIcon} from '../components/Icons'
+import {BellIcon, ChatIcon, CheckIcon, CloseIcon, GearIcon, ShieldIcon, ZenithLogo, SearchIcon} from '../components/Icons'
+import {inboxUnreadTotal, startInboxPolling} from '../state/mod-inbox'
 import {phone} from '../lib/phone'
 import {PhoneLayout} from './Phone'
 import {postPath, profilePath} from '../lib/paths'
@@ -80,6 +81,7 @@ export function Shell(props: {children?: JSX.Element}) {
   if (!guest) {
     onCleanup(startServerClock())
     onCleanup(startUnreadPolling(bridge))
+    onCleanup(startInboxPolling())
     onCleanup(startChatUnreadPolling(bridge))
   }
   onCleanup(startAmpAccess())
@@ -210,6 +212,17 @@ export function Shell(props: {children?: JSX.Element}) {
             <button type="button" class="navlink btn-plain" onClick={() => openInDeck({kind: 'search'}, 'input[type="search"]')}>
               <SearchIcon />
               <span class="sr">Search</span>
+            </button>
+            {/* The moderation inbox: your reports and what moderators did, with what's new on its badge. */}
+            <button type="button" class="navlink btn-plain" onClick={() => openRoute('/moderation/inbox')}>
+              <ShieldIcon />
+              <span class="sr">Moderation inbox</span>
+              <Show when={inboxUnreadTotal() > 0}>
+                <span class="badge" aria-hidden="true">
+                  {inboxUnreadTotal() > 99 ? '99+' : inboxUnreadTotal()}
+                </span>
+                <span class="sr">, {inboxUnreadTotal()} new</span>
+              </Show>
             </button>
             <a href="/settings" class="navlink" classList={{active: settingsCurrent()}} aria-current={settingsCurrent() ? 'page' : undefined}>
               <GearIcon />

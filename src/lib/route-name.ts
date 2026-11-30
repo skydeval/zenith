@@ -24,6 +24,8 @@ const FIXED: Record<string, string> = {
   '/settings/appviews': 'AppViews',
   '/moderation': 'Moderation',
   '/sending': 'Reply',
+  '/moderation/inbox': 'Moderation inbox',
+  '/moderation/inbox/settings': 'Inbox notifications',
   '/moderation/modlists': 'Moderation lists',
   '/moderation/muted-words': 'Muted words',
   '/moderation/muted-accounts': 'Muted accounts',
@@ -61,6 +63,7 @@ export function routeName(path: string): string {
   }
   if (parts[0] === 'feed') return parts[3] === 'liked-by' ? 'Liked by' : 'Feed'
   if (parts[0] === 'umbrae-feed') return 'Feed'
+  if (parts[0] === 'moderation' && parts[1] === 'inbox') return parts[2] === 'report' ? 'Report' : parts[2] === 'notice' ? 'Moderation notice' : 'Moderation inbox'
   if (parts[0] === 'list') return 'List'
   if (parts[0] === 'lists' && parts[1] === 'umbrae-shared') return 'Shared list'
   if (parts[0] === 'lists' && parts[1] === 'umbrae') return 'List'

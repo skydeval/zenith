@@ -40,6 +40,7 @@ type Visibility = 'ignore' | 'warn' | 'hide'
 
 /** The moderation tools that exist in this client so far. */
 export const MODERATION_TOOLS: LinkRowDef[] = [
+  {href: '/moderation/inbox', label: 'Moderation inbox'},
   {href: '/moderation/interaction-settings', label: 'Interaction settings'},
   {href: '/moderation/muted-words', label: 'Muted words & tags'},
   {href: '/moderation/modlists', label: 'Moderation lists'},

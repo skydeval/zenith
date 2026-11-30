@@ -14,6 +14,10 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   pinned post and content labels, Umbrae blocks, and vouches, starter packs
   and feeds.
 - A labeler's profile lists its labels, each set to hide, warn or show.
+- **Moderation inbox,** from the shield in the top bar or Moderation in
+  Settings: your reports and where they stand, as Public, Kryphocron and
+  Umbrae; your standing; what moderators did to your account or content, with
+  appeals; and which updates each moderation service sends you.
 
 ### Changed
 
