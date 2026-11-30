@@ -329,15 +329,15 @@ export function Profile(props: {actor?: string}) {
             <Show when={!blockWalled(p())}>
               <HiddenFaceSwitch state={face} own={own()} />
             </Show>
-            {/* Across a block: the banner blurred, not openable. */}
-            <Show when={blockWalled(p()) && p().banner}>
+            {/* Across a block, or labelled to cover its pictures: the banner blurred, not openable. */}
+            <Show when={(blockWalled(p()) || moderateProfileView(p()).blurAvatar) && p().banner}>
               {(b) => (
                 <div class="banner-btn banner-walled" aria-hidden="true">
                   <img class="banner" src={b()} alt="" />
                 </div>
               )}
             </Show>
-            <Show when={!blockWalled(p()) && (fronterImage(p(), 'banner') ?? p().banner)}>
+            <Show when={!blockWalled(p()) && !moderateProfileView(p()).blurAvatar && (fronterImage(p(), 'banner') ?? p().banner)}>
               {(b) => (
                 <button
                   type="button"
