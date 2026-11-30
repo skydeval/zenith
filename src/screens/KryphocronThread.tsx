@@ -1,4 +1,6 @@
 import {useParams} from '@solidjs/router'
+import {usePinnedAnchor} from '../state/pin-anchor'
+import {yourRepliesFirst} from '../lib/your-replies-first'
 import {createEffect, createMemo, createResource, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
@@ -136,9 +138,11 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
   onCleanup(() => document.removeEventListener('visibilitychange', onVisible))
   const all = () => (thread.error ? [] : ((thread()?.thread ?? []) as unknown as V2Item[]))
   /* Replies you sent here show under the post, joined to it, so they're left out of the list. */
+  /* Your replies (and the branches holding them) first, so yours is easy to find again. */
   const items = () => {
     const mine = localReplyUris()
-    return all().filter((i) => i.depth <= 0 || !mine.has(i.uri))
+    const kept = all().filter((i) => i.depth <= 0 || !mine.has(i.uri))
+    return [...kept.filter((i) => i.depth <= 0), ...yourRepliesFirst(kept.filter((i) => i.depth > 0), getCurrentClients()?.did)]
   }
   const found = (u: string) => {
     const i = all().find((x) => x.uri === u)
@@ -175,15 +179,18 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
 
   /* Once per post, not at each refresh. */
   const mainUri = createMemo(() => main()?.uri)
+  /* Opened at a post: it's kept at the top while the posts above it (and their pictures) come in. */
+  const pinned = usePinnedAnchor(() => scroll.root() ?? undefined, () => focus, () => items().some((i) => i.depth < 0))
   createEffect(on(mainUri, () => {
     const m = main()
     if (!m || !isPost(m)) return
     setScreenTitle(`Post by @${m.value.post.author.handle}`)
-    if (items().some((i) => i.depth < 0)) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
+    pinned.start()
   }))
 
   return (
-    <section aria-label={props.hidden ? 'Umbrae thread' : 'Kryphocron thread'}>
+    /* The thread's size changing (what's above the post drawn, pictures in): the post stays in place while it's pinned. */
+    <section aria-label={props.hidden ? 'Umbrae thread' : 'Kryphocron thread'} ref={(el) => pinned.watch(el)}>
       <Switch>
         <Match when={notYet()}>
           <p class="muted pad">Loading…</p>

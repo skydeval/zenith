@@ -1,4 +1,5 @@
 import {Client as LexClient} from '@atproto/lex'
+import {accountLabel} from '../../state/handles'
 import {removeLabeler, setAdultContentEnabled, setContentLabelPref, setVerificationPrefs} from '@bsky/sdk'
 import {A} from '@solidjs/router'
 import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
@@ -160,7 +161,7 @@ function Labelers() {
   }
   const nameOf = (did: string) => {
     const l = labelers()?.find((v) => v.creator.did === did)
-    return l?.creator.displayName || (l?.creator.handle ? `@${l.creator.handle}` : did)
+    return l?.creator.displayName || accountLabel(did, l?.creator.handle)
   }
   const commit = () => {
     clearTimeout(timer)

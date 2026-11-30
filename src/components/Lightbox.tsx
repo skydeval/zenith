@@ -137,6 +137,125 @@ export function Lightbox() {
 
   const close = () => dialog?.close()
 
+  /*
+   * Pinch to zoom, on touch screens: two fingers zoom the image in the
+   * middle (only it, never the page), one finger pans it while it's zoomed,
+   * and a double tap zooms in where it lands, or back out. Swiping between
+   * images works as before while it isn't zoomed.
+   */
+  const MAX_ZOOM = 5
+  let zoom = {s: 1, x: 0, y: 0}
+  let pinch: {d0: number; s0: number; q: {x: number; y: number}} | undefined
+  let pan: {x0: number; y0: number; tx: number; ty: number} | undefined
+  let lastTap = {at: 0, x: 0, y: 0}
+  let gestured = 0
+  const currentImg = () => slideAt(state.index())?.querySelector('img') ?? undefined
+  const applyZoom = () => {
+    const img = currentImg()
+    if (img) img.style.transform = zoom.s === 1 ? '' : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`
+    /* While zoomed, a swipe pans the image instead of moving to the next. */
+    strip?.classList.toggle('zoomed', zoom.s > 1)
+  }
+  const resetZoom = () => {
+    zoom = {s: 1, x: 0, y: 0}
+    applyZoom()
+    for (const img of strip?.querySelectorAll('img') ?? []) img.style.transform = ''
+  }
+  /* The image's centre without the zoom's move (scaling keeps the centre where it is). */
+  const centre = () => {
+    const r = currentImg()?.getBoundingClientRect()
+    return r ? {x: r.left + r.width / 2 - zoom.x, y: r.top + r.height / 2 - zoom.y} : {x: 0, y: 0}
+  }
+  /* Kept so the image can't be panned off the screen. */
+  const clampPan = () => {
+    const img = currentImg()
+    if (!img) return
+    /* As far as its edges reach past the screen's, and no further: every edge can be brought into view. */
+    const mx = Math.max(0, (img.offsetWidth * zoom.s - window.innerWidth) / 2)
+    const my = Math.max(0, (img.offsetHeight * zoom.s - window.innerHeight) / 2)
+    zoom.x = Math.max(-mx, Math.min(mx, zoom.x))
+    zoom.y = Math.max(-my, Math.min(my, zoom.y))
+  }
+  const dist = (t: TouchList) => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY)
+  const mid = (t: TouchList) => ({x: (t[0]!.clientX + t[1]!.clientX) / 2, y: (t[0]!.clientY + t[1]!.clientY) / 2})
+  const onTouchStart = (e: TouchEvent) => {
+    if (e.touches.length === 2) {
+      const c = centre()
+      const m = mid(e.touches)
+      /* The point of the image under the fingers, which stays under them. */
+      pinch = {d0: dist(e.touches), s0: zoom.s, q: {x: (m.x - c.x - zoom.x) / zoom.s, y: (m.y - c.y - zoom.y) / zoom.s}}
+      pan = undefined
+      e.preventDefault()
+    } else if (e.touches.length === 1 && zoom.s > 1) {
+      pan = {x0: e.touches[0]!.clientX, y0: e.touches[0]!.clientY, tx: zoom.x, ty: zoom.y}
+    }
+  }
+  const onTouchMove = (e: TouchEvent) => {
+    if (pinch && e.touches.length === 2) {
+      e.preventDefault()
+      const c = centre()
+      const m = mid(e.touches)
+      zoom.s = Math.max(1, Math.min(MAX_ZOOM, (pinch.s0 * dist(e.touches)) / pinch.d0))
+      zoom.x = m.x - c.x - pinch.q.x * zoom.s
+      zoom.y = m.y - c.y - pinch.q.y * zoom.s
+      gestured = Date.now()
+      applyZoom()
+    } else if (pan && e.touches.length === 1 && zoom.s > 1) {
+      e.preventDefault()
+      zoom.x = pan.tx + e.touches[0]!.clientX - pan.x0
+      zoom.y = pan.ty + e.touches[0]!.clientY - pan.y0
+      clampPan()
+      gestured = Date.now()
+      applyZoom()
+    }
+  }
+  const onTouchEnd = (e: TouchEvent) => {
+    if (pinch && e.touches.length < 2) {
+      pinch = undefined
+      if (zoom.s < 1.05) resetZoom()
+      else (clampPan(), applyZoom())
+      return
+    }
+    pan = undefined
+    /* A double tap: zoom in where it lands, or back out. */
+    const t = e.changedTouches[0]
+    if (!t || e.touches.length) return
+    const now = Date.now()
+    if (now - lastTap.at < 300 && Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 30) {
+      e.preventDefault()
+      lastTap.at = 0
+      gestured = now
+      if (zoom.s > 1) return resetZoom()
+      const c = centre()
+      zoom.s = 2.5
+      zoom.x = (c.x - t.clientX) * (zoom.s - 1)
+      zoom.y = (c.y - t.clientY) * (zoom.s - 1)
+      clampPan()
+      applyZoom()
+      return
+    }
+    lastTap = {at: now, x: t.clientX, y: t.clientY}
+  }
+  /* Safari's own page zoom, which touch handlers alone don't stop. */
+  const noGesture = (e: Event) => e.preventDefault()
+  onMount(() => {
+    if (!dialog) return
+    dialog.addEventListener('touchstart', onTouchStart, {passive: false})
+    dialog.addEventListener('touchmove', onTouchMove, {passive: false})
+    dialog.addEventListener('touchend', onTouchEnd, {passive: false})
+    dialog.addEventListener('gesturestart', noGesture)
+    dialog.addEventListener('gesturechange', noGesture)
+    onCleanup(() => {
+      dialog?.removeEventListener('touchstart', onTouchStart)
+      dialog?.removeEventListener('touchmove', onTouchMove)
+      dialog?.removeEventListener('touchend', onTouchEnd)
+      dialog?.removeEventListener('gesturestart', noGesture)
+      dialog?.removeEventListener('gesturechange', noGesture)
+    })
+  })
+  /* Another image, or closed: back to no zoom. */
+  createEffect(on([state.index, state.images], () => resetZoom(), {defer: true}))
+
   return (
     <dialog
       ref={dialog}
@@ -161,7 +280,8 @@ export function Lightbox() {
         onScroll={onScroll}
         onClick={(e) => {
           /* A click on a neighbouring image brings it to the middle; on the middle one, or around them, closes. The end of a drag is neither. */
-          if (justDragged || (e.target as Element).closest('button')) return
+          /* Nor does a tap on a zoomed image, or the end of a pinch or pan. */
+          if (justDragged || (e.target as Element).closest('button') || zoom.s > 1 || Date.now() - gestured < 400) return
           const slide = (e.target as Element).closest('.lightbox-slide')
           const i = slide ? [...strip!.children].indexOf(slide) : -1
           if (i >= 0 && i !== state.index()) {

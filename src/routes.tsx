@@ -123,6 +123,8 @@ export function AppRoutes() {
           <Route path="/settings/interests" component={InterestsSettings} />
           <Route path="/settings/saved-feeds" component={SavedFeedsSettings} />
           <Route path="/moderation" component={ModerationSettings} />
+          {/* A sent reply's column while it posts: Loading…, then the reply. */}
+          <Route path="/sending" component={() => <p class="muted pad" role="status">Loading…</p>} />
           <Route path="/moderation/verification-settings" component={VerificationSettings} />
           <Route path="/moderation/muted-words" component={MutedWordsSettings} />
           <Route path="/moderation/interaction-settings" component={InteractionSettings} />

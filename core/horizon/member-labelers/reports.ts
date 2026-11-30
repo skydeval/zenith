@@ -32,10 +32,14 @@ export type DirectReportSubject =
   | {$type: 'com.atproto.admin.defs#repoRef'; did: string}
   | {$type: 'com.atproto.repo.strongRef'; uri: string; cid: string}
   | {
-      $type: 'tools.cairn.moderation.defs#hiddenPostRef'
+      $type: typeof UMBRAE_POST_REF | typeof OLD_UMBRAE_POST_REF
       uri: string
       cid?: string
     }
+
+/** An Umbrae post or repost as a report subject, and the name the service used for it before. */
+export const UMBRAE_POST_REF = 'tools.cairn.moderation.defs#umbraePostRef'
+export const OLD_UMBRAE_POST_REF = 'tools.cairn.moderation.defs#hiddenPostRef'
 
 export type DirectReportInput = {
   labeler: string
@@ -125,18 +129,24 @@ async function call<T>(
   return (await response.json()) as T
 }
 
-/** Send a report to a member labeler. */
-export function createDirectReport(
+/**
+ * Send a report to a member labeler. An Umbrae post goes by its current
+ * subject name; a service that only knows the older name refuses it, and
+ * is sent that one instead, so reports work on either side of its update.
+ */
+export async function createDirectReport(
   pdsClient: Client,
   input: DirectReportInput,
   {fetchImpl = networkAwareFetch}: {fetchImpl?: Fetch} = {},
 ) {
-  return call<{id: number | string}>(
-    pdsClient,
-    REPORT_METHODS.create,
-    input,
-    fetchImpl,
-  )
+  const umbrae = input.subject.$type === UMBRAE_POST_REF || input.subject.$type === OLD_UMBRAE_POST_REF
+  if (!umbrae) return call<{id: number | string}>(pdsClient, REPORT_METHODS.create, input, fetchImpl)
+  try {
+    return await call<{id: number | string}>(pdsClient, REPORT_METHODS.create, {...input, subject: {...input.subject, $type: UMBRAE_POST_REF}}, fetchImpl)
+  } catch (error) {
+    if (!(error instanceof DirectReportError) || error.status !== 400) throw error
+    return call<{id: number | string}>(pdsClient, REPORT_METHODS.create, {...input, subject: {...input.subject, $type: OLD_UMBRAE_POST_REF}}, fetchImpl)
+  }
 }
 
 /** The member's own reports to member labelers, newest first. */

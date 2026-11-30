@@ -1,4 +1,5 @@
 import {nanoid} from 'nanoid'
+import {accountLabel} from '../state/handles'
 import {createEffect, createMemo, createResource, createSignal, For, Index, on, onCleanup, onMount, Show, untrack} from 'solid-js'
 
 import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
@@ -294,7 +295,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   )
   const postingItems = (): MenuItem[] => {
     const rows = systemRows()
-    const named = (r: {did: string; handle?: string}) => (r.handle ? `@${r.handle}` : r.did)
+    const named = (r: {did: string; handle?: string}) => accountLabel(r.did, r.handle)
     return [
       ...(rows.length
         ? ([
@@ -1116,6 +1117,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   {draftNote()}
                 </span>
               </Show>
+              {/* Who can see it and who can interact: wraps onto a second line in a narrow column, keeping Drafts and Cancel in place. */}
+              <div class="cmp-audience">
               {/* A reply to (or quote of) a hidden post: Hidden, in that post's group, and nothing to change. */}
               <Show when={hiddenLocked()}>
                 <span class="hdr-dd hdr-static" title="Umbrae, in the same group as the post it answers">
@@ -1215,6 +1218,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   items={gateItems()}
                 />
               </Show>
+              </div>
               <button type="button" class="cmp-link" onClick={openDrafts}>
                 Drafts
               </button>

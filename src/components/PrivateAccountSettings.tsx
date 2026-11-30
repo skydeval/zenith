@@ -1,4 +1,5 @@
 import {A} from '@solidjs/router'
+import {accountLabel} from '../state/handles'
 import {createEffect, createResource, createSignal, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {type PrivateRule} from '#/horizon/umbrae/private-account'
@@ -242,11 +243,11 @@ export function PrivateAccountSettings() {
                       <li class="person">
                         <A href={profilePath(r.handle ?? r.did)} class="person-link">
                           <span class="person-names">
-                            <b>@{r.handle ?? r.did}</b>
+                            <b>{accountLabel(r.did, r.handle)}</b>
                           </span>
                         </A>
                         <button type="button" class="btn primary" onClick={() => void approve([r.did]).then(() => showMessage('Approved'), (e) => setError(privateErrorText(e)))}>
-                          Approve<span class="sr"> @{r.handle ?? r.did}</span>
+                          Approve<span class="sr"> {accountLabel(r.did, r.handle)}</span>
                         </button>
                       </li>
                     )}
@@ -352,7 +353,7 @@ function ApprovedFollowersList(props: {onError: (e: string) => void}) {
   )
   const nameOf = (did: string) => {
     const p = people()?.get(did)
-    return p ? p.displayName?.trim() || `@${p.handle}` : did
+    return p ? p.displayName?.trim() || `@${p.handle}` : accountLabel(did)
   }
   return (
     <Group title="Approved followers" description="People who see your Private account because you approved them.">

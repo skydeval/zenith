@@ -1,4 +1,5 @@
 import {A} from '@solidjs/router'
+import {accountLabel} from '../state/handles'
 import {createResource, For, onMount, Show} from 'solid-js'
 
 import {knownAccounts, rememberAccount, signUp, switchAccount} from '../auth'
@@ -86,7 +87,7 @@ export function Settings() {
           label={`Accounts, signed in as @${bridge.clients.handle}`}
           class="settings-accounts"
           items={[
-            ...others().map((a) => ({label: `Switch to ${a.handle ? `@${a.handle}` : a.did}`, onSelect: () => switchAccount(a.did)})),
+            ...others().map((a) => ({label: `Switch to ${accountLabel(a.did, a.handle)}`, onSelect: () => switchAccount(a.did)})),
             ...(others().length ? (['divider'] as const) : []),
             {label: 'Add another account', onSelect: () => setSignInOpen(true)},
           ]}

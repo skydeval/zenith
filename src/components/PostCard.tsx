@@ -72,6 +72,11 @@ export function PostCard(props: {
   post: PostView
   variant?: Variant
   repostedBy?: ProfileBasic
+  /**
+   * Shown to look at only: reply, repost, quote and like are off (greyed,
+   * saying why), while their counts still open who did them.
+   */
+  lookOnly?: string
   replyTo?: ProfileBasic
   /** The post this one answers, when it's known: its author's handle and a line of its text, linking to it (notifications). */
   replyParent?: PostView
@@ -94,6 +99,9 @@ export function PostCard(props: {
   createEffect(() => notePost(props.post))
   const variant = () => props.variant ?? 'feed'
   const mod = createMemo(() => moderatePostView(props.post, variant() === 'focus' ? 'view' : 'list'))
+  /* Why replying or quoting is off: a look-only post's reason first. */
+  const replyOff = () => props.lookOnly ?? replyBlockedReason(props.post, canPostKryphocron(bridge))
+  const quoteOff = () => props.lookOnly ?? quoteBlockedReason(props.post)
   const umbraeWalledCard = () => (variant() === 'focus' || variant() === 'parent') && umbraeWalled(props.post.author.did)
   /* The text's facets, with ||spoilers|| from other apps added when that's on. */
   const textFacets = createMemo(() => postFacets(props.post.record.text ?? '', props.post.record.facets))
@@ -420,11 +428,11 @@ export function PostCard(props: {
                 <button
                   type="button"
                   class="act reply"
-                  aria-disabled={!!replyBlockedReason(props.post, canPostKryphocron(bridge))}
-                  aria-describedby={replyBlockedReason(props.post, canPostKryphocron(bridge)) ? `rb-${nameId()}` : undefined}
-                  title={replyBlockedReason(props.post, canPostKryphocron(bridge))}
+                  aria-disabled={!!replyOff()}
+                  aria-describedby={replyOff() ? `rb-${nameId()}` : undefined}
+                  title={replyOff()}
                   onClick={() => {
-                    if (!replyBlockedReason(props.post, canPostKryphocron(bridge))) openReply(props.post, columnBox)
+                    if (!replyOff()) openReply(props.post, columnBox)
                   }}
                 >
                   <ReplyIcon />
@@ -432,7 +440,7 @@ export function PostCard(props: {
                   <span>{count(freshPost(props.post).replyCount)}</span>
                   <span class="sr"> replies</span>
                 </button>
-                <Show when={replyBlockedReason(props.post, canPostKryphocron(bridge))}>
+                <Show when={replyOff()}>
                   {(why) => (
                     <span id={`rb-${nameId()}`} class="sr">
                       {why()}
@@ -443,11 +451,13 @@ export function PostCard(props: {
                   type="button"
                   {...holdFor('reposted-by')}
                   class="act repost"
-                  aria-pressed={isOn(props.post, 'repost')}
-                  onClick={() => !held() && toggle(bridge.clients.pdsClient, props.post, 'repost')}
+                  aria-pressed={props.lookOnly ? undefined : isOn(props.post, 'repost')}
+                  aria-disabled={props.lookOnly ? true : undefined}
+                  title={props.lookOnly}
+                  onClick={() => !props.lookOnly && !held() && toggle(bridge.clients.pdsClient, props.post, 'repost')}
                 >
                   <RepostIcon />
-                  <span class="sr">Repost</span>
+                  <span class="sr">Repost{props.lookOnly ? `, ${props.lookOnly}` : ''}</span>
                 </button>
                 <Show
                   when={listsWho()}
@@ -468,10 +478,10 @@ export function PostCard(props: {
                   {...holdFor('quotes')}
                   class="act quote-btn"
                   classList={{quoted: isQuoted(bridge.clients.did, props.post.uri)}}
-                  aria-disabled={!!quoteBlockedReason(props.post)}
-                  aria-describedby={quoteBlockedReason(props.post) ? `qb-${nameId()}` : undefined}
-                  title={quoteBlockedReason(props.post)}
-                  onClick={() => !held() && !quoteBlockedReason(props.post) && openComposer({quote: props.post}, columnBox)}
+                  aria-disabled={!!quoteOff()}
+                  aria-describedby={quoteOff() ? `qb-${nameId()}` : undefined}
+                  title={quoteOff()}
+                  onClick={() => !held() && !quoteOff() && openComposer({quote: props.post}, columnBox)}
                 >
                   <QuoteIcon />
                   <span class="sr">Quote post</span>
@@ -494,7 +504,7 @@ export function PostCard(props: {
                   </A>
                 </Show>
                 {/* Why quoting is off, for the button's description: after the count, so the count stays next to its button (`.act + .act-count`). */}
-                <Show when={quoteBlockedReason(props.post)}>
+                <Show when={quoteOff()}>
                   {(why) => (
                     <span id={`qb-${nameId()}`} class="sr">
                       {why()}
@@ -505,11 +515,13 @@ export function PostCard(props: {
                   type="button"
                   {...holdFor('liked-by')}
                   class="act like"
-                  aria-pressed={isOn(props.post, 'like')}
-                  onClick={() => !held() && toggle(bridge.clients.pdsClient, props.post, 'like')}
+                  aria-pressed={props.lookOnly ? undefined : isOn(props.post, 'like')}
+                  aria-disabled={props.lookOnly ? true : undefined}
+                  title={props.lookOnly}
+                  onClick={() => !props.lookOnly && !held() && toggle(bridge.clients.pdsClient, props.post, 'like')}
                 >
                   <HeartIcon />
-                  <span class="sr">Like</span>
+                  <span class="sr">Like{props.lookOnly ? `, ${props.lookOnly}` : ''}</span>
                 </button>
                 <Show
                   when={listsWho()}

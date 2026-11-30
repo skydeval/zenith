@@ -9,7 +9,7 @@ import {phone} from '../lib/phone'
 import {UMBRAE_READ_ONLY_TEXT, umbraeAvailable} from '../horizon/umbrae'
 import type {PostView, StrongRef} from '../types'
 import {focusAfter} from '../lib/focus'
-import {columnIndexOf, composeColumnFor, openRoute, openRouteWhere} from './deck'
+import {columnIndexOf, composeColumnFor, dropPlace, holdPlace, openRoute, openRouteWhere, swapRoute} from './deck'
 import {forgetThread} from './threads'
 import {showPosted} from './posted'
 import {needAccount} from './guest'
@@ -264,6 +264,13 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
   /* Where the reply was written: the sent reply opens there. */
   const col = composer.composes().find((c) => c.id === id)?.col
   const colAt = columnIndexOf(col)
+  /*
+   * A reply written alone in its column: the column never goes away. It
+   * says Loading… where the composer was, then shows the reply once it's
+   * posted.
+   */
+  const alone = composer.composes().filter((c) => c.col === col).length === 1
+  const hold = parent && !phone() && alone && colAt >= 0 ? holdPlace(colAt) : undefined
   closeCompose(id)
   try {
     const uris = await sendCompose(deps, target, text)
@@ -273,9 +280,13 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
      * so); on a phone, the posted toast says it, with View.
      */
     if (uris[0] && !phone()) {
-      if (parent) openRouteWhere(postPath(uris[0]), col, colAt)
+      if (hold) swapRoute(hold, postPath(uris[0]))
+      else if (parent) openRouteWhere(postPath(uris[0]), col, colAt)
       else openRoute(postPath(uris[0]))
-    } else showPosted(parent ? 'Your reply was sent' : 'Your post was sent', uris[0])
+    } else {
+      if (hold) dropPlace(hold)
+      showPosted(parent ? 'Your reply was sent' : 'Your post was sent', uris[0])
+    }
     if (target.quote) markQuoted(deps.clients.did, target.quote.uri)
     if (parent) {
       composer.setLocal((r) => r.key === key, {status: 'sent', uri: uris[0]})
@@ -285,6 +296,7 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
     }
     return true
   } catch (e) {
+    if (hold) dropPlace(hold)
     composer.setLocal((all) => all.filter((r) => r.key !== key))
     composer.drafts.set(draftKey(target), text)
     /* Sending failed: back in the compose column, with what was written, saying why. */

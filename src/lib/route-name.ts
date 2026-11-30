@@ -23,6 +23,7 @@ const FIXED: Record<string, string> = {
   '/settings/notifications/activity': 'Activity',
   '/settings/appviews': 'AppViews',
   '/moderation': 'Moderation',
+  '/sending': 'Reply',
   '/moderation/modlists': 'Moderation lists',
   '/moderation/muted-words': 'Muted words',
   '/moderation/muted-accounts': 'Muted accounts',

@@ -1,4 +1,5 @@
 import {createEffect, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
+import {accountLabel} from '../state/handles'
 
 import {servesFeature} from '#/horizon/routing/features'
 import {SYSTEM_ACCOUNTS} from '#/horizon/switches'
@@ -50,7 +51,7 @@ import {PlusIcon} from './Icons'
  */
 
 /** "@lala", or the DID when no handle is known. */
-const accountName = (handle: string | undefined, did: string) => (handle ? `@${handle}` : did)
+const accountName = (handle: string | undefined, did: string) => accountLabel(did, handle)
 
 /* Every switcher account, as the rows' "ready" state reads them (an account that is both). */
 const switcher = () => knownAccounts().map((a) => ({did: a.did, handle: a.handle ?? a.did, service: a.pdsUrl ?? '', isOauthSession: true}))

@@ -12,6 +12,33 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Umbrae: a live status, a pinned post and content labels on your Umbrae
   profile, and vouches, starter packs and feeds.
 
+## [0.1.2] - 2026-11-30
+
+### Changed
+
+- In a thread with many replies, yours come first, with the replies under
+  them, so your own reply is easy to find again.
+
+### Fixed
+
+- Accounts are named by their handle everywhere, such as system accounts
+  not yet signed in on this device, instead of a long account ID.
+- In a narrow column, the composer fits: its who can see and who can reply
+  menus wrap onto a second line and long names shorten, so Drafts, Cancel
+  and Post stay in view.
+- A reply you send no longer makes its column disappear for a moment: the
+  column says Loading… until the reply is posted, then shows it.
+- Opening a reply in a long thread shows that reply, with the posts above it,
+  instead of sometimes starting at the top of the thread.
+- Adding someone to a list shows at once, and the list still shows them when
+  you open it again straight away. On a mute or block list you use, they're
+  muted or blocked on their profile at once too.
+- Blocking or muting an account shows on its profile at once, instead of
+  after a reload.
+- On a touch screen, pinching a picture in the image viewer zooms the
+  picture, not the page, so every edge of it can be seen. Drag to move around
+  a zoomed picture, and double-tap to zoom in or back out.
+
 ## [0.1.1] - 2026-11-30
 
 ### Added

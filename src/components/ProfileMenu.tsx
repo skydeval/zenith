@@ -1,4 +1,5 @@
 import {type AtUriString, type DidString} from '@atproto/syntax'
+import {noteViewer} from '../state/viewer-overrides'
 import {blockActor, muteActor, unblockActor, unmuteActor} from '@bsky/sdk'
 import {useNavigate} from '@solidjs/router'
 import {createResource, createSignal, For, Show} from 'solid-js'
@@ -77,7 +78,14 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
     const before = v()
     setViewer(next)
     try {
-      await write()
+      const out = await write()
+      /* What changed, kept over the AppView's answer until it knows (state/viewer-overrides). */
+      const made = (out as {uri?: string} | undefined)?.uri
+      const patch: Record<string, unknown> = {}
+      for (const key of new Set([...Object.keys(before), ...Object.keys(next)]) as Set<keyof Viewer>) {
+        if (before[key] !== next[key]) patch[key] = key === 'blocking' && next[key] === 'pending' ? (made ?? 'pending') : next[key]
+      }
+      noteViewer(props.profile.did, patch)
       showMessage(done)
       props.onChanged()
     } catch (e) {
@@ -316,7 +324,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
         </div>
       </Dialog>
       <Show when={lists()}>
-        <ListsDialog profile={props.profile} open onClose={() => setLists(false)} />
+        <ListsDialog profile={props.profile} open onClose={() => setLists(false)} onChanged={props.onChanged} />
       </Show>
       <Show when={vouching()}>
         <VouchDialog profile={props.profile} onClose={() => setVouching(false)} />

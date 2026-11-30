@@ -1,4 +1,5 @@
 import {A, useNavigate, useParams, useSearchParams} from '@solidjs/router'
+import {accountLabel} from '../state/handles'
 import {createEffect, createMemo, createSignal, createUniqueId, For, on, onMount, Show} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
@@ -635,7 +636,7 @@ function CommunityMembers(props: {community: CommunityDetail}) {
               <For each={list()}>
                 {(m) => {
                   const p = () => names().get(m.did)
-                  const name = () => (p() ? displayName(p()!) : (m.handle ?? m.did))
+                  const name = () => (p() ? displayName(p()!) : accountLabel(m.did, m.handle))
                   return (
                     <li class="person">
                       <A href={profilePath(p()?.handle ?? m.handle ?? m.did)} class="person-link">
@@ -643,7 +644,7 @@ function CommunityMembers(props: {community: CommunityDetail}) {
                         <span class="person-names">
                           <b>{name()}</b>
                           <span class="handle">
-                            @{p()?.handle ?? m.handle ?? m.did}
+                            {accountLabel(m.did, p()?.handle ?? m.handle)}
                             {m.role === 'reader' ? ' · reader' : m.role === 'writer' ? ' · writer' : ''}
                             {m.moderator ? ' · moderator' : ''}
                           </span>

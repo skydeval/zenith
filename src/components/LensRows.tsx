@@ -188,7 +188,8 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
               </button>
             </span>
           </div>
-          <PostCard post={view()} variant={props.anchor ? 'focus' : 'reply'} />
+          {/* Shown to look at: its counts open who interacted, but nothing can be done to it from here. */}
+          <PostCard post={view()} variant={props.anchor ? 'focus' : 'reply'} lookOnly="You can’t interact with this post" />
         </div>
       )}
     </Show>

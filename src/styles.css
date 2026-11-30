@@ -1000,6 +1000,10 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 }
 .lightbox-strip::-webkit-scrollbar { display: none; }
 .lightbox-strip.grabbing { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+/* Pinch zooms the image, never the page; while it's zoomed, swipes pan it. */
+.lightbox-strip { touch-action: pan-x; }
+.lightbox-strip.zoomed { overflow-x: hidden; touch-action: none; }
+.lightbox-slide img { transform-origin: center; will-change: transform; }
 .lightbox-strip.single { justify-content: center; }
 .lightbox-slide { flex: none; margin: 0; display: grid; place-items: center; scroll-snap-align: center; }
 /* Each slide is as wide as its image, so the next one starts right beside it. */
@@ -1530,8 +1534,16 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .mc-seek:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 /* ---- The composer ---- */
-.cmp { gap: 12px; }
+.cmp { gap: 12px; grid-template-columns: minmax(0, 1fr); }
+/* Never wider than its column: the header and the send row fit to it. */
+.cmp-head { min-width: 0; }
 .cmp-head { display: flex; align-items: center; gap: 4px; min-height: 36px; }
+.cmp-audience { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; }
+.cmp-head > .cmp-link, .cmp-head > .cmp-close, .cmp-head > .cmp-grip { flex: none; }
+/* A long audience name shortens with an ellipsis rather than pushing anything out (the menu's label keeps it whole). */
+.cmp-audience > *, .cmp-audience .hdr-menu, .cmp-audience .menu-btn { min-width: 0; max-width: 100%; }
+.cmp-audience .hdr-dd { max-width: 100%; min-width: 0; }
+.cmp-audience .hdr-dd > span, .cmp-audience .hdr-dd-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(0.9375rem * var(--fs)); color: var(--muted); cursor: grab; user-select: none; }
 .cmp-note { font-size: calc(0.8125rem * var(--fs)); color: var(--muted); }
 .cmp-link { border: 0; background: none; padding: 8px 10px; border-radius: 8px; color: var(--accent); font: inherit; font-size: calc(0.875rem * var(--fs)); font-weight: 600; cursor: pointer; }
@@ -1622,7 +1634,10 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .tool-fancy { font-size: calc(1.0625rem * var(--fs)); }
 /* Composer tool menus open downward, flipping up (Menu's keepInside) only when there's no room below. */
 .cmp .tool-menu .menu-list { left: 0; right: auto; }
-.cmp-send { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.cmp-send { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-left: auto; min-width: 0; max-width: 100%; }
+/* In a narrow column the language picker gives way first, so Post always fits. */
+.cmp-send .pill-lang { min-width: 0; flex: 0 1 auto; width: auto; max-width: 100%; text-overflow: ellipsis; }
+.cmp-send .cmp-post-btn, .cmp-send .cmp-count, .cmp-send .cmp-add-post { flex: none; }
 .pill-lang { background: none; color: var(--accent); }
 .cmp-count { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; }
 .cmp-count svg { position: absolute; inset: 0; transform: rotate(-90deg); }

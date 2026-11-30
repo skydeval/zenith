@@ -1,4 +1,5 @@
 import {type Client} from '@atproto/lex'
+import {withRecentViewer} from './state/viewer-overrides'
 
 import type {Bridge} from './horizon/bridge'
 import {app} from './lexicons'
@@ -37,7 +38,8 @@ export function makeApi(bridge: Bridge) {
     timeline: (cursor?: string, signal?: AbortSignal) => call<Page>(av, app.bsky.feed.getTimeline, {limit: 30, cursor}, {signal}),
     thread: (uri: string, signal?: AbortSignal) =>
       call<{thread: ThreadNode}>(av, app.bsky.feed.getPostThread, {uri, depth: 6, parentHeight: 40}, {signal}),
-    profile: (actor: string, signal?: AbortSignal) => call<ProfileDetailed>(av, app.bsky.actor.getProfile, {actor}, {signal}),
+    /* With your recent mutes and blocks of them on top, until the AppView knows them. */
+    profile: (actor: string, signal?: AbortSignal) => call<ProfileDetailed>(av, app.bsky.actor.getProfile, {actor}, {signal}).then(withRecentViewer),
     authorFeed: (actor: string, filter: string, cursor?: string, limit = 30, signal?: AbortSignal) =>
       call<Page>(
         av,

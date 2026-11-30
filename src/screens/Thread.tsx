@@ -24,6 +24,8 @@ import {LayerSettled, useScrollRoot} from '../state/scroll-root'
 import {setScreenTitle} from '../state/titles'
 import {handlesIn, replyPlace} from '../lib/reply-place'
 import {focusAfter} from '../lib/focus'
+import {usePinnedAnchor} from '../state/pin-anchor'
+import {yourRepliesFirst} from '../lib/your-replies-first'
 
 /*
  * A thread: parents above, the post, then replies in your
@@ -325,9 +327,13 @@ export function Thread(props: {uri?: string}) {
   /* Replies you sent here show under the post, joined to it, so they're left out below. */
   /* While the column slides this thread in, the posts around the main one wait (they'd interrupt the slide). */
   const settled = useContext(LayerSettled)
+  /* Your replies (and the branches holding them) first, so yours is easy to find again. */
   const replies = () => {
     const mine = localReplyUris()
-    return items().filter((i) => i.depth > 0 && !mine.has(i.uri))
+    return yourRepliesFirst(
+      items().filter((i) => i.depth > 0 && !mine.has(i.uri)),
+      bridge.clients.did,
+    )
   }
   /* Tree view: each reply's branch lines (depths capped, as the indent is). */
   const rails = createMemo(() => {
@@ -384,14 +390,18 @@ export function Thread(props: {uri?: string}) {
     const a = anchor()
     return a && isPost(a) ? a.value.post.uri : undefined
   })
+  /* Opened at a post: it's kept at the top while the posts above it come in (state/pin-anchor). */
+  const pinned = usePinnedAnchor(() => scroll.root() ?? undefined, () => focus, () => parents().length > 0)
   createEffect(
     on(anchorUri, (u) => {
       const a = anchor()
       if (!u || !a || !isPost(a)) return
       setScreenTitle(`Post by @${a.value.post.author.handle}`)
-      if (parents().length) requestAnimationFrame(() => focus?.scrollIntoView({block: 'start'}))
+      pinned.start()
     }),
   )
+  createEffect(on([settled, () => parents().length], () => pinned.pin(), {defer: true}))
+  const watchAncestors = (el: HTMLOListElement) => pinned.watch(el)
 
   const showOthers = async () => {
     setLoadingOthers(true)
@@ -443,7 +453,7 @@ export function Thread(props: {uri?: string}) {
                   >
                     <LensMore kind="parents" uri={parents()[0]!.uri} depth={parents()[0]!.depth} below={lens()!.below} queueId={lens()?.queueId} />
                   </Show>
-                  <ol class="ancestors">
+                  <ol class="ancestors" ref={watchAncestors}>
                     <KeyedFor each={settled() ? parents() : []} by={(p) => p.uri}>
                       {(p) => (
                         <li>

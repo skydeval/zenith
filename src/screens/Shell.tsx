@@ -1,4 +1,5 @@
 import {A, useLocation, useNavigate} from '@solidjs/router'
+import {accountLabel} from '../state/handles'
 import {createEffect, createResource, lazy, onCleanup, onMount, Show, Suspense, type JSX} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
@@ -95,7 +96,7 @@ export function Shell(props: {children?: JSX.Element}) {
   const accountItems = (): MenuItem[] => {
     const others = (me(), knownAccounts().filter((a) => a.did !== api.did))
     return [
-      ...others.map((a) => ({label: `Switch to ${a.handle ? `@${a.handle}` : a.did}`, onSelect: () => switchAccount(a.did)})),
+      ...others.map((a) => ({label: `Switch to ${accountLabel(a.did, a.handle)}`, onSelect: () => switchAccount(a.did)})),
       ...(others.length ? (['divider'] as const) : []),
       {label: 'Add another account', onSelect: () => setSignInOpen(true)},
     ]

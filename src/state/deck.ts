@@ -14,6 +14,7 @@ import {
   composeSlot,
   insertBox,
   insertCompose,
+  makeBox,
   reorderTarget,
   contentKey,
   fromSaved,
@@ -245,6 +246,35 @@ export function openRouteWhere(path: string, colId: string | undefined, at: numb
   commit(r.slots)
   store.setFocusId({id: r.id})
   say(`Opened ${nameOf(c)} in column ${r.index + 2}`)
+}
+
+/*
+ * A sent reply's place: a "Loading…" column put where its composer was
+ * (slot `at`), so the column never goes away, then swapped for the reply
+ * once it's posted (or dropped if sending failed).
+ */
+export function holdPlace(at: number): string {
+  const r = insertBox(store.slots(), at, {kind: 'route', path: '/sending'})
+  commit(r.slots)
+  return r.id
+}
+
+/** What the column `id` shows, swapped for `path`, in the same place. Opens it as usual if that column has gone. */
+export function swapRoute(id: string, path: string) {
+  const at = columnIndexOf(id)
+  if (at < 0) return openRoute(path)
+  const box = makeBox({kind: 'route', path})
+  const next = [...store.slots()]
+  next[at] = box
+  commit(next)
+  store.setFocusId({id: box.id})
+  say(`Opened ${nameOf({kind: 'route', path})} in column ${at + 2}`)
+}
+
+/** Take the column `id` away without a word (a held place no longer needed). */
+export function dropPlace(id: string) {
+  const at = columnIndexOf(id)
+  if (at >= 0) closeInDeck(at, true)
 }
 
 /** The compose column a new compose goes in (see composeSlot): its box id. */

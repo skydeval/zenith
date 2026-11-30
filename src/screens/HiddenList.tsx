@@ -1,4 +1,5 @@
 import {A, useNavigate, useParams} from '@solidjs/router'
+import {accountLabel} from '../state/handles'
 import {createEffect, createSignal, createUniqueId, For, on, Show, untrack} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
@@ -288,7 +289,7 @@ export function ListPeople(props: {dids: string[]; label: string}) {
                 <A href={profilePath(p()?.handle ?? did)} class="person-link">
                   <Avatar profile={p() ?? {did, handle: did}} size={40} noCard />
                   <span class="person-names">
-                    <b>{p() ? displayName(p()!) : did}</b>
+                    <b>{p() ? displayName(p()!) : accountLabel(did)}</b>
                     <Show when={p()}>{(pp) => <span class="handle">@{pp().handle}</span>}</Show>
                   </span>
                 </A>

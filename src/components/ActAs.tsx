@@ -1,4 +1,5 @@
 import {createEffect, createSignal, createUniqueId, For, onCleanup, Show} from 'solid-js'
+import {accountLabel} from '../state/handles'
 
 import {ActAsRefusedError, type ActAsKind, getActAs, holdActAsClients, loadActAsPost, loadActAsProfile, toggleActAs} from '#/horizon/posting-as/act-as'
 import {queueHandleLookups, rowsFor} from '#/horizon/system-accounts/hooks'
@@ -25,7 +26,7 @@ import {HeartIcon, PersonIcon, RepostIcon} from './Icons'
  * needs a sign-in here closes the list and opens its sign-in.
  */
 
-const name = (handle: string | undefined, did: string) => (handle ? `@${handle}` : did)
+const name = (handle: string | undefined, did: string) => accountLabel(did, handle)
 const switcher = () => knownAccounts().map((a) => ({did: a.did, handle: a.handle ?? a.did, service: a.pdsUrl ?? '', isOauthSession: true}))
 
 export default function ActAsHost(props: {onSignIn: (account: {did: string; handle?: string}) => void}) {
