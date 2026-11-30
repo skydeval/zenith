@@ -27,6 +27,10 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On a phone, a link opens its page instead of Home, and a page you've
   opened stays open when your feeds refresh.
 - Screen readers say "1 reply" and "1 like", not "1 replies" and "1 likes".
+- Subscribing to a labeler, or unsubscribing, applies its labels at once,
+  without reloading the page.
+- A reply that moderation hides shows a cover with Show, as a post above
+  does, instead of cutting the thread off under it.
 
 ## [0.1.5] - 2026-11-30
 

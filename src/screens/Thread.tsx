@@ -18,7 +18,7 @@ import {shareList} from '../lib/keep-same'
 import {tidTime} from '../lib/tid'
 import {type TreeRails, treeRails} from '../lib/thread-tree'
 import {composer, localRepliesTo, localReplyUris} from '../state/reply'
-import {forgetThread, lateBranches, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
+import {forgetThread, lateBranches, threadsReread, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 import {LayerSettled, useScrollRoot} from '../state/scroll-root'
 import {setScreenTitle} from '../state/titles'
@@ -279,7 +279,9 @@ export function Thread(props: {uri?: string}) {
   }
   const timer = setInterval(() => void refresh(), REFRESH_MS)
   onCleanup(() => clearInterval(timer))
-  /* Umbrae replies that came after the ordinary thread was shown (a lens answer brings its own). */
+  /* Read again at once when the labelers change (their labels come with the posts). */
+  createEffect(on(threadsReread, () => void refresh(true), {defer: true}))
+    /* Umbrae replies that came after the ordinary thread was shown (a lens answer brings its own). */
   createEffect(
     on(
       lateBranches,

@@ -66,6 +66,19 @@ type Entry = {at: number; promise: Promise<ThreadAnswer>}
 const cache = new Map<string, Entry>()
 
 /*
+ * Every open thread read again now (a labeler subscribed to or dropped: the
+ * labels come with the posts), and nothing kept from before.
+ */
+const [threadsReread, setThreadsReread] = createSignal(0)
+export {threadsReread}
+export function rereadThreads() {
+  cache.clear()
+  kryphCache.clear()
+  hiddenCache.clear()
+  setThreadsReread((n) => n + 1)
+}
+
+/*
  * Umbrae replies that came after a thread was shown without them: the
  * thread's cache takes them, and an open Thread screen swaps them in.
  */

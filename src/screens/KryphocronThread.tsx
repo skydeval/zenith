@@ -20,7 +20,7 @@ import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
 import {handlesIn, replyPlace} from '../lib/reply-place'
 import {setScreenTitle} from '../state/titles'
-import {fetchHiddenThread, fetchKryphocronThread, lateBranches, loadHiddenThread, loadKryphocronThread, rememberHiddenThread, rememberKryphocronThread} from '../state/threads'
+import {fetchHiddenThread, fetchKryphocronThread, lateBranches, threadsReread, loadHiddenThread, loadKryphocronThread, rememberHiddenThread, rememberKryphocronThread} from '../state/threads'
 
 /*
  * A kryphocron thread, read through the shared thread fetch, or a hidden
@@ -121,7 +121,9 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
   })
   const timer = setInterval(() => void refresh(), REFRESH_MS)
   onCleanup(() => clearInterval(timer))
-  /* Umbrae replies that came after the thread was shown. */
+  /* Read again at once when the labelers change (their labels come with the posts). */
+  createEffect(on(threadsReread, () => void refresh(), {defer: true}))
+    /* Umbrae replies that came after the thread was shown. */
   createEffect(
     on(
       lateBranches,

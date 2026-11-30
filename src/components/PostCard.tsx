@@ -107,7 +107,9 @@ export function PostCard(props: {
   /* Why replying or quoting is off: a look-only post's reason first. */
   const replyOff = () => props.lookOnly ?? replyBlockedReason(props.post, canPostKryphocron(bridge))
   const quoteOff = () => props.lookOnly ?? quoteBlockedReason(props.post)
-  const umbraeWalledCard = () => (variant() === 'focus' || variant() === 'parent') && umbraeWalled(props.post.author.did)
+  /* A thread's parent or reply: covered, never dropped, when moderation filters it. */
+  const inThread = () => variant() === 'parent' || variant() === 'reply'
+  const umbraeWalledCard = () => (variant() === 'focus' || inThread()) && umbraeWalled(props.post.author.did)
   /* The text's facets, with ||spoilers|| from other apps added when that's on. */
   const textFacets = createMemo(() => postFacets(props.post.record.text ?? '', props.post.record.facets))
   const [revealed, setRevealed] = createSignal(false)
@@ -237,12 +239,16 @@ export function PostCard(props: {
 
   return (
     <Show when={!isDeleted(props.post.uri)} fallback={<Show when={variant() === 'focus'}><p class="muted pad">This post has been deleted.</p></Show>}>
-    {/* An Umbrae block either way: an opened post or a thread's parent shows the blocked card, as Bluesky sends one across a public block. Lists drop it. */}
+    {/* An Umbrae block either way: in a thread (opened, parent or reply) the blocked card, as Bluesky sends one across a public block, with no Show. Lists drop it. */}
     <Show when={!umbraeWalledCard()} fallback={<div class="post post-hidden">Post from an account you blocked or that blocked you.</div>}>
-    {/* A thread's parent is never dropped, as on Bluesky: a muted or filtered one gets its cover, with Show. */}
-    <Show when={!(mod().filter && variant() !== 'focus' && variant() !== 'parent')}>
+    {/*
+      * In a thread nothing is dropped, as on Bluesky: a muted or filtered
+      * parent or reply gets its cover, with Show (a dropped reply would cut
+      * the thread off under it). Feeds drop them.
+      */}
+    <Show when={!(mod().filter && variant() === 'feed')}>
     <Show
-      when={!mod().blur || revealed()}
+      when={!(mod().blur || (mod().filter && inThread())) || revealed()}
       fallback={
         <div class="post post-hidden" role="group" aria-labelledby={coverId()} ref={(el) => (coverEl = el)}>
           <span id={coverId()}>
@@ -281,7 +287,7 @@ export function PostCard(props: {
           <span class="sr">{props.srContext}</span>
         </Show>
         {/* Shown after its cover: the reason stays, with a way to cover it again. */}
-        <Show when={mod().blur && revealed()}>
+        <Show when={(mod().blur || (mod().filter && inThread())) && revealed()}>
           <div class="post-rehide">
             <span class="muted">{mod().reasons.length || mod().coveredBy.length ? coverText('Labeled', mod().coveredBy, mod().reasons) : 'This post was hidden.'}</span>
             <button

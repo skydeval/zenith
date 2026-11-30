@@ -23,6 +23,7 @@ import {applyLabelersToClient, configureModerationForAccount, saveLabelers} from
 import {app} from '../lexicons'
 import {accountPrefs, loadAccountPrefs, setGuestAccountPrefs} from '../state/account-prefs'
 import {reloadAllFeeds} from '../state/home'
+import {rereadThreads} from '../state/threads'
 import {settings} from '../state/settings'
 import {syncBskyModeration} from './bsky-moderation'
 import {startPrimaryLabelerSync} from './primary-labeler'
@@ -173,6 +174,8 @@ export async function startModeration(c: Clients, waitMs = 4_000): Promise<() =>
           publish()
         }
         if (key === defsKey) return
+        /* A labeler added or dropped (not the first read): what's shown is read again once its definitions are here. */
+        const changed = defsKey !== undefined
         defsKey = key
         saveLabelers(c.did, dids)
         applyLabelersToClient(c.appviewClient, dids)
@@ -182,6 +185,11 @@ export async function startModeration(c: Clients, waitMs = 4_000): Promise<() =>
           const now = accountPrefs()
           if (now) stock = stockOpts(c.did, now, defs)
           publish()
+          /* The labels come with the posts, from the header just changed: read them again. */
+          if (changed) {
+            reloadAllFeeds()
+            rereadThreads()
+          }
         })
       }),
     )
