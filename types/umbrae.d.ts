@@ -378,7 +378,7 @@ declare module '#/horizon/umbrae/compose' {
 }
 
 declare module '#/horizon/umbrae/support' {
-  export function pdsSupportsUmbrae(pdsUrl: string): Promise<boolean>
+  export function pdsSupportsUmbrae(pdsUrl: string, opts?: {fetchImpl?: typeof fetch; now?: number}): Promise<boolean>
 }
 
 declare module '#/horizon/umbrae/report' {

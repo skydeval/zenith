@@ -91,6 +91,21 @@ function field(body: unknown, key: string): unknown {
 }
 
 /**
+ * Whether the server's health answer reports its spaces: a server that asks
+ * for sign-in on every method (so the probe below can't tell) may still say
+ * so there, with its spaces migration's progress.
+ */
+async function reportsSpaces(fetchImpl: typeof fetch, origin: string): Promise<boolean> {
+  try {
+    const health = await getJson(fetchImpl, `${origin}/xrpc/_health`)
+    const migration = field(health.body, 'spacesMigration')
+    return health.status === 200 && !!migration && typeof migration === 'object'
+  } catch {
+    return false
+  }
+}
+
+/**
  * Whether the PDS at `pdsUrl` supports Umbrae. Never throws: a failure is a
  * no.
  */
@@ -121,6 +136,8 @@ export async function pdsSupportsUmbrae(
       described.status === 200 &&
       field(described.body, SPACES_SUPPORT_FLAG) === true
     ) {
+      supported = true
+    } else if (await reportsSpaces(fetchImpl, origin)) {
       supported = true
     } else {
       const probe = await getJson(
