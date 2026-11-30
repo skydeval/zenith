@@ -44,6 +44,7 @@ import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, UmbraePinnedPo
 import {hiddenListsVersion} from '../state/umbrae-lists'
 import {LiveStatus} from '../components/UmbraeStatus'
 import {VouchLine} from '../components/UmbraeVouch'
+import {UmbraePackRows, useUmbraePacks} from './UmbraePack'
 
 /** Tabs that aren't feeds: the account's feeds, starter packs and lists. */
 type CollectionTab = 'feeds' | 'starterpacks' | 'lists'
@@ -104,6 +105,8 @@ export function Profile(props: {actor?: string}) {
     setEditingNow(next)
   }
   const loaded = () => (profile.error ? undefined : profile())
+  /* Umbrae starter packs by this account that you may see (v0.10.6). */
+  const umbraePacks = useUmbraePacks(() => loaded()?.did)
   /*
    * Umbrae mute and block lists are applied to the profile as it's read, and
    * may load after it did (a profile open at start): read it again when they
@@ -228,7 +231,7 @@ export function Profile(props: {actor?: string}) {
     if (p && p.did === bridge.clients.did) out.push('likes')
     const a = (p?.associated ?? {}) as {feedgens?: number; starterPacks?: number; lists?: number}
     if (a.feedgens) out.push('feeds')
-    if (a.starterPacks) out.push('starterpacks')
+    if (a.starterPacks || umbraePacks()?.length) out.push('starterpacks')
     if (a.lists || sharedLists().length) out.push('lists')
     return out
   })
@@ -494,8 +497,11 @@ export function Profile(props: {actor?: string}) {
           <Show when={isCollection(selected()) && loaded()}>
             {(p) => (
               <>
-                <Show when={selected() !== 'lists' || ((p().associated ?? {}) as {lists?: number}).lists}>
+                <Show when={(selected() !== 'lists' || ((p().associated ?? {}) as {lists?: number}).lists) && (selected() !== 'starterpacks' || ((p().associated ?? {}) as {starterPacks?: number}).starterPacks)}>
                   <ProfileCollection kind={selected() as CollectionTab} did={p().did} />
+                </Show>
+                <Show when={selected() === 'starterpacks'}>
+                  <UmbraePackRows packs={umbraePacks()} />
                 </Show>
                 <Show when={selected() === 'lists'}>
                   <ProfileSharedLists lists={sharedLists()} name={displayName(p())} />

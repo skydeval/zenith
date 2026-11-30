@@ -26,6 +26,15 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Umbrae live status: in Edit profile → Umbrae, share a link to where you're
   live for 30 minutes to 4 hours. It shows as "Live" on your Umbrae profile,
   only to the people who can see that profile.
+- Umbrae pinned post: pin one of your posts to your Umbrae profile from its
+  menu. It shows only to people who can see that post.
+- Umbrae profile content labels, set in Edit profile → Umbrae.
+- Umbrae vouches: vouch for an account to your followers, a group or a
+  community from its profile menu. People in that audience see "Vouched for
+  by …" on the profile while its handle and name stay the same.
+- Umbrae starter packs: make one from a shared Umbrae user list, for the
+  same people who can see the list, with Follow all. A list made for starter
+  packs lets the people on it leave themselves out.
 
 ### Changed
 

@@ -31,6 +31,7 @@ import {compressImage} from '../../shims/gallery'
 import {AVATAR, drawFrame, loadImage} from '../lib/crop'
 import type {ProfileBasic} from '../types'
 import {ListEditor as PeopleEditor} from './settings/Audiences'
+import {MakePackDialog} from './UmbraePack'
 
 /*
  * One of your Umbrae lists: seen only by you, or the group or community it's
@@ -82,6 +83,7 @@ export function HiddenListScreen() {
   const titleId = createUniqueId()
   const [editing, setEditing] = createSignal(false)
   const [confirmDelete, setConfirmDelete] = createSignal(false)
+  const [makingPack, setMakingPack] = createSignal(false)
 
   createEffect(() => {
     const l = list()
@@ -117,7 +119,7 @@ export function HiddenListScreen() {
     try {
       await removeHiddenList(l)
       showMessage('List deleted')
-      navigate(l.list.purpose === 'curate' ? '/lists' : '/moderation/modlists')
+      navigate(l.list.purpose === 'curate' || l.list.purpose === 'reference' ? '/lists' : '/moderation/modlists')
     } catch (e) {
       showError(`Couldn’t delete the list: ${e instanceof Error ? e.message : String(e)}`)
     }
@@ -185,12 +187,21 @@ export function HiddenListScreen() {
                   >
                     Edit
                   </button>
+                  {/* A shared user list can carry a starter pack, for the same audience (v0.10.6). */}
+                  <Show when={(l().list.purpose === 'curate' || l().list.purpose === 'reference') && l().space}>
+                    <button type="button" class="btn" onClick={() => setMakingPack(true)}>
+                      Make starter pack
+                    </button>
+                  </Show>
                   <button type="button" class="btn danger" onClick={() => setConfirmDelete(true)}>
                     Delete
                   </button>
                 </div>
               </Show>
             </header>
+            <Show when={makingPack()}>
+              <MakePackDialog list={l()} onClose={() => setMakingPack(false)} />
+            </Show>
             {/* A moderation list applies to you as you choose, and you can switch (Umbrae 0.10). */}
             <Show when={isModPurpose(l().list.purpose) && umbraeAvailable()}>
               <div class="pad">

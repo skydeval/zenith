@@ -140,7 +140,7 @@ export async function readyCommunitySpace(pds: Client, did: string, space: Space
  * to nobody. `picture` is uploaded and written with the list in one go.
  */
 export async function makeHiddenList(
-  opts: ({purpose: 'mod'; action: ListAction} | {purpose: 'curate'}) & {name: string; description?: string; members?: string[]; space?: string; picture?: ListPicture},
+  opts: ({purpose: 'mod'; action: ListAction} | {purpose: 'curate' | 'reference'}) & {name: string; description?: string; members?: string[]; space?: string; picture?: ListPicture},
 ): Promise<HiddenList> {
   const c = need()
   const ref = opts.space ? SpaceRef.parse(opts.space) : undefined
@@ -148,7 +148,8 @@ export async function makeHiddenList(
   if (ref && isCommunitySpace(ref.value)) await readyCommunitySpace(c.pdsClient, c.did, ref.value)
   const avatar = opts.picture ? await uploadListPicture(c.pdsClient, opts.picture) : undefined
   const common = {name: opts.name, description: opts.description, avatar, space: ref?.value}
-  const made = await createHiddenList(c.pdsClient, c.did, opts.purpose === 'mod' ? {...common, purpose: 'mod', action: opts.action} : {...common, purpose: 'curate'})
+  /* A reference list (v0.10.6) is a user list for starter packs, whose people can ask to be left out; the shared writer takes its purpose as given. */
+  const made = await createHiddenList(c.pdsClient, c.did, opts.purpose === 'mod' ? {...common, purpose: 'mod', action: opts.action} : ({...common, purpose: opts.purpose} as {purpose: 'curate'} & typeof common))
   for (const did of opts.members ?? []) await addToHiddenList(c.pdsClient, c.did, fresh(made), did)
   bump()
   return fresh(made)

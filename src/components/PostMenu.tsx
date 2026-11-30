@@ -341,7 +341,7 @@ function PostInteractionDialog(props: {post: PostView; replyLocked: boolean; onC
           quotes={quotes()}
           onQuotes={setQuotes}
           replyLocked={props.replyLocked}
-          lists={hidden ? hiddenLists().filter((l) => l.list.purpose === 'curate').map((l) => ({uri: hiddenListViewUri(l), name: l.list.name})) : undefined}
+          lists={hidden ? hiddenLists().filter((l) => l.list.purpose === 'curate' || l.list.purpose === 'reference').map((l) => ({uri: hiddenListViewUri(l), name: l.list.name})) : undefined}
         />
         <Show when={error()}>
           <p class="error" role="alert">

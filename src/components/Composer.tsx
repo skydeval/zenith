@@ -854,7 +854,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
         ? []
         : isHid()
         ? hiddenLists()
-            .filter((l) => l.list.purpose === 'curate')
+            .filter((l) => l.list.purpose === 'curate' || l.list.purpose === 'reference')
             .map((l) => group(`list:${hiddenListViewUri(l)}`, `Umbrae list: ${l.list.name}`))
         : [
             ...(replyLists.error ? [] : (replyLists() ?? [])).map((l) => group(`list:${l.uri}`, `List: ${l.name}`)),

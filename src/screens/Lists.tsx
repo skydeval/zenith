@@ -92,6 +92,8 @@ export function ListEditor(props: {
   const groupsToShare = () => (ownGroups() ?? []).map((g) => ({value: g.space.toString(), label: g.name?.trim() || 'Unnamed group'}))
   const communitiesToShare = () => (myCommunities() ?? []).filter((c) => c.role === 'writer').map((c) => ({value: c.space, label: `Everyone in ${c.name}`}))
   const [hiddenKind, setHiddenKind] = createSignal<'mute' | 'block'>('mute')
+  /* A shared Umbrae user list can be for starter packs (a reference list, v0.10.6): people on it can ask to be left out of its packs. */
+  const [forPacks, setForPacks] = createSignal(false)
   const offerHidden = () => !props.list && !!props.onSavedHidden && umbraeAvailable()
   /* Every list can have a picture: public lists, and Umbrae lists since Umbrae 0.10. */
   const pictured = () => true
@@ -164,7 +166,7 @@ export function ListEditor(props: {
         /* Umbrae: the picture goes up with the list; a moderation list applies to you as you chose here. */
         const picture = (await preparedPicture()) ?? undefined
         const common = {name: name().trim(), description: description().trim() || undefined, space: where() === 'umbrae' ? undefined : where(), picture}
-        const made = await makeHiddenList(purpose() === MOD ? {...common, purpose: 'mod', action: hiddenKind()} : {...common, purpose: 'curate'})
+        const made = await makeHiddenList(purpose() === MOD ? {...common, purpose: 'mod', action: hiddenKind()} : {...common, purpose: forPacks() && where() !== 'umbrae' ? 'reference' : 'curate'})
         props.onSavedHidden!(hiddenListPath(made))
       } else if (props.list) {
         const avatar = await avatarField()
@@ -236,6 +238,12 @@ export function ListEditor(props: {
               </select>
             </span>
           </div>
+          <Show when={where() !== 'public' && where() !== 'umbrae' && purpose() !== MOD}>
+            <label class="check-row">
+              <input type="checkbox" checked={forPacks()} onChange={(e) => setForPacks(e.currentTarget.checked)} />
+              For starter packs: people on it can ask to be left out of them
+            </label>
+          </Show>
           <Show when={where() !== 'public' && purpose() === MOD}>
             <OptionCards
               legend="For you, it"
@@ -412,7 +420,7 @@ export function MyLists(props: {kind: 'all' | 'mod'}) {
           </ul>
         </Show>
       </Show>
-      <HiddenListRows purposes={props.kind === 'mod' ? ['mod', 'mute', 'block'] : ['curate']} label={props.kind === 'mod' ? 'Umbrae moderation lists' : 'Umbrae user lists'} />
+      <HiddenListRows purposes={props.kind === 'mod' ? ['mod', 'mute', 'block'] : ['curate', 'reference']} label={props.kind === 'mod' ? 'Umbrae moderation lists' : 'Umbrae user lists'} />
       <Show when={creating()}>
         <ListEditor
           purpose={props.kind === 'mod' ? MOD : CURATE}

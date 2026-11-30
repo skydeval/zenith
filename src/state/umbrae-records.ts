@@ -132,8 +132,9 @@ export async function myListOptOuts(): Promise<ListOptOutView[]> {
 }
 
 /** Leave yourself out of the starter packs built on this Umbrae list. */
-export async function optOutOfList(list: {uri: string; cid: string}): Promise<void> {
+export async function optOutOfList(list: {uri: string; cid: string}): Promise<{uri: string}> {
   const c = need()
-  await optOutOfHiddenList(c.pdsClient, list)
+  const made = await optOutOfHiddenList(c.pdsClient, list)
   store.bump()
+  return made
 }
