@@ -59,15 +59,20 @@ function useCommunityRef() {
     (a) => setFallbackApp(a ?? ''),
     () => setFallbackApp(''),
   )
-  return (): CommunityRef | undefined => {
-    const app = search.app || fallbackApp()
-    if (!app) return undefined
-    try {
-      return communityRef(app, decodeURIComponent(params.key))
-    } catch {
-      return undefined
-    }
-  }
+  /* The same community stays the same object, so the screen doesn't reload when the fallback address arrives. */
+  return createMemo(
+    (): CommunityRef | undefined => {
+      const app = search.app || fallbackApp()
+      if (!app) return undefined
+      try {
+        return communityRef(app, decodeURIComponent(params.key))
+      } catch {
+        return undefined
+      }
+    },
+    undefined,
+    {equals: (a, b) => a?.app === b?.app && a?.key === b?.key},
+  )
 }
 
 /* Your own space for a community: where you write, and the space key every member's posts there share. */
@@ -291,8 +296,8 @@ export function CommunityScreen() {
                 </For>
               </nav>
             </Show>
-            <Show when={member() && tab() === 'posts' && posts()}>
-              {(f) => <FeedList feed={f()} label={`Posts in ${d().name}`} empty="No posts here yet." />}
+            <Show when={member() && tab() === 'posts' && posts()} keyed>
+              {(f) => <FeedList feed={f} label={`Posts in ${d().name}`} empty="No posts here yet." />}
             </Show>
             <Show when={member() && tab() === 'feeds'}>
               <CommunityFeeds community={d()} />
@@ -345,20 +350,23 @@ function CommunityFeeds(props: {community: CommunityDetail}) {
   void read()
   return (
     <div>
-      <div class="pad">
-        <button
-          id={`${id}-new`}
-          type="button"
-          class="btn"
-          aria-expanded={making()}
-          onClick={() => {
-            setMaking(!making())
-            if (making()) focusAfter('#audience-name')
-          }}
-        >
-          New feed
-        </button>
-      </div>
+      {/* Only the community's writers make feeds; readers read them. */}
+      <Show when={props.community.viewer.role === 'writer'}>
+        <div class="pad">
+          <button
+            id={`${id}-new`}
+            type="button"
+            class="btn"
+            aria-expanded={making()}
+            onClick={() => {
+              setMaking(!making())
+              if (making()) focusAfter('#audience-name')
+            }}
+          >
+            New feed
+          </button>
+        </div>
+      </Show>
       <Show when={making()}>
         <div class="inline-editor pad" role="group" aria-label="New feed">
           <p class="muted setting-desc">A feed has no algorithm: the people you add can send their posts in this community to it, and everyone in the community can read it.</p>
