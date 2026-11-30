@@ -30,7 +30,7 @@ import {MusicDropHints, MusicStage, MusicStrip, MusicWindow, musicPlace} from '.
 import {clearInteractionError, holdToast, interactionError} from '../state/interactions'
 import {clearPosted, holdPosted, posted} from '../state/posted'
 import {settings} from '../state/settings'
-import {askNotificationsRefresh, startUnreadPolling, unreadCount} from '../state/unread'
+import {askNotificationsRefresh, startUnreadPolling, unreadAtLeast, unreadCount, unreadLabel} from '../state/unread'
 import {startServerClock} from '../lib/server-clock'
 import {ampAllowed, startAmpAccess} from '../state/amp'
 import {tabPage, tabTitle} from '../state/titles'
@@ -103,7 +103,7 @@ export function Shell(props: {children?: JSX.Element}) {
   }
   /* The tab: the column in use, and unread notifications. */
   createEffect(() => {
-    document.title = tabTitle(tabPage(), unreadCount())
+    document.title = tabTitle(tabPage(), unreadCount(), unreadAtLeast())
   })
   const location = useLocation()
   const navigate = useNavigate()
@@ -228,9 +228,9 @@ export function Shell(props: {children?: JSX.Element}) {
               <span class="sr">Notifications</span>
               <Show when={unreadCount() > 0}>
                 <span class="badge" aria-hidden="true">
-                  {unreadCount() > 999 ? '999+' : unreadCount()}
+                  {unreadLabel(unreadCount(), unreadAtLeast())}
                 </span>
-                <span class="sr">, {unreadCount()} unread</span>
+                <span class="sr">, {unreadCount()}{unreadAtLeast() ? ' or more' : ''} unread</span>
               </Show>
             </button>
             <button type="button" class="btn primary" onClick={() => openComposer({})}>

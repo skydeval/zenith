@@ -687,21 +687,26 @@ export async function privateNotificationsPage(cursor: string | undefined, seenA
   return {notifications, ...(out.cursor ? {cursor: out.cursor} : {})}
 }
 
-/** How many Private-account notifications are unread (0 when it can't be read). */
-export async function privateUnreadCount(): Promise<number> {
+/**
+ * How many Private-account notifications are unread (0 when it can't be
+ * read), and whether that's only a floor: the app counts up to 100.
+ */
+export async function privateUnreadCount(): Promise<{count: number; atLeast: boolean}> {
+  const none = {count: 0, atLeast: false}
   const c = getCurrentClients()
-  if (!c?.did) return 0
+  if (!c?.did) return none
   const app = await servingApp()
-  if (!app) return 0
+  if (!app) return none
   const count = await getPrivateUnreadCount(c.pdsClient, app).catch(() => 0)
-  if (!count) return 0
-  /* The app counts what you don't see too (muted, blocked, gated): those among the newest are taken off. */
+  if (!count) return none
+  const atLeast = count >= 100
+  /* The app counts what you don't see too (mutes it doesn't hold, blocks, gates): those among the newest are taken off. */
   const page = await rawNotifications(c, app, undefined).catch(() => undefined)
   const unread = (page?.items ?? []).filter((n) => n.isRead === false)
-  if (!unread.length) return count
+  if (!unread.length) return {count, atLeast}
   const authors = await profilesOf(c, unread.map((n) => n.author))
   const hidden = (await Promise.all(unread.map((n) => leftOut(c, n, authors.get(n.author)).catch(() => false)))).filter(Boolean).length
-  return Math.max(0, count - hidden)
+  return {count: Math.max(0, count - hidden), atLeast}
 }
 
 /** Mark Private-account notifications seen, with the Umbrae ones. Never throws. */

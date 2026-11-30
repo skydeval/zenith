@@ -149,8 +149,8 @@ export async function markSeen(bridge: Bridge, mode: NotificationsMode, requeste
   }
 }
 
-/** Unread counts for the nav badge: public from the AppView, kryphocron-only and hidden from prism. */
-export async function unreadCounts(bridge: Bridge): Promise<{public: number; kryphocron: number; hidden: number}> {
+/** Unread counts for the nav badge: public from the AppView, kryphocron-only and hidden from prism. `hiddenAtLeast`: the hidden count is a floor. */
+export async function unreadCounts(bridge: Bridge): Promise<{public: number; kryphocron: number; hidden: number; hiddenAtLeast?: boolean}> {
   const {appviewClient, pdsClient} = bridge.clients
   const [pub, kryph, hidden, own] = await Promise.all([
     appviewClient
@@ -163,7 +163,7 @@ export async function unreadCounts(bridge: Bridge): Promise<{public: number; kry
           .catch(() => 0)
       : Promise.resolve(0),
     umbraeReadable() ? getHiddenUnreadCount(pdsClient).catch(() => 0) : Promise.resolve(0),
-    umbraeReadable() ? privateUnreadCount() : Promise.resolve(0),
+    umbraeReadable() ? privateUnreadCount() : Promise.resolve({count: 0, atLeast: false}),
   ])
-  return {public: pub, kryphocron: kryph, hidden: hidden + own}
+  return {public: pub, kryphocron: kryph, hidden: hidden + own.count, ...(own.atLeast ? {hiddenAtLeast: true} : {})}
 }

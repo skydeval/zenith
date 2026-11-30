@@ -5,9 +5,9 @@ import {unreadCounts} from '../horizon/notifications'
 
 /* The nav badge's count, public plus kryphocron-only plus hidden (Umbrae), refreshed every minute and on return. */
 const state = createRoot(() => {
-  const [counts, setCounts] = createSignal(
+  const [counts, setCounts] = createSignal<{public: number; kryphocron: number; hidden: number; hiddenAtLeast?: boolean}>(
     {public: 0, kryphocron: 0, hidden: 0},
-    {equals: (a, b) => a.public === b.public && a.kryphocron === b.kryphocron && a.hidden === b.hidden},
+    {equals: (a, b) => a.public === b.public && a.kryphocron === b.kryphocron && a.hidden === b.hidden && !!a.hiddenAtLeast === !!b.hiddenAtLeast},
   )
   return {counts, setCounts}
 })
@@ -39,6 +39,14 @@ export const unreadCount = () => {
   const w = watch.watched()
   return (w.public ? 0 : c.public) + (w.kryphocron ? 0 : c.kryphocron) + (w.hidden ? 0 : c.hidden)
 }
+/** Whether the bell's count is only a floor (a count it's part of was capped). */
+export const unreadAtLeast = () => !watch.watched().hidden && !!state.counts().hiddenAtLeast
+
+/** The bell's number as shown: up to 999, with "+" past that or when it's a floor. */
+export function unreadLabel(n: number, atLeast = false): string {
+  return n > 999 ? '999+' : atLeast ? `${n}+` : String(n)
+}
+
 /** Every side's unread together, watched or not: what tells a live column to look. */
 export const totalUnread = () => state.counts().public + state.counts().kryphocron + state.counts().hidden
 /** Each side's unread, for the dots on Notifications' Public, Kryphocron and Hidden tabs. */
@@ -60,7 +68,7 @@ type Kind = 'public' | 'kryphocron' | 'hidden'
 
 export function clearUnread(bridge: Bridge, kind: Kind) {
   settleUntil[kind] = Date.now() + SEEN_SETTLE_MS
-  state.setCounts({...state.counts(), [kind]: 0})
+  state.setCounts({...state.counts(), [kind]: 0, ...(kind === 'hidden' ? {hiddenAtLeast: false} : {})})
   setTimeout(() => void refreshUnread(bridge), SEEN_SETTLE_MS + 500)
 }
 
@@ -73,6 +81,7 @@ export async function refreshUnread(bridge: Bridge) {
       public: now < settleUntil.public ? prev.public : c.public,
       kryphocron: now < settleUntil.kryphocron ? prev.kryphocron : c.kryphocron,
       hidden: now < settleUntil.hidden ? prev.hidden : c.hidden,
+      hiddenAtLeast: now < settleUntil.hidden ? prev.hiddenAtLeast : c.hiddenAtLeast,
     })
   } catch {
     /* Keep the last count. */
