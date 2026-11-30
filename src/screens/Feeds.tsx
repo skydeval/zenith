@@ -7,6 +7,7 @@ import {announceDeck} from '../state/deck'
 import {savedFeeds, type ResolvedFeed} from '../state/saved-feeds'
 import {setScreenTitle} from '../state/titles'
 import {FeedResults} from './Search'
+import {UmbraeFeedRows} from './UmbraeFeed'
 
 type Found = Parameters<typeof FeedResults>[0]['load'] extends () => Promise<infer T> ? T : never
 
@@ -82,6 +83,7 @@ export function Feeds() {
       <Show when={feeds.loading}>
         <p class="muted pad">Loading…</p>
       </Show>
+      <UmbraeFeedRows />
       {/* Feeds to pick from, as a new account finds them on Bluesky: popular ones, or a search. */}
       <h3 class="group-title">Discover new feeds</h3>
       <form

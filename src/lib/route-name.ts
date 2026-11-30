@@ -58,6 +58,7 @@ export function routeName(path: string): string {
     return who
   }
   if (parts[0] === 'feed') return parts[3] === 'liked-by' ? 'Liked by' : 'Feed'
+  if (parts[0] === 'umbrae-feed') return 'Feed'
   if (parts[0] === 'list') return 'List'
   if (parts[0] === 'lists' && parts[1] === 'umbrae-shared') return 'Shared list'
   if (parts[0] === 'lists' && parts[1] === 'umbrae') return 'List'

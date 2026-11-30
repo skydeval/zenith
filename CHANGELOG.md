@@ -35,6 +35,9 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Umbrae starter packs: make one from a shared Umbrae user list, for the
   same people who can see the list, with Follow all. A list made for starter
   packs lets the people on it leave themselves out.
+- Umbrae feeds: in Feeds, make a feed of the Umbrae posts of your followers,
+  a group or a community. Only that audience sees it, and each person sees
+  the posts they can see.
 
 ### Changed
 
