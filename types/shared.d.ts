@@ -637,6 +637,8 @@ declare module '#/horizon/bsky-moderation/apply' {
 
 declare module '#/state/session/additional-moderation-authorities' {
   export function isNonConfigurableModerationAuthority(did: string): boolean
+  /** Set the app's own labelers (the operator's primary is always added). */
+  export function configureGlobalAppLabelers(dids: string[]): void
 }
 
 declare module '#/horizon/mutes/track' {
@@ -814,6 +816,7 @@ declare module '#/lib/api/upload-blob' {
 
 declare module '#/horizon/member-labelers/ids' {
   export function isMemberLabelerId(did: string | undefined): boolean
+  export function setKnownMemberLabelerIds(ids: Iterable<string>, publics?: Iterable<string>): void
 }
 
 declare module '#/horizon/member-labelers/reports' {

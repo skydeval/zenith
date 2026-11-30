@@ -47,6 +47,11 @@ export class MemberLabelerCallError extends Error {
 /** A labeler as prism lists it. Record values are passed through as stored. */
 export type RawMemberLabeler = {
   did: string
+  /**
+   * A public labeler (an ordinary DID) listed for its labels on hidden
+   * posts: applied as a public labeler, never treated as a member one.
+   */
+  public?: boolean
   /** `moderation` or `labels_only`. */
   kind?: string
   /** `active` or `retired` (a retired labeler's labels still show). */

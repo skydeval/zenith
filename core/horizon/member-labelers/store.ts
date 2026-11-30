@@ -146,7 +146,11 @@ function interpret(raw: RawMemberLabeler, id: string, labelsOnly: boolean) {
 
 function build(raw: RawMemberLabeler): MemberLabeler | undefined {
   const id = raw.did
-  if (!ID_SHAPE.test(id)) return undefined
+  /*
+   * A public labeler (marked `public`, or an ordinary DID) is applied as a
+   * public one, through the app's labelers and its own service record.
+   */
+  if (raw.public === true || !ID_SHAPE.test(id)) return undefined
   const labelsOnly = raw.kind === 'labels_only'
   const name = raw.profile?.displayName?.trim() || 'Labeler'
   const avatarCid = raw.profile?.avatar
@@ -196,7 +200,10 @@ function apply(did: string, raws: RawMemberLabeler[]) {
   labelers = raws.flatMap(raw => build(raw) ?? [])
   byId.clear()
   for (const labeler of labelers) byId.set(labeler.id, labeler)
-  setKnownMemberLabelerIds(byId.keys())
+  setKnownMemberLabelerIds(
+    byId.keys(),
+    raws.flatMap(raw => (raw.public === true && typeof raw.did === 'string' ? [raw.did] : [])),
+  )
   notify()
 }
 

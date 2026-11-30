@@ -391,6 +391,11 @@ declare module '#/horizon/umbrae/report' {
 
 declare module '#/horizon/cairn/primary-labeler' {
   export function cairnPrimaryLabeler(): string | undefined
+  /** The operator's moderation service address, when the build has one. */
+  export function cairnUrl(raw?: string): string | undefined
+  /** Ask the service which labeler is primary; a change notifies subscribers. */
+  export function checkCairnPrimaryLabeler(): Promise<{kind: 'primary'; did: string} | {kind: 'none'} | {kind: 'unknown'}>
+  export function subscribeCairnPrimaryLabeler(listener: () => void): () => void
 }
 
 declare module '#/horizon/umbrae/bookmarks' {

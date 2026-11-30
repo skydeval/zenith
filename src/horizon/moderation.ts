@@ -25,6 +25,7 @@ import {accountPrefs, loadAccountPrefs, setGuestAccountPrefs} from '../state/acc
 import {reloadAllFeeds} from '../state/home'
 import {settings} from '../state/settings'
 import {syncBskyModeration} from './bsky-moderation'
+import {startPrimaryLabelerSync} from './primary-labeler'
 
 /*
  * Moderation setup:
@@ -199,11 +200,18 @@ export async function startModeration(c: Clients, waitMs = 4_000): Promise<() =>
     return dispose
   })
 
+  /* The operator's primary labeler: when it changes, the preferences (which list the app's labelers) and every shown feed are read again. */
+  const stopPrimary = startPrimaryLabelerSync(() => {
+    void loadAccountPrefs(c.pdsClient).catch(() => {})
+    reloadAllFeeds()
+  })
+
   const loading = loadAccountPrefs(c.pdsClient)
   await Promise.race([loading.catch(() => {}), new Promise((r) => setTimeout(r, waitMs))])
 
   return () => {
     disposed = true
+    stopPrimary()
     disposeEffect()
     unsubs.forEach((u) => u())
     clearInterval(timer)
@@ -216,9 +224,21 @@ export async function startModeration(c: Clients, waitMs = 4_000): Promise<() =>
  * be) and the app's own labelers.
  */
 export async function startGuestModeration(appviewClient: Client): Promise<() => void> {
-  const prefs = setGuestAccountPrefs()
-  const dids = LexClient.appLabelers.map((d) => String(d))
-  const defs = await Promise.race([readLabelDefs({did: '', handle: '', pdsClient: appviewClient, appviewClient}, dids), new Promise<ModerationOpts['labelDefs']>((r) => setTimeout(() => r({}), 4_000))])
-  state.setOpts(stockOpts('', prefs, defs))
-  return () => state.setOpts(undefined)
+  let stopped = false
+  const apply = async () => {
+    const prefs = setGuestAccountPrefs()
+    const dids = LexClient.appLabelers.map((d) => String(d))
+    const defs = await Promise.race([readLabelDefs({did: '', handle: '', pdsClient: appviewClient, appviewClient}, dids), new Promise<ModerationOpts['labelDefs']>((r) => setTimeout(() => r({}), 4_000))])
+    if (!stopped) state.setOpts(stockOpts('', prefs, defs))
+  }
+  await apply()
+  /* The operator's primary labeler applies signed out too. */
+  const stopPrimary = startPrimaryLabelerSync(() => {
+    void apply().then(() => reloadAllFeeds())
+  })
+  return () => {
+    stopped = true
+    stopPrimary()
+    state.setOpts(undefined)
+  }
 }

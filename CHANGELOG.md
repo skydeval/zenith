@@ -14,6 +14,11 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   pinned post and content labels, Umbrae blocks, and vouches, starter packs
   and feeds.
 
+### Changed
+
+- Zenith's own moderation service always applies, like Bluesky's. Its
+  labels can still be set to hide, warn or show.
+
 ### Fixed
 
 - A labelled profile's banner is covered, as its picture is.
