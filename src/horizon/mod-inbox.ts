@@ -82,11 +82,12 @@ function call<T>(c: Clients, method: unknown, params: unknown, src: string): Pro
 
 /* ---- Which layer a report is in ---- */
 
-const HIDDEN_POST_REF = 'tools.cairn.moderation.defs#hiddenPostRef'
+/* An Umbrae post as a report subject, by its current name or the one the service used before. */
+const UMBRAE_POST_REFS = new Set(['tools.cairn.moderation.defs#umbraePostRef', 'tools.cairn.moderation.defs#hiddenPostRef'])
 
 /** A subject's layer: an Umbrae post (its group address), a kryphocron record (its collection), else public. */
 export function layerOf(subject: {$type?: string; uri?: string}): InboxLayer {
-  if (subject.$type === HIDDEN_POST_REF || subject.uri?.startsWith('at:space/')) return 'umbrae'
+  if ((subject.$type && UMBRAE_POST_REFS.has(subject.$type)) || subject.uri?.startsWith('at:space/')) return 'umbrae'
   const collection = subject.uri?.split('/')[3]
   if (collection?.startsWith('tools.kryphocron.')) return 'kryphocron'
   return 'public'
