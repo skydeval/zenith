@@ -160,6 +160,8 @@ export default defineConfig(({mode}) => {
       'process.env': JSON.stringify({
         EXPO_PUBLIC_ENV: dev ? 'development' : 'production',
         EXPO_PUBLIC_UMBRAE: umbrae ? '1' : '0',
+        /* The operator's moderation service for Umbrae reports, when the build is given one. */
+        ...(process.env.CAIRN_URL ? {EXPO_PUBLIC_CAIRN_URL: process.env.CAIRN_URL} : {}),
       }),
     },
     server: {

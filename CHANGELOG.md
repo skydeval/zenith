@@ -12,6 +12,11 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Umbrae: a live status, a pinned post and content labels on your Umbrae
   profile, and vouches, starter packs and feeds.
 
+### Fixed
+
+- A labelled profile's banner is covered, as its picture is.
+- In the report form, the chosen reason's description is readable.
+
 ## [0.1.5] - 2026-11-30
 
 ### Changed
