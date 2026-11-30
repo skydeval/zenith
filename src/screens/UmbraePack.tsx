@@ -17,7 +17,8 @@ import {showError, showMessage} from '../state/interactions'
 import {ColumnBox} from '../state/open-post'
 import {setScreenTitle} from '../state/titles'
 import {type HiddenList} from '../state/umbrae-lists'
-import {makeUmbraeStarterPack, myListOptOuts, optOutOfList, removeUmbraeRecord, type StarterPackView, umbraeRecordsVersion, umbraeStarterPack, umbraeStarterPacks} from '../state/umbrae-records'
+import {umbraeFeedPath} from './UmbraeFeed'
+import {makeUmbraeStarterPack, myListOptOuts, umbraeFeeds, optOutOfList, removeUmbraeRecord, type StarterPackView, umbraeRecordsVersion, umbraeStarterPack, umbraeStarterPacks} from '../state/umbrae-records'
 import {ListPeople} from './HiddenList'
 
 /*
@@ -29,6 +30,9 @@ import {ListPeople} from './HiddenList'
 
 export const umbraePackPath = (uri: string) => `/umbrae-pack/${encodeURIComponent(uri)}`
 
+/** A pack holds at most this many feeds (Umbrae's rule). */
+const MAX_PACK_FEEDS = 3
+
 /** Umbrae list → Make starter pack: a name and description, in the list's own audience. */
 export function MakePackDialog(props: {list: HiddenList; onClose: () => void}) {
   const id = createUniqueId()
@@ -36,6 +40,17 @@ export function MakePackDialog(props: {list: HiddenList; onClose: () => void}) {
   const [name, setName] = createSignal(props.list.list.name)
   const [description, setDescription] = createSignal('')
   const [busy, setBusy] = createSignal(false)
+  /* Up to three of your Umbrae feeds for the same audience can go in the pack. */
+  const [feeds] = createResource(
+    () => props.list.space,
+    (space) =>
+      umbraeFeeds({space}).then(
+        (all) => all.filter((f) => f.creator.did === getCurrentClients()?.did && f.cid),
+        () => [],
+      ),
+  )
+  const [picked, setPicked] = createSignal<string[]>([])
+  const pick = (uri: string, on: boolean) => setPicked((p) => (on ? [...p, uri].slice(0, MAX_PACK_FEEDS) : p.filter((u) => u !== uri)))
   const go = async (e: Event) => {
     e.preventDefault()
     if (busy() || !name().trim() || !props.list.space) return
@@ -46,6 +61,7 @@ export function MakePackDialog(props: {list: HiddenList; onClose: () => void}) {
         name: name(),
         description: description(),
         list: {uri: props.list.uri, rkey: props.list.rkey, members: props.list.items.map((i) => i.subject)},
+        feeds: (feeds() ?? []).filter((f) => picked().includes(f.uri)).map((f) => ({uri: f.uri, cid: f.cid})),
       })
       showMessage('Starter pack made')
       props.onClose()
@@ -71,6 +87,24 @@ export function MakePackDialog(props: {list: HiddenList; onClose: () => void}) {
           </label>
           <textarea id={`${id}-d`} class="input" maxLength={300} rows={3} value={description()} onInput={(e) => setDescription(e.currentTarget.value)} />
         </div>
+        <Show when={feeds()?.length}>
+          <fieldset class="pack-feeds">
+            <legend class="form-label">Feeds (up to {MAX_PACK_FEEDS})</legend>
+            <For each={feeds()}>
+              {(f) => (
+                <label class="check-row">
+                  <input
+                    type="checkbox"
+                    checked={picked().includes(f.uri)}
+                    disabled={!picked().includes(f.uri) && picked().length >= MAX_PACK_FEEDS}
+                    onChange={(e) => pick(f.uri, e.currentTarget.checked)}
+                  />
+                  {f.displayName}
+                </label>
+              )}
+            </For>
+          </fieldset>
+        </Show>
         <div class="dialog-actions">
           <button type="button" class="btn" onClick={props.onClose}>
             Cancel
@@ -114,6 +148,11 @@ export function UmbraePackScreen() {
     onCleanup(() => clearTimeout(t))
   })
   const own = () => pack()?.creator.did === me()
+  /* The pack's feeds by name, from the Umbrae feeds you may see. */
+  const [feedNames] = createResource(
+    () => (pack()?.feeds.length ? pack()!.space : undefined),
+    (space) => umbraeFeeds({space}).then((all) => new Map(all.map((f) => [f.uri, f.displayName])), () => new Map<string, string>()),
+  )
   /* The pack's list as prism serves it: its kind decides whether people on it can opt out, and its CID is what an opt-out names. */
   const [served] = createResource(
     () => pack()?.list,
@@ -273,6 +312,23 @@ export function UmbraePackScreen() {
                     )}
                   </Show>
                 </div>
+              </Show>
+              <Show when={p().feeds.length}>
+                <h2 class="pad list-section-title">Feeds</h2>
+                <ul class="people" aria-label={`Feeds in ${p().name}`}>
+                  <For each={p().feeds}>
+                    {(uri) => (
+                      <li class="person">
+                        <A href={umbraeFeedPath(uri)} class="person-link">
+                          <span class="person-names">
+                            <b>{feedNames()?.get(uri) ?? 'Umbrae feed'}</b>
+                          </span>
+                        </A>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+                <h2 class="pad list-section-title">People</h2>
               </Show>
               <ListPeople dids={accounts()} label={`People in ${p().name}`} />
               <Dialog open={confirmDelete()} onClose={() => setConfirmDelete(false)} title="Delete this starter pack?" description="The list it’s built on stays.">

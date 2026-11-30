@@ -20,9 +20,9 @@ function groupOf(uri: string): string | undefined {
 
 export function HiddenBadge() {
   return (
-    <span class="kryph-badge hidden-badge" title="Only members of its group can see this post">
+    <span class="kryph-badge hidden-badge" title="Only the people it was shared with can see this post">
       Umbrae
-      <span class="sr">. Only members of its group can see this post.</span>
+      <span class="sr">. Only the people it was shared with can see this post.</span>
     </span>
   )
 }
