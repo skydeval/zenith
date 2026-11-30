@@ -7,6 +7,7 @@ import {tuneFollowing} from '../lib/feed-tuning'
 import {accountPrefs} from './account-prefs'
 import type {FeedItem} from '../types'
 import {createFeed, type Feed, type FeedPage} from './feed'
+import {canReadPrivate, privateAuthorPage} from '../horizon/private-reading'
 import {settings} from './settings'
 
 /*
@@ -57,6 +58,20 @@ export function refreshHomeFeeds() {
   for (const [key, f] of feeds) if (key.startsWith('following:')) void f.refresh()
 }
 
+/*
+ * A Private account you may read: its posts come from its app first, then
+ * whatever it still has in public. The cursor says which ("p:" or "s:").
+ */
+async function authorPage(did: string, filter: string, cursor: string | undefined, stock: () => Promise<FeedPage>): Promise<FeedPage> {
+  if (cursor?.startsWith('s:') || !(await canReadPrivate(did))) return stock()
+  const page = await privateAuthorPage(did, filter, cursor?.startsWith('p:') ? cursor.slice(2) : undefined)
+  if (page.cursor) return {feed: page.feed, cursor: `p:${page.cursor}`}
+  /* Its own posts are all read: its public ones (any that stayed) follow. */
+  const rest = await stock().catch((): FeedPage => ({feed: []}))
+  const seen = new Set(page.feed.map((i) => i.post.uri))
+  return {feed: [...page.feed, ...rest.feed.filter((i) => !seen.has(i.post.uri))], ...(rest.cursor ? {cursor: `s:${rest.cursor}`} : {})}
+}
+
 export function profileFeed(api: Api, bridge: Bridge, did: string, tab: ProfileTab) {
   const desc = profileTabDesc(did, tab)
   return cachedFeed(`${desc}:${mode(bridge)}`, () =>
@@ -64,7 +79,8 @@ export function profileFeed(api: Api, bridge: Bridge, did: string, tab: ProfileT
       wrappedFeed(bridge, desc, (cursor, limit, signal) => {
         if (tab === 'likes') return api.actorLikes(did, cursor, limit, signal)
         if (tab === 'kryphocron' || tab === 'hidden') return Promise.resolve({feed: []})
-        return api.authorFeed(did, desc.split('|')[2]!, cursor, limit, signal)
+        const filter = desc.split('|')[2]!
+        return authorPage(did, filter, cursor, () => api.authorFeed(did, filter, cursor?.startsWith('s:') ? cursor.slice(2) : cursor, limit, signal))
       }),
     ),
   )

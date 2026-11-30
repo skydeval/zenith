@@ -59,6 +59,7 @@ import {isHiddenPostUri} from '#/horizon/umbrae/post-uri'
 import {hiddenQuoteTarget, quotesHiddenPost} from '#/horizon/umbrae/quote-link'
 import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 import {postHidden} from '#/horizon/umbrae/writes'
+import {postPrivateSpace, postsInPrivateSpace} from '#/horizon/umbrae/private-writes'
 import {app, chat, com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {createGIFDescription} from '../gif-alt-text'
@@ -126,6 +127,10 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
   if (routesPrivate(opts.replyTo)) return postPrivate(queryClient, opts)
   // HORIZON: Umbrae: a Hidden compose goes into its group, never public
   if (UMBRAE_BUILD && isHiddenCompose()) return postHidden(queryClient, opts)
+  // HORIZON: Umbrae: a Private account's posts, and replies or quotes of one's, go into its space, never public
+  if (UMBRAE_BUILD && (await postsInPrivateSpace(opts))) {
+    return postPrivateSpace(queryClient, opts)
+  }
   // HORIZON: the media spoiler flags and content warnings, captured before the first await
   const composeSpoilers = getComposeSpoilers()
   const thread = opts.thread

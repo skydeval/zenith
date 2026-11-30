@@ -40,6 +40,8 @@ type Page = {back: () => void; push: (v: PhonePushable) => void; toTop: () => vo
 const pages = new Map<string, Page>()
 /** Open on top of the page with this box id. */
 export const pushOnPhonePage = (box: string, v: PhonePushable) => pages.get(box)?.push(v)
+/** Whether the page with this box id is drawn (so something can open on top of it). */
+export const hasPhonePage = (box: string) => pages.has(box)
 /** The page's view on top back to its start (a tab tapped again). */
 export const phonePageToTop = (box: string) => (left(), pages.get(box)?.toTop())
 

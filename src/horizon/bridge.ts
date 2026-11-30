@@ -5,6 +5,7 @@ import {createEffect, createRoot, createSignal, on, type Accessor} from 'solid-j
 import {FollowingFeedAPI} from '#/features/followingV2/home/api/following'
 import {type FeedAPI} from '#/features/followingV2/home/api/types'
 import {withPrivateTimeline} from '#/horizon/private/feed/timeline-merge'
+import {withPrivateAccounts} from './private-reading'
 import {type PrivateFeedSource} from '#/horizon/private/membership'
 import {
   clearCurrentClients,
@@ -174,7 +175,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     grantedScope,
     source,
     /* kryphocron posts merged in, and the reader's hidden posts outside them. */
-    followingApi: () => withHiddenTimeline('following', withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient}))),
+    followingApi: () => withPrivateAccounts('following', withHiddenTimeline('following', withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient})))),
     dispose() {
       disposed = true
       stopUmbrae()

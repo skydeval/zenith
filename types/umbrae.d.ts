@@ -310,6 +310,14 @@ declare module '#/horizon/umbrae/thread' {
   ): Promise<PrivateThreadResult>
 }
 
+declare module '#/horizon/umbrae/branches' {
+  export const HIDDEN_BRANCHES_DEADLINE_MS: number
+  export function withHiddenBranches<R extends {thread: unknown[]}>(
+    anchor: string | undefined,
+    result: R,
+    opts?: {deadlineMs?: number; onLate?: (merged: R) => void},
+  ): Promise<R>
+}
 declare module '#/horizon/umbrae/post-link' {
   import type {Client} from '@atproto/lex'
   /** The hidden post `rkey` by `author` (a DID), from whichever of the reader's groups holds it. */
@@ -387,6 +395,7 @@ declare module '#/horizon/umbrae/report' {
   export function hiddenReportRef(uri: string | undefined, cid?: string): HiddenPostRef | undefined
   export function canReceiveHiddenReport(input: {did: string; isMemberLabeler: boolean; primaryLabeler: string | undefined}): boolean
   export function namesHiddenPost(text: string | undefined): boolean
+  export function hiddenRepostOf(uri: string | undefined): {uri: string; reposter: string} | undefined
 }
 
 declare module '#/horizon/cairn/primary-labeler' {
@@ -689,9 +698,26 @@ declare module '#/horizon/umbrae/private-account' {
   export function getPrivateDeclaration(did: string): Promise<PrivateDeclaration | undefined>
   export class PrivateAccountError extends Error {
     readonly reason: 'NoServingApp' | 'WrongPolicy' | 'NotPrivate' | 'BlockedByActor' | 'BlockedActor' | 'NotAllowed' | 'Unknown'
-  }
+  }  /** A record as a Private account's app serves it: raw, hydrated by the client. */
+  export type PrivateRecordView = {uri: string; cid: string; author: string; value: Record<string, unknown>}
+  export function listPrivateRecords(pds: Client, actor: string, collection: string, opts?: {cursor?: string; app?: string}): Promise<{records: PrivateRecordView[]; cursor?: string}>
+  export function getPrivateRecords(pds: Client, owner: string, uris: string[], opts?: {app?: string}): Promise<PrivateRecordView[]>
+  export function listPrivateInteractions(pds: Client, owner: string, subject: string, opts?: {collection?: string; cursor?: string; app?: string}): Promise<{records: PrivateRecordView[]; cursor?: string; blocked: unknown[]}>
+  export function getPrivateBlob(pds: Client, actor: string, cid: string, opts?: {app?: string}): Promise<{bytes: ArrayBuffer; type: string}>
+  export function getPrivateTimeline(pds: Client, app: string, opts?: {cursor?: string; limit?: number}): Promise<{items: {record: PrivateRecordView; sortAt: string}[]; cursor?: string}>
+  export type PrivateNotificationView = {reason: string; author: string; record?: PrivateRecordView; indexedAt: string}
+  export function listOwnPrivateNotifications(pds: Client, opts?: {cursor?: string; app?: string}): Promise<{notifications: PrivateNotificationView[]; cursor?: string}>
 }
 
 declare module '#/horizon/umbrae/rules/private' {
   export function readPrivateRules(owner: string, record?: unknown): import('#/horizon/umbrae/private-account').PrivateRule[]
+}
+
+declare module '#/horizon/umbrae/private-writes' {
+  import type {Client} from '@atproto/lex'
+  export function isOwnPrivate(pds: Client, did: string): Promise<boolean>
+  export function setOwnPrivate(did: string, yes: boolean): void
+  export function interactPrivately(pds: Client, kind: 'like' | 'repost', subject: {uri: string; cid: string}): Promise<string | undefined>
+  export function isPrivateSpaceRecord(uri: string | undefined): boolean
+  export function deletePrivateSpaceRecord(pds: Client, uri: string): Promise<void>
 }

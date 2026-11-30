@@ -1,8 +1,11 @@
 import {setThreadViewPrefs} from '@bsky/sdk'
+import {createSignal} from 'solid-js'
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
 import {withPrivateBranches} from '#/horizon/private/thread/replies'
 import {isPrivatePostUri, isPrivateRead} from '#/horizon/private/uri'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {withHiddenBranches} from '#/horizon/umbrae/branches'
+import {canReadPrivate, isPrivateSpaceUri, ownerOf, privateThread} from '../horizon/private-reading'
 import {fetchHiddenThreadV2} from '#/horizon/umbrae/thread'
 import {isHiddenDisplay} from '#/horizon/umbrae/post-uri'
 
@@ -62,10 +65,47 @@ const FRESH_MS = 60_000
 type Entry = {at: number; promise: Promise<ThreadAnswer>}
 const cache = new Map<string, Entry>()
 
+/*
+ * Umbrae replies that came after a thread was shown without them: the
+ * thread's cache takes them, and an open Thread screen swaps them in.
+ */
+const [lateBranches, setLateBranches] = createSignal<{uri: string; answer: ThreadAnswer}>()
+export {lateBranches}
+/* The lens answer is swapped in behind the ordinary one, so it can wait longer for them. */
+const LENS_BRANCHES_MS = 5_000
+
 /** What a thread's ordinary read depends on, for its cache and the screens' reload: the view and the sort. */
 export function threadReadKey(_bridge: Bridge, uri: string) {
   const p = threadParams()
   return `${uri}|${p.sort}|${p.view}|${p.branchingFactor ?? 'all'}`
+}
+
+/*
+ * A post in a Private account you may read: the AppView doesn't have it (or
+ * can't read its address), so its thread comes from its owner's app.
+ */
+const anchorMissing = (a: ThreadAnswer) => {
+  const first = a.thread.find((i) => i.depth === 0)
+  return !first || (first.value as {$type?: string}).$type === 'app.bsky.unspecced.defs#threadItemNotFound'
+}
+async function withPrivateAccount(uri: string, stock: () => Promise<ThreadAnswer>): Promise<ThreadAnswer> {
+  if (isPrivateSpaceUri(uri)) {
+    /* Your own post, just written: its owner's app takes a few seconds to have it. */
+    const mine = uri.includes(`/${getCurrentClients()?.did}/app.bsky.feed.post/`)
+    for (let tries = mine ? 8 : 1; tries > 0; tries--) {
+      const own = await privateThread(uri)
+      if (own) return own as unknown as ThreadAnswer
+      if (tries > 1) await new Promise((r) => setTimeout(r, 1500))
+    }
+    throw new Error('Post not found')
+  }
+  const answer = await stock().catch(async (e: unknown) => {
+    const own = await privateThread(uri)
+    if (own) return own as unknown as ThreadAnswer
+    throw e
+  })
+  if (!anchorMissing(answer)) return answer
+  return ((await privateThread(uri)) as unknown as ThreadAnswer | undefined) ?? answer
 }
 
 export function loadThread(bridge: Bridge, uri: string): Promise<ThreadAnswer> {
@@ -80,8 +120,16 @@ export function loadThread(bridge: Bridge, uri: string): Promise<ThreadAnswer> {
       ? fetchPrivateThreadV2(uri, opts)
       : withPrivateBranches(uri, opts, () =>
           av.call(app.bsky.unspecced.getPostThreadV2, {anchor: uri as never, below: p.below, branchingFactor: p.branchingFactor, sort: p.sort} as never) as never,
-        )) as Promise<ThreadAnswer>
-  const promise = stock()
+        )
+    ).then(answer =>
+      withHiddenBranches(uri, answer as ThreadAnswer, {
+        onLate: merged => {
+          if (cache.get(key)?.promise === promise) cache.set(key, {at: Date.now(), promise: Promise.resolve(merged)})
+          setLateBranches({uri, answer: merged})
+        },
+      }),
+    ) as Promise<ThreadAnswer>
+  const promise: Promise<ThreadAnswer> = withPrivateAccount(uri, stock)
   promise.catch(() => cache.delete(key))
   cache.set(key, {at: Date.now(), promise})
   return promise
@@ -96,13 +144,16 @@ export async function loadLensThread(bridge: Bridge, uri: string, fresh = false)
   const did = bridge.clients.did
   const qc = (bridge.clients as {queryClient?: QueryClient}).queryClient
   if (!qc || !lensWanted(did, uri)) return undefined
+  /* A Private account's post: its thread is its owner's app's, not the lens's. */
+  const owner = ownerOf(uri)
+  if (isPrivateSpaceUri(uri) || (owner && (await canReadPrivate(owner)))) return undefined
   const p = threadParams()
   const opts = {below: p.below, branchingFactor: p.branchingFactor, sort: p.sort}
   const av = bridge.clients.appviewClient
   const stock = () =>
     withPrivateBranches(uri, opts, () =>
       av.call(app.bsky.unspecced.getPostThreadV2, {anchor: uri as never, below: p.below, branchingFactor: p.branchingFactor, sort: p.sort} as never) as never,
-    ) as Promise<ThreadAnswer>
+    ).then(answer => withHiddenBranches(uri, answer as ThreadAnswer, {deadlineMs: LENS_BRANCHES_MS})) as Promise<ThreadAnswer>
   return readLensThread(qc, did, uri, {sort: p.sort, view: p.view, fresh}, stock)
 }
 
@@ -127,10 +178,21 @@ const kryphCache = new Map<string, Entry>()
 export function loadKryphocronThread(uri: string): Promise<ThreadAnswer> {
   const hit = kryphCache.get(uri)
   if (hit && Date.now() - hit.at < FRESH_MS) return hit.promise
-  const promise = fetchPrivateThreadV2(uri, {below: KRYPHOCRON_BELOW}) as unknown as Promise<ThreadAnswer>
+  const promise: Promise<ThreadAnswer> = fetchPrivateThreadV2(uri, {below: KRYPHOCRON_BELOW}).then(answer =>
+    withHiddenBranches(uri, answer as unknown as ThreadAnswer, {
+      onLate: merged => {
+        if (kryphCache.get(uri)?.promise === promise) kryphCache.set(uri, {at: Date.now(), promise: Promise.resolve(merged)})
+        setLateBranches({uri, answer: merged})
+      },
+    }),
+  )
   promise.catch(() => kryphCache.delete(uri))
   kryphCache.set(uri, {at: Date.now(), promise})
   return promise
+}
+/** A kryphocron thread read again while shown, with its Umbrae replies. */
+export async function fetchKryphocronThread(uri: string, below = KRYPHOCRON_BELOW): Promise<ThreadAnswer> {
+  return withHiddenBranches(uri, (await fetchPrivateThreadV2(uri, {below})) as unknown as ThreadAnswer)
 }
 /** A kryphocron thread read again while shown: the cache keeps the newest. */
 export function rememberKryphocronThread(uri: string, answer: unknown) {

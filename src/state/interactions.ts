@@ -6,6 +6,8 @@ import {createStore, produce} from 'solid-js/store'
 
 import {isHiddenDisplay} from '#/horizon/umbrae/post-uri'
 import {likeHidden, repostHidden, unlikeHidden, unrepostHidden} from '#/horizon/umbrae/writes'
+import {deletePrivateSpaceRecord, interactPrivately, isPrivateSpaceRecord} from '#/horizon/umbrae/private-writes'
+import {insideInteraction} from '../horizon/private-reading'
 
 import {UMBRAE_READ_ONLY_TEXT, umbraeAvailable} from '../horizon/umbrae'
 
@@ -100,7 +102,8 @@ export function reportWriteError(what: string, e: unknown) {
 }
 
 function base(post: PostView, kind: Kind) {
-  return kind === 'like' ? post.viewer?.like : post.viewer?.repost
+  /* A Private account's own likes and reposts are inside it, where the AppView doesn't see them. */
+  return (kind === 'like' ? post.viewer?.like : post.viewer?.repost) ?? insideInteraction(post.uri, kind)
 }
 
 /** Whether the viewer has liked or reposted, as shown. Reactive. */
@@ -152,7 +155,7 @@ async function sync(client: Client, post: PostView, kind: Kind) {
           ? kind === 'like'
             ? await likeHidden(client, subject)
             : await repostHidden(client, subject)
-          : (kind === 'like' ? await client.call(like, subject) : await client.call(repost, subject)).uri
+          : ((await interactPrivately(client, kind, subject)) ?? (kind === 'like' ? await client.call(like, subject) : await client.call(repost, subject)).uri)
         set(uri, kind, (x) => {
           x.record = made
           x.busy = false
@@ -160,6 +163,7 @@ async function sync(client: Client, post: PostView, kind: Kind) {
       } else {
         const rec = record as AtUriString
         if (hidden) await (kind === 'like' ? unlikeHidden(client, rec) : unrepostHidden(client, rec))
+        else if (isPrivateSpaceRecord(rec)) await deletePrivateSpaceRecord(client, rec)
         else if (kind === 'like') await client.call(deleteLike, rec)
         else await client.call(deleteRepost, rec)
         set(uri, kind, (x) => {

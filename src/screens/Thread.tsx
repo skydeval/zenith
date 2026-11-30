@@ -11,14 +11,14 @@ import {LocalReplies} from '../components/LocalReplies'
 import {PostCard, postNumberOf} from '../components/PostCard'
 import {isLensStub} from '../lib/lens-stub'
 import {freshPost} from '../state/post-fresh'
-import {displayName, postPath, postUri} from '../lib/paths'
+import {displayName, postPath, postUri, privatePostUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {noteHiddenReplies} from '../state/gates'
 import {shareList} from '../lib/keep-same'
 import {tidTime} from '../lib/tid'
 import {type TreeRails, treeRails} from '../lib/thread-tree'
 import {composer, localRepliesTo, localReplyUris} from '../state/reply'
-import {forgetThread, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
+import {forgetThread, lateBranches, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 import {LayerSettled, useScrollRoot} from '../state/scroll-root'
 import {setScreenTitle} from '../state/titles'
@@ -152,6 +152,12 @@ function RealPost(props: {post: PostView; children: (post: PostView) => JSX.Elem
   )
 }
 
+/** A reply inside a Private account, from its link (`/profile/<owner>/spost/<author>/<rkey>`). */
+export function SpacePostThread() {
+  const params = useParams<{actor: string; author: string; rkey: string}>()
+  return <Thread uri={privatePostUri(decodeURIComponent(params.actor), decodeURIComponent(params.author), decodeURIComponent(params.rkey))} />
+}
+
 export function Thread(props: {uri?: string}) {
   const params = useParams<{actor: string; rkey: string}>()
   const {bridge} = useApp()
@@ -273,6 +279,17 @@ export function Thread(props: {uri?: string}) {
   }
   const timer = setInterval(() => void refresh(), REFRESH_MS)
   onCleanup(() => clearInterval(timer))
+  /* Umbrae replies that came after the ordinary thread was shown (a lens answer brings its own). */
+  createEffect(
+    on(
+      lateBranches,
+      (late) => {
+        const shown = thread()
+        if (late && late.uri === uri() && shown && !shown.lensKey && !thread.loading) mutate(keepRows(shown, late.answer))
+      },
+      {defer: true},
+    ),
+  )
   /* A reply was just sent: read the thread again now, and again shortly, while the server catches up. */
   const soon: ReturnType<typeof setTimeout>[] = []
   createEffect(

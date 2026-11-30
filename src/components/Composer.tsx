@@ -1,4 +1,6 @@
 import {nanoid} from 'nanoid'
+import {isOwnPrivate} from '#/horizon/umbrae/private-writes'
+import {isPrivateSpaceUri, ownerOf} from '../horizon/private-reading'
 import {accountLabel} from '../state/handles'
 import {createEffect, createMemo, createResource, createSignal, For, Index, on, onCleanup, onMount, Show, untrack} from 'solid-js'
 
@@ -602,6 +604,20 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const umbrae = () => umbraeAvailable()
   const [hid, setHid] = createSignal<HiddenChoice>({on: false})
   const hiddenLocked = () => isHidden(target().replyTo?.uri) || isHidden(target().quote?.uri)
+  /*
+   * A reply to (or quote of) a post inside a Private account: it goes into
+   * that account's space, for the people it lets in, and nothing changes it.
+   */
+  const privateLocked = () => isPrivateSpaceUri(target().replyTo?.uri) || isPrivateSpaceUri(target().quote?.uri)
+  const privateOwner = () => {
+    const post = isPrivateSpaceUri(target().replyTo?.uri) ? target().replyTo : target().quote
+    return post && post.author.did === ownerOf(post.uri) ? post.author : undefined
+  }
+  /* Your own account is Private: what would be public goes to the people it lets in. */
+  const [mePrivate] = createResource(
+    () => bridge.clients.did,
+    (did) => isOwnPrivate(bridge.clients.pdsClient, did).catch(() => false),
+  )
   const isHid = () => hiddenLocked() || hid().on
   const isKryph = () => !isHid() && vis().visibility === 'private'
 
@@ -777,10 +793,11 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* Who can see: Public or Kryphocron, nothing else (the audience has its own menu). */
   const audienceName = (a: ComposeAudience) =>
     a.kind === 'mode' ? (STANDING.find((x) => x.mode === a.mode)?.label ?? 'Kryphocron') : a.kind === 'list' ? `List: ${lists().find((l) => l.uri === a.uri)?.name ?? 'a list'}` : 'Choose who'
-  const visLabel = () => (isHid() ? 'Umbrae' : isKryph() ? 'Kryphocron' : 'Public')
+  const publicName = () => (mePrivate() ? 'Private account' : 'Public')
+  const visLabel = () => (isHid() ? 'Umbrae' : isKryph() ? 'Kryphocron' : publicName())
   const startAs = () => (isKryph() ? 'private' : 'public')
   const visItems = (): MenuItem[] => [
-    {label: 'Public', icon: () => <GlobeIcon />, radio: true, checked: !isKryph() && !isHid(), onSelect: () => choose({visibility: 'public'})},
+    {label: publicName(), icon: () => (mePrivate() ? <LockIcon /> : <GlobeIcon />), radio: true, checked: !isKryph() && !isHid(), onSelect: () => choose({visibility: 'public'})},
     ...(member() ? [{label: 'Kryphocron', icon: () => <LockIcon />, radio: true, checked: isKryph(), onSelect: () => choose({visibility: 'private'})} as MenuItem] : []),
     ...(umbrae() ? [{label: 'Umbrae', icon: () => <EyeOffIcon />, radio: true, checked: isHid(), onSelect: chooseHidden} as MenuItem] : []),
     ...(isHid() || !member()
@@ -789,7 +806,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
           'divider',
           settings.postingDefaults.startAs === startAs()
             ? {section: 'New posts start this way'}
-            : {label: `Start new posts as ${isKryph() ? 'Kryphocron' : 'Public'}`, onSelect: () => setSettings('postingDefaults', 'startAs', startAs())},
+            : {label: `Start new posts as ${isKryph() ? 'Kryphocron' : publicName()}`, onSelect: () => setSettings('postingDefaults', 'startAs', startAs())},
         ] as MenuItem[])),
   ]
   const hiddenGroupItems = (): MenuItem[] => [
@@ -1129,8 +1146,20 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   <span class="sr">Who can see: Umbrae, the same group as the post it answers</span>
                 </span>
               </Show>
+              {/* A reply to (or quote of) a post inside a Private account: for the people it lets in, and nothing to change. */}
+              <Show when={privateLocked()}>
+                <span class="hdr-dd hdr-static" title="Private account, as the post it answers">
+                  <LockIcon />
+                  <span class="hdr-dd-name" aria-hidden="true">
+                    Private account
+                  </span>
+                  <span class="sr">
+                    Who can see: the people {privateOwner() ? `@${privateOwner()!.handle}` : 'its owner'} lets see their Private account, as the post it answers
+                  </span>
+                </span>
+              </Show>
               {/* Who can see it: Public, Kryphocron with its audience (members only), or Hidden with its group (where Umbrae is on). */}
-              <Show when={(member() || umbrae()) && !hiddenLocked()}>
+              <Show when={(member() || umbrae()) && !hiddenLocked() && !privateLocked()}>
                 <Show
                   when={!vis().locked}
                   fallback={
@@ -1148,7 +1177,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     class="hdr-menu"
                     button={
                       <span class="hdr-dd" title={`Who can see: ${visLabel()}`}>
-                        <Show when={isHid()} fallback={<Show when={isKryph()} fallback={<GlobeIcon />}><LockIcon /></Show>}>
+                        <Show when={isHid()} fallback={<Show when={isKryph() || mePrivate()} fallback={<GlobeIcon />}><LockIcon /></Show>}>
                           <EyeOffIcon />
                         </Show>
                         {/* Spelled out beside its icon (the Menu names it for screen readers). */}

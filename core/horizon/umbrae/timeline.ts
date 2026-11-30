@@ -300,6 +300,8 @@ export async function hiddenFeedRows(
                 did: reason.by.did,
                 handle: reason.by.handle || 'handle.invalid',
               },
+              // The repost's own address, for "Report repost".
+              uri: reason.uri,
               indexedAt: reason.indexedAt,
             },
           }

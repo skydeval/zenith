@@ -20,7 +20,9 @@ import {
   resetPhonePage,
   phoneTab,
   type PhoneTab,
+  hasPhonePage,
   pushOnPhonePage,
+  type PhonePushable,
   setDrawerOpen,
   setHomeFeedQuietly,
   showHomeFeed,
@@ -70,6 +72,7 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
     if (guest) return [{id: 'discover', type: 'feed', uri: DISCOVER_FEED, pinned: true, name: 'Discover'} as ResolvedFeed]
     return saved().filter((f) => f.pinned)
   })
+  const homeFeedIds = createMemo(() => homeFeeds().map((f) => f.id), undefined, {equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i])})
   createEffect(() => {
     const all = homeFeeds()
     if (all.length && !all.some((f) => f.id === phoneFeed())) setHomeFeedQuietly(all[0]!.id)
@@ -86,7 +89,26 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
     if (!made().has(box)) setMade((m) => (m.add(box), m))
   })
 
-  const pushRoute = (path: string) => pushOnPhonePage(currentBox(), {kind: 'route', path})
+  /*
+   * What's opened on Home before its feeds are there (a shared link opened
+   * at start) waits for them, then opens on top, with Back to Home.
+   */
+  const homeReady = () => phoneTab() !== 'home' || (!!phoneFeed() && homeFeeds().some((f) => f.id === phoneFeed()))
+  /* Opened on the page in view once it's drawn (a moment after its feed is known). */
+  const pushWhenDrawn = (c: PhonePushable, tries = 0) => {
+    const box = currentBox()
+    if (hasPhonePage(box)) pushOnPhonePage(box, c)
+    else if (tries < 100) setTimeout(() => pushWhenDrawn(c, tries + 1), 100)
+  }
+  let waiting: PhonePushable[] = []
+  const pushOn = (c: PhonePushable) => (homeReady() ? pushWhenDrawn(c) : void waiting.push(c))
+  createEffect(() => {
+    if (!homeReady() || !waiting.length) return
+    const queued = waiting
+    waiting = []
+    for (const c of queued) pushWhenDrawn(c)
+  })
+  const pushRoute = (path: string) => pushOn({kind: 'route', path})
   const focusIn = (box: string, sel: string) => {
     let tries = 0
     const go = () => {
@@ -124,7 +146,7 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
       case 'saved':
         return pushRoute('/saved')
       case 'post':
-        return pushOnPhonePage(currentBox(), {kind: 'post', uri: c.uri})
+        return pushOn({kind: 'post', uri: c.uri})
       case 'engagement':
         return pushRoute(`${postPath(c.uri)}/${c.of}`)
       case 'route': {
@@ -142,6 +164,7 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
   }
   setPhoneOpener({open, composeId: PHONE_COMPOSE})
   onCleanup(() => setPhoneOpener(undefined))
+
 
   /*
    * Tapping the tab you're on: back to the top of that page. Notifications
@@ -215,14 +238,20 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
             </div>
             <FeedStrip feeds={homeFeeds()} />
           </header>
-          <For each={homeFeeds()}>
-            {(f) => (
-              <Show when={made().has(feedBox(f.id))}>
-                <div class="phone-feed" id={`${feedBox(f.id)}-panel`} role="tabpanel" aria-labelledby={`${feedBox(f.id)}-tab`} hidden={phoneFeed() !== f.id}>
-                  <Column phone slot={{id: feedBox(f.id), ...contentOf(f)} as Box} index={() => -1} page={props.page} pageTitle={() => f.name} />
-                </div>
-              </Show>
-            )}
+          {/* By id: the feeds read again are new objects, and a page kept by object would be made again, losing what's open on it. */}
+          <For each={homeFeedIds()}>
+            {(id) => {
+              const f = () => homeFeeds().find((x) => x.id === id)
+              return (
+                <Show when={made().has(feedBox(id)) && f()}>
+                  {(feed) => (
+                    <div class="phone-feed" id={`${feedBox(id)}-panel`} role="tabpanel" aria-labelledby={`${feedBox(id)}-tab`} hidden={phoneFeed() !== id}>
+                      <Column phone slot={{id: feedBox(id), ...contentOf(feed())} as Box} index={() => -1} page={props.page} pageTitle={() => feed().name} />
+                    </div>
+                  )}
+                </Show>
+              )
+            }}
           </For>
         </div>
         <For each={['search', 'messages', 'notifications', 'profile'] as const}>

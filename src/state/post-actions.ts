@@ -12,6 +12,7 @@ import {app} from '../lexicons'
 import type {PostView} from '../types'
 import {isHiddenDisplay} from '#/horizon/umbrae/post-uri'
 import {deleteHidden} from '#/horizon/umbrae/writes'
+import {deletePrivateSpaceRecord, isPrivateSpaceRecord} from '#/horizon/umbrae/private-writes'
 
 /*
  * The post menu's writes, with what each changes shown at once:
@@ -30,6 +31,7 @@ export const isDeleted = (uri: string) => !!state.s.deleted[uri]
 export async function removePost(pdsClient: Client, uri: string) {
   /* A hidden post (Umbrae) is deleted from its group, as the shared delete mutation does. */
   if (isHiddenDisplay(uri)) await deleteHidden(pdsClient, uri)
+  else if (isPrivateSpaceRecord(uri)) await deletePrivateSpaceRecord(pdsClient, uri)
   else if (isPrivatePostUri(uri)) await deletePrivatePost(pdsClient, uri)
   else await pdsClient.call(deletePost, uri as AtUriString)
   state.set('deleted', uri, true)

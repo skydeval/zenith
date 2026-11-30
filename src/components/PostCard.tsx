@@ -68,6 +68,9 @@ function validNumber(n: PostNumber | undefined): PostNumber | undefined {
 /* How long a press is held to count as a hold. */
 const HOLD_MS = 500
 
+/** A count's noun for screen readers: one reply, two replies. */
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
+
 export function PostCard(props: {
   post: PostView
   variant?: Variant
@@ -77,6 +80,8 @@ export function PostCard(props: {
    * saying why), while their counts still open who did them.
    */
   lookOnly?: string
+  /** The repost's own address, when the post came in as one. */
+  repostUri?: string
   replyTo?: ProfileBasic
   /** The post this one answers, when it's known: its author's handle and a line of its text, linking to it (notifications). */
   replyParent?: PostView
@@ -438,7 +443,7 @@ export function PostCard(props: {
                   <ReplyIcon />
                   <span class="sr">Reply, </span>
                   <span>{count(freshPost(props.post).replyCount)}</span>
-                  <span class="sr"> replies</span>
+                  <span class="sr"> {plural(freshPost(props.post).replyCount ?? 0, 'reply', 'replies')}</span>
                 </button>
                 <Show when={replyOff()}>
                   {(why) => (
@@ -464,13 +469,13 @@ export function PostCard(props: {
                   fallback={
                     <span class="act-count">
                       {count(shownCount(props.post, 'repost'))}
-                      <span class="sr"> reposts</span>
+                      <span class="sr"> {plural(shownCount(props.post, 'repost'), 'repost', 'reposts')}</span>
                     </span>
                   }
                 >
                   <A class="act-count" href={`${href()}/reposted-by`}>
                     {count(shownCount(props.post, 'repost'))}
-                    <span class="sr"> reposts: see who reposted this</span>
+                    <span class="sr"> {plural(shownCount(props.post, 'repost'), 'repost', 'reposts')}: see who reposted this</span>
                   </A>
                 </Show>
                 <button
@@ -494,13 +499,13 @@ export function PostCard(props: {
                   fallback={
                     <span class="act-count">
                       {count(freshPost(props.post).quoteCount ?? 0)}
-                      <span class="sr"> quotes</span>
+                      <span class="sr"> {plural(freshPost(props.post).quoteCount ?? 0, 'quote', 'quotes')}</span>
                     </span>
                   }
                 >
                   <A class="act-count" href={`${href()}/quotes`}>
                     {count(freshPost(props.post).quoteCount ?? 0)}
-                    <span class="sr"> quotes: see the quotes</span>
+                    <span class="sr"> {plural(freshPost(props.post).quoteCount ?? 0, 'quote', 'quotes')}: see the quotes</span>
                   </A>
                 </Show>
                 {/* Why quoting is off, for the button's description: after the count, so the count stays next to its button (`.act + .act-count`). */}
@@ -528,13 +533,13 @@ export function PostCard(props: {
                   fallback={
                     <span class="act-count">
                       {count(shownCount(props.post, 'like'))}
-                      <span class="sr"> likes</span>
+                      <span class="sr"> {plural(shownCount(props.post, 'like'), 'like', 'likes')}</span>
                     </span>
                   }
                 >
                   <A class="act-count" href={`${href()}/liked-by`}>
                     {count(shownCount(props.post, 'like'))}
-                    <span class="sr"> likes: see who liked this</span>
+                    <span class="sr"> {plural(shownCount(props.post, 'like'), 'like', 'likes')}: see who liked this</span>
                   </A>
                 </Show>
                 {/* An Umbrae post is saved in your Only me group (never Bluesky's bookmarks), and never shared (design §7.5). */}
@@ -552,7 +557,7 @@ export function PostCard(props: {
                 <Show when={!isHidden(props.post.uri)}>
                   <ShareMenu post={props.post} />
                 </Show>
-                <PostMenu post={props.post} feedContext={props.feedContext} reqId={props.reqId} />
+                <PostMenu post={props.post} feedContext={props.feedContext} reqId={props.reqId} repostUri={props.repostUri} repostedBy={props.repostedBy} />
               </div>
               }
             >

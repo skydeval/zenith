@@ -507,7 +507,7 @@ export async function toStockPostViews(
           : {}),
         indexedAt: view.indexedAt,
         likeCount: view.likeCount ?? 0,
-        replyCount: 0,
+        replyCount: view.replyCount ?? 0,
         repostCount: view.repostCount ?? 0,
         quoteCount: view.quoteCount ?? 0,
         viewer: {

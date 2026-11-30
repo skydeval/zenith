@@ -30,6 +30,7 @@ import {
   unfollowPrivate,
   withdrawRequest,
 } from '#/horizon/umbrae/private-account'
+import {setOwnPrivate} from '#/horizon/umbrae/private-writes'
 import {servingManagingApp} from '#/horizon/umbrae/profile-scopes'
 import {addToFollowersGroup, removeFromFollowersGroup} from './umbrae-social'
 import {umbraePrivateGranted} from '#/horizon/umbrae/gate'
@@ -116,6 +117,8 @@ export async function startPrivate(rules: PrivateRule[]): Promise<{moved: number
   } catch (e) {
     if (e instanceof Error && /MethodNotImplemented|\b501\b/.test(e.message)) throw e
   }
+  /* From here on, what you post goes into your private space. */
+  setOwnPrivate(c.did, true)
   return run('private', (signal) =>
     turnPrivate(c.pdsClient, c.did, {servingApp, rules, onProgress: (p) => store.setProgress(p), signal}),
   )
@@ -126,7 +129,10 @@ export async function startPublic(): Promise<{moved: number; refused: string[]}>
   const c = getCurrentClients()
   if (!c?.did) throw new Error('Signed out.')
   if (store.running()) throw new Error('A move is already running.')
-  return run('public', (signal) => turnPublic(c.pdsClient, c.did, {onProgress: (p) => store.setProgress(p), signal}))
+  const out = await run('public', (signal) => turnPublic(c.pdsClient, c.did, {onProgress: (p) => store.setProgress(p), signal}))
+  /* Read again on the next write: public once the declaration is gone. */
+  setOwnPrivate(c.did, false)
+  return out
 }
 
 async function run(direction: 'private' | 'public', go: (signal: AbortSignal) => Promise<{moved: number; refused: string[]}>) {

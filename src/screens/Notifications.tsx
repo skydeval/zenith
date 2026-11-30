@@ -59,6 +59,7 @@ const VERB: Record<string, string> = {
   unverified: 'removed your verification',
   starterPackJoined: 'joined through your starter pack',
   contactMatch: 'is on Zenith from your contacts',
+  privateRequest: 'asked to follow your Private account',
 }
 
 /** How many others did it besides the first. */

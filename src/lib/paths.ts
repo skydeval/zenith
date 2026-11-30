@@ -2,6 +2,13 @@ import {isPrivatePostUri, PP_COLLECTION} from '#/horizon/private/uri'
 import {hiddenPostParts, isHiddenDisplay} from '#/horizon/umbrae/post-uri'
 
 const AT = /^at:\/\/([^/]+)\/([^/]+)\/([^/]+)$/
+/** A post in a Private account's space: owner, author, rkey. */
+const PRIVATE_POST = /^at:space\/(did:[^/]+)\/tools\.umbrae\.private\/self\/(did:[^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/
+
+/** A post in `owner`'s Private account space by `author`, from its link. */
+export function privatePostUri(owner: string, author: string, rkey: string): string {
+  return `at:space/${owner}/tools.umbrae.private/self/${author}/app.bsky.feed.post/${rkey}`
+}
 
 /*
  * Post paths carry the author's DID, not the handle, so opening a thread never
@@ -13,6 +20,14 @@ const AT = /^at:\/\/([^/]+)\/([^/]+)\/([^/]+)$/
  * the link never names its group.
  */
 export function postPath(uri: string) {
+  /* A Private account's post: its owner's own by their public address, anyone else's (a reply inside) by owner and author. */
+  const inPrivate = PRIVATE_POST.exec(uri)
+  if (inPrivate) {
+    const [, owner, author, rkey] = inPrivate as unknown as [string, string, string, string]
+    return owner === author
+      ? `/profile/${encodeURIComponent(owner)}/post/${encodeURIComponent(rkey)}`
+      : `/profile/${encodeURIComponent(owner)}/spost/${encodeURIComponent(author)}/${encodeURIComponent(rkey)}`
+  }
   const hidden = isHidden(uri) ? hiddenPostParts(uri) : undefined
   if (hidden) return `/profile/${encodeURIComponent(hidden.author)}/hpost/${encodeURIComponent(hidden.rkey)}`
   const m = AT.exec(uri)

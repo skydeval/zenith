@@ -348,6 +348,11 @@ function CommunityFeeds(props: {community: CommunityDetail}) {
     }
   }
   void read()
+  /* Read again, keeping a just-made feed until prism lists it. */
+  const readKeeping = async (uri: string, shown: CommunityFeedView) => {
+    await read()
+    setFeeds((list) => (list?.some((f) => f.uri === uri) ? list : [shown, ...(list ?? [])]))
+  }
   return (
     <div>
       {/* Only the community's writers make feeds; readers read them. */}
@@ -382,11 +387,24 @@ function CommunityFeeds(props: {community: CommunityDetail}) {
               const c = getCurrentClients()
               if (!c) throw new Error('Signed out.')
               if (!name.trim()) throw new Error('Please give your feed a name.')
-              await createCommunityFeed(c.pdsClient, props.community.community, {name: name.trim(), authors: members})
+              const made = await createCommunityFeed(c.pdsClient, props.community.community, {name: name.trim(), authors: members})
               setMaking(false)
               showMessage('Feed made')
+              /* Shown at once: prism has it a few seconds later, when the list is read again. */
+              const shown: CommunityFeedView = {
+                uri: made.uri,
+                cid: made.cid ?? '',
+                space: '',
+                creator: c.did,
+                name: made.feed.name,
+                ...(made.feed.description ? {description: made.feed.description} : {}),
+                authorCount: made.feed.authors.length,
+                viewer: {author: made.feed.authors.includes(c.did)},
+                indexedAt: made.feed.createdAt,
+              }
+              setFeeds((list) => [shown, ...(list ?? []).filter((f) => f.uri !== made.uri)])
               void refreshAuthorFeeds()
-              void read()
+              setTimeout(() => void readKeeping(made.uri, shown), 4000)
               focusAfter(`#${id}-new`)
             }}
           />

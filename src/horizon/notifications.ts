@@ -8,6 +8,7 @@ import {app} from '../lexicons'
 import {serverNow} from '../lib/server-clock'
 import type {PostView, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
+import {privateNotificationsPage} from './private-reading'
 import {umbraeReadable} from './umbrae'
 
 /*
@@ -66,6 +67,18 @@ export function kryphocronFilters(activity: boolean): Array<{key: KryphocronFilt
   return tabs
 }
 
+/** The Umbrae tab's cursor: Umbrae's place and the Private account's (null once one is done). */
+function readBoth(cursor: string | undefined): {h?: string | null; p?: string | null} {
+  if (!cursor) return {}
+  if (!cursor.startsWith('both:')) return {h: cursor, p: null}
+  try {
+    const v = JSON.parse(cursor.slice(5)) as {h?: string | null; p?: string | null}
+    return {h: v.h ?? null, p: v.p ?? null}
+  } catch {
+    return {h: null, p: null}
+  }
+}
+
 export async function fetchNotificationsPage(
   bridge: Bridge,
   mode: NotificationsMode,
@@ -77,8 +90,22 @@ export async function fetchNotificationsPage(
   const viewerDid = bridge.clients.did
   if (mode === 'hidden') {
     if (!umbraeReadable()) return {notifications: [], requestedAt}
-    const page = await fetchHiddenNotificationsPage({cursor, viewerDid, requestedAt})
-    return page as unknown as NotificationsPage
+    /* Umbrae's, and your Private account's when you have one: one cursor carries both places. */
+    const at = readBoth(cursor)
+    const [page, own] = await Promise.all([
+      at.h === null ? undefined : (fetchHiddenNotificationsPage({cursor: at.h, viewerDid, requestedAt}) as unknown as Promise<NotificationsPage>),
+      at.p === null ? undefined : privateNotificationsPage(at.p, undefined).catch(() => undefined),
+    ])
+    const seenAt = page?.seenAt
+    const mine = (own?.notifications ?? []).map((n) => ({...n, isRead: !!seenAt && n.indexedAt <= seenAt}))
+    const notifications = [...(page?.notifications ?? []), ...(mine as unknown as NotificationView[])].sort((a, b) => b.indexedAt.localeCompare(a.indexedAt))
+    const next = {h: page ? (page.cursor ?? null) : null, p: own ? (own.cursor ?? null) : null}
+    return {
+      notifications,
+      ...(seenAt ? {seenAt} : {}),
+      requestedAt,
+      ...(next.h !== null || next.p !== null ? {cursor: `both:${JSON.stringify(next)}`} : {}),
+    }
   }
   if (mode === 'kryphocron') {
     const source = bridge.source()

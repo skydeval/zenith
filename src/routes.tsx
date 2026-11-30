@@ -68,7 +68,7 @@ const Messages = lazy(() => chatPages().then((m) => ({default: m.Messages})))
 const Conversation = lazy(() => chatPages().then((m) => ({default: m.Conversation})))
 const SavedFeedsSettings = lazy(() => import('./screens/settings/SavedFeeds').then((m) => ({default: m.SavedFeedsSettings})))
 const InterestsSettings = lazy(() => contentMedia().then((m) => ({default: m.InterestsSettings})))
-import {Thread} from './screens/Thread'
+import {SpacePostThread, Thread} from './screens/Thread'
 import {
   AliasFeed,
   AliasFeedLikes,
@@ -155,6 +155,8 @@ export function AppRoutes() {
           <Route path="/moderation/modlists" component={() => <MyLists kind="mod" />} />
           <Route path="/profile/:actor" component={() => <Profile />} />
           <Route path="/profile/:actor/post/:rkey" component={() => <Thread />} />
+          {/* Someone's reply inside a Private account (its owner's own posts use /post/). */}
+          <Route path="/profile/:actor/spost/:author/:rkey" component={() => <SpacePostThread />} />
           <Route path="/profile/:actor/ppost/:rkey/liked-by" component={() => <People kind="liked-by" kryphocron />} />
           <Route path="/profile/:actor/ppost/:rkey/reposted-by" component={() => <People kind="reposted-by" kryphocron />} />
           <Route path="/profile/:actor/ppost/:rkey/quotes" component={() => <Quotes kryphocron />} />

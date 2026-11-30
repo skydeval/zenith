@@ -179,10 +179,16 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
     /* Your Umbrae bookmarks and follows (Following reads the follows' public posts in). */
     void loadHiddenBookmarks(pdsClient, did)
     void loadHiddenFollows(pdsClient, did)
+    /* A Private account's own likes and reposts, which only its space has. */
+    void import('./private-reading').then((m) => m.loadOwnInside()).catch(() => {})
     /* Hidden blocks: applied in your own views, and the block space kept in sync with prism, which enforces them (v0.10.4). */
     void loadHiddenBlocks(pdsClient, did).then(
       () => {
-        void import('../state/umbrae-blocks').then((m) => m.umbraeBlocksChanged())
+        /* A notice a closed tab didn't get to show is shown now. */
+        void import('../state/umbrae-blocks').then((m) => {
+          m.umbraeBlocksChanged()
+          void m.tellBlockNotices()
+        })
         if (!live || getHiddenBlocks(did).length === 0) return
         const blocks = blocksSpace(did)
         if (blocks.ok) handToPrism(pdsClient, blocks.value.toString())

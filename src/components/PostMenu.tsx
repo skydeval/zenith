@@ -7,6 +7,7 @@ import {getTranslatorLink} from '#/locale/helpers'
 import {withAccountMuteNoted} from '#/horizon/mutes/track'
 import {isPrivatePostUri, isPrivateRead} from '#/horizon/private/uri'
 import {reportPostCollection} from '#/horizon/report/kryphocron-report'
+import {hiddenRepostOf} from '#/horizon/umbrae/report'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 import {getMaybeDetachedQuoteEmbed} from '#/state/queries/postgate/util'
 
@@ -46,13 +47,19 @@ import {canActAsOthers} from '../state/system-accounts-store'
  * layout: open the post, its author or anyone it mentions in a new column,
  * right after the one it's in.
  */
-export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: string}) {
+export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: string; repostUri?: string; repostedBy?: {did: string; handle: string; displayName?: string}}) {
   const {bridge} = useApp()
   const c = bridge.clients
   const navigate = useNavigate()
   const [confirm, setConfirm] = createSignal<'delete' | 'hide' | 'block' | 'hideReply' | 'detach' | 'pinGroup'>()
   const [editing, setEditing] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
+  const [reportingRepost, setReportingRepost] = createSignal(false)
+  /* An Umbrae repost someone else made: it can be reported on its own. */
+  const umbraeRepost = () => {
+    const r = hiddenRepostOf(props.repostUri)
+    return r && r.reposter !== c.did ? r : undefined
+  }
   const p = () => props.post
   const isAuthor = () => p().author.did === c.did
   const rootUri = () => (p().record.reply?.root?.uri as string | undefined) ?? p().uri
@@ -227,6 +234,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
     {needsAccount: true, label: 'Block account', hidden: isAuthor() || !!p().author.viewer?.blocking, danger: true, onSelect: () => setConfirm('block')},
     /* An Umbrae post's report goes straight to cairn, only to labelers that can read it (ReportDialog). */
     {needsAccount: true, label: 'Report post', hidden: isAuthor(), danger: true, onSelect: () => setReporting(true)},
+    {needsAccount: true, label: 'Report repost', hidden: !umbraeRepost(), danger: true, onSelect: () => setReportingRepost(true)},
     /* An Umbrae post's settings live in its group; Only me has none (no one else can reply or quote). */
     {needsAccount: true, label: 'Edit interaction settings', hidden: !isAuthor() || isPrivatePostUri(p().uri) || (isHiddenPost() && (!isHidden(p().uri) || inOnlyMe(p().uri) || !umbraeAvailable())), onSelect: () => setEditing(true)},
     {label: 'Copy at:// URI', hidden: isHiddenPost(), onSelect: () => copy(p().uri)},
@@ -290,6 +298,16 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
           open
           onClose={() => setReporting(false)}
         />
+      </Show>
+      <Show when={reportingRepost() && umbraeRepost()}>
+        {(r) => (
+          <ReportDialog
+            subject={{type: 'post', uri: r().uri as AtUriString, cid: '', nsid: reportPostCollection(r().uri)}}
+            label={`Report repost by ${props.repostedBy ? displayName(props.repostedBy as never) : 'this account'}`}
+            open
+            onClose={() => setReportingRepost(false)}
+          />
+        )}
       </Show>
     </>
   )

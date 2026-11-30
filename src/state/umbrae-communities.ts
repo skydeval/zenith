@@ -149,6 +149,10 @@ export async function join(ref: CommunityRef): Promise<'member' | 'requested'> {
   if (!c) throw new Error('Signed out.')
   const state = await joinCommunity(c.pdsClient, ref)
   void refreshMyCommunities()
+  /* Your Umbrae blocks go to its app after joining: say so when it's the first time. */
+  if (state === 'member') {
+    for (const ms of [3000, 10_000]) setTimeout(() => void import('./umbrae-blocks').then((m) => m.tellBlockNotices()), ms)
+  }
   return state
 }
 

@@ -2,7 +2,7 @@ import {createSignal} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {handToPrism} from '#/horizon/umbrae/handoff'
-import {getHiddenBlocks, hiddenBlock, hiddenUnblock} from '#/horizon/umbrae/hidden-blocks'
+import {getHiddenBlocks, hiddenBlock, hiddenUnblock, takeHiddenBlockNotices} from '#/horizon/umbrae/hidden-blocks'
 import {blocksSpace} from '#/horizon/umbrae/rules/space'
 import {getHiddenRelationships} from '#/horizon/umbrae/actor-profile'
 import {hasUmbraeParityScopes} from '#/horizon/umbrae/scopes'
@@ -114,4 +114,25 @@ export async function setUmbraeBlock(subject: string, on: boolean): Promise<void
   } finally {
     umbraeBlocksChanged()
   }
+  void tellBlockNotices()
+}
+
+/*
+ * A community's app gets your Umbrae blocks once you're a member and have
+ * any, so they apply there too. The first time a community gets them, say
+ * so, once.
+ */
+export async function tellBlockNotices(): Promise<void> {
+  const c = getCurrentClients()
+  if (!c) return
+  const shared = takeHiddenBlockNotices(c.did)
+  if (!shared.length) return
+  const {communityId, myCommunities, refreshMyCommunities} = await import('./umbrae-communities')
+  if (!myCommunities()) await refreshMyCommunities().catch(() => {})
+  const names = [
+    ...new Set(shared.map((ref) => myCommunities()?.find((m) => communityId(m.community) === communityId(ref))?.name ?? 'A community')),
+  ]
+  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  const {showMessage} = await import('./interactions')
+  showMessage(`${who} now ${names.length === 1 ? 'has' : 'have'} your Umbrae blocks, so they apply there too.`)
 }

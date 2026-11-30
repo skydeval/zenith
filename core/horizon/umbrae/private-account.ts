@@ -1777,6 +1777,69 @@ export async function listPrivateInteractions(
   }
 }
 
+/**
+ * A page of your Private timeline at one serving app (v0.10.10): posts and
+ * reposts from the Private accounts you follow there that let you in, and
+ * your own, newest first by `sortAt`. Raw, as the read surface gives them.
+ * The cursor is there only on a full page.
+ */
+export async function getPrivateTimeline(
+  pds: Client,
+  app: string,
+  {cursor, limit}: {cursor?: string; limit?: number} = {},
+): Promise<{items: {record: PrivateRecordView; sortAt: string}[]; cursor?: string}> {
+  const out = await queryApp<{items?: unknown; cursor?: unknown}>(
+    pds,
+    app,
+    'tools.umbrae.private.getTimeline',
+    {...(limit ? {limit: String(limit)} : {}), ...(cursor ? {cursor} : {})},
+  )
+  const list = Array.isArray(out.items) ? out.items : []
+  const items = list.flatMap(raw => {
+    const each = (raw ?? {}) as Record<string, unknown>
+    const [record] = readViews([each.record])
+    return record && typeof each.sortAt === 'string' ? [{record, sortAt: each.sortAt}] : []
+  })
+  return {items, ...(typeof out.cursor === 'string' ? {cursor: out.cursor} : {})}
+}
+
+/** A raw notification of your own Private account: an interaction inside it, or a follow request. */
+export type PrivateNotificationView = {
+  reason: string
+  author: string
+  record?: PrivateRecordView
+  indexedAt: string
+}
+
+/**
+ * Your own Private account's notifications (its owner only), newest
+ * first: likes, reposts, replies and quotes inside it, and follow
+ * requests. Raw, as the read surface gives them.
+ */
+export async function listOwnPrivateNotifications(
+  pds: Client,
+  {cursor, app}: {cursor?: string; app?: string} = {},
+): Promise<{notifications: PrivateNotificationView[]; cursor?: string}> {
+  const did = pds.assertDid
+  const out = await queryApp<{notifications?: unknown; cursor?: unknown}>(
+    pds,
+    await appOf(did, app),
+    'app.nearhorizon.umbrae.listPrivateNotifications',
+    {limit: '30', ...(cursor ? {cursor} : {})},
+  )
+  const list = Array.isArray(out.notifications) ? out.notifications : []
+  const notifications = list.flatMap(raw => {
+    const n = (raw ?? {}) as Record<string, unknown>
+    if (typeof n.reason !== 'string' || typeof n.author !== 'string' || typeof n.indexedAt !== 'string') return []
+    const [record] = readViews(n.record ? [n.record] : [])
+    return [{reason: n.reason, author: n.author, indexedAt: n.indexedAt, ...(record ? {record} : {})}]
+  })
+  return {
+    notifications,
+    ...(typeof out.cursor === 'string' ? {cursor: out.cursor} : {}),
+  }
+}
+
 /** A blob a record you may see refers to, through the owner's app. */
 export async function getPrivateBlob(
   pds: Client,

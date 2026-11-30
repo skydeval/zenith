@@ -31,6 +31,8 @@ export type HiddenPostView = {
   }
   indexedAt: string
   likeCount?: number
+  /** Direct replies the viewer may see, once prism serves it. */
+  replyCount?: number
   repostCount?: number
   quoteCount?: number
   viewer?: {

@@ -20,7 +20,7 @@ import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
 import {handlesIn, replyPlace} from '../lib/reply-place'
 import {setScreenTitle} from '../state/titles'
-import {fetchHiddenThread, loadHiddenThread, loadKryphocronThread, rememberHiddenThread, rememberKryphocronThread} from '../state/threads'
+import {fetchHiddenThread, fetchKryphocronThread, lateBranches, loadHiddenThread, loadKryphocronThread, rememberHiddenThread, rememberKryphocronThread} from '../state/threads'
 
 /*
  * A kryphocron thread, read through the shared thread fetch, or a hidden
@@ -98,7 +98,7 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
     if (refreshing || !a || !thread() || thread.loading || document.visibilityState !== 'visible') return
     refreshing = true
     try {
-      const next = props.hidden ? await fetchHiddenThread(a) : await fetchPrivateThreadV2(a, {below: BELOW})
+      const next = props.hidden ? await fetchHiddenThread(a) : await fetchKryphocronThread(a, BELOW)
       if (a === anchor() && !thread.loading) {
         mutate(share(thread(), next as never))
         if (props.hidden) rememberHiddenThread(a, next)
@@ -121,6 +121,16 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
   })
   const timer = setInterval(() => void refresh(), REFRESH_MS)
   onCleanup(() => clearInterval(timer))
+  /* Umbrae replies that came after the thread was shown. */
+  createEffect(
+    on(
+      lateBranches,
+      (late) => {
+        if (late && !props.hidden && late.uri === anchor() && thread() && !thread.loading) mutate(share(thread(), late.answer as never))
+      },
+      {defer: true},
+    ),
+  )
   const soon: ReturnType<typeof setTimeout>[] = []
   createEffect(
     on(

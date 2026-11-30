@@ -1,6 +1,13 @@
 import {type Client} from '@atproto/lex'
 import {deleteLike, like} from '@bsky/sdk'
-import {describe, expect, it} from 'vitest'
+import {describe, expect, it, vi} from 'vitest'
+
+/* An account that isn't Private: likes and reposts are public writes. */
+vi.mock('#/horizon/umbrae/private-writes', () => ({
+  interactPrivately: async () => undefined,
+  isPrivateSpaceRecord: () => false,
+  deletePrivateSpaceRecord: async () => {},
+}))
 
 import type {PostView} from '../types'
 import {clearInteractionError, interactionError, isOn, shownCount, toggle} from './interactions'
