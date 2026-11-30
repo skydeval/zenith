@@ -284,6 +284,94 @@ async function pooled<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Pr
   return out
 }
 
+/* ---- Gates: who can reply, and quoting ---- */
+
+type Gate = {allow?: Obj[]; hiddenReplies?: string[]; embeddingRules?: Obj[]; detachedEmbeddingUris?: string[]}
+const THREADGATE = 'app.bsky.feed.threadgate'
+const POSTGATE = 'app.bsky.feed.postgate'
+
+/** A post's gate record's address in its Private space: the same key, by the post's author. */
+function gateUri(postUri: string, collection: string): string | undefined {
+  const m = /^(at:space\/did:[^/]+\/tools\.umbrae\.private\/self)\/(did:[^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/.exec(postUri)
+  return m ? `${m[1]}/${m[2]}/${collection}/${m[3]}` : undefined
+}
+
+const gates = new Map<string, Promise<Gate | undefined>>()
+
+/** The threadgates or postgates of Private posts, by post address (none where there isn't one). */
+async function gatesOf(c: Clients, posts: string[], collection: string): Promise<Map<string, Gate>> {
+  const want = [...new Set(posts)].filter((u) => gateUri(u, collection) && !gates.has(`${collection} ${u}`))
+  if (want.length) {
+    const read = privateRecords(c, want.map((u) => gateUri(u, collection)!))
+    for (const u of want) {
+      const key = `${collection} ${u}`
+      gates.set(
+        key,
+        read.then(
+          (found) => found.get(gateUri(u, collection)!)?.value as Gate | undefined,
+          () => undefined,
+        ),
+      )
+      setTimeout(() => gates.delete(key), 60_000)
+    }
+  }
+  const out = new Map<string, Gate>()
+  for (const u of new Set(posts)) {
+    const g = await gates.get(`${collection} ${u}`)
+    if (g) out.set(u, g)
+  }
+  return out
+}
+
+const relations = new Map<string, Promise<{follows: boolean; followedBy: boolean} | undefined>>()
+
+/** Whether `who` follows `author`, and `author` follows `who` (publicly), kept a few minutes. */
+function relationOf(c: Clients, author: string, who: string) {
+  const key = `${author} ${who}`
+  let hit = relations.get(key)
+  if (!hit) {
+    hit = (c.appviewClient.call(app.bsky.graph.getRelationships, {actor: author, others: [who]} as never) as Promise<unknown>).then(
+      (r) => {
+        const rel = (r as {relationships?: {following?: string; followedBy?: string}[]}).relationships?.[0]
+        return rel ? {follows: !!rel.followedBy, followedBy: !!rel.following} : undefined
+      },
+      () => undefined,
+    )
+    relations.set(key, hit)
+    setTimeout(() => relations.delete(key), 5 * 60_000)
+  }
+  return hit
+}
+
+const mentions = (record: Obj) =>
+  (Array.isArray(record.facets) ? record.facets : []).flatMap((f) => (isObj(f) && Array.isArray(f.features) ? f.features.flatMap((x) => (isObj(x) && str(x.did) ? [str(x.did)!] : [])) : []))
+
+/**
+ * Whether `who` may reply in a thread whose root is `root`, under its
+ * threadgate (none: everyone). A rule that can't be decided here (a list)
+ * lets them, as public threads' undecidable rules do.
+ */
+async function mayReply(c: Clients, root: {uri: string; author: string; record: Obj}, gate: Gate | undefined, who: string): Promise<boolean> {
+  if (!gate || gate.allow === undefined || who === root.author) return true
+  for (const rule of gate.allow) {
+    if (rule.$type === `${THREADGATE}#mentionRule` && mentions(root.record).includes(who)) return true
+    if (rule.$type === `${THREADGATE}#listRule`) return true
+    if (rule.$type === `${THREADGATE}#followerRule` && (await relationOf(c, root.author, who))?.follows) return true
+    if (rule.$type === `${THREADGATE}#followingRule` && (await relationOf(c, root.author, who))?.followedBy) return true
+  }
+  return false
+}
+
+/** Whether a quote at `quoteUri` of a post may stand, under the quoted post's postgate. */
+function mayQuote(gate: Gate | undefined, quotedAuthor: string, quoteAuthor: string, quoteUri: string): boolean {
+  if (!gate || quoteAuthor === quotedAuthor) return true
+  if (gate.detachedEmbeddingUris?.includes(quoteUri)) return false
+  return !gate.embeddingRules?.some((r) => r.$type === `${POSTGATE}#disableRule`)
+}
+
+/** The root of the thread a post is in. */
+const rootOf = (p: PostView) => p.record.reply?.root.uri ?? p.uri
+
 /* ---- Records to post views ---- */
 
 /**
@@ -299,7 +387,7 @@ export async function toPostViews(c: Clients, records: PrivateRecordView[], {quo
     quoteUris.length ? postsAnywhere(c, quoteUris) : Promise.resolve(undefined),
     counts ? pooled(posts, 4, (r) => countsOf(c, ownerOf(r.uri) ?? r.author, r.uri).catch(() => undefined)) : Promise.resolve([] as (Counts | undefined)[]),
   ])
-  return Promise.all(
+  const views = await Promise.all(
     posts.map(async (r, i): Promise<PostView> => {
       const owner = ownerOf(r.uri) ?? r.author
       const embed = await embedView(c, owner, r.value, quoted)
@@ -320,6 +408,51 @@ export async function toPostViews(c: Clients, records: PrivateRecordView[], {quo
       }
     }),
   )
+  return quotes ? withGates(c, views, quoted) : views
+}
+
+/**
+ * Posts with their gates applied for you: replies off where the thread's
+ * threadgate doesn't let you, quoting off where the post's postgate
+ * doesn't, and a quote its quoted post refuses shown as removed.
+ */
+async function withGates(c: Clients, views: PostView[], quoted: Map<string, PostView> | undefined): Promise<PostView[]> {
+  const roots = [...new Set(views.map(rootOf).filter(isPrivateSpaceUri))]
+  const quotedPrivate = [...(quoted?.keys() ?? [])].filter(isPrivateSpaceUri)
+  const [threadgates, postgates, rootViews] = await Promise.all([
+    gatesOf(c, roots, THREADGATE),
+    gatesOf(c, [...views.map((v) => v.uri), ...quotedPrivate].filter(isPrivateSpaceUri), POSTGATE),
+    postsAnywhereBare(c, roots.filter((u) => !views.some((v) => v.uri === u))),
+  ])
+  const rootView = (u: string) => views.find((v) => v.uri === u) ?? rootViews.get(u)
+  return Promise.all(
+    views.map(async (v) => {
+      const viewer = {...v.viewer}
+      const root = rootOf(v)
+      const rv = rootView(root)
+      if (rv && threadgates.has(root) && !(await mayReply(c, {uri: root, author: rv.author.did, record: rv.record as unknown as Obj}, threadgates.get(root), c.did))) viewer.replyDisabled = true
+      if (v.author.did !== c.did && postgates.get(v.uri)?.embeddingRules?.some((r) => r.$type === `${POSTGATE}#disableRule`)) viewer.embeddingDisabled = true
+      const q = quoteUriOf(v.record as unknown as Obj)
+      const qv = q ? quoted?.get(q) : undefined
+      const embed = qv && !mayQuote(postgates.get(qv.uri), qv.author.did, v.author.did, v.uri) ? detached(v.embed, qv.uri) : v.embed
+      return {...v, viewer, ...(embed ? {embed} : {})}
+    }),
+  )
+}
+
+/** An embed with its quote shown as removed by the quoted post's author. */
+function detached(embed: EmbedView | undefined, uri: string): EmbedView | undefined {
+  const record = {$type: 'app.bsky.embed.record#viewDetached', uri, detached: true} as EmbeddedRecord
+  if (embed?.$type === 'app.bsky.embed.record#view') return {...embed, record}
+  if (embed?.$type === 'app.bsky.embed.recordWithMedia#view') return {...embed, record: {record}}
+  return embed
+}
+
+/** Posts by address, without their own gates or quotes read (a thread's root, for its threadgate). */
+async function postsAnywhereBare(c: Clients, uris: string[]): Promise<Map<string, PostView>> {
+  if (!uris.length) return new Map()
+  const raw = await privateRecords(c, uris)
+  return new Map((await toPostViews(c, [...raw.values()], {quotes: false, counts: false})).map((v) => [v.uri, v]))
 }
 
 /* ---- A Private account's author feed ---- */
@@ -418,9 +551,20 @@ export async function privateThread(uri: string): Promise<{thread: ThreadItem[]}
 
   const items: ThreadItem[] = [...parents.map((p, i) => postItem(p, i - parents.length)), postItem(anchor, 0)]
   const oldest = (a: PostView, b: PostView) => a.indexedAt.localeCompare(b.indexedAt)
+  /* The thread's threadgate: replies it refuses, and those its author hid, are left out. */
+  const rootUri = rootOf(anchor)
+  const root = rootUri === anchor.uri ? anchor : (parents.find((p) => p.uri === rootUri) ?? (await postsAnywhereBare(c, [rootUri])).get(rootUri))
+  const gate = isPrivateSpaceUri(rootUri) ? (await gatesOf(c, [rootUri], THREADGATE)).get(rootUri) : undefined
+  const allowed = async (list: PostView[]) => {
+    if (!gate || !root) return list
+    const keep = await Promise.all(
+      list.map(async (r) => !gate.hiddenReplies?.includes(r.uri) && (await mayReply(c, {uri: rootUri, author: root.author.did, record: root.record as unknown as Obj}, gate, r.author.did))),
+    )
+    return list.filter((_, i) => keep[i])
+  }
   /* Replies name the post by its space form, whichever form it was opened by. */
-  const first = (await toPostViews(c, await repliesUnder(c, owner, anchor.uri))).sort(oldest)
-  const second = await pooled(first, 4, async (r) => (await toPostViews(c, await repliesUnder(c, owner, r.uri))).sort(oldest))
+  const first = (await allowed(await toPostViews(c, await repliesUnder(c, owner, anchor.uri)))).sort(oldest)
+  const second = await pooled(first, 4, async (r) => (await allowed(await toPostViews(c, await repliesUnder(c, owner, r.uri)))).sort(oldest))
   first.forEach((r, i) => {
     items.push(postItem(r, 1))
     for (const rr of second[i] ?? []) items.push(postItem(rr, 2))
@@ -467,6 +611,36 @@ async function rawNotifications(c: Clients, app: string, cursor: string | undefi
 }
 
 /**
+ * Whether a notification is one you don't see: from someone you mute or
+ * block (publicly, by list, or in Umbrae) or who blocks you, or a reply or
+ * quote its thread's or post's gates refuse (the app sends those anyway).
+ */
+async function leftOut(c: Clients, n: RawNotification, actor: ProfileBasic | undefined): Promise<boolean> {
+  const v = actor?.viewer
+  if (v?.muted || v?.blocking || v?.blockedBy) return true
+  const {umbraeBlocks, umbraeBlocksYou} = await import('../state/umbrae-blocks')
+  if (umbraeBlocks(n.author) || umbraeBlocksYou(n.author)) return true
+  const value = n.record?.value
+  if (!value || !n.record) return false
+  if (n.reason === 'reply' && isObj(value.reply) && isObj(value.reply.root)) {
+    const rootUri = str(value.reply.root.uri)
+    if (!rootUri || !isPrivateSpaceUri(rootUri)) return false
+    const [gate, root] = await Promise.all([gatesOf(c, [rootUri], THREADGATE).then((g) => g.get(rootUri)), postsAnywhereBare(c, [rootUri]).then((m) => m.get(rootUri))])
+    if (!gate || !root) return false
+    return !!gate.hiddenReplies?.includes(n.record.uri) || !(await mayReply(c, {uri: rootUri, author: root.author.did, record: root.record as unknown as Obj}, gate, n.author))
+  }
+  if (n.reason === 'quote') {
+    const q = quoteUriOf(value)
+    if (!q || !isPrivateSpaceUri(q)) return false
+    const gate = (await gatesOf(c, [q], POSTGATE)).get(q)
+    /* The quoted post's author is the repo in its space address. */
+    const quotedAuthor = /\/(did:[^/]+)\/app\.bsky\.feed\.post\/[^/]+$/.exec(q)?.[1] ?? ''
+    return !mayQuote(gate, quotedAuthor, n.author, n.record.uri)
+  }
+  return false
+}
+
+/**
  * A page of your Private-account notifications: as an owner, likes,
  * reposts, replies, quotes and follow requests on yours; for anyone,
  * mentions in Private accounts that let you in, and approved follow
@@ -478,8 +652,9 @@ export async function privateNotificationsPage(cursor: string | undefined, seenA
   const app = await servingApp()
   if (!app) return {notifications: []}
   const out = await rawNotifications(c, app, cursor)
-  const raw = out.items
-  const authors = await profilesOf(c, raw.map((n) => n.author))
+  const authors = await profilesOf(c, out.items.map((n) => n.author))
+  const out_ = await Promise.all(out.items.map((n) => leftOut(c, n, authors.get(n.author)).catch(() => false)))
+  const raw = out.items.filter((_, i) => !out_[i])
   /* What each is about: the reply, quote or mentioning post itself, and the post of yours it's on. */
   const ownPost = (reason: string) => reason === 'reply' || reason === 'quote' || reason === 'mention'
   const records = raw.flatMap((n) => (n.record && ownPost(n.reason) ? [n.record] : []))
@@ -517,7 +692,16 @@ export async function privateUnreadCount(): Promise<number> {
   const c = getCurrentClients()
   if (!c?.did) return 0
   const app = await servingApp()
-  return app ? getPrivateUnreadCount(c.pdsClient, app).catch(() => 0) : 0
+  if (!app) return 0
+  const count = await getPrivateUnreadCount(c.pdsClient, app).catch(() => 0)
+  if (!count) return 0
+  /* The app counts what you don't see too (muted, blocked, gated): those among the newest are taken off. */
+  const page = await rawNotifications(c, app, undefined).catch(() => undefined)
+  const unread = (page?.items ?? []).filter((n) => n.isRead === false)
+  if (!unread.length) return count
+  const authors = await profilesOf(c, unread.map((n) => n.author))
+  const hidden = (await Promise.all(unread.map((n) => leftOut(c, n, authors.get(n.author)).catch(() => false)))).filter(Boolean).length
+  return Math.max(0, count - hidden)
 }
 
 /** Mark Private-account notifications seen, with the Umbrae ones. Never throws. */

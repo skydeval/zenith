@@ -17,6 +17,7 @@ import {type QueryClient} from '@tanstack/react-query'
 
 import {type PostOpts, resolveEmbed, resolveRT} from '#/lib/api'
 import {computeCid} from '#/lib/api/computeCid'
+import {createThreadgateRecord, threadgateAllowUISettingToAllowRecordValue} from '#/state/queries/threadgate'
 import {nextTid} from '#/horizon/tid-clock'
 import {app} from '#/lexicons'
 import {getOwnPrivateDeclaration, getPrivateDeclaration, getPrivateRecords} from './private-account'
@@ -27,6 +28,8 @@ import {SpaceRecordUri, type SpaceRef} from './rules/uri'
 const POST = 'app.bsky.feed.post'
 const LIKE = 'app.bsky.feed.like'
 const REPOST = 'app.bsky.feed.repost'
+const THREADGATE = 'app.bsky.feed.threadgate'
+const POSTGATE = 'app.bsky.feed.postgate'
 
 type Ref = {uri: string; cid: string}
 
@@ -197,9 +200,40 @@ export async function postPrivateSpace(queryClient: QueryClient, opts: PostOpts)
     const cid = typeof out?.cid === 'string' ? out.cid : await computeCid(record as never)
     const ref = {uri: uri.value.toString(), cid}
     written.push(ref)
+    await writeGates(pds, space, did, rkey, ref.uri, {
+      // Who can reply: a new thread's first post only, and only the owner's count.
+      threadgate: i === 0 && !reply && space.authority === did ? opts.thread.threadgate : undefined,
+      postgate: opts.thread.postgate,
+      createdAt: record.createdAt as string,
+    })
     reply = {root: reply?.root ?? ref, parent: ref}
   }
   return {uris: opts.returnUris ? written.map(w => w.uri) : []}
+}
+
+/**
+ * A post's gates in its space, as the composer set them (at the post's own
+ * key, as public gates are): who can reply, on a new thread of the owner's;
+ * and quoting, on any of your own posts.
+ */
+async function writeGates(
+  pds: Client,
+  space: SpaceRef,
+  did: string,
+  rkey: string,
+  post: string,
+  {threadgate, postgate, createdAt}: {threadgate: PostOpts['thread']['threadgate'] | undefined; postgate: PostOpts['thread']['postgate']; createdAt: string},
+) {
+  if (threadgate?.some(tg => tg.type !== 'everybody')) {
+    const record = createThreadgateRecord({createdAt, post, allow: threadgateAllowUISettingToAllowRecordValue(threadgate)}) as unknown as Record<string, unknown>
+    check(space, did, THREADGATE, rkey, record)
+    await createSpaceRecord(pds, {space: space.toString(), repo: did, collection: THREADGATE, rkey, record})
+  }
+  if (postgate.embeddingRules?.length || postgate.detachedEmbeddingUris?.length) {
+    const record = {...postgate, $type: POSTGATE, createdAt, post} as Record<string, unknown>
+    check(space, did, POSTGATE, rkey, record)
+    await createSpaceRecord(pds, {space: space.toString(), repo: did, collection: POSTGATE, rkey, record})
+  }
 }
 
 /* ---- Likes and reposts ---- */
