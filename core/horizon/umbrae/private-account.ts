@@ -1803,6 +1803,25 @@ export async function getPrivateTimeline(
   return {items, ...(typeof out.cursor === 'string' ? {cursor: out.cursor} : {})}
 }
 
+/**
+ * How many of your Private-account notifications are newer than `since`
+ * (capped at 100), at a serving app. Without `since`, prism's own seen
+ * time for a member, else all of them.
+ */
+export async function getPrivateUnreadCount(
+  pds: Client,
+  app: string,
+  since?: string,
+): Promise<number> {
+  const out = await queryApp<{count?: unknown}>(
+    pds,
+    app,
+    'app.nearhorizon.umbrae.getPrivateUnreadCount',
+    since ? {since} : {},
+  )
+  return typeof out.count === 'number' ? out.count : 0
+}
+
 /** A raw notification of your own Private account: an interaction inside it, or a follow request. */
 export type PrivateNotificationView = {
   reason: string
@@ -1812,9 +1831,11 @@ export type PrivateNotificationView = {
 }
 
 /**
- * Your own Private account's notifications (its owner only), newest
- * first: likes, reposts, replies and quotes inside it, and follow
- * requests. Raw, as the read surface gives them.
+ * Your Private-account notifications at a serving app, newest first: as an
+ * owner, likes, reposts, replies and quotes inside yours, and follow
+ * requests; and for anyone, mentions of you in Private accounts that let
+ * you in. Raw, as the read surface gives them. Without `app`, your own
+ * account's serving app.
  */
 export async function listOwnPrivateNotifications(
   pds: Client,

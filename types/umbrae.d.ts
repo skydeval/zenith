@@ -705,6 +705,7 @@ declare module '#/horizon/umbrae/private-account' {
   export function listPrivateInteractions(pds: Client, owner: string, subject: string, opts?: {collection?: string; cursor?: string; app?: string}): Promise<{records: PrivateRecordView[]; cursor?: string; blocked: unknown[]}>
   export function getPrivateBlob(pds: Client, actor: string, cid: string, opts?: {app?: string}): Promise<{bytes: ArrayBuffer; type: string}>
   export function getPrivateTimeline(pds: Client, app: string, opts?: {cursor?: string; limit?: number}): Promise<{items: {record: PrivateRecordView; sortAt: string}[]; cursor?: string}>
+  export function getPrivateUnreadCount(pds: Client, app: string, since?: string): Promise<number>
   export type PrivateNotificationView = {reason: string; author: string; record?: PrivateRecordView; indexedAt: string}
   export function listOwnPrivateNotifications(pds: Client, opts?: {cursor?: string; app?: string}): Promise<{notifications: PrivateNotificationView[]; cursor?: string}>
 }

@@ -8,7 +8,7 @@ import {app} from '../lexicons'
 import {serverNow} from '../lib/server-clock'
 import type {PostView, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
-import {privateNotificationsPage} from './private-reading'
+import {privateNotificationsPage, privateSeenAt, privateUnreadCount, setPrivateSeenAt} from './private-reading'
 import {umbraeReadable} from './umbrae'
 
 /*
@@ -97,7 +97,8 @@ export async function fetchNotificationsPage(
       at.p === null ? undefined : privateNotificationsPage(at.p, undefined).catch(() => undefined),
     ])
     const seenAt = page?.seenAt
-    const mine = (own?.notifications ?? []).map((n) => ({...n, isRead: !!seenAt && n.indexedAt <= seenAt}))
+    const ownSeen = privateSeenAt(viewerDid) ?? seenAt
+    const mine = (own?.notifications ?? []).map((n) => ({...n, isRead: !!ownSeen && n.indexedAt <= ownSeen}))
     const notifications = [...(page?.notifications ?? []), ...(mine as unknown as NotificationView[])].sort((a, b) => b.indexedAt.localeCompare(a.indexedAt))
     const next = {h: page ? (page.cursor ?? null) : null, p: own ? (own.cursor ?? null) : null}
     return {
@@ -130,6 +131,8 @@ export async function fetchNotificationsPage(
 export async function markSeen(bridge: Bridge, mode: NotificationsMode, requestedAt: number): Promise<boolean> {
   const {appviewClient, pdsClient, prismClient, did, queryClient} = bridge.clients
   if (mode === 'hidden') {
+    /* Private-account notifications go by the same time, kept here too. */
+    setPrivateSeenAt(did, new Date(requestedAt).toISOString())
     return updateHiddenSeen(pdsClient, new Date(requestedAt).toISOString()).then(
       () => true,
       () => false,
@@ -150,7 +153,7 @@ export async function markSeen(bridge: Bridge, mode: NotificationsMode, requeste
 /** Unread counts for the nav badge: public from the AppView, kryphocron-only and hidden from prism. */
 export async function unreadCounts(bridge: Bridge): Promise<{public: number; kryphocron: number; hidden: number}> {
   const {appviewClient, pdsClient} = bridge.clients
-  const [pub, kryph, hidden] = await Promise.all([
+  const [pub, kryph, hidden, own] = await Promise.all([
     appviewClient
       .call(app.bsky.notification.getUnreadCount, {})
       .then((r) => (r as {count: number}).count)
@@ -161,6 +164,7 @@ export async function unreadCounts(bridge: Bridge): Promise<{public: number; kry
           .catch(() => 0)
       : Promise.resolve(0),
     umbraeReadable() ? getHiddenUnreadCount(pdsClient).catch(() => 0) : Promise.resolve(0),
+    umbraeReadable() ? privateUnreadCount() : Promise.resolve(0),
   ])
-  return {public: pub, kryphocron: kryph, hidden}
+  return {public: pub, kryphocron: kryph, hidden: hidden + own}
 }
