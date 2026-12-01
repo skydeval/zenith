@@ -659,8 +659,10 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* What the card shows: an external page's title, text and picture, or a Bluesky record's name. */
   const linkPreview = () => {
     const url = linkCardUrl()
+    /* Read only once it's in: reading it while it loads would blank the whole column until it arrives. */
+    if (!url || linkCard.state !== 'ready') return undefined
     const r = linkCard()
-    if (!url || !r || linkCard.loading) return undefined
+    if (!r) return undefined
     if (r.type === 'external') return {url, title: r.title || url, description: r.description, thumb: r.thumb?.source.path}
     /* Beside a quote, a link to another record has no card: the post quotes one. */
     if (r.type === 'record' && !target().quote) {
