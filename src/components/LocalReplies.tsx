@@ -2,6 +2,7 @@ import {createEffect, createResource, For, on, Show} from 'solid-js'
 
 import {useApp} from '../state/api-context'
 import {announceDeck} from '../state/deck'
+import {handleOf} from '../state/handles'
 import {localRepliesTo, type LocalReply} from '../state/reply'
 import type {PostView, ProfileBasic} from '../types'
 import {PostCard} from './PostCard'
@@ -17,21 +18,23 @@ import {PostCard} from './PostCard'
  */
 const profiles = new Map<string, Promise<ProfileBasic>>()
 
-export function LocalReplies(props: {parentUri: string; found?: (uri: string) => PostView | undefined}) {
+/** An account's profile, read once (the signed-in one unless `author` names another), and a stand-in post for a reply written here. */
+function useStandIn(author?: string) {
   const {api, bridge} = useApp()
-  const did = bridge.clients.did
+  const did = author?.startsWith('did:') ? author : bridge.clients.did
   const [me] = createResource(() => {
     let p = profiles.get(did)
     if (!p) {
-      p = api.profile(did).catch(() => ({did, handle: bridge.clients.handle ?? did}) as ProfileBasic)
+      p = api.profile(did).catch(() => ({did, handle: did === bridge.clients.did ? (bridge.clients.handle ?? handleOf(did) ?? '') : (handleOf(did) ?? '')}) as ProfileBasic)
       profiles.set(did, p)
     }
     return p
   })
-  const standIn = (r: LocalReply): PostView => ({
+  return (r: LocalReply): PostView => ({
     uri: r.uri ?? `at://${did}/app.bsky.feed.post/${r.key}`,
     cid: r.key,
-    author: me() ?? ({did, handle: bridge.clients.handle ?? did} as ProfileBasic),
+    /* Read only once it's in: reading it while it loads would blank the column. */
+    author: (me.state === 'ready' ? me() : undefined) ?? ({did, handle: did === bridge.clients.did ? (bridge.clients.handle ?? handleOf(did) ?? '') : (handleOf(did) ?? '')} as ProfileBasic),
     record: {$type: 'app.bsky.feed.post', text: r.text, createdAt: r.createdAt} as PostView['record'],
     indexedAt: r.createdAt,
     replyCount: 0,
@@ -39,6 +42,24 @@ export function LocalReplies(props: {parentUri: string; found?: (uri: string) =>
     likeCount: 0,
     viewer: {},
   })
+}
+
+/**
+ * A reply you just sent, opened in a column before the server has it: shown
+ * at once from what you wrote, readable but not yet acted on, until the real
+ * post takes its place.
+ */
+export function SentStandIn(props: {reply: LocalReply; author?: string}) {
+  const standIn = useStandIn(props.author)
+  return (
+    <div class="post-standin">
+      <PostCard post={standIn(props.reply)} variant="focus" inactive />
+    </div>
+  )
+}
+
+export function LocalReplies(props: {parentUri: string; found?: (uri: string) => PostView | undefined}) {
+  const standIn = useStandIn()
   return (
     <Show when={localRepliesTo(props.parentUri).length}>
       <ol class="local-replies" aria-label="Your replies">

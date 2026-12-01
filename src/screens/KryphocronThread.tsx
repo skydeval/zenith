@@ -10,12 +10,12 @@ import {findShownHiddenPost} from '#/horizon/umbrae/facts'
 import {findHiddenPostByLink} from '#/horizon/umbrae/post-link'
 
 import {KeyedFor} from '../components/KeyedFor'
-import {LocalReplies} from '../components/LocalReplies'
+import {LocalReplies, SentStandIn} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
 import {share} from '../lib/keep-same'
 import {tidTime} from '../lib/tid'
 import {displayName} from '../lib/paths'
-import {composer, localRepliesTo, localReplyUris} from '../state/reply'
+import {authorAndKey, composer, localRepliesTo, localReplyUris, sentRecently, sentReply} from '../state/reply'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
 import {handlesIn, replyPlace} from '../lib/reply-place'
@@ -78,13 +78,24 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
    * Until two minutes after it was written it reads as Loading, and is
    * asked for again every 1.5 s, never "deleted".
    */
+  /* Which post this is: from its address (a column), or its link. */
+  const which = () => (props.uri ? authorAndKey(props.uri) : {author: decodeURIComponent(params.actor), rkey: decodeURIComponent(params.rkey)})
   const freshOwn = () => {
-    if (!props.hidden || props.uri) return false
+    if (!props.hidden) return false
+    const {author, rkey} = which()
+    if (!author || !rkey) return false
+    /* Sent from this device just now, from any of your accounts. */
+    if (sentRecently(author, rkey)) return true
     const me = getCurrentClients()
-    const actor = decodeURIComponent(params.actor)
-    if (!me || (actor !== me.did && actor !== (me as {handle?: string}).handle)) return false
-    const at = tidTime(decodeURIComponent(params.rkey))
+    if (!me || (author !== me.did && author !== (me as {handle?: string}).handle)) return false
+    const at = tidTime(rkey)
     return at !== undefined && Date.now() - at < 120_000
+  }
+  /* The reply you just sent, when that's what this is: shown at once from what you wrote. */
+  const sentHere = () => {
+    const {author, rkey} = which()
+    const r = sentReply(author, rkey)
+    return r ? {reply: r, author} : undefined
   }
   const anchor = () =>
     props.uri ?? (props.hidden ? linked() : `at://${decodeURIComponent(params.actor)}/${PP_COLLECTION}/${decodeURIComponent(params.rkey)}`)
@@ -110,11 +121,13 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
       refreshing = false
     }
   }
-  const notYet = () => freshOwn() && !linked.loading && (!linked() || (!thread.loading && !items().length))
+  /* Its address known: given (a column), or found from its link. */
+  const located = () => !!props.uri || !!linked()
+  const notYet = () => freshOwn() && !linked.loading && (!located() || (!thread.loading && !items().length))
   createEffect(() => {
     if (!notYet()) return
     const again = setInterval(() => {
-      if (!linked()) void refetchLinked()
+      if (!located()) void refetchLinked()
       else void refetchThread()
     }, 1500)
     onCleanup(() => clearInterval(again))
@@ -205,7 +218,14 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
     <section aria-label={props.hidden ? 'Umbrae thread' : 'Kryphocron thread'} ref={(el) => pinned.watch(el)}>
       <Switch>
         <Match when={notYet()}>
-          <p class="muted pad">Loading…</p>
+          <Show when={sentHere()} fallback={<p class="muted pad">Loading…</p>}>
+            {(s) => (
+              <div class="focus-anchor">
+                <h2 class="sr">Post</h2>
+                <SentStandIn reply={s().reply} author={s().author} />
+              </div>
+            )}
+          </Show>
         </Match>
         <Match when={props.hidden && !props.uri && linked.loading}>
           <p class="muted pad">Looking for this post…</p>

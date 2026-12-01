@@ -234,6 +234,39 @@ export function localRepliesTo(parentUri: string) {
   return composer.local.filter((r) => r.parentUri === parentUri)
 }
 
+/** A post's author and key, from its address (an at:// address or an Umbrae one). */
+export function authorAndKey(uri: string): {author: string; rkey: string} {
+  const parts = uri.split('/')
+  return {author: parts[parts.length - 3] ?? '', rkey: parts[parts.length - 1] ?? ''}
+}
+
+/*
+ * Posts sent from this device in the last two minutes, by author and key, from
+ * whichever account (a system account's too): while the server catches up,
+ * their column says Loading and shows what was written, never "deleted".
+ */
+const justSent = new Map<string, number>()
+const SENT_FRESH_MS = 120_000
+
+export function noteSent(uri: string) {
+  const {author, rkey} = authorAndKey(uri)
+  if (author && rkey) justSent.set(`${author} ${rkey}`, Date.now())
+}
+
+export function sentRecently(author: string, rkey: string): boolean {
+  const at = justSent.get(`${author} ${rkey}`)
+  return at !== undefined && Date.now() - at < SENT_FRESH_MS
+}
+
+/** The reply written here that became the post `author`/`rkey`, if it's one. */
+export function sentReply(author: string, rkey: string) {
+  return composer.local.find((r) => {
+    if (!r.uri) return false
+    const k = authorAndKey(r.uri)
+    return k.author === author && k.rkey === rkey
+  })
+}
+
 /** Addresses of replies sent this session, which their thread shows under the post they answer. */
 export function localReplyUris(): Set<string> {
   return new Set(composer.local.flatMap((r) => (r.uri ? [r.uri] : [])))
@@ -274,6 +307,8 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
   closeCompose(id)
   try {
     const uris = await sendCompose(deps, target, text)
+    /* Before it opens: the column knows it's yours and just sent, from whichever account. */
+    for (const u of uris) noteSent(u)
     /*
      * On a wide screen a new post opens in a column of its own, and a reply
      * opens where it was written, in its composer's column (the deck says
