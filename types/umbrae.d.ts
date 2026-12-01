@@ -157,7 +157,7 @@ declare module '#/horizon/umbrae/exemptions' {
   export function removeExemption(pds: Client, did: string, uri: string): Promise<void>
   export function subjectAccountOf(uri: string): string | undefined
   export function isLabelExempt(items: KeptExemption[], subject: string, labeler: string, val: string): boolean
-  export function stripExempted(body: unknown, items: KeptExemption[], mutes?: Map<string, unknown>, blocks?: Map<string, unknown>): boolean
+  export function stripExempted(body: unknown, items: KeptExemption[], mutes?: Map<string, unknown>, blocks?: Map<string, unknown>, followsQuietly?: (did: string) => boolean, quietFollows?: boolean): boolean
 }
 
 declare module '#/horizon/umbrae/rules/social' {

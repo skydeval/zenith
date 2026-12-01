@@ -43,6 +43,27 @@ describe('a list never blocks or mutes someone you follow', () => {
     expect(hiddenBlocks(ME).has('did:plc:x')).toBe(true)
   })
 
+  it('counts an Umbrae follow inside an answer, lifting a public list’s block or mute the AppView set', () => {
+    const blocks = new Map([['did:plc:q', list('blocks', ['did:plc:q'])]]) as never
+    const body = {
+      profiles: [
+        {did: 'did:plc:q', handle: 'q.test', viewer: {}},
+        {did: 'did:plc:pub', handle: 'pub.test', viewer: {blockingByList: {uri: 'at://did:plc:owner/app.bsky.graph.list/pubblock'}, mutedByList: {uri: 'at://did:plc:owner/app.bsky.graph.list/pubmute'}, muted: true}},
+        {did: 'did:plc:other', handle: 'other.test', viewer: {blockingByList: {uri: 'at://did:plc:owner/app.bsky.graph.list/pubblock'}, blocking: 'at://did:plc:me/app.bsky.graph.block/1'}},
+      ],
+    }
+    const quiet = new Set(['did:plc:q', 'did:plc:pub'])
+    stripExempted(body, [], new Map(), blocks, (did) => quiet.has(did), true)
+    const [q, pub, other] = body.profiles.map((p) => p.viewer as Record<string, unknown>)
+    expect(q.blockingByList).toBeUndefined()
+    expect(pub.blockingByList).toBeUndefined()
+    expect(pub.mutedByList).toBeUndefined()
+    expect(pub.muted).toBe(false)
+    // Not followed through Umbrae: the AppView's list block and a direct block both stay.
+    expect(other.blockingByList).toBeDefined()
+    expect(other.blocking).toBeDefined()
+  })
+
   it('goes by each view’s own follow inside an answer', () => {
     const blocks = new Map([['did:plc:a', list('blocks', ['did:plc:a'])], ['did:plc:b', list('blocks', ['did:plc:b'])]]) as never
     const body = {

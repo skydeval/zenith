@@ -19,6 +19,7 @@ import {toDatetimeString} from '@atproto/syntax'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {nextTidStr} from '#/horizon/tid-clock'
+import {hiddenFollowSubjects, isFollowingHidden} from './follows'
 import {ensureOnlyMe} from './groups'
 import {
   HIDDEN_LIST_VIEW_CID,
@@ -268,8 +269,11 @@ export function stripExempted(
   items: KeptExemption[],
   mutes: Map<string, HiddenList> = new Map(),
   blocks: Map<string, HiddenList> = new Map(),
+  /** Whether the reader follows `did` through Umbrae, which the AppView never hears of. */
+  followsQuietly: (did: string) => boolean = () => false,
+  quietFollows = false,
 ): boolean {
-  if (items.length === 0 && mutes.size === 0 && blocks.size === 0) {
+  if (items.length === 0 && mutes.size === 0 && blocks.size === 0 && !quietFollows) {
     return false
   }
   let changed = false
@@ -307,6 +311,23 @@ export function stripExempted(
       // blocks or mutes someone the reader follows (blocks of one person do).
       const following = typeof viewer?.following === 'string'
       if (viewer) noteFollowing(view.did, following)
+      // An Umbrae follow counts as much as a public one, but the AppView
+      // doesn't know it: a public list's block or mute it set is lifted here.
+      const quietly = !following && followsQuietly(view.did)
+      const exempt = following || quietly
+      if (viewer && quietly) {
+        const blockList = (viewer.blockingByList as {uri?: unknown} | undefined)?.uri
+        if (blockList !== undefined) {
+          delete viewer.blockingByList
+          if (viewer.blocking === blockList) delete viewer.blocking
+          changed = true
+        }
+        if (viewer.mutedByList) {
+          delete viewer.mutedByList
+          viewer.muted = false
+          changed = true
+        }
+      }
       const byList = viewer?.mutedByList as {uri?: unknown} | undefined
       if (
         viewer &&
@@ -324,7 +345,7 @@ export function stripExempted(
       const blockedBy = blocks.get(view.did)
       if (
         blockedBy &&
-        !(following && !isDirectBlocks(blockedBy)) &&
+        !(exempt && !isDirectBlocks(blockedBy)) &&
         !(view.viewer as View | undefined)?.blocking &&
         !isListExempt(items, view.did, blockedBy.uri)
       ) {
@@ -346,7 +367,7 @@ export function stripExempted(
       const hidden = mutes.get(view.did)
       if (
         hidden &&
-        !following &&
+        !exempt &&
         !(view.viewer as View | undefined)?.muted &&
         !isListExempt(items, view.did, hidden.uri)
       ) {
@@ -401,7 +422,9 @@ export function withLabelExemptions(agent: Agent): Agent {
           /* Lists as they apply before this answer: a view below says whether you follow someone on one. */
           const mutes = hiddenMutes(viewer, {listed: true})
           const blocks = hiddenBlocks(viewer, {listed: true})
-          if (items.length === 0 && mutes.size === 0 && blocks.size === 0) {
+          /* Your Umbrae follows: a list never blocks or mutes them, public lists the AppView applied included. */
+          const quietFollows = hiddenFollowSubjects(viewer).length > 0
+          if (items.length === 0 && mutes.size === 0 && blocks.size === 0 && !quietFollows) {
             return response
           }
           if (!(response.headers.get('content-type') ?? '').includes('json')) {
@@ -413,7 +436,7 @@ export function withLabelExemptions(agent: Agent): Agent {
           } catch {
             return response
           }
-          if (!stripExempted(body, items, mutes, blocks)) return response
+          if (!stripExempted(body, items, mutes, blocks, (did) => isFollowingHidden(viewer, did) === true, quietFollows)) return response
           const headers = new Headers(response.headers)
           headers.delete('content-length')
           headers.delete('content-encoding')
