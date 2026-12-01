@@ -5,9 +5,9 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.3] - 2026-12-01
 
-### Added
+### Fixed
 
 - Umbrae: be notified of new posts in your groups, or in your groups and
   communities. Off unless you turn it on, in Settings › Notifications ›
