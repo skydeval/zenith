@@ -5,6 +5,15 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.9] - 2026-12-01
+
+### Fixed
+
+- A reply you send shows in its thread within a few seconds, Umbrae
+  replies included, instead of up to ten.
+- An Umbrae post that can't be reached for a moment says so and tries
+  again, instead of saying it was deleted.
+
 ## [0.2.8] - 2026-12-01
 
 ### Fixed
