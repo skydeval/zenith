@@ -6,7 +6,8 @@
  * - the client document this build signs in with declares them (only an
  *   Umbrae build's preview document does; asking for a scope the document
  *   lacks is `invalid_scope`);
- * - the account's PDS supports Umbrae.
+ * - the account's PDS supports Umbrae;
+ * - its DID document publishes its spaces key.
  *
  * Otherwise the scope is exactly what `main` asks for.
  */
@@ -16,7 +17,7 @@ import {type DidDocument} from '@atproto/common-web'
 import {getOAuthClient} from '#/horizon/session/oauth-client'
 import {OAUTH_SCOPE} from '#/horizon/session/oauth-metadata'
 import {hasUmbraeScopes, withUmbraeScopes} from './scopes'
-import {pdsSupportsUmbrae, signInPdsUrl} from './support'
+import {docHasSpacesKey, pdsSupportsUmbrae, signInPdsUrl} from './support'
 import {UMBRAE_BUILD} from './switch'
 
 type SignInClient = {
@@ -42,11 +43,14 @@ export async function signInScope(
 ): Promise<string> {
   if (!umbraeBuild) return OAUTH_SCOPE
   if (!hasUmbraeScopes(client.clientMetadata.scope)) return OAUTH_SCOPE
-  const pds = await signInPdsUrl(
-    identifier,
-    async id =>
-      (await client.identityResolver.resolve(id)).didDoc as DidDocument,
-  )
+  let doc: DidDocument | undefined
+  const pds = await signInPdsUrl(identifier, async id => {
+    doc = (await client.identityResolver.resolve(id)).didDoc as DidDocument
+    return doc
+  })
   if (!pds || !(await supports(pds))) return OAUTH_SCOPE
+  // Its server supports spaces, but not for this account until its spaces
+  // key is published in its DID document.
+  if (doc && !docHasSpacesKey(doc)) return OAUTH_SCOPE
   return withUmbraeScopes(OAUTH_SCOPE)
 }

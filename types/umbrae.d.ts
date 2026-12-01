@@ -387,6 +387,8 @@ declare module '#/horizon/umbrae/compose' {
 
 declare module '#/horizon/umbrae/support' {
   export function pdsSupportsUmbrae(pdsUrl: string, opts?: {fetchImpl?: typeof fetch; now?: number}): Promise<boolean>
+  export function docHasSpacesKey(doc: unknown): boolean
+  export function accountHasSpacesKey(did: string, opts?: {fetchImpl?: typeof fetch}): Promise<boolean>
 }
 
 declare module '#/horizon/umbrae/report' {

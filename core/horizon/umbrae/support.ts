@@ -169,6 +169,58 @@ export async function pdsSupportsUmbrae(
 }
 
 /**
+ * Whether an account's DID document publishes its spaces key
+ * (`#atproto_kem`): the key others use to read its groups. A server can
+ * support spaces before it has published an account's key; until it has,
+ * that account can't use Umbrae.
+ */
+export function docHasSpacesKey(doc: unknown): boolean {
+  const methods = field(doc, 'verificationMethod')
+  return (
+    Array.isArray(methods) &&
+    methods.some(m => {
+      const id = field(m, 'id')
+      return typeof id === 'string' && id.endsWith('#atproto_kem')
+    })
+  )
+}
+
+/** Where a DID's document is read, for the DIDs Umbrae's accounts use. */
+function didDocUrl(did: string): string | undefined {
+  if (did.startsWith('did:plc:')) return `https://plc.directory/${did}`
+  if (did.startsWith('did:web:')) {
+    const host = decodeURIComponent(did.slice('did:web:'.length))
+    return host.includes(':') && !/^[^:]+:\d+$/.test(host)
+      ? undefined
+      : `https://${host}/.well-known/did.json`
+  }
+  return undefined
+}
+
+const keyed = new Set<string>()
+
+/**
+ * Whether the account `did` has its spaces key published, read from its DID
+ * document. Never throws: a failure is a no. A yes is kept for the session.
+ */
+export async function accountHasSpacesKey(
+  did: string,
+  {fetchImpl = fetch}: {fetchImpl?: typeof fetch} = {},
+): Promise<boolean> {
+  if (keyed.has(did)) return true
+  const url = didDocUrl(did)
+  if (!url) return false
+  try {
+    const answer = await getJson(fetchImpl, url)
+    const yes = answer.status === 200 && docHasSpacesKey(answer.body)
+    if (yes) keyed.add(did)
+    return yes
+  } catch {
+    return false
+  }
+}
+
+/**
  * The PDS an identifier signs in at, before sign-in: a server address as
  * typed, or a handle's or DID's `#atproto_pds`. Undefined when it can't be
  * found, which reads as "no Umbrae".

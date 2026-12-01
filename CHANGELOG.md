@@ -35,6 +35,8 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without reloading the page.
 - A reply that moderation hides shows a cover with Show, as a post above
   does, instead of cutting the thread off under it.
+- Umbrae is offered once your server has set your account up for it.
+  Until then, Settings › Umbrae says your server isn’t ready yet.
 
 ## [0.1.5] - 2026-11-30
 

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {pdsSupportsUmbrae} from '#/horizon/umbrae/support'
+import {accountHasSpacesKey, docHasSpacesKey, pdsSupportsUmbrae} from '#/horizon/umbrae/support'
 
 /* A fake server: each path's answer. */
 const server = (answers: Record<string, {status: number; body: unknown}>) =>
@@ -31,5 +31,32 @@ describe('pdsSupportsUmbrae', () => {
       '/xrpc/tools.umbrae.probe.noSuchMethod': authEverywhere,
     })
     expect(await pdsSupportsUmbrae('https://b.test', {fetchImpl, now: 1})).toBe(false)
+  })
+})
+
+describe('the account’s spaces key', () => {
+  const doc = (ids: string[]) => ({verificationMethod: ids.map((id) => ({id: `did:plc:x${id}`}))})
+
+  it('is there when the DID document has an #atproto_kem method', () => {
+    expect(docHasSpacesKey(doc(['#atproto', '#atproto_kem']))).toBe(true)
+    expect(docHasSpacesKey(doc(['#atproto']))).toBe(false)
+    expect(docHasSpacesKey(undefined)).toBe(false)
+  })
+
+  it('is read from the DID’s document, and a failure is a no', async () => {
+    const reads: string[] = []
+    const fetchImpl = (async (url: string | URL) => {
+      reads.push(String(url))
+      const has = String(url).includes('withkey')
+      return {status: 200, json: async () => doc(has ? ['#atproto', '#atproto_kem'] : ['#atproto'])} as Response
+    }) as typeof fetch
+    expect(await accountHasSpacesKey('did:plc:withkey', {fetchImpl})).toBe(true)
+    expect(await accountHasSpacesKey('did:plc:nokey', {fetchImpl})).toBe(false)
+    expect(await accountHasSpacesKey('did:web:a.test', {fetchImpl})).toBe(false)
+    expect(reads).toEqual(['https://plc.directory/did:plc:withkey', 'https://plc.directory/did:plc:nokey', 'https://a.test/.well-known/did.json'])
+    const failing = (async () => {
+      throw new Error('offline')
+    }) as typeof fetch
+    expect(await accountHasSpacesKey('did:plc:other', {fetchImpl: failing})).toBe(false)
   })
 })

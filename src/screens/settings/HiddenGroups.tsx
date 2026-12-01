@@ -1,7 +1,7 @@
 import {createEffect, createResource, createSignal, For, on, Show, untrack} from 'solid-js'
 
 import {addMembers, createGroup, deleteGroup, type GroupSummary, listMembers, removeMembers, renameGroup} from '#/horizon/umbrae/groups'
-import {pdsSupportsUmbrae} from '#/horizon/umbrae/support'
+import {accountHasSpacesKey, pdsSupportsUmbrae} from '#/horizon/umbrae/support'
 import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 
 import {requestUmbraePermissions} from '../../auth'
@@ -42,7 +42,8 @@ export function HiddenGroupsSettings() {
   /* Whether the account's server supports spaces at all: without it there's nothing to ask for. */
   const [serverReady] = createResource(
     () => (umbraeGrantedNow() === false && c.pdsUrl ? c.pdsUrl : undefined),
-    (pds) => pdsSupportsUmbrae(pds),
+    /* The server, and this account on it: its spaces key published, or others can't read its groups yet. */
+    async (pds) => (await pdsSupportsUmbrae(pds)) && (await accountHasSpacesKey(c.did)),
   )
 
   /* The editor opens in place, its name field focused; closing hands focus back to the button that opened it. */
