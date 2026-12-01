@@ -406,14 +406,11 @@ export function ListEditor(props: {
       <ul id="audience-results" class="member-list" aria-label="Search results">
         <For each={results()}>
           {(p) => (
-            <li class="member">
-              <Avatar profile={p} size={28} />
-              <span class="member-name">
-                {displayName(p)} <span class="muted">@{p.handle}</span>
-              </span>
+            <li>
+              {/* The whole row adds them: its Add is how it looks, not a button of its own. */}
               <button
                 type="button"
-                class="btn"
+                class="member member-pick"
                 aria-disabled={members().includes(p.did) ? 'true' : undefined}
                 onClick={() => {
                   if (members().includes(p.did)) return
@@ -422,8 +419,14 @@ export function ListEditor(props: {
                   add(p)
                 }}
               >
-                {members().includes(p.did) ? (noun() === 'followers' ? 'Approved' : 'Added') : noun() === 'followers' ? 'Approve' : 'Add'}
-                <span class="sr"> {displayName(p)}</span>
+                <Avatar profile={p} size={28} noCard />
+                <span class="member-name">
+                  <span class="sr">{members().includes(p.did) ? (noun() === 'followers' ? 'Approved: ' : 'Added: ') : noun() === 'followers' ? 'Approve ' : 'Add '}</span>
+                  {displayName(p)} <span class="muted">@{p.handle}</span>
+                </span>
+                <span class="btn" aria-hidden="true">
+                  {members().includes(p.did) ? (noun() === 'followers' ? 'Approved' : 'Added') : noun() === 'followers' ? 'Approve' : 'Add'}
+                </span>
               </button>
             </li>
           )}

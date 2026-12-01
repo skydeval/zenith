@@ -372,6 +372,12 @@ main:focus { outline: none; }
 .member { display: flex; align-items: center; gap: 8px; }
 .member-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: calc(0.875rem * var(--fs)); }
 .member .btn { font-size: calc(0.75rem * var(--fs)); padding: 4px 8px; }
+/* A search result that's one button: the whole row adds the person. */
+.member-pick { width: 100%; padding: 4px 6px; margin: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.member-pick:hover:not([aria-disabled="true"]) { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.member-pick:hover:not([aria-disabled="true"]) .btn { filter: brightness(1.2); }
+.member-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.member-pick[aria-disabled="true"] { cursor: default; }
 .profile-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .pronouns { color: var(--muted); }
 .menu { position: relative; display: inline-block; }
