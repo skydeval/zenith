@@ -47,10 +47,15 @@ export function Settings() {
   })
   /* Keep this account's handle and picture for the switcher. */
   const guest = isGuest()
+  /* Only for the picture: a failed read (the network dropping) leaves it out, never the page. */
   const [me] = createResource(!guest, async () => {
-    const p = await api.profile(api.did)
-    rememberAccount({did: p.did, handle: p.handle, avatar: p.avatar})
-    return p
+    try {
+      const p = await api.profile(api.did)
+      rememberAccount({did: p.did, handle: p.handle, avatar: p.avatar})
+      return p
+    } catch {
+      return undefined
+    }
   })
   const others = () => (me(), knownAccounts().filter((a) => a.did !== api.did))
   return (
