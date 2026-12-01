@@ -1,0 +1,58 @@
+import {afterEach, describe, expect, it} from 'vitest'
+
+import {stripExempted} from '#/horizon/umbrae/exemptions'
+import {hiddenBlocks, hiddenMutes, noteFollowing, setHiddenBlockSubjects, setPublicSubscribedLists, resetFollowSeen} from '#/horizon/umbrae/lists'
+
+const ME = 'did:plc:me'
+const list = (name: string, subjects: string[]) => ({
+  uri: `at://did:plc:owner/app.bsky.graph.list/${name}`,
+  rkey: name,
+  list: {name, purpose: 'app.bsky.graph.defs#modlist'},
+  items: subjects.map((subject, i) => ({subject, uri: `at://did:plc:owner/app.bsky.graph.listitem/${name}${i}`})),
+})
+
+afterEach(() => {
+  resetFollowSeen()
+  setPublicSubscribedLists(ME, [])
+  setHiddenBlockSubjects(ME, [])
+})
+
+describe('a list never blocks or mutes someone you follow', () => {
+  it('lifts a list block or mute for an account you follow, and keeps it for others', () => {
+    setPublicSubscribedLists(ME, [
+      {list: list('blocks', ['did:plc:followed', 'did:plc:stranger']) as never, action: 'block'},
+      {list: list('mutes', ['did:plc:followed', 'did:plc:stranger']) as never, action: 'mute'},
+    ])
+    noteFollowing('did:plc:followed', true)
+    expect([...hiddenBlocks(ME).keys()]).toEqual(['did:plc:stranger'])
+    expect([...hiddenMutes(ME).keys()]).toEqual(['did:plc:stranger'])
+  })
+
+  it('puts it back when you unfollow', () => {
+    setPublicSubscribedLists(ME, [{list: list('blocks', ['did:plc:x']) as never, action: 'block'}])
+    noteFollowing('did:plc:x', true)
+    expect(hiddenBlocks(ME).has('did:plc:x')).toBe(false)
+    noteFollowing('did:plc:x', false)
+    expect(hiddenBlocks(ME).has('did:plc:x')).toBe(true)
+  })
+
+  it('never lifts a block of that one person', () => {
+    setPublicSubscribedLists(ME, [{list: list('blocks', ['did:plc:x']) as never, action: 'block'}])
+    setHiddenBlockSubjects(ME, ['did:plc:x'])
+    noteFollowing('did:plc:x', true)
+    expect(hiddenBlocks(ME).has('did:plc:x')).toBe(true)
+  })
+
+  it('goes by each view’s own follow inside an answer', () => {
+    const blocks = new Map([['did:plc:a', list('blocks', ['did:plc:a'])], ['did:plc:b', list('blocks', ['did:plc:b'])]]) as never
+    const body = {
+      profiles: [
+        {did: 'did:plc:a', handle: 'a.test', viewer: {following: 'at://did:plc:me/app.bsky.graph.follow/1'}},
+        {did: 'did:plc:b', handle: 'b.test', viewer: {}},
+      ],
+    }
+    stripExempted(body, [], new Map(), blocks)
+    expect((body.profiles[0].viewer as {blockingByList?: unknown}).blockingByList).toBeUndefined()
+    expect((body.profiles[1].viewer as {blockingByList?: unknown}).blockingByList).toBeDefined()
+  })
+})

@@ -27,6 +27,7 @@ import {type Client} from '@atproto/lex'
 import {toDatetimeString} from '@atproto/syntax'
 
 import {nextTidStr} from '#/horizon/tid-clock'
+import {isFollowingHidden} from './follows'
 import {ensureOnlyMe} from './groups'
 import {
   createSpaceRecord,
@@ -545,10 +546,43 @@ export async function removeFromHiddenList(
   )
 }
 
-function byAction(did: string | undefined, action: ListAction) {
+/*
+ * Accounts you follow aren't blocked or muted by a list (as Bluesky's
+ * AppView does for public lists): only your own follow counts, a public or
+ * a hidden one. A block of one person (hidden blocks) is never lifted.
+ *
+ * Public follows are learnt from the views the AppView answers with
+ * (`viewer.following`) and from follows and unfollows made here.
+ */
+const followSeen = new Map<string, boolean>()
+
+/** What a view or a write here says about whether you follow `subject`. */
+export function noteFollowing(subject: string, following: boolean) {
+  if (followSeen.get(subject) === following) return
+  followSeen.set(subject, following)
+  if (store) store = {...store, version: store.version + 1}
+  for (const listener of listeners) listener()
+}
+
+export function resetFollowSeen() {
+  followSeen.clear()
+}
+
+/** Whether `did` follows `subject` as far as known, publicly or privately. */
+export function followsListed(did: string | undefined, subject: string): boolean {
+  return followSeen.get(subject) === true || isFollowingHidden(did, subject) === true
+}
+
+/** The list that holds hidden blocks of single accounts, which following never lifts. */
+export function isDirectBlocks(list: HiddenList): boolean {
+  return list.rkey === 'blocks' && list.uri.includes('/tools.umbrae.space/blocks/')
+}
+
+/** `listed`: everyone on the lists, follows left in (for a caller that checks each view's own follow). */
+function byAction(did: string | undefined, action: ListAction, {listed = false}: {listed?: boolean} = {}) {
   const out = new Map<string, HiddenList>()
   const seen = new Set<string>()
-  // The account's own lists first, then those it subscribes to.
+  // Blocks of single accounts first, so they're never hidden behind a list.
   const blocks = did && action === 'block' ? hiddenBlocksList(did) : undefined
   // Lists whose action is already resolved: hidden blocks, and public mod
   // lists subscribed to.
@@ -557,17 +591,21 @@ function byAction(did: string | undefined, action: ListAction) {
     p.action === action ? [p.list] : [],
   )
   for (const list of publics) resolved.add(list)
+  // Then the account's own lists, then those it subscribes to.
   for (const list of [
+    ...(blocks ? [blocks] : []),
     ...getHiddenLists(did),
     ...getSubscribedHiddenLists(did),
     ...publics,
-    ...(blocks ? [blocks] : []),
   ]) {
     if (seen.has(list.uri)) continue
     seen.add(list.uri)
     if (!resolved.has(list) && hiddenListAction(did, list) !== action) continue
+    const direct = list === blocks
     for (const item of list.items) {
-      if (!out.has(item.subject)) out.set(item.subject, list)
+      if (out.has(item.subject)) continue
+      if (!direct && !listed && followsListed(did, item.subject)) continue
+      out.set(item.subject, list)
     }
   }
   return out
@@ -577,8 +615,8 @@ function byAction(did: string | undefined, action: ListAction) {
  * The hidden mute list each muted account is on (the first one), for the
  * account `did`.
  */
-export function hiddenMutes(did: string | undefined): Map<string, HiddenList> {
-  return byAction(did, 'mute')
+export function hiddenMutes(did: string | undefined, opts?: {listed?: boolean}): Map<string, HiddenList> {
+  return byAction(did, 'mute', opts)
 }
 
 /**
@@ -586,8 +624,8 @@ export function hiddenMutes(did: string | undefined): Map<string, HiddenList> {
  * account `did`. Horizon enforces these itself; the public AppView never
  * hears of them.
  */
-export function hiddenBlocks(did: string | undefined): Map<string, HiddenList> {
-  return byAction(did, 'block')
+export function hiddenBlocks(did: string | undefined, opts?: {listed?: boolean}): Map<string, HiddenList> {
+  return byAction(did, 'block', opts)
 }
 
 /**

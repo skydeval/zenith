@@ -26,6 +26,8 @@ import {
   type HiddenList,
   hiddenListViewUri,
   hiddenMutes,
+  isDirectBlocks,
+  noteFollowing,
 } from './lists'
 import {hiddenPostParts} from './post-uri'
 import {
@@ -301,6 +303,10 @@ export function stripExempted(
     // An account muted only through an exempted list isn't muted.
     if (typeof view.did === 'string' && typeof view.handle === 'string') {
       const viewer = view.viewer as View | undefined
+      // Whether the reader follows them, as this view says: a list never
+      // blocks or mutes someone the reader follows (blocks of one person do).
+      const following = typeof viewer?.following === 'string'
+      if (viewer) noteFollowing(view.did, following)
       const byList = viewer?.mutedByList as {uri?: unknown} | undefined
       if (
         viewer &&
@@ -318,6 +324,7 @@ export function stripExempted(
       const blockedBy = blocks.get(view.did)
       if (
         blockedBy &&
+        !(following && !isDirectBlocks(blockedBy)) &&
         !(view.viewer as View | undefined)?.blocking &&
         !isListExempt(items, view.did, blockedBy.uri)
       ) {
@@ -339,6 +346,7 @@ export function stripExempted(
       const hidden = mutes.get(view.did)
       if (
         hidden &&
+        !following &&
         !(view.viewer as View | undefined)?.muted &&
         !isListExempt(items, view.did, hidden.uri)
       ) {
@@ -390,8 +398,9 @@ export function withLabelExemptions(agent: Agent): Agent {
           const current = getCurrentClients()
           if (!viewer || current?.did !== viewer) return response
           const items = getExemptions(viewer)
-          const mutes = hiddenMutes(viewer)
-          const blocks = hiddenBlocks(viewer)
+          /* Lists as they apply before this answer: a view below says whether you follow someone on one. */
+          const mutes = hiddenMutes(viewer, {listed: true})
+          const blocks = hiddenBlocks(viewer, {listed: true})
           if (items.length === 0 && mutes.size === 0 && blocks.size === 0) {
             return response
           }

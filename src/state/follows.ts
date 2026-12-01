@@ -5,6 +5,8 @@ import {createRoot} from 'solid-js'
 import {createStore, produce} from 'solid-js/store'
 
 import type {ProfileDetailed} from '../types'
+import {noteFollowing} from '#/horizon/umbrae/lists'
+
 import {reportWriteError} from './interactions'
 import {needAccount} from './guest'
 
@@ -63,6 +65,8 @@ async function sync(client: Client, did: string) {
         if (x.want !== had) x.delta += had ? 1 : -1
         x.want = had
       })
+      /* The write failed: lists apply as the follow really stands. */
+      noteFollowing(did, !!state.overrides[did]?.record)
       reportWriteError(wanted ? 'follow' : 'unfollow', e)
       return
     }
@@ -82,11 +86,14 @@ export function toggleFollow(client: Client, p: ProfileDetailed) {
     x.want = !x.want
     x.delta += x.want ? 1 : -1
   })
+  /* Following someone lifts a list's block or mute of them at once; unfollowing puts it back. */
+  noteFollowing(p.did, !!state.overrides[p.did]?.want)
   void sync(client, p.did)
 }
 
 /** Accounts followed by a write made elsewhere (Follow all): shown as followed, with the record to unfollow. */
 export function markFollowed(did: string, record: string) {
+  noteFollowing(did, true)
   state.setOverrides(
     produce((all) => {
       const o = all[did]

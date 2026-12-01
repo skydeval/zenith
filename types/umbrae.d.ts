@@ -157,6 +157,7 @@ declare module '#/horizon/umbrae/exemptions' {
   export function removeExemption(pds: Client, did: string, uri: string): Promise<void>
   export function subjectAccountOf(uri: string): string | undefined
   export function isLabelExempt(items: KeptExemption[], subject: string, labeler: string, val: string): boolean
+  export function stripExempted(body: unknown, items: KeptExemption[], mutes?: Map<string, unknown>, blocks?: Map<string, unknown>): boolean
 }
 
 declare module '#/horizon/umbrae/rules/social' {
@@ -200,6 +201,15 @@ declare module '#/horizon/umbrae/lists' {
   export function removeFromHiddenList(pds: Client, did: string, target: HiddenList, subject: string): Promise<void>
   export function hiddenListViewUri(list: HiddenList): string
   export function isHiddenListViewUri(uri: string): boolean
+  /** What a view or a write says about whether you follow `subject`: a list never blocks or mutes someone you follow. */
+  export function noteFollowing(subject: string, following: boolean): void
+  export function followsListed(did: string | undefined, subject: string): boolean
+  export function hiddenMutes(did: string | undefined, opts?: {listed?: boolean}): Map<string, HiddenList>
+  export function hiddenBlocks(did: string | undefined, opts?: {listed?: boolean}): Map<string, HiddenList>
+  export function isDirectBlocks(list: HiddenList): boolean
+  export function resetFollowSeen(): void
+  export function setHiddenBlockSubjects(did: string, subjects: string[]): void
+  export function setPublicSubscribedLists(did: string, lists: {list: HiddenList; action: ListAction}[]): void
 }
 
 declare module '#/horizon/umbrae/followers' {
