@@ -128,8 +128,8 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   const stopProbe = startMembershipProbe(did, prismClient)
   /* Settings that follow the account between devices: kept in its own space where it can have one, and by prism for a member. */
   const stopSettingsSync = startSettingsSync(did, pdsClient, prismClient)
-  /* Zenith Amp's lists between your devices, where prism's operator has the music module on. */
-  const stopMusicSync = startMusicSync(did, prismClient)
+  /* Your lists between your devices: kept in the account's own space where it can have one, and by prism where it's on. */
+  const stopMusicSync = startMusicSync(did, pdsClient, prismClient)
 
   let bridgeRef: Bridge | undefined
   /* Umbrae (hidden posts in groups), where the build, prism and the session's grant allow. */

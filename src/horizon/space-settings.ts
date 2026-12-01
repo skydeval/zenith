@@ -86,8 +86,9 @@ export function spaceSettingsTransport(pds: Client): SyncTransport {
 /**
  * Two places at once: the account's own space, and prism's copy for a member
  * whose account can't have a space everywhere yet. Read from both (the newer
- * of each wins); written to both, so either keeps up. Either failing alone
- * doesn't stop the other.
+ * of each wins), and each is handed what it was missing or had older, so
+ * settings only prism kept move into the space. Written to both. Either
+ * failing alone doesn't stop the other.
  */
 export function bothTransports(space: SyncTransport, prism: SyncTransport): SyncTransport {
   return {
@@ -97,6 +98,9 @@ export function bothTransports(space: SyncTransport, prism: SyncTransport): Sync
       const one = a.status === 'fulfilled' ? a.value : {}
       const two = b.status === 'fulfilled' ? b.value : {}
       const {apply, push} = mergeSynced(one, two)
+      /* `apply`: newer at prism, so the space lacks it; `push`: newer in the space, so prism does. */
+      if (a.status === 'fulfilled' && Object.keys(apply).length) void space.put(did, apply).catch(() => {})
+      if (b.status === 'fulfilled' && Object.keys(push).length) void prism.put(did, push).catch(() => {})
       return {...one, ...apply, ...push}
     },
     async put(did, entries) {

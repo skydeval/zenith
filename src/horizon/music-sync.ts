@@ -1,25 +1,25 @@
 import {type Client, l, XrpcResponseError} from '@atproto/lex'
+import {createEffect, createRoot, on} from 'solid-js'
 
 import {servesFeatureForWrite, subscribePrismFeatures} from '#/horizon/routing/features'
 import {isPrivateMember, subscribeMembership} from '#/horizon/routing/membership'
 
 import {ampAllowed} from '../state/amp'
 import {applySyncedLists, listStamp, type ListValue, listValue, musicState, onListChange} from '../state/music'
+import {bothListsTransports, type Lists, type ListsTransport, spaceListsTransport} from './space-music'
+import {umbraeGrantedNow} from './umbrae'
 
 /*
- * Your Zenith Amp lists between your own devices, through prism's music
- * module (`music.sync`), which an operator turns on for their install.
- * Where it's off, lists stay on the device and
- * none of this runs.
+ * Your lists between your own devices. They're kept in the account's own
+ * only-me space where it can have one, and by prism where an operator
+ * turns it on; with both, each hands the other what it lacks. With
+ * neither, lists stay on the device and none of this runs.
  *
  * As the settings sync: each list has the time it last changed; signing in
- * pulls prism's copy and merges list by list, the later change winning; a
- * change here goes up two seconds later. A removed list goes up as null.
+ * pulls the kept copy and merges list by list, the later change winning; a
+ * change here goes up two seconds later. A removed list goes up as removed.
  */
 export const MUSIC_SYNC_FEATURE = 'music.sync'
-
-type Entry = {value: ListValue; updatedAt: string}
-type Lists = Record<string, Entry>
 
 const answer = l.jsonPayload({lists: l.lexMap()})
 const getLists = l.query('app.nearhorizon.music.getLists', l.params(), answer, ['NotEnrolled'])
@@ -31,7 +31,7 @@ const putLists = l.procedure('app.nearhorizon.music.putLists', l.params(), l.jso
   'ListsTooLarge',
 ])
 
-/** prism's lists as the player keeps them; anything that isn't a list with a time is left out. */
+/** prism's lists as this device keeps them; anything that isn't a list with a time is left out. */
 export function readListsAnswer(body: unknown): Lists {
   const lists = (body as {lists?: unknown} | undefined)?.lists
   const out: Lists = {}
@@ -77,73 +77,122 @@ function localLists(): Lists {
 
 const TIMEOUT = 15_000
 const signal = () => AbortSignal.timeout(TIMEOUT)
+const LENIENT = {strictResponseProcessing: false, validateResponse: false}
+
+/* Not a member, or not allowed: prism's copy isn't asked again this run. */
+const isNotEnrolled = (e: unknown) => {
+  const error = e instanceof XrpcResponseError ? (e as {error?: unknown}).error : undefined
+  return error === 'NotEnrolled' || error === 'AmpNotAllowed'
+}
+
+/** prism's copy. `onNotEnrolled`: prism refused the account, so it isn't asked again this run. */
+export function prismListsTransport(prism: Client, onNotEnrolled: () => void = () => {}): ListsTransport {
+  const refused = (e: unknown): never => {
+    if (isNotEnrolled(e)) onNotEnrolled()
+    throw e
+  }
+  return {
+    async get() {
+      try {
+        /* `call` gives the answer itself (not wrapped in a body). */
+        return readListsAnswer(await prism.call(getLists as never, {} as never, {signal: signal(), ...LENIENT} as never))
+      } catch (e) {
+        return refused(e)
+      }
+    },
+    async put(lists) {
+      if (!Object.keys(lists).length) return
+      try {
+        await prism.call(putLists as never, {lists} as never, {signal: signal(), ...LENIENT} as never)
+      } catch (e) {
+        refused(e)
+      }
+    },
+  }
+}
+
+/** Where the lists are kept, given what the account has. */
+export function listsHome(has: {space: boolean; prism: boolean}): 'both' | 'space' | 'prism' | 'device' {
+  return has.space ? (has.prism ? 'both' : 'space') : has.prism ? 'prism' : 'device'
+}
 
 /*
- * Starts once the account is a member and prism lists the module (either
- * can arrive after sign-in). Returns the stop.
+ * Starts once the lists can be kept somewhere: the account's own space
+ * (once the session carries Umbrae's permissions), and prism's copy for a
+ * member where prism lists the module. Either can arrive after sign-in, and
+ * it moves up as they do. Only while it's allowed. Returns the stop.
  */
-export function startMusicSync(did: string, prism: Client): () => void {
-  let started = false
+export function startMusicSync(did: string, pds: Client, prism: Client): () => void {
   let stopped = false
+  let home: ReturnType<typeof listsHome> = 'device'
+  let prismRefused = false
+  let transport: ListsTransport | undefined
   let stopChanges = () => {}
   const pending = new Set<string>()
   let timer: ReturnType<typeof setTimeout> | undefined
-  const send = async (lists: Lists) => {
-    if (!Object.keys(lists).length) return
-    await prism.call(putLists as never, {lists} as never, {signal: signal(), strictResponseProcessing: false, validateResponse: false} as never)
-  }
   const flush = () => {
     timer = undefined
-    if (stopped || !pending.size) return
+    const t = transport
+    if (stopped || !t || !pending.size) return
     const lists: Lists = {}
     for (const id of pending) {
       const at = listStamp(id)
       if (at) lists[id] = {value: listValue(id), updatedAt: at}
     }
     pending.clear()
-    send(lists).catch((e) => {
-      if (isNotEnrolled(e)) return stop()
+    t.put(lists).catch(() => {
       /* Not sent: the next change, or the next sign-in's merge, sends it. */
       for (const id of Object.keys(lists)) pending.add(id)
     })
   }
-  const begin = async () => {
+  const begin = async (t: ListsTransport) => {
     try {
-      /* `call` gives the answer itself (not wrapped in a body). */
-      const res: unknown = await prism.call(getLists as never, {} as never, {signal: signal(), strictResponseProcessing: false, validateResponse: false} as never)
-      if (stopped) return
-      const {apply, push} = mergeLists(localLists(), readListsAnswer(res))
+      const kept = await t.get()
+      if (stopped || transport !== t) return
+      const {apply, push} = mergeLists(localLists(), kept)
       applySyncedLists(apply)
-      await send(push)
-    } catch (e) {
-      if (isNotEnrolled(e)) return stop()
-      /* prism didn't answer: this device's lists stand, and changes still go up. */
+      await t.put(push)
+    } catch {
+      /* Not answered: this device's lists stand, and changes still go up. */
     }
+  }
+  const check = () => {
     if (stopped) return
+    const next = ampAllowed()
+      ? listsHome({
+          space: umbraeGrantedNow() === true,
+          prism: !prismRefused && isPrivateMember(did) && servesFeatureForWrite(MUSIC_SYNC_FEATURE, did),
+        })
+      : 'device'
+    if (next === home) return
+    home = next
+    const fromPrism = () =>
+      prismListsTransport(prism, () => {
+        prismRefused = true
+        check()
+      })
+    transport = next === 'both' ? bothListsTransports(spaceListsTransport(pds), fromPrism()) : next === 'space' ? spaceListsTransport(pds) : next === 'prism' ? fromPrism() : undefined
+    stopChanges()
+    stopChanges = () => {}
+    if (!transport) return
+    void begin(transport)
     stopChanges = onListChange((id) => {
       pending.add(id)
       clearTimeout(timer)
       timer = setTimeout(flush, 2000)
     })
   }
-  const check = () => {
-    if (started || stopped || !isPrivateMember(did) || !servesFeatureForWrite(MUSIC_SYNC_FEATURE, did) || !ampAllowed()) return
-    started = true
-    void begin()
-  }
   const unsubs = [subscribeMembership(check), subscribePrismFeatures(check)]
+  const disposeGrant = createRoot((dispose) => {
+    createEffect(on(umbraeGrantedNow, check))
+    return dispose
+  })
   check()
-  function stop() {
+  return () => {
     stopped = true
     clearTimeout(timer)
     stopChanges()
     for (const u of unsubs) u()
+    disposeGrant()
   }
-  return stop
-}
-
-/* Not a member, or not let use the player: either way, syncing stops and this device's lists stand. */
-const isNotEnrolled = (e: unknown) => {
-  const error = e instanceof XrpcResponseError ? (e as {error?: unknown}).error : undefined
-  return error === 'NotEnrolled' || error === 'AmpNotAllowed'
 }

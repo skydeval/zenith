@@ -72,6 +72,7 @@ declare module '#/horizon/umbrae/protocol' {
   export type SpaceRecordRef = {space: string; repo: string; collection: string; rkey: string}
   export function deleteSpaceRecord(pds: Client, ref: SpaceRecordRef): Promise<unknown>
   export function getSpaceRecord(pds: Client, ref: SpaceRecordRef): Promise<{value?: Record<string, unknown>}>
+  export function listSpaceRecords(pds: Client, params: {space: string; repo: string; collection: string; limit: number; cursor?: string}): Promise<{records: {uri: string; cid?: string; value?: unknown}[]; cursor?: string}>
   export function putSpaceRecord(pds: Client, ref: SpaceRecordRef & {record: unknown}): Promise<{cid?: string; uri?: string} | undefined>
 }
 
