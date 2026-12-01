@@ -624,10 +624,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /*
    * A link card for the first link in the first post, as Bluesky's composer
    * makes one: read once typing pauses, through the same lookup the core
-   * post() uses, so the card shown is the card sent. A post carries one
-   * embed, so pictures, a GIF, a video or a quote take its place; an Umbrae
-   * post has none. Once a card is attached it stays, whatever else is typed
-   * or linked, until its ✕; removed, it stays away for that link.
+   * post() uses, so the card shown is the card sent. Pictures, a GIF or a
+   * video take its place; beside a quote, a web page's card goes with it
+   * (a quote with media), but not a link to another post or record, since a
+   * post quotes one. An Umbrae post has none. Once a card is attached it
+   * stays, whatever else is typed or linked, until its ✕; removed, it stays
+   * away for that link.
    */
   const [linkText, setLinkText] = createSignal<{text: string; pasted: boolean}>({text: '', pasted: false})
   let linkTimer: ReturnType<typeof setTimeout> | undefined
@@ -645,7 +647,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* The link whose card is attached: set once its card is read, and kept. */
   const [attachedLink, setAttachedLink] = createSignal<string>()
   const linkCardUrl = createMemo(() => {
-    if (images().length || gif() || video() || target().quote || isHid()) return undefined
+    if (images().length || gif() || video() || isHid()) return undefined
     const held = attachedLink()
     if (held) return held
     const url = firstLink(linkText().text, linkText().pasted)
@@ -660,7 +662,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     const r = linkCard()
     if (!url || !r || linkCard.loading) return undefined
     if (r.type === 'external') return {url, title: r.title || url, description: r.description, thumb: r.thumb?.source.path}
-    if (r.type === 'record') {
+    /* Beside a quote, a link to another record has no card: the post quotes one. */
+    if (r.type === 'record' && !target().quote) {
       const v = r.view as {author?: {handle?: string}; displayName?: string; name?: string; record?: {text?: string; name?: string}}
       if (r.kind === 'post') return {url, title: `Quote of a post by @${v.author?.handle ?? ''}`, description: v.record?.text ?? ''}
       return {url, title: v.displayName ?? v.name ?? v.record?.name ?? url, description: ''}

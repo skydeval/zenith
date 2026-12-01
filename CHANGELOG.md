@@ -5,6 +5,13 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-01
+
+### Fixed
+
+- A link in a post that quotes another gets its link card again.
+- Settings opens even when your profile picture can't be loaded.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added
