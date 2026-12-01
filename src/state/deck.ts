@@ -35,7 +35,7 @@ import {
  * app's own storage). Changes announce
  * themselves for screen readers.
  */
-const key = (did: string) => `horizon-solid:deck:${did}`
+const key = (did: string) => `zenith:deck:${did}`
 
 const store = createRoot(() => {
   const [slots, setSlots] = createSignal<Slot[]>(fromSaved(undefined))

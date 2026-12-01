@@ -138,7 +138,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   scrollSongTitle: true,
 }
 
-const key = (did: string) => `horizon-solid:settings:${did}`
+const key = (did: string) => `zenith:settings:${did}`
 
 function read(did: string): AppSettings {
   try {

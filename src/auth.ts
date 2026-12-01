@@ -138,8 +138,8 @@ addOAuthSessionDeletedListener((sub, cause) => {
  */
 /** `pdsUrl`: the account's server, once known (the system accounts read it; it's never guessed). */
 export type KnownAccount = {did: string; handle?: string; avatar?: string; pdsUrl?: string}
-const ACCOUNTS_KEY = 'horizon-solid:accounts'
-const CURRENT_KEY = 'horizon-solid:current'
+const ACCOUNTS_KEY = 'zenith:accounts'
+const CURRENT_KEY = 'zenith:current'
 
 export function knownAccounts(): KnownAccount[] {
   try {

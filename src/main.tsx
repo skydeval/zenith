@@ -1,3 +1,5 @@
+/* First, before anything reads what this device keeps. */
+import './lib/storage-keys'
 import {Router} from '@solidjs/router'
 import {createResource, ErrorBoundary, Match, onCleanup, Show, Switch} from 'solid-js'
 import {render} from 'solid-js/web'

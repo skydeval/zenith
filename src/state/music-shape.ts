@@ -12,7 +12,7 @@ import type {Song} from './music'
  * about the video's Shorts-style link (/shorts/<id>), wide videos
  * included; asked about the watch link, it always says 16:9.
  */
-const KEY = 'horizon-solid:music-shapes'
+const KEY = 'zenith:music-shapes'
 const MAX_KEPT = 500
 
 type Shapes = Record<string, number>

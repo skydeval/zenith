@@ -2,7 +2,7 @@
  * Zenith's own section in the emoji picker: Favorites, the emoji you pin,
  * kept on this device.
  */
-const FAV_KEY = 'horizon-solid:emoji-favorites'
+const FAV_KEY = 'zenith:emoji-favorites'
 
 export function favoriteEmoji(): string[] {
   try {

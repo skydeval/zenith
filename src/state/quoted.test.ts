@@ -10,7 +10,7 @@ describe('quoted posts', () => {
     expect(isQuoted('did:plc:me', uri)).toBe(true)
     expect(isQuoted('did:plc:other', uri)).toBe(false)
     expect(isQuoted('did:plc:me', uri)).toBe(true)
-    expect(JSON.parse(localStorage.getItem('horizon-solid:quoted:did:plc:me')!)).toEqual([uri])
+    expect(JSON.parse(localStorage.getItem('zenith:quoted:did:plc:me')!)).toEqual([uri])
   })
 
   it('needs an account', () => {

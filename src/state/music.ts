@@ -420,7 +420,7 @@ export const setStatus = (s: PlayStatus) => set('status', s)
  * A per-device choice, kept in this browser: how loud suits the speakers
  * at hand, so it doesn't follow you to other devices.
  */
-const VOLUME_KEY = 'horizon-solid:music-volume'
+const VOLUME_KEY = 'zenith:music-volume'
 function readVolume(): {level: number; muted: boolean} {
   try {
     const v = JSON.parse(localStorage.getItem(VOLUME_KEY) ?? 'null') as {level?: unknown; muted?: unknown} | null

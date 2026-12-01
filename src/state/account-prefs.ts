@@ -82,7 +82,7 @@ export function setGuestAccountPrefs(): BskyPreferences {
 }
 
 /* What a signed-out visitor changes is kept on this device: these parts only (moderation stays at the signed-out defaults). */
-const GUEST_PREFS_KEY = 'horizon-solid:guest-prefs'
+const GUEST_PREFS_KEY = 'zenith:guest-prefs'
 const GUEST_KEPT = ['savedFeeds', 'threadViewPrefs', 'feedViewPrefs', 'interests'] as const
 
 function saveGuestPrefs(p: BskyPreferences) {

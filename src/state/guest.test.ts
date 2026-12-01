@@ -31,7 +31,7 @@ describe('signed out', () => {
 
   it('keeps pinned feeds on the device', async () => {
     setGuest(true)
-    localStorage.removeItem('horizon-solid:guest-prefs')
+    localStorage.removeItem('zenith:guest-prefs')
     setGuestAccountPrefs()
     await addSavedFeed('feed', 'at://did:plc:x/app.bsky.feed.generator/cats', true)
     expect(signInOpen()).toBe(false)

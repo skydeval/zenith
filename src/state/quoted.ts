@@ -5,7 +5,7 @@ import {createRoot, createSignal} from 'solid-js'
  * does for likes and reposts), so Zenith remembers the ones you quote from
  * here, per account, on this device, and colours their quote button.
  */
-const KEY = (did: string) => `horizon-solid:quoted:${did}`
+const KEY = (did: string) => `zenith:quoted:${did}`
 const MAX = 2000
 
 const state = createRoot(() => {

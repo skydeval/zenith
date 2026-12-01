@@ -11,7 +11,7 @@ import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
 
 /*
- * Horizon's verification badges after a name, drawn by prism's rule (as
+ * prism's verification badges after a name, drawn by prism's rule (as
  * prism's admin preview draws them): fill the shape, stroke the
  * outline inside it, the mark centred at 55%; an image badge is prism's
  * picture over the box; the dark design in Dim and Dark.

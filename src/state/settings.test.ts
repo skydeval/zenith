@@ -22,7 +22,7 @@ describe('Settings', () => {
   })
 
   it('fills fields missing from an older saved copy with defaults', () => {
-    localStorage.setItem('horizon-solid:settings:did:plc:old', JSON.stringify({v: 1, appearance: {backdrop: 'pride.transfeminine'}}))
+    localStorage.setItem('zenith:settings:did:plc:old', JSON.stringify({v: 1, appearance: {backdrop: 'pride.transfeminine'}}))
     loadSettings('did:plc:old')
     expect(settings.appearance.backdrop).toBe('pride.transfeminine')
     expect(settings.softness).toEqual(DEFAULT_SETTINGS.softness)
@@ -33,7 +33,7 @@ describe('Settings', () => {
   })
 
   it('keeps saved language choices and fills the rest', () => {
-    localStorage.setItem('horizon-solid:settings:did:plc:langs', JSON.stringify({v: 1, languages: {contentLanguages: ['de']}}))
+    localStorage.setItem('zenith:settings:did:plc:langs', JSON.stringify({v: 1, languages: {contentLanguages: ['de']}}))
     loadSettings('did:plc:langs')
     expect(settings.languages.contentLanguages).toEqual(['de'])
     expect(settings.languages.primaryLanguage).toBe(DEFAULT_SETTINGS.languages.primaryLanguage)
@@ -43,7 +43,7 @@ describe('Settings', () => {
     loadSettings('did:plc:c')
     setSettings('southern', true)
     for (let i = 0; i < localStorage.length; i++) {
-      expect(localStorage.key(i)!.startsWith('horizon-solid:settings:')).toBe(true)
+      expect(localStorage.key(i)!.startsWith('zenith:settings:')).toBe(true)
     }
   })
 })

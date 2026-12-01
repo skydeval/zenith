@@ -28,7 +28,7 @@ const settingsByKey = new Map<string, Setting>()
 let transport: SyncTransport | undefined
 let account: string | undefined
 
-const stampKey = (did: string) => `horizon-solid:synced-at:${did}`
+const stampKey = (did: string) => `zenith:synced-at:${did}`
 function readStamps(did: string): Record<string, string> {
   try {
     const v = JSON.parse(localStorage.getItem(stampKey(did)) ?? '{}') as unknown

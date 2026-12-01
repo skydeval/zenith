@@ -7,7 +7,7 @@ const STALE = /dynamically imported module|Importing a module script failed|Unab
 
 export const isStaleBuild = (e: unknown) => STALE.test(e instanceof Error ? e.message : String(e))
 
-const KEY = 'horizon-solid:stale-reload'
+const KEY = 'zenith:stale-reload'
 
 /*
  * Reload once for it, by itself, unless something unsent is being written

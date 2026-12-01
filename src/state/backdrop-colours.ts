@@ -52,7 +52,7 @@ export function applyPalette(el: HTMLElement, p: BackdropPalette | undefined) {
 
 const state = createRoot(() => {
   const [active, setActive] = createSignal<{id: string; mode: PaletteMode}>()
-  const STEP_KEY = 'horizon-solid:show-new-step'
+  const STEP_KEY = 'zenith:show-new-step'
   const readStep = () => {
     try {
       const n = Number(localStorage.getItem(STEP_KEY))

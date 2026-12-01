@@ -54,7 +54,7 @@ export function runSystemAccounts(current: {did: string; pdsUrl?: string; pdsCli
   }
   /* Another tab adding or removing a switcher account. */
   const onStorage = (e: StorageEvent) => {
-    if (e.key === 'horizon-solid:accounts') refresh()
+    if (e.key === 'zenith:accounts') refresh()
   }
   window.addEventListener('storage', onStorage)
   /* The switcher's other accounts' servers, from their DID documents (never guessed), one at a time. */

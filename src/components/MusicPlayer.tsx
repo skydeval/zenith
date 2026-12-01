@@ -124,9 +124,9 @@ const playing = () => musicState.status === 'playing' || musicState.status === '
  * them by its grip; its grip's menu does the same from the keyboard.
  */
 export type MusicPlace = 'header' | 'float' | 'nav'
-const PLACE_KEY = 'horizon-solid:music-place'
-const AT_KEY = 'horizon-solid:music-at'
-const FLOAT_KEY = 'horizon-solid:music-float'
+const PLACE_KEY = 'zenith:music-place'
+const AT_KEY = 'zenith:music-at'
+const FLOAT_KEY = 'zenith:music-float'
 function read<T>(key: string, fallback: T, ok: (v: unknown) => boolean): T {
   try {
     const raw = localStorage.getItem(key)
@@ -148,12 +148,12 @@ const [place, setPlaceRaw] = createSignal<MusicPlace>(read(PLACE_KEY, 'header', 
 /* Along the header: 0 at the left edge, 1 at the right (where it starts). */
 const [headerAt, setHeaderAt] = createSignal<number>(read(AT_KEY, 1, (v) => typeof v === 'number' && v >= 0 && v <= 1))
 /* Docked in the left menu: at its top (under Go to) or its bottom (above the links at its foot). */
-const NAV_AT_KEY = 'horizon-solid:music-nav-at'
+const NAV_AT_KEY = 'zenith:music-nav-at'
 const [navAt, setNavAtRaw] = createSignal<'top' | 'bottom'>(read(NAV_AT_KEY, 'top', (v) => v === 'top' || v === 'bottom'))
 const setNavAt = (v: 'top' | 'bottom') => (setNavAtRaw(v), save(NAV_AT_KEY, v), touchSynced('music.navAt'))
 const [floatAt, setFloatAt] = createSignal<{x: number; y: number}>(read(FLOAT_KEY, {x: 80, y: 80}, (v) => !!v && typeof (v as {x?: unknown}).x === 'number'))
 /* The top bar's playlists drop-down, when it's been sized. */
-const PANEL_SIZE_KEY = 'horizon-solid:music-panel-size'
+const PANEL_SIZE_KEY = 'zenith:music-panel-size'
 const [panelSize, setPanelSize] = createSignal<{w: number; h: number} | undefined>(
   read(PANEL_SIZE_KEY, undefined, (v) => !!v && typeof (v as {w?: unknown}).w === 'number' && typeof (v as {h?: unknown}).h === 'number'),
 )
@@ -517,7 +517,7 @@ const [videoSlot, setVideoSlot] = createSignal<HTMLElement>()
  * scrolled away, the page left) it plays on unseen, like a background tab.
  */
 export type VideoHome = 'player' | 'column' | 'above' | 'below' | 'page'
-const WITH_LISTS_KEY = 'horizon-solid:video-with-playlists'
+const WITH_LISTS_KEY = 'zenith:video-with-playlists'
 const [withLists, setWithListsRaw] = createSignal<'above' | 'below' | undefined>(read(WITH_LISTS_KEY, undefined, (v) => v === 'above' || v === 'below'))
 const setWithLists = (v: 'above' | 'below' | undefined) => (setWithListsRaw(v), save(WITH_LISTS_KEY, v ?? null))
 /* On a phone: the video lives on its page (`onPage`), and that page is in view (`pageShown`). */

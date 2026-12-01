@@ -6,7 +6,7 @@ import {type Badge, badgesToShow, type HeldBadge, type ShownBadge} from '#/horiz
 import {accountPrefs} from './account-prefs'
 
 /*
- * Horizon's verification badges, from prism by DID (the AppView knows
+ * prism's verification badges, by DID (the AppView knows
  * nothing of them):
  *
  * - The catalogue is kept on this device, so badges draw at once on the
@@ -16,7 +16,7 @@ import {accountPrefs} from './account-prefs'
  *   minute. Each account's answer is its own signal, so a badge arriving
  *   redraws only that account's names.
  */
-const CATALOG_KEY = 'horizon-solid:badge-catalog'
+const CATALOG_KEY = 'zenith:badge-catalog'
 const CATALOG_EVERY = 60 * 60_000
 const HELD_EVERY = 60_000
 
