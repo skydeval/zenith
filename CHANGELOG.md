@@ -5,6 +5,18 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Umbrae: be notified of new posts in your groups, or in your groups and
+  communities. Off unless you turn it on, in Settings › Notifications ›
+  Umbrae or Settings › Umbrae.
+- A block list or mute list no longer blocks or mutes someone you follow,
+  as on Bluesky. Blocking one person directly still holds.
+- Your settings and emoji favorites follow you to your other devices. Where
+  your account's server supports it, they're kept by your account itself.
+
 ## [0.2.2] - 2026-12-01
 
 ### Fixed
