@@ -1,4 +1,4 @@
-import {createSignal, onCleanup, onMount, Show} from 'solid-js'
+import {createEffect, createSignal, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {directSourceUrl, playsAsDirectSource, videoPreload} from '#/horizon/video/playback'
 
@@ -115,6 +115,10 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
    */
   let chosen = false
   let autoPopped = false
+  /* How much of the video's place in its post is on screen, as last seen. */
+  let onScreen = 1
+  /* Closing the floating window to go into the browser's picture-in-picture: it keeps playing there. */
+  let toPip = false
   const putBack = () => {
     autoPopped = false
     if (poppedOne === putBackPaused) poppedOne = undefined
@@ -131,6 +135,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
       (es) => {
         const e = es[es.length - 1]!
         const ratio = e.isIntersecting ? e.intersectionRatio : 0
+        onScreen = ratio
         if (!el) return
         if (ratio >= 0.6) {
           if (autoPopped) return putBack()
@@ -178,6 +183,22 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   }
   /* Its own shape: from the post, or from the video once it's loaded. */
   const po = createPopOut(() => (props.aspectRatio ? props.aspectRatio.width / props.aspectRatio.height : el && el.videoWidth ? el.videoWidth / el.videoHeight : undefined))
+  /*
+   * The floating window closed, however it was closed: the video goes back
+   * into its post, and if that's scrolled away it pauses, as a video out of
+   * view does (unless it's going on in picture-in-picture).
+   */
+  createEffect(
+    on(
+      () => po.active(),
+      (active, was) => {
+        if (!was || active) return
+        if (toPip) return void (toPip = false)
+        if (el && !el.paused && onScreen < 0.6 && document.pictureInPictureElement !== el) el.pause()
+      },
+      {defer: true},
+    ),
+  )
   const api: MediaApi = {
     playing,
     muted,
@@ -231,6 +252,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
             if (!el) return
             if (document.pictureInPictureElement === el) void document.exitPictureInPicture().catch(() => {})
             else {
+              if (po.active()) toPip = true
               po.close()
               void el.requestPictureInPicture().catch(() => {})
             }
