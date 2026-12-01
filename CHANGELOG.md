@@ -5,6 +5,15 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.13] - 2026-12-01
+
+### Changed
+
+- Umbrae communities can be shared by link: Copy link on a community's page.
+  Opened signed out, the link offers sign-in and comes back to the community.
+- Where the server opens Umbrae to everyone, anyone signed in can see and
+  join its open communities.
+
 ## [0.2.12] - 2026-12-01
 
 ### Fixed
