@@ -59,7 +59,9 @@ async function hiddenAnchor(actor: string, rkey: string): Promise<string | undef
   const shown = findShownHiddenPost(actor, rkey)
   if (shown) return shown.uri
   const clients = getCurrentClients()
-  if (!clients || !actor.startsWith('did:')) return undefined
+  if (!actor.startsWith('did:')) return undefined
+  /* Signed in but not restored yet (a reload): too early to say, so it's asked again. */
+  if (!clients) throw new Error('Not ready yet')
   /* Not found is undefined; the server failing (or refusing for now) throws, which isn't "deleted". */
   return (await findHiddenPostByLink(clients.pdsClient, actor, rkey))?.uri
 }
@@ -85,6 +87,21 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
   createEffect(() => {
     if (linked.state !== 'errored') return
     const again = setTimeout(() => void refetchLinked(), 4000)
+    onCleanup(() => clearTimeout(again))
+  })
+  /*
+   * Not found, the first times: on a reload the groups you're in may not be
+   * listed yet, so it's looked for again (three more times, 3 s apart) before
+   * it's said to be gone.
+   */
+  const NOT_FOUND_TRIES = 4
+  let notFound = 0
+  const [gone, setGone] = createSignal(false)
+  createEffect(() => {
+    if (linked.state !== 'ready' || linked() !== undefined) return
+    notFound += 1
+    if (notFound >= NOT_FOUND_TRIES) return void setGone(true)
+    const again = setTimeout(() => void refetchLinked(), 3000)
     onCleanup(() => clearTimeout(again))
   })
   /*
@@ -116,6 +133,12 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
   const load = (a: string) => (props.hidden ? loadHiddenThread(a) : loadKryphocronThread(a))
   /* Read ahead (hover, or a moment in view) when it can be: then it's there at once. */
   const [thread, {mutate, refetch: refetchThread}] = createResource(anchor, (a) => load(a) as unknown as ReturnType<typeof fetchPrivateThreadV2>)
+  /* A thread that failed to load (the server busy or refusing for now) is read again quietly every few seconds. */
+  createEffect(() => {
+    if (!thread.error) return
+    const again = setTimeout(() => void refetchThread(), 4000)
+    onCleanup(() => clearTimeout(again))
+  })
   /* Read again while shown, so new replies come in; unchanged rows stay as they are. */
   let refreshing = false
   const refresh = async () => {
@@ -276,16 +299,16 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
             Couldn’t reach the server for this post. Trying again…
           </p>
         </Match>
-        <Match when={props.hidden && !props.uri && linked.loading}>
+        <Match when={props.hidden && !props.uri && (linked.loading || (!linkedNow() && !gone()))}>
           <p class="muted pad">Looking for this post…</p>
         </Match>
         <Match when={props.hidden && !props.uri && !linked.loading && !linkedNow()}>
           <p class="muted pad">This post was deleted or is not available to you.</p>
         </Match>
         <Match when={thread.error}>
-          <div class="notice" role="alert">
-            <span>Couldn't load this thread.</span>
-          </div>
+          <p class="muted pad" role="status">
+            Couldn’t load this thread. Trying again…
+          </p>
         </Match>
         <Match when={thread.loading && !items().length}>
           <p class="muted pad">Loading…</p>
