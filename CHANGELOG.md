@@ -5,6 +5,13 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.5] - 2026-12-01
+
+### Fixed
+
+- Following someone through Umbrae lifts block lists and mute lists for
+  them too, Bluesky lists included.
+
 ## [0.2.4] - 2026-12-01
 
 ### Fixed
