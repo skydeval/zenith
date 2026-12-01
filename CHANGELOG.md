@@ -5,6 +5,12 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.11] - 2026-12-01
+
+### Fixed
+
+- A quoted post that exists is no longer shown as deleted in some threads.
+
 ## [0.2.10] - 2026-12-01
 
 ### Fixed
