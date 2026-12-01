@@ -4,7 +4,8 @@
  * kryphocron's are drawn (`private/notifications/page.ts`).
  *
  * prism lists replies, likes, reposts, quotes and mentions on the reader's
- * hidden posts (A-145). Each becomes a stock notification:
+ * hidden posts (A-145), and, when the reader turned it on, new posts in
+ * their groups and communities. Each becomes a stock notification:
  * - the author merged with their public profile, so stock moderation sees
  *   the AppView's mute and block state;
  * - a like or repost carries a stock like or repost record naming the
@@ -34,7 +35,13 @@ type ProfileViewBasic = app.bsky.actor.defs.ProfileViewBasic
 /** Notifications per prism request. */
 export const HIDDEN_NOTIFICATIONS_PAGE_SIZE = 50
 
-const REASONS = new Set(['reply', 'like', 'repost', 'quote', 'mention'])
+const REASONS = new Set(['reply', 'like', 'repost', 'quote', 'mention', 'post'])
+
+/**
+ * prism's `post` (a new post in a group or community you're in) is drawn as
+ * the stock new-post row, the one for accounts whose posts notify you.
+ */
+const STOCK_REASON: Record<string, string> = {post: 'subscribed-post'}
 
 /**
  * A hidden notification as a stock one, or `undefined` for a reason the
@@ -72,7 +79,7 @@ export function toStockNotification(
       did: item.author.did,
       handle: rest.handle ?? item.author.handle ?? 'handle.invalid',
     },
-    reason: item.reason,
+    reason: STOCK_REASON[item.reason] ?? item.reason,
     ...(item.subject ? {reasonSubject: item.subject} : {}),
     record,
     isRead: item.isRead,

@@ -17,6 +17,7 @@ import {Avatar} from '../../components/Avatar'
 import {displayName} from '../../lib/paths'
 import type {ProfileBasic} from '../../types'
 import {ListEditor} from './Audiences'
+import {UmbraeSettings as UmbraeNotifications} from './Notifications'
 
 /*
  * Hidden posts (Umbrae): turning them on for this sign-in, and your groups,
@@ -239,6 +240,7 @@ export function HiddenGroupsSettings() {
                 </Show>
               </Show>
             </Group>
+            <UmbraeNotifications />
           </Show>
         </Show>
       </Show>

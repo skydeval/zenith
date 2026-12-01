@@ -1,12 +1,14 @@
-import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
+import {createResource, createSignal, createUniqueId, For, Match, onCleanup, Show, Switch} from 'solid-js'
 
 import {
   getPrivateNotificationPreferences,
   putPrivateNotificationPreference,
 } from '#/horizon/private/notifications/preferences'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
+import {getUmbraeNotificationPrefs, putUmbraeNotificationPrefs, type UmbraeNewPosts} from '#/horizon/umbrae/read'
 
 import {Choice, Group, LinkRows, SettingsPage, Toggle} from '../../components/settings'
+import {umbraeAvailable} from '../../horizon/umbrae'
 import {app, chat} from '../../lexicons'
 import {useApp} from '../../state/api-context'
 
@@ -205,9 +207,73 @@ function KryphocronSettings() {
   )
 }
 
+const NEW_POSTS_OPTIONS: Array<{value: UmbraeNewPosts; label: string}> = [
+  {value: 'off', label: 'Off'},
+  {value: 'groups', label: 'Groups I’m in'},
+  {value: 'all', label: 'Groups and communities I’m in'},
+]
+
+/**
+ * Umbrae: whether new posts in your groups and communities notify you, kept
+ * by prism. Here and in Settings › Umbrae.
+ */
+export function UmbraeSettings() {
+  const {bridge} = useApp()
+  const [prefs, {mutate}] = createResource(
+    () => bridge.clients.pdsClient,
+    (pds) => getUmbraeNotificationPrefs(pds),
+  )
+  const [error, setError] = createSignal<string>()
+  /* Unique: this can be open in more than one column. */
+  const id = createUniqueId()
+  const save = (newPosts: UmbraeNewPosts) => {
+    const before = prefs()
+    /* Shown at once; put back if prism doesn't take it. */
+    mutate({newPosts})
+    setError(undefined)
+    void putUmbraeNotificationPrefs(bridge.clients.pdsClient, {newPosts}).catch(() => {
+      if (before) mutate(before)
+      setError('Could not update notification settings')
+    })
+  }
+  return (
+    <>
+      <Show when={error()}>
+        <p class="setting-error" role="alert">
+          {error()}
+        </p>
+      </Show>
+      <Group
+        title="New posts"
+        titleId={`umbrae-new-posts-${id}`}
+        description="When someone posts in a group you’re in, followers-only posts from accounts that approved you included, or in a community you’ve joined. Replies don’t notify you, and posts from before you turn this on don’t either."
+      >
+        <Show
+          when={!prefs.error}
+          fallback={<p class="setting-tip">Umbrae notification settings aren’t available right now. Nothing changes until they are.</p>}
+        >
+          <Show when={prefs()} fallback={<p class="muted">Loading…</p>}>
+            {(p) => <Choice legend="New posts" labelledBy={`umbrae-new-posts-${id}`} name={`umbrae-new-posts-${id}`} stacked value={p().newPosts} options={NEW_POSTS_OPTIONS} onChange={save} />}
+          </Show>
+        </Show>
+      </Group>
+    </>
+  )
+}
+
+type NotifTab = 'public' | 'kryphocron' | 'umbrae'
+
 export function NotificationSettings() {
   const {bridge} = useApp()
-  const [tab, setTab] = createSignal<'public' | 'kryphocron'>('public')
+  const [tab, setTab] = createSignal<NotifTab>('public')
+  const tabs = () =>
+    [
+      {value: 'public' as const, label: 'Public'},
+      ...(bridge.source() ? [{value: 'kryphocron' as const, label: 'Kryphocron'}] : []),
+      ...(umbraeAvailable() ? [{value: 'umbrae' as const, label: 'Umbrae'}] : []),
+    ]
+  /* A tab that goes away (signed out of prism, Umbrae off) falls back to Public. */
+  const shown = (): NotifTab => (tabs().some((t) => t.value === tab()) ? tab() : 'public')
   return (
     <SettingsPage title="Notifications">
       <p class="setting-tip">Push notifications in this client are on the way. Your push choices here are saved to your account and used by the apps that send them.</p>
@@ -215,23 +281,19 @@ export function NotificationSettings() {
         label="Activity from others"
         rows={[{href: '/settings/notifications/activity', label: 'Activity from others', detail: 'Accounts whose posts and replies notify you'}]}
       />
-      <Show when={bridge.source()}>
+      <Show when={tabs().length > 1}>
         <div class="settings-group">
-          <Choice
-            legend="Settings for"
-            name="notif-tab"
-            value={tab()}
-            options={[
-              {value: 'public', label: 'Public'},
-              {value: 'kryphocron', label: 'Kryphocron'},
-            ]}
-            onChange={setTab}
-          />
+          <Choice legend="Settings for" name="notif-tab" value={shown()} options={tabs()} onChange={setTab} />
         </div>
       </Show>
-      <Show when={tab() === 'kryphocron' && bridge.source()} fallback={<PublicSettings />}>
-        <KryphocronSettings />
-      </Show>
+      <Switch fallback={<PublicSettings />}>
+        <Match when={shown() === 'kryphocron'}>
+          <KryphocronSettings />
+        </Match>
+        <Match when={shown() === 'umbrae'}>
+          <UmbraeSettings />
+        </Match>
+      </Switch>
     </SettingsPage>
   )
 }

@@ -349,12 +349,17 @@ declare module '#/horizon/umbrae/author-feed' {
 
 declare module '#/horizon/umbrae/notifications-page' {
   export function fetchHiddenNotificationsPage(opts: {cursor: string | undefined; viewerDid: string | undefined; requestedAt: number}): Promise<unknown>
+  export function toStockNotification(item: unknown, profile: unknown): {reason: string; uri: string; record: {$type: string; text?: string}} | undefined
 }
 
 declare module '#/horizon/umbrae/read' {
   import type {Client} from '@atproto/lex'
   export function getHiddenUnreadCount(pdsClient: Client): Promise<number>
   export function updateHiddenSeen(pdsClient: Client, seenAt: string): Promise<void>
+  export type UmbraeNewPosts = 'off' | 'groups' | 'all'
+  export type UmbraeNotificationPrefs = {newPosts: UmbraeNewPosts}
+  export function getUmbraeNotificationPrefs(pdsClient: Client): Promise<UmbraeNotificationPrefs>
+  export function putUmbraeNotificationPrefs(pdsClient: Client, prefs: UmbraeNotificationPrefs): Promise<void>
   export type HiddenFeedPage = {feed: unknown[]; items: unknown[]; cursor?: string}
   export function getHiddenFeed(pdsClient: Client, opts: {space?: string; community?: {app: string; key: string}; cursor?: string; limit?: number; communities?: boolean}): Promise<HiddenFeedPage>
   /** The community a post view says it's in (v0.8.0). */
