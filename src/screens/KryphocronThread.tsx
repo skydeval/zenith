@@ -1,7 +1,7 @@
 import {useParams} from '@solidjs/router'
 import {usePinnedAnchor} from '../state/pin-anchor'
 import {yourRepliesFirst} from '../lib/your-replies-first'
-import {createEffect, createMemo, createResource, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
 import {PP_COLLECTION} from '#/horizon/private/uri'
@@ -15,7 +15,7 @@ import {PostCard} from '../components/PostCard'
 import {share} from '../lib/keep-same'
 import {tidTime} from '../lib/tid'
 import {displayName, isHidden} from '../lib/paths'
-import {authorAndKey, composer, localRepliesTo, localReplyUris, sentRecently, sentReply} from '../state/reply'
+import {authorAndKey, composer, localRepliesTo, localReplyUris, READ_AGAIN_AFTER_SEND_MS, sentRecently, sentReply} from '../state/reply'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
 import {handlesIn, replyPlace} from '../lib/reply-place'
@@ -60,7 +60,8 @@ async function hiddenAnchor(actor: string, rkey: string): Promise<string | undef
   if (shown) return shown.uri
   const clients = getCurrentClients()
   if (!clients || !actor.startsWith('did:')) return undefined
-  return (await findHiddenPostByLink(clients.pdsClient, actor, rkey).catch(() => undefined))?.uri
+  /* Not found is undefined; the server failing (or refusing for now) throws, which isn't "deleted". */
+  return (await findHiddenPostByLink(clients.pdsClient, actor, rkey))?.uri
 }
 
 /**
@@ -73,6 +74,19 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
     () => (props.hidden && !props.uri ? ([decodeURIComponent(params.actor), decodeURIComponent(params.rkey)] as const) : undefined),
     ([actor, rkey]) => hiddenAnchor(actor, rkey),
   )
+  /* Its address once found; nothing while it's still being looked for or the lookup failed (reading a failed lookup would end the column). */
+  const linkedNow = () => (linked.state === 'ready' || linked.state === 'refreshing' ? linked() : undefined)
+  /* The last lookup failed (until one gets an answer): said steadily while it's tried again quietly every few seconds. */
+  const [lookupFailed, setLookupFailed] = createSignal(false)
+  createEffect(() => {
+    if (linked.state === 'errored') setLookupFailed(true)
+    else if (linked.state === 'ready') setLookupFailed(false)
+  })
+  createEffect(() => {
+    if (linked.state !== 'errored') return
+    const again = setTimeout(() => void refetchLinked(), 4000)
+    onCleanup(() => clearTimeout(again))
+  })
   /*
    * Your own Umbrae post, just sent: prism may not have it for a moment.
    * Until two minutes after it was written it reads as Loading, and is
@@ -98,7 +112,7 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
     return r ? {reply: r, author} : undefined
   }
   const anchor = () =>
-    props.uri ?? (props.hidden ? linked() : `at://${decodeURIComponent(params.actor)}/${PP_COLLECTION}/${decodeURIComponent(params.rkey)}`)
+    props.uri ?? (props.hidden ? linkedNow() : `at://${decodeURIComponent(params.actor)}/${PP_COLLECTION}/${decodeURIComponent(params.rkey)}`)
   const load = (a: string) => (props.hidden ? loadHiddenThread(a) : loadKryphocronThread(a))
   /* Read ahead (hover, or a moment in view) when it can be: then it's there at once. */
   const [thread, {mutate, refetch: refetchThread}] = createResource(anchor, (a) => load(a) as unknown as ReturnType<typeof fetchPrivateThreadV2>)
@@ -122,7 +136,7 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
     }
   }
   /* Its address known: given (a column), or found from its link. */
-  const located = () => !!props.uri || !!linked()
+  const located = () => !!props.uri || !!linkedNow()
   const notYet = () => freshOwn() && !linked.loading && (!located() || (!thread.loading && !items().length))
   createEffect(() => {
     if (!notYet()) return
@@ -152,7 +166,7 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
       composer.sent,
       () => {
         void refresh()
-        soon.push(setTimeout(() => void refresh(), 2000), setTimeout(() => void refresh(), 6000))
+        soon.push(...READ_AGAIN_AFTER_SEND_MS.map((ms) => setTimeout(() => void refresh(), ms)))
       },
       {defer: true},
     ),
@@ -257,10 +271,15 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
             )}
           </Show>
         </Match>
+        <Match when={props.hidden && !props.uri && lookupFailed() && !linkedNow()}>
+          <p class="muted pad" role="status">
+            Couldn’t reach the server for this post. Trying again…
+          </p>
+        </Match>
         <Match when={props.hidden && !props.uri && linked.loading}>
           <p class="muted pad">Looking for this post…</p>
         </Match>
-        <Match when={props.hidden && !props.uri && !linked.loading && !linked()}>
+        <Match when={props.hidden && !props.uri && !linked.loading && !linkedNow()}>
           <p class="muted pad">This post was deleted or is not available to you.</p>
         </Match>
         <Match when={thread.error}>

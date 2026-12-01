@@ -234,6 +234,13 @@ export function localRepliesTo(parentUri: string) {
   return composer.local.filter((r) => r.parentUri === parentUri)
 }
 
+/*
+ * After a reply is sent, when its thread is read again (ms): often at first,
+ * since an Umbrae reply reaches the server that serves it a few seconds after
+ * it's written, so it shows as soon as it's there.
+ */
+export const READ_AGAIN_AFTER_SEND_MS = [1500, 3000, 4500, 6000, 7500, 9000, 12000]
+
 /** A post's author and key, from its address (an at:// address or an Umbrae one). */
 export function authorAndKey(uri: string): {author: string; rkey: string} {
   const parts = uri.split('/')

@@ -17,7 +17,7 @@ import {noteHiddenReplies} from '../state/gates'
 import {shareList} from '../lib/keep-same'
 import {tidTime} from '../lib/tid'
 import {type TreeRails, treeRails} from '../lib/thread-tree'
-import {composer, localRepliesTo, localReplyUris} from '../state/reply'
+import {composer, localRepliesTo, localReplyUris, READ_AGAIN_AFTER_SEND_MS} from '../state/reply'
 import {forgetThread, lateBranches, threadsReread, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 import {LayerSettled, useScrollRoot} from '../state/scroll-root'
@@ -299,7 +299,7 @@ export function Thread(props: {uri?: string}) {
       composer.sent,
       () => {
         void refresh()
-        soon.push(setTimeout(() => void refresh(true), 2000), setTimeout(() => void refresh(), 6000))
+        soon.push(...READ_AGAIN_AFTER_SEND_MS.map((ms, i) => setTimeout(() => void refresh(i === 0), ms)))
       },
       {defer: true},
     ),
