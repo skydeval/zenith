@@ -992,6 +992,10 @@ declare module '#/horizon/session/local-store' {
   export function listLocalKeys(prefix: string): string[]
 }
 
+declare module '#/horizon/thread-lens/public-views' {
+  export function passReasonOf(node: {post: Record<string, unknown>; embedWhole?: boolean}): string | undefined
+}
+
 declare module '#/horizon/thread-lens/adapt' {
   export type GapInfo = {uri: string; gap: string; listUri?: string; list?: unknown; retryable: boolean; form: unknown}
   export type LensMarkerRow = {kind: 'parents' | 'replies'}

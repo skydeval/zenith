@@ -352,6 +352,16 @@ const RECORD_EMBEDS = new Set([
   'app.bsky.embed.recordWithMedia#view',
 ])
 
+/** Whether a record embed's quoted post came back not found. */
+function quoteNotFound(embed: Record<string, unknown> | undefined): boolean {
+  const outer = isObject(embed?.record) ? embed.record : undefined
+  const quoted =
+    embed?.$type === 'app.bsky.embed.recordWithMedia#view' && isObject(outer?.record)
+      ? outer.record
+      : outer
+  return quoted?.$type === 'app.bsky.embed.record#viewNotFound'
+}
+
 /** Embeds that carry no post, so no labels or viewer state of their own. */
 const MEDIA_EMBEDS = new Set([
   'app.bsky.embed.images#view',
@@ -407,6 +417,8 @@ export function passReasonOf(node: CheckedPost): PassReason | undefined {
     if (typeof type === 'string' && RECORD_EMBEDS.has(type)) {
       // prism's mark (2026-10-26): the quote card is whole; later rules still run.
       if (node.embedWhole !== true) return 'record embed'
+      // A quote that came back not found isn't whole: the AppView may have it.
+      if (quoteNotFound(embed)) return 'record embed'
       if (type === 'app.bsky.embed.recordWithMedia#view') {
         const media = isObject(embed?.media) ? embed.media.$type : undefined
         if (typeof media !== 'string' || !MEDIA_EMBEDS.has(media)) {
