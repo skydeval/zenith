@@ -6,7 +6,7 @@ import {createEffect, createMemo, createResource, Match, on, onCleanup, onMount,
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
 import {PP_COLLECTION} from '#/horizon/private/uri'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
-import {findShownHiddenPost} from '#/horizon/umbrae/facts'
+import {findShownHiddenPost, rememberShownHiddenPost, shownHiddenPostByUri} from '#/horizon/umbrae/facts'
 import {findHiddenPostByLink} from '#/horizon/umbrae/post-link'
 
 import {KeyedFor} from '../components/KeyedFor'
@@ -14,7 +14,7 @@ import {LocalReplies, SentStandIn} from '../components/LocalReplies'
 import {PostCard} from '../components/PostCard'
 import {share} from '../lib/keep-same'
 import {tidTime} from '../lib/tid'
-import {displayName} from '../lib/paths'
+import {displayName, isHidden} from '../lib/paths'
 import {authorAndKey, composer, localRepliesTo, localReplyUris, sentRecently, sentReply} from '../state/reply'
 import type {PostView} from '../types'
 import {useScrollRoot} from '../state/scroll-root'
@@ -195,6 +195,28 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
     }),
   )
   const main = () => items().find((i) => i.depth === 0)
+  /*
+   * An Umbrae post this device already has (one just written, or shown in
+   * another column) while prism's thread doesn't have it yet: shown at once
+   * from that copy, and the thread read again every 1.5 s until it comes.
+   */
+  const ownCopy = () => {
+    if (!props.hidden || items().length) return undefined
+    const a = anchor()
+    return a ? shownHiddenPostByUri(a) : undefined
+  }
+  createEffect(() => {
+    if (!ownCopy()) return
+    const again = setInterval(() => void refetchThread(), 1500)
+    onCleanup(() => clearInterval(again))
+  })
+  /* The Umbrae posts this thread shows, kept for this session: opened in another column, they're there at once. */
+  createEffect(
+    on(all, (list) => {
+      if (!props.hidden) return
+      for (const i of list) if (isPost(i) && isHidden(i.value.post.uri)) rememberShownHiddenPost(i.value.post as never)
+    }),
+  )
   /* Who each reply answers, for its place said to screen readers. */
   const handleOf = createMemo(() => handlesIn(all().filter(isPost).map((i) => i.value.post)))
   let focus: HTMLDivElement | undefined
@@ -217,6 +239,14 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
     /* The thread's size changing (what's above the post drawn, pictures in): the post stays in place while it's pinned. */
     <section aria-label={props.hidden ? 'Umbrae thread' : 'Kryphocron thread'} ref={(el) => pinned.watch(el)}>
       <Switch>
+        <Match when={ownCopy()}>
+          {(p) => (
+            <div class="focus-anchor">
+              <h2 class="sr">Post</h2>
+              <PostCard post={p()} variant="focus" />
+            </div>
+          )}
+        </Match>
         <Match when={notYet()}>
           <Show when={sentHere()} fallback={<p class="muted pad">Loading…</p>}>
             {(s) => (

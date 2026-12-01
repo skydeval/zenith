@@ -311,6 +311,7 @@ declare module '#/horizon/umbrae/facts' {
   import type {PostView} from '../src/types'
   export function findShownHiddenPost(name: string, rkey: string): PostView | undefined
   export function shownHiddenPostByUri(uri: string): PostView | undefined
+  export function rememberShownHiddenPost(view: PostView): void
 }
 
 declare module '#/horizon/umbrae/thread' {
