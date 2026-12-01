@@ -100,6 +100,12 @@ const confirmed = new Set<string>()
  * posting route acts only on this run's answer.
  */
 const privateIndexed = new Map<string, boolean>()
+/**
+ * `permissions.umbrae` of the last membership answer in this run: whether
+ * prism serves Umbrae to this account now (a member, or anyone signed in
+ * while prism's Umbrae open access is on). Not persisted.
+ */
+const umbraePermitted = new Map<string, boolean>()
 const listeners = new Set<() => void>()
 const enteredIndexingListeners = new Set<(did: string) => void>()
 /** One more ask, per account with a running probe. */
@@ -212,6 +218,23 @@ export function getPrivateIndexed(
 }
 
 /**
+ * `permissions.umbrae` from `did`'s answer in this run: prism serves Umbrae
+ * to it now, member or not. `undefined` when no answer carried it.
+ */
+export function getUmbraePermission(
+  did: string | undefined,
+): boolean | undefined {
+  return did ? umbraePermitted.get(did) : undefined
+}
+
+function answerUmbraePermission(did: string, value: boolean | undefined) {
+  if (umbraePermitted.get(did) === value) return
+  if (value === undefined) umbraePermitted.delete(did)
+  else umbraePermitted.set(did, value)
+  listeners.forEach(listener => listener())
+}
+
+/**
  * Whether `did`'s state was answered by prism in this run, rather than read
  * from the device. Writes that rely on membership need this.
  */
@@ -265,6 +288,7 @@ export function resetMembership() {
   states.clear()
   confirmed.clear()
   privateIndexed.clear()
+  umbraePermitted.clear()
   resetAster()
 }
 
@@ -513,6 +537,11 @@ export function startMembershipProbe(
     const {status, features, permissions, validForSecs} = res.body
     // The aster grant rides on every answer, whatever the status.
     if (!cancelled) answerAster(did, permissions, res.body.aster)
+    // Whether prism serves Umbrae to this account now, member or not.
+    const umbrae = (permissions as {umbrae?: unknown} | undefined)?.umbrae
+    if (!cancelled) {
+      answerUmbraePermission(did, typeof umbrae === 'boolean' ? umbrae : undefined)
+    }
     // A ready member's kryphocron labelers; absent on any other status
     if (!cancelled && status === 'member') {
       answerKryphocronLabelers(did, res.body.kryphocronLabelers)

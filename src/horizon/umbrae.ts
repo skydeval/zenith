@@ -2,7 +2,7 @@ import {type Client} from '@atproto/lex'
 import {createRoot, createSignal} from 'solid-js'
 
 import {subscribePrismFeatures} from '#/horizon/routing/features'
-import {getMembership, subscribeMembership} from '#/horizon/routing/membership'
+import {subscribeMembership} from '#/horizon/routing/membership'
 import {Delegator, type PutDelegationsOutput, startDelegations} from '#/horizon/umbrae/delegations'
 import {loadExemptions} from '#/horizon/umbrae/exemptions'
 import {getFollowersGroup} from '#/horizon/umbrae/followers'
@@ -146,7 +146,8 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
   /* prism's switch, read again whenever its feature list or the account's membership changes. */
   const readPrism = () => {
     const was = gate.prism()
-    gate.setPrism(prismServesUmbrae(did) && getMembership(did) === 'member')
+    /* A member, or anyone prism serves Umbrae to now (its open access): prismServesUmbrae decides. */
+    gate.setPrism(prismServesUmbrae(did))
     /* Following's hidden posts warm before its first page, as soon as prism serves them. */
     if (gate.prism() && !was) {
       prewarmHiddenTimeline()

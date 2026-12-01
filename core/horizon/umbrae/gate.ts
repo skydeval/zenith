@@ -22,7 +22,7 @@ import {type Client} from '@atproto/lex'
 
 import {useCurrentClients} from '#/horizon/routing/current-clients'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
-import {getMembership, subscribeMembership} from '#/horizon/routing/membership'
+import {getMembership, getUmbraePermission, subscribeMembership} from '#/horizon/routing/membership'
 import {getOAuthClient} from '#/horizon/session/oauth-client'
 import {
   hasUmbraeAccountScopes,
@@ -134,15 +134,16 @@ export function umbraeReadable(
 
 /**
  * Whether prism serves Umbrae for `did`: it lists `umbrae.read` and the
- * account is a member (the last membership answer, kept on the device).
+ * account is a member (the last membership answer, kept on the device), or
+ * prism said so outright in this run's answer (`permissions.umbrae`: a
+ * member, or anyone signed in while its Umbrae open access is on). A `false`
+ * there (a banned account) wins over membership.
  */
 export function prismServesUmbrae(did: string | undefined): boolean {
-  return (
-    UMBRAE_BUILD &&
-    !!did &&
-    servesFeature('umbrae.read', did) &&
-    getMembership(did) === 'member'
-  )
+  if (!UMBRAE_BUILD || !did) return false
+  const permitted = getUmbraePermission(did)
+  if (permitted !== undefined) return permitted
+  return servesFeature('umbrae.read', did) && getMembership(did) === 'member'
 }
 
 function subscribeUmbraeServed(listener: () => void) {

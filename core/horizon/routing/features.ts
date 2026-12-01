@@ -135,6 +135,13 @@ export const PRISM_FEATURES = [
    */
   'umbrae.read',
   /*
+   * Umbrae open access: prism serves Umbrae to any signed-in account, member
+   * or not (each space's own audience still decides what it sees). Whether
+   * Umbrae is served comes from the membership answer's `permissions.umbrae`;
+   * this only says it's open to everyone.
+   */
+  'umbrae.open',
+  /*
    * Block state from prism (`blocks/`): `app.nearhorizon.blocks.check`,
    * set on AppView answers. Listed only for members.
    */

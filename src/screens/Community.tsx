@@ -16,7 +16,10 @@ import {communitySpace} from '#/horizon/umbrae/rules/space'
 import {servingManagingApp} from '#/horizon/umbrae/profile-scopes'
 import {type CommunityFeedView, createCommunityFeed, deleteCommunityFeed, getCommunityFeed, listCommunityFeeds, updateCommunityFeed} from '#/horizon/umbrae/feeds'
 
+import {returnHereAfterSignIn, signUp} from '../auth'
 import {Avatar} from '../components/Avatar'
+import {copyText} from '../components/MediaControls'
+import {isGuest, setSignInOpen} from '../state/guest'
 import {Dialog} from '../components/Dialog'
 import {FeedList} from '../components/FeedList'
 import {communityFeedPosts, communityPosts} from '../horizon/extras'
@@ -160,12 +163,73 @@ export function CommunitiesScreen() {
 
 /* ---- One community ---- */
 
+/**
+ * A community link opened signed out. Nothing about the community can be
+ * read without signing in, so this says what it is and offers sign-in and
+ * sign-up, both coming back here afterwards.
+ */
+function CommunityLanding() {
+  const params = useParams<{key: string}>()
+  const [search] = useSearchParams<{app?: string}>()
+  const id = createUniqueId()
+  /* This community's own page, to come back to once signed in. */
+  const here = () => `/community/${encodeURIComponent(key())}${search.app ? `?app=${encodeURIComponent(search.app)}` : ''}`
+  const key = () => {
+    try {
+      return decodeURIComponent(params.key)
+    } catch {
+      return params.key
+    }
+  }
+  onMount(() => setScreenTitle('Umbrae community'))
+  return (
+    <section aria-labelledby={`${id}-title`} class="community-landing">
+      <header class="list-head">
+        <div>
+          <h1 id={`${id}-title`}>An Umbrae community</h1>
+          <p class="muted">
+            <span class="kryph-badge hidden-badge">Umbrae community</span> {key()}
+          </p>
+          <p class="profile-bio">Its posts are seen only by the people in it. Sign in to Zenith with your Bluesky account to see it and join.</p>
+          <div class="profile-actions">
+            <button
+              type="button"
+              class="btn primary"
+              onClick={() => {
+                returnHereAfterSignIn(here())
+                setSignInOpen(true)
+              }}
+            >
+              Sign in to join
+            </button>
+            <button
+              type="button"
+              class="btn"
+              onClick={() => {
+                returnHereAfterSignIn(here())
+                void signUp()
+              }}
+            >
+              Create account
+            </button>
+          </div>
+        </div>
+      </header>
+    </section>
+  )
+}
+
 type Tab = 'posts' | 'feeds' | 'lists' | 'members'
 
 export function CommunityScreen() {
+  /* Signed out (a shared link): prism won't say anything about a community without a sign-in, so the page asks for one. */
+  if (isGuest()) return <CommunityLanding />
   const ref = useCommunityRef()
   const {bridge} = useApp()
   const id = createUniqueId()
+  const [search] = useSearchParams<{app?: string}>()
+  /* This page's address for sharing: its app named only when the page was opened with one (the usual app needs none). */
+  const shareLink = (c: CommunityRef) => `${location.origin}/community/${encodeURIComponent(c.key)}${search.app ? `?app=${encodeURIComponent(c.app)}` : ''}`
   const [detail, setDetail] = createSignal<CommunityDetail>()
   const [error, setError] = createSignal<string>()
   const [busy, setBusy] = createSignal(false)
@@ -282,6 +346,10 @@ export function CommunityScreen() {
                   <Show when={d().viewer.state === 'removed'}>
                     <p class="muted">You were removed from this community. Your posts are still in your own account.</p>
                   </Show>
+                  {/* A link to share: it opens this page, with Join for whoever may (and sign-in first for someone signed out). */}
+                  <button type="button" class="btn" onClick={() => copyText(shareLink(d().community))}>
+                    Copy link
+                  </button>
                 </div>
               </div>
             </header>

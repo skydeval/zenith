@@ -204,6 +204,35 @@ function setCurrent(did: string | undefined) {
  */
 export class PopupDone extends Error {}
 
+/*
+ * A page to come back to after signing in (a community link someone opened
+ * signed out): kept for this tab only, used once, and only a path on this site.
+ */
+const AFTER_SIGN_IN_KEY = 'zenith:after-sign-in'
+
+/**
+ * Come back to `path` (a page of this site, like `/community/demo`) once the
+ * sign-in (or sign-up) about to start finishes. In the deck the address bar
+ * stays at `/`, so the page names itself.
+ */
+export function returnHereAfterSignIn(path: string) {
+  try {
+    sessionStorage.setItem(AFTER_SIGN_IN_KEY, path)
+  } catch {
+    /* Storage blocked: the sign-in opens Home, as usual. */
+  }
+}
+
+function takeReturnPath(): string | undefined {
+  try {
+    const path = sessionStorage.getItem(AFTER_SIGN_IN_KEY)
+    sessionStorage.removeItem(AFTER_SIGN_IN_KEY)
+    return path && path.startsWith('/') && !path.startsWith('//') ? path : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export async function initSession(): Promise<OAuthSession | undefined> {
   setBootStage('setting up sign-in')
   const c = await getClient()
@@ -213,6 +242,9 @@ export async function initSession(): Promise<OAuthSession | undefined> {
     try {
       setBootStage('finishing sign-in')
       session = (await c.initCallback(params)).session
+      /* Back to the page the sign-in started from, when it asked to be. */
+      const back = takeReturnPath()
+      if (back) history.replaceState(null, '', back)
     } catch (e) {
       if (e instanceof LoginContinuedInParentWindowError) throw new PopupDone()
       throw e
