@@ -18,7 +18,8 @@ import {getPrismClient} from '#/horizon/routing/prism'
 import {PRIVATE_READING} from '#/horizon/switches'
 import {createLexClient} from '#/lib/lexClient'
 import {BLUESKY_PROXY_HEADER, CHAT_PROXY_SERVICE, PUBLIC_BSKY_SERVICE} from '#/lib/constants'
-import {withBlockState} from '#/horizon/blocks/state'
+import {setFollowCheck, withBlockState} from '#/horizon/blocks/state'
+import {followsListed} from '#/horizon/umbrae/lists'
 import {withMemberLabels} from '#/horizon/member-labelers/labels'
 import {getPublicAppviewService} from '#/horizon/routing/public-appview'
 import {withLabelExemptions} from '#/horizon/umbrae/exemptions'
@@ -70,6 +71,8 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
    * account chose.
    */
   const appviewAgent = withBlockState(withLabelExemptions(withMemberLabels(agent)))
+  /* prism's block check doesn't lift a list block across a follow: block state does, knowing follows made here and Umbrae ones. */
+  setFollowCheck((viewer, other) => followsListed(viewer, other))
   const appviewService = getPublicAppviewService(BLUESKY_PROXY_HEADER.get())
   const appviewClient: Client = createLexClient(appviewAgent, {service: appviewService})
   const prismClient = getPrismClient(pdsClient)

@@ -272,6 +272,35 @@ export function listViewBasic(list: BlockList) {
   }
 }
 
+/*
+ * A list never blocks across a follow (as Bluesky's AppView does): a list
+ * the reader blocks through doesn't apply to someone the reader follows,
+ * and a list someone blocks the reader through doesn't apply while they
+ * follow the reader. A block of one person always holds. prism's block
+ * check reports list blocks without this, so it's applied here.
+ *
+ * The reader's follows come from the view (`viewer.following`) and from
+ * {@link setFollowCheck} (follows made here, and Umbrae follows); whether
+ * the other account follows the reader, from the views seen
+ * (`viewer.followedBy`).
+ */
+let followCheck: ((viewer: string, other: string) => boolean) | undefined
+const followedBySeen = new Map<string, boolean>()
+
+/** Connected at startup: whether the reader follows `other` as far as known, publicly or through Umbrae. */
+export function setFollowCheck(check: ((viewer: string, other: string) => boolean) | undefined) {
+  followCheck = check
+}
+
+function readerFollows(viewer: string, other: string, v?: {following?: unknown}): boolean {
+  return typeof v?.following === 'string' || !!followCheck?.(viewer, other)
+}
+
+function followsReader(viewer: string, other: string, v?: {followedBy?: unknown}): boolean {
+  if (v) followedBySeen.set(`${viewer} ${other}`, typeof v.followedBy === 'string')
+  return followedBySeen.get(`${viewer} ${other}`) === true
+}
+
 /**
  * Set `viewer`'s cached blocks on the account views of `accounts`. Returns
  * whether any view changed.
@@ -290,19 +319,21 @@ function merge(viewer: string, accounts: Map<string, Account[]>): boolean {
         !recent(forgottenLists, viewer, list.uri),
     )
     const direct = ignoreDirect ? undefined : state.blocking?.direct
-    const blockedBy = !!(
-      state.blockedBy?.direct || state.blockedBy?.lists?.length
-    )
     for (const view of views) {
       const v = view.viewer ?? {}
+      const listedBlock = readerFollows(viewer, did, v) ? undefined : blockingList
+      const blockedBy = !!(
+        state.blockedBy?.direct ||
+        (state.blockedBy?.lists?.length && !followsReader(viewer, did, v))
+      )
       let touched = false
-      if (blockingList && !v.blockingByList) {
-        v.blockingByList = listViewBasic(blockingList)
+      if (listedBlock && !v.blockingByList) {
+        v.blockingByList = listViewBasic(listedBlock)
         touched = true
       }
       // Moderation counts a list block only with `blocking` set too.
-      if (!v.blocking && (direct || blockingList)) {
-        v.blocking = direct || blockingList?.uri
+      if (!v.blocking && (direct || listedBlock)) {
+        v.blocking = direct || listedBlock?.uri
         touched = true
       }
       if (blockedBy && v.blockedBy !== true) {
@@ -330,15 +361,20 @@ function blockBetween(
   if (other === viewer) return undefined
   const state = fresh(viewer, other, Date.now())?.state
   if (!state || !found(state)) return undefined
-  if (state.blockedBy?.direct || state.blockedBy?.lists?.length) {
+  if (
+    state.blockedBy?.direct ||
+    (state.blockedBy?.lists?.length && !followsReader(viewer, other))
+  ) {
     return 'BlockedByActor'
   }
   const direct = recent(forgotten, viewer, other)
     ? undefined
     : state.blocking?.direct
-  const list = state.blocking?.lists?.some(
-    l => typeof l?.uri === 'string' && !recent(forgottenLists, viewer, l.uri),
-  )
+  const list =
+    !readerFollows(viewer, other) &&
+    state.blocking?.lists?.some(
+      l => typeof l?.uri === 'string' && !recent(forgottenLists, viewer, l.uri),
+    )
   return direct || list ? 'BlockedActor' : undefined
 }
 

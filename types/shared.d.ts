@@ -553,6 +553,11 @@ declare module '#/horizon/blocks/state' {
   export function withBlockState(agent: Agent): Agent
   export function forgetBlock(viewer: string, other: string): void
   export function forgetBlockList(viewer: string, list: string): void
+  export function connectBlockState(next: {serves(did: string): boolean; fetchStates(pdsClient: unknown, others: string[]): Promise<unknown[]>} | undefined): void
+  export function blockAnswer(viewer: string, pdsClient: unknown, response: Response): Promise<Response>
+  export function resetBlockStates(): void
+  /** Whether the reader follows `other`, publicly or through Umbrae: a list never blocks across a follow. */
+  export function setFollowCheck(check: ((viewer: string, other: string) => boolean) | undefined): void
 }
 
 declare module '#/horizon/member-labelers/labels' {
