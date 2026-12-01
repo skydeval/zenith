@@ -5,6 +5,13 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.12] - 2026-12-01
+
+### Fixed
+
+- A video that popped out when you scrolled away stops when you close its
+  floating window, instead of playing on until you scroll back to it.
+
 ## [0.2.11] - 2026-12-01
 
 ### Fixed
