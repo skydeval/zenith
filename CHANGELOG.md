@@ -5,6 +5,13 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.7] - 2026-12-01
+
+### Fixed
+
+- An Umbrae post or reply you just sent opens at once instead of saying it
+  was deleted, including one sent as another account in your system.
+
 ## [0.2.5] - 2026-12-01
 
 ### Fixed
