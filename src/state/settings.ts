@@ -1,4 +1,4 @@
-import {registerSynced} from './synced'
+import {applyingRemote, registerSynced, touchSynced} from './synced'
 import {createEffect, createRoot} from 'solid-js'
 import {createStore, reconcile, type SetStoreFunction} from 'solid-js/store'
 
@@ -7,13 +7,10 @@ import {DEFAULT_SOFTNESS, type SoftnessValues} from '#/horizon/backdrops/softnes
 import {DEFAULT_PRIVATE_DEFAULTS, type PrivateDefaults} from '#/horizon/private/defaults/record'
 
 /*
- * Zenith's own settings, kept apart from the account's synced records
- * while the client is built. They live in this
- * site's storage, per account, and are never read from or written to
- * the synced records (appearance, posting defaults).
- *
- * Shapes and defaults match the core ones, so the two can be joined again
- * later by syncing these values through those records.
+ * Zenith's own settings, per account. Each device keeps a copy and reads it
+ * straight away; a setting changed on one device follows the account to its
+ * others (state/synced.ts), through the account's own space or prism's
+ * copy. Backdrop softness stays with the device.
  *
  * Bluesky account preferences (feeds, content filters, labelers, mutes)
  * are not here: they belong to the account.
@@ -41,7 +38,7 @@ export type AppSettings = {
   subtitlesEnabled: boolean
   /** "Use Bluesky's moderation" turned off (only takes effect for adults). */
   bskyModerationOff: boolean
-  /** Posts hidden with "Hide post for me", kept on this device. */
+  /** Posts hidden with "Hide post for me". */
   hiddenPosts: string[]
   /** The Home welcome card was dismissed. */
   welcomeDismissed: boolean
@@ -168,6 +165,17 @@ function read(did: string): AppSettings {
   }
 }
 
+/*
+ * Settings that follow the account between devices (state/synced.ts): all
+ * but these, which belong to the device. Label colours keep the name they
+ * synced under first.
+ */
+const DEVICE_ONLY = new Set<keyof AppSettings>(['v', 'softness'])
+export const SYNCED_FIELDS = (Object.keys(DEFAULT_SETTINGS) as Array<keyof AppSettings>).filter((f) => !DEVICE_ONLY.has(f))
+export const syncKey = (field: keyof AppSettings) => (field === 'labelStyles' ? 'labelStyles' : `settings.${field}`)
+/* Groups of choices: one from another device fills in what it doesn't know with the defaults. */
+const MERGED = new Set<keyof AppSettings>(['appearance', 'postingDefaults', 'languages'])
+
 const state = createRoot(() => {
   const [settings, setSettings] = createStore<AppSettings>(structuredClone(DEFAULT_SETTINGS))
   let did: string | undefined
@@ -180,6 +188,17 @@ const state = createRoot(() => {
       /* Storage full or blocked: the change holds for this visit only. */
     }
   })
+  /* Each synced setting as last seen, so a change made here is told apart from loading or another device's. */
+  const seen = new Map<keyof AppSettings, string>()
+  for (const field of SYNCED_FIELDS) {
+    createEffect(() => {
+      const now = JSON.stringify(settings[field])
+      if (!did) return
+      const was = seen.get(field)
+      seen.set(field, now)
+      if (was !== undefined && was !== now && !applyingRemote()) touchSynced(syncKey(field))
+    })
+  }
   return {
     settings,
     setSettings,
@@ -187,6 +206,12 @@ const state = createRoot(() => {
       did = undefined
       setSettings(reconcile(read(next)))
       did = next
+      seen.clear()
+      for (const field of SYNCED_FIELDS) seen.set(field, JSON.stringify(settings[field]))
+    },
+    /** Another device's value put in place: not a change of this device's. */
+    applied(field: keyof AppSettings) {
+      seen.set(field, JSON.stringify(settings[field]))
     },
   }
 })
@@ -198,8 +223,23 @@ export const setSettings: SetStoreFunction<AppSettings> = state.setSettings
 /** Load an account's settings (call when it signs in). */
 export const loadSettings = state.load
 
-/* Label colours follow a Horizon member between devices (state/synced.ts). */
-registerSynced('labelStyles', {
-  read: () => JSON.parse(JSON.stringify(state.settings.labelStyles)) as unknown,
-  apply: (v) => v && typeof v === 'object' && state.setSettings('labelStyles', reconcile(v as Record<string, LabelStyle>)),
-})
+/** Whether `value` from another device has the shape of this setting (a list, a group, or a plain value of the same kind). */
+export function fitsSetting(field: keyof AppSettings, value: unknown): boolean {
+  const like = DEFAULT_SETTINGS[field] as unknown
+  if (value === null || value === undefined) return false
+  if (Array.isArray(like)) return Array.isArray(value)
+  if (typeof like === 'object') return typeof value === 'object' && !Array.isArray(value)
+  return typeof value === typeof like
+}
+
+for (const field of SYNCED_FIELDS) {
+  registerSynced(syncKey(field), {
+    read: () => JSON.parse(JSON.stringify(state.settings[field])) as unknown,
+    apply: (v) => {
+      if (!fitsSetting(field, v)) return
+      const next = MERGED.has(field) ? {...(DEFAULT_SETTINGS[field] as object), ...(v as object)} : v
+      state.setSettings(field, (typeof next === 'object' ? reconcile(next as never) : next) as never)
+      state.applied(field)
+    },
+  })
+}

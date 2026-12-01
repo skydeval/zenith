@@ -123,8 +123,8 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
   const unsubMembership = subscribeMembership(update)
   const unsubFeatures = subscribePrismFeatures(update)
   const stopProbe = startMembershipProbe(did, prismClient)
-  /* A member's synced touches (label colours, the music player's place) through prism. */
-  const stopSettingsSync = startSettingsSync(did, prismClient)
+  /* Settings that follow the account between devices: kept in its own space where it can have one, and by prism for a member. */
+  const stopSettingsSync = startSettingsSync(did, pdsClient, prismClient)
   /* Zenith Amp's lists between your devices, where prism's operator has the music module on. */
   const stopMusicSync = startMusicSync(did, prismClient)
 

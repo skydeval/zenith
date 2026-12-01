@@ -124,7 +124,10 @@ export async function startSynced(did: string | undefined, t?: SyncTransport) {
     applying = true
     try {
       for (const [key, e] of Object.entries(apply)) {
-        settingsByKey.get(key)?.apply(e.value)
+        /* One whose code hasn't loaded yet is left for the next merge, so its old value here never goes up as the new one. */
+        const setting = settingsByKey.get(key)
+        if (!setting) continue
+        setting.apply(e.value)
         stamps[key] = e.updatedAt
       }
     } finally {

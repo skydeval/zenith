@@ -71,6 +71,8 @@ declare module '#/horizon/umbrae/protocol' {
   export function getDelegationToken(pds: Client, space: string): Promise<string>
   export type SpaceRecordRef = {space: string; repo: string; collection: string; rkey: string}
   export function deleteSpaceRecord(pds: Client, ref: SpaceRecordRef): Promise<unknown>
+  export function getSpaceRecord(pds: Client, ref: SpaceRecordRef): Promise<{value?: Record<string, unknown>}>
+  export function putSpaceRecord(pds: Client, ref: SpaceRecordRef & {record: unknown}): Promise<{cid?: string; uri?: string} | undefined>
 }
 
 declare module '#/horizon/umbrae/rules/lexicons' {

@@ -1,8 +1,22 @@
+import {registerSynced, touchSynced} from '../state/synced'
+
 /*
- * Zenith's own section in the emoji picker: Favorites, the emoji you pin,
- * kept on this device.
+ * Zenith's own section in the emoji picker: Favorites, the emoji you pin.
+ * Kept on this device, and they follow the account to its others.
  */
 const FAV_KEY = 'zenith:emoji-favorites'
+
+registerSynced('emoji.favorites', {
+  read: () => favoriteEmoji(),
+  apply: (v) => {
+    if (!Array.isArray(v)) return
+    try {
+      localStorage.setItem(FAV_KEY, JSON.stringify(v.filter((x): x is string => typeof x === 'string')))
+    } catch {
+      /* Storage blocked: this device keeps what it had. */
+    }
+  },
+})
 
 export function favoriteEmoji(): string[] {
   try {
@@ -23,6 +37,7 @@ export function toggleFavoriteEmoji(text: string): boolean {
   } catch {
     /* Storage blocked: lasts until the picker closes. */
   }
+  touchSynced('emoji.favorites')
   return on
 }
 
