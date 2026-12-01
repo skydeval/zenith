@@ -5,6 +5,14 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.4] - 2026-12-01
+
+### Fixed
+
+- A block list no longer blocks someone you follow anywhere in Zenith, and
+  someone else's block list no longer blocks you from them while they follow
+  you. Blocking one person directly still holds.
+
 ## [0.2.3] - 2026-12-01
 
 ### Fixed
