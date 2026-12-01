@@ -5,7 +5,7 @@ import {
   putPrivateNotificationPreference,
 } from '#/horizon/private/notifications/preferences'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
-import {getUmbraeNotificationPrefs, putUmbraeNotificationPrefs, type UmbraeNewPosts} from '#/horizon/umbrae/read'
+import {getUmbraeNotificationPrefs, putUmbraeNotificationPrefs, type UmbraeNewPosts} from '#/horizon/umbrae/notification-prefs'
 
 import {Choice, Group, LinkRows, SettingsPage, Toggle} from '../../components/settings'
 import {umbraeAvailable} from '../../horizon/umbrae'
@@ -215,7 +215,7 @@ const NEW_POSTS_OPTIONS: Array<{value: UmbraeNewPosts; label: string}> = [
 
 /**
  * Umbrae: whether new posts in your groups and communities notify you, kept
- * by prism. Here and in Settings › Umbrae.
+ * in your own only-me group. Here and in Settings › Umbrae.
  */
 export function UmbraeSettings() {
   const {bridge} = useApp()
@@ -228,7 +228,7 @@ export function UmbraeSettings() {
   const id = createUniqueId()
   const save = (newPosts: UmbraeNewPosts) => {
     const before = prefs()
-    /* Shown at once; put back if prism doesn't take it. */
+    /* Shown at once; put back if your server doesn't take it. */
     mutate({newPosts})
     setError(undefined)
     void putUmbraeNotificationPrefs(bridge.clients.pdsClient, {newPosts}).catch(() => {
@@ -250,7 +250,7 @@ export function UmbraeSettings() {
       >
         <Show
           when={!prefs.error}
-          fallback={<p class="setting-tip">Umbrae notification settings aren’t available right now. Nothing changes until they are.</p>}
+          fallback={<p class="setting-error">Couldn’t read your Umbrae notification settings from your server.</p>}
         >
           <Show when={prefs()} fallback={<p class="muted">Loading…</p>}>
             {(p) => <Choice legend="New posts" labelledBy={`umbrae-new-posts-${id}`} name={`umbrae-new-posts-${id}`} stacked value={p().newPosts} options={NEW_POSTS_OPTIONS} onChange={save} />}

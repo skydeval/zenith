@@ -94,6 +94,8 @@ export const BLOCKS_SKEY = 'blocks'
 export const COMMUNITY_REGISTER_BLOCKS = 'tools.umbrae.community.registerBlocks'
 /** Self-labels, as on public records. */
 export const SELF_LABELS = 'com.atproto.label.defs#selfLabels'
+/** Which new Umbrae posts notify the account, at `self` in only-me. */
+export const NOTIFICATION_PREFS = 'tools.umbrae.notificationPrefs'
 /** The record key for singletons. */
 export const SELF_RKEY = 'self'
 /** The group record's only record key. */

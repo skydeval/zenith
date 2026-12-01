@@ -1,6 +1,20 @@
 import {describe, expect, it} from 'vitest'
 
+import {readNotificationPrefs} from '#/horizon/umbrae/notification-prefs'
 import {toStockNotification} from '#/horizon/umbrae/notifications-page'
+
+describe('your Umbrae notification choices', () => {
+  it('read off when there’s no record, no choice, or one this version doesn’t know', () => {
+    expect(readNotificationPrefs(undefined).newPosts).toBe('off')
+    expect(readNotificationPrefs({createdAt: '2026-12-01T00:00:00Z'}).newPosts).toBe('off')
+    expect(readNotificationPrefs({newPosts: 'everything'}).newPosts).toBe('off')
+  })
+
+  it('read the choice that was saved', () => {
+    expect(readNotificationPrefs({newPosts: 'groups'}).newPosts).toBe('groups')
+    expect(readNotificationPrefs({newPosts: 'all'}).newPosts).toBe('all')
+  })
+})
 
 const item = (reason: string) => ({
   reason,

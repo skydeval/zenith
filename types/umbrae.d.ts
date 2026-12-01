@@ -356,15 +356,20 @@ declare module '#/horizon/umbrae/read' {
   import type {Client} from '@atproto/lex'
   export function getHiddenUnreadCount(pdsClient: Client): Promise<number>
   export function updateHiddenSeen(pdsClient: Client, seenAt: string): Promise<void>
-  export type UmbraeNewPosts = 'off' | 'groups' | 'all'
-  export type UmbraeNotificationPrefs = {newPosts: UmbraeNewPosts}
-  export function getUmbraeNotificationPrefs(pdsClient: Client): Promise<UmbraeNotificationPrefs>
-  export function putUmbraeNotificationPrefs(pdsClient: Client, prefs: UmbraeNotificationPrefs): Promise<void>
   export type HiddenFeedPage = {feed: unknown[]; items: unknown[]; cursor?: string}
   export function getHiddenFeed(pdsClient: Client, opts: {space?: string; community?: {app: string; key: string}; cursor?: string; limit?: number; communities?: boolean}): Promise<HiddenFeedPage>
   /** The community a post view says it's in (v0.8.0). */
   export function postCommunity(view: unknown): {app: string; key: string} | undefined
   export function postFeeds(view: unknown): {uri: string; name: string}[]
+}
+
+declare module '#/horizon/umbrae/notification-prefs' {
+  import type {Client} from '@atproto/lex'
+  export type UmbraeNewPosts = 'off' | 'groups' | 'all'
+  export type UmbraeNotificationPrefs = {newPosts: UmbraeNewPosts}
+  export function readNotificationPrefs(value: unknown): UmbraeNotificationPrefs
+  export function getUmbraeNotificationPrefs(pds: Client): Promise<UmbraeNotificationPrefs>
+  export function putUmbraeNotificationPrefs(pds: Client, prefs: UmbraeNotificationPrefs): Promise<void>
 }
 
 declare module '#/horizon/umbrae/writes' {

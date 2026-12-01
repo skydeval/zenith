@@ -33,8 +33,6 @@ export const UMBRAE_METHODS = {
   listNotifications: 'app.nearhorizon.umbrae.listNotifications',
   getUnreadCount: 'app.nearhorizon.umbrae.getUnreadCount',
   updateSeen: 'app.nearhorizon.umbrae.updateSeen',
-  getNotificationPrefs: 'app.nearhorizon.umbrae.getNotificationPrefs',
-  putNotificationPrefs: 'app.nearhorizon.umbrae.putNotificationPrefs',
   getBookmarks: 'app.nearhorizon.umbrae.getBookmarks',
   getPosts: 'app.nearhorizon.umbrae.getPosts',
   getPostGates: 'app.nearhorizon.umbrae.getPostGates',

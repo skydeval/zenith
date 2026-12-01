@@ -272,48 +272,6 @@ export async function updateHiddenSeen(
 }
 
 /**
- * Which new Umbrae posts notify the viewer: none, posts in groups they're
- * in, or those and posts in their communities. Top-level posts only.
- */
-export type UmbraeNewPosts = 'off' | 'groups' | 'all'
-
-export type UmbraeNotificationPrefs = {newPosts: UmbraeNewPosts}
-
-const NEW_POSTS: readonly UmbraeNewPosts[] = ['off', 'groups', 'all']
-
-function asPrefs(answer: {newPosts?: unknown}): UmbraeNotificationPrefs {
-  return {
-    newPosts: NEW_POSTS.includes(answer.newPosts as UmbraeNewPosts)
-      ? (answer.newPosts as UmbraeNewPosts)
-      : 'off',
-  }
-}
-
-/** The viewer's Umbrae notification choices, as prism keeps them. */
-export async function getUmbraeNotificationPrefs(
-  pdsClient: Client,
-): Promise<UmbraeNotificationPrefs> {
-  return asPrefs(
-    await umbraeCall<{newPosts?: unknown}>(
-      pdsClient,
-      UMBRAE_METHODS.getNotificationPrefs,
-      {method: 'POST', body: {}},
-    ),
-  )
-}
-
-/** Save the viewer's choice for new Umbrae posts. */
-export async function putUmbraeNotificationPrefs(
-  pdsClient: Client,
-  prefs: UmbraeNotificationPrefs,
-): Promise<void> {
-  await umbraeCall<unknown>(pdsClient, UMBRAE_METHODS.putNotificationPrefs, {
-    method: 'POST',
-    body: {newPosts: prefs.newPosts},
-  })
-}
-
-/**
  * Whether `error` is prism refusing a list's cursor (sealed to its viewer,
  * method and scope; also after prism's key rotation): reload from the top.
  */
