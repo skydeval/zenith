@@ -16,6 +16,7 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - When inviting someone, a moderator can choose to show their name on the
   invitation. It's off unless they turn it on.
 - A listed invite-only community offers Request an invite.
+- Liked by and Reposted by mark the people who follow you.
 
 ### Changed
 
