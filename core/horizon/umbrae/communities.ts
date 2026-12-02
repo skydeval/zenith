@@ -60,6 +60,7 @@ export const COMMUNITY_METHODS = {
   decide: 'tools.umbrae.community.decide',
   invite: 'tools.umbrae.community.invite',
   remove: 'tools.umbrae.community.remove',
+  cancelInvitation: 'tools.umbrae.community.cancelInvitation',
 } as const
 
 const COMMUNITY_ERRORS = [
@@ -72,6 +73,7 @@ const COMMUNITY_ERRORS = [
   'SpaceNotFound',
   'ProfileNotFound',
   'BlocksNotFound',
+  'InvitationNotPending',
 ] as const
 
 /** The errors a community's app answers with. */
@@ -533,6 +535,26 @@ export async function inviteToCommunity(
     ),
   )
   return out?.state === 'member' ? 'member' : 'invited'
+}
+
+/**
+ * Withdraw a pending invitation (moderators only), as if it was never
+ * sent: the account isn't removed, so it can be invited again or join an
+ * open community. `InvitationNotPending` once it's been answered.
+ */
+export async function cancelCommunityInvitation(
+  pds: Client,
+  ref: CommunityRef,
+  did: string,
+): Promise<void> {
+  await call(ref, (key, proxy) =>
+    pdsProcedure<unknown>(
+      pds,
+      COMMUNITY_METHODS.cancelInvitation,
+      {key, did},
+      proxy,
+    ),
+  )
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   decideCommunityRequest,
   inviteToCommunity,
   listCommunityMembers,
+  cancelCommunityInvitation,
   removeFromCommunity,
 } from '#/horizon/umbrae/communities'
 import {type CommunityRef, communityRef} from '#/horizon/umbrae/rules/community-key'
@@ -25,7 +26,7 @@ import {FeedList} from '../components/FeedList'
 import {communityFeedPosts, communityPosts} from '../horizon/extras'
 import {umbraeReadable} from '../horizon/umbrae'
 import {app} from '../lexicons'
-import {focusAfter} from '../lib/focus'
+import {focusAfter, neighbourOf} from '../lib/focus'
 import {displayName, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {createFeed} from '../state/feed'
@@ -762,6 +763,22 @@ function CommunityMembers(props: {community: CommunityDetail}) {
                       <Show when={view() === 'member' && m.did !== getCurrentClients()?.did}>
                         <button type="button" class="btn danger" onClick={() => setRemoving(m)}>
                           Remove<span class="sr"> {name()}</span>
+                        </button>
+                      </Show>
+                      {/* Undo an invitation sent by mistake: they're left as if never invited, not removed. */}
+                      <Show when={view() === 'invited'}>
+                        <button
+                          type="button"
+                          class="btn"
+                          aria-busy={busy()}
+                          onClick={(e) => {
+                            const next = neighbourOf(e.currentTarget.closest('li'), 'button')
+                            void run(() => cancelCommunityInvitation(pds(), props.community.community, m.did), 'Invitation withdrawn').then(() =>
+                              focusAfter([next, `#${id}-invite`]),
+                            )
+                          }}
+                        >
+                          Withdraw invitation<span class="sr"> to {name()}</span>
                         </button>
                       </Show>
                     </li>

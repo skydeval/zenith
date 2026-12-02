@@ -526,7 +526,7 @@ declare module '#/horizon/umbrae/communities' {
   }
   export type CommunityMembership = {community: CommunityRef; name: string; role: CommunityRole; moderator: boolean}
   export type CommunityMember = {did: string; handle?: string; role?: CommunityRole; moderator: boolean; state: Exclude<MembershipState, 'none'>; since: string}
-  export type CommunityErrorName = 'CommunityNotFound' | 'NotAllowed' | 'NotAdmitted' | 'JoinClosed' | 'Removed' | 'NoRequest' | 'SpaceNotFound' | 'ProfileNotFound'
+  export type CommunityErrorName = 'CommunityNotFound' | 'NotAllowed' | 'NotAdmitted' | 'JoinClosed' | 'Removed' | 'NoRequest' | 'SpaceNotFound' | 'ProfileNotFound' | 'InvitationNotPending'
   export class CommunityError extends Error {
     readonly reason: CommunityErrorName | 'BadRef' | 'Unknown'
     readonly status?: number
@@ -546,6 +546,8 @@ declare module '#/horizon/umbrae/communities' {
   export function decideCommunityRequest(pds: Client, ref: CommunityRef, did: string, accept: boolean): Promise<'member' | 'none'>
   export function inviteToCommunity(pds: Client, ref: CommunityRef, did: string, opts?: {role?: CommunityRole}): Promise<'invited' | 'member'>
   export function removeFromCommunity(pds: Client, ref: CommunityRef, did: string): Promise<void>
+  /** Withdraw a pending invitation, as if never sent (moderators only). */
+  export function cancelCommunityInvitation(pds: Client, ref: CommunityRef, did: string): Promise<void>
   export function ensureOwnCommunitySpace(pds: Client, did: string, ref: CommunityRef): Promise<SpaceRef>
 }
 

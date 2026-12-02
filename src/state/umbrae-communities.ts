@@ -190,6 +190,8 @@ export function communityErrorText(e: unknown): string {
         return 'You were removed from this community.'
       case 'NoRequest':
         return 'There’s no request to answer.'
+      case 'InvitationNotPending':
+        return 'They’ve already answered this invitation, so it can’t be withdrawn.'
       case 'SpaceNotFound':
         return 'Your space for this community isn’t set up yet. Post there once to set it up.'
       case 'ProfileNotFound':
