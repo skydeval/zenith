@@ -5,6 +5,22 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.15] - 2026-12-02
+
+### Changed
+
+- The report dialog is a set of numbered steps: a category, a reason, the
+  moderation service, then send. Each choice stays on screen with a button
+  to change it, and details open from a link with a character count.
+- Reports to moderation services that take them directly, including
+  reports on Umbrae and kryphocron posts, can carry up to 20,000
+  characters of details. Other services keep the usual 2,000.
+
+### Fixed
+
+- Moving through a dialog with the keyboard no longer scrolls the columns
+  behind it.
+
 ## [0.2.14] - 2026-12-02
 
 ### Fixed
