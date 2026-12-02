@@ -64,7 +64,7 @@ import {provideContextMenu} from '../state/context-menu'
 import {openContextMenu} from './ContextMenuHost'
 import {announceDeck, deckSlots, insertComposeColumn, openRoute, startDrag} from '../state/deck'
 import {Menu, type MenuItem} from './Menu'
-import {closeCompose, composePlace, composer, moveCompose, type ComposeEntry, draftKey, MAX_GRAPHEMES, submitCompose, type Target} from '../state/reply'
+import {closeCompose, composePlace, composer, moveCompose, type ComposeEntry, draftKey, MAX_GRAPHEMES, openComposer, submitCompose, type Target} from '../state/reply'
 import {setSettings, settings} from '../state/settings'
 import {Dialog} from './Dialog'
 import {languagesLabel, PostLanguageDialog} from './PostLanguageDialog'
@@ -618,7 +618,16 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     () => bridge.clients.did,
     (did) => isOwnPrivate(bridge.clients.pdsClient, did).catch(() => false),
   )
-  const isHid = () => hiddenLocked() || hid().on
+  /*
+   * A reply to a public post can't be an Umbrae post (Umbrae 0.11: it would
+   * never be shown). The post can be quoted into Umbrae instead. Replies
+   * inside a Private account are their own thing and unaffected.
+   */
+  const publicReply = () => {
+    const r = target().replyTo
+    return !!r && !isHidden(r.uri) && !isPrivateSpaceUri(r.uri)
+  }
+  const isHid = () => hiddenLocked() || (hid().on && !publicReply())
   const isKryph = () => !isHid() && vis().visibility === 'private'
 
   /*
@@ -804,7 +813,10 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const visItems = (): MenuItem[] => [
     {label: publicName(), icon: () => (mePrivate() ? <LockIcon /> : <GlobeIcon />), radio: true, checked: !isKryph() && !isHid(), onSelect: () => choose({visibility: 'public'})},
     ...(member() ? [{label: 'Kryphocron', icon: () => <LockIcon />, radio: true, checked: isKryph(), onSelect: () => choose({visibility: 'private'})} as MenuItem] : []),
-    ...(umbrae() ? [{label: 'Umbrae', icon: () => <EyeOffIcon />, radio: true, checked: isHid(), onSelect: chooseHidden} as MenuItem] : []),
+    ...(umbrae() && !publicReply() ? [{label: 'Umbrae', icon: () => <EyeOffIcon />, radio: true, checked: isHid(), onSelect: chooseHidden} as MenuItem] : []),
+    ...(umbrae() && publicReply()
+      ? [{label: 'Quote it into Umbrae instead', icon: () => <EyeOffIcon />, onSelect: () => openComposer({quote: target().replyTo!}, composePlace(uid)?.col)} as MenuItem]
+      : []),
     ...(isHid() || !member()
       ? []
       : ([
