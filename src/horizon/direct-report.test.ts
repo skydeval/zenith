@@ -36,6 +36,14 @@ describe('direct reports cairn will not take directly', () => {
     }
   })
 
+  it('marks "labeler not available" apart from other invalid requests', async () => {
+    const out = await failure(answer(400, {error: 'InvalidRequest', message: 'labeler not available'}))
+    expect((out as InstanceType<typeof DirectReportError>).labelerNotAvailable).toBe(true)
+    const missing = await failure(answer(400, {error: 'InvalidRequest', message: 'subject record not found'}))
+    expect((missing as InstanceType<typeof DirectReportError>).labelerNotAvailable).toBe(false)
+    expect((missing as InstanceType<typeof DirectReportError>).notTakenDirectly).toBe(false)
+  })
+
   it('keeps no part of the message', async () => {
     const e = await failure(answer(400, {error: 'InvalidRequest', message: 'only an Umbrae post is reported here'}))
     expect(String((e as Error).message)).not.toContain('Umbrae')

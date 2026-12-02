@@ -837,7 +837,9 @@ declare module '#/horizon/member-labelers/reports' {
     readonly error: string | undefined
     /** cairn's "only an Umbrae post is reported to this labeler directly": send it through the PDS instead. */
     readonly notTakenDirectly: boolean
-    constructor(status: number, error: string | undefined, notTakenDirectly?: boolean)
+    /** cairn's "labeler not available": a labeler taking reports only from its community, or not one cairn serves. */
+    readonly labelerNotAvailable: boolean
+    constructor(status: number, error: string | undefined, notTakenDirectly?: boolean, labelerNotAvailable?: boolean)
     readonly notAvailable: boolean
     readonly retryable: boolean
   }

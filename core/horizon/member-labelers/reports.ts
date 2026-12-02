@@ -71,6 +71,8 @@ export class DirectReportError extends Error {
      * instead.
      */
     readonly notTakenDirectly = false,
+    /** cairn's "labeler not available": a labeler taking reports only from its community, or not one cairn serves. */
+    readonly labelerNotAvailable = false,
   ) {
     super(`Report failed: ${status}${error ? ` ${error}` : ''}`)
     this.name = 'DirectReportError'
@@ -123,6 +125,7 @@ async function call<T>(
   if (!response.ok) {
     let error: string | undefined
     let notTakenDirectly = false
+    let labelerNotAvailable = false
     try {
       const answer: unknown = await response.json()
       if (answer && typeof answer === 'object' && 'error' in answer) {
@@ -130,11 +133,12 @@ async function call<T>(
         /* Only whether it's that one answer is kept, not the message. */
         const message = 'message' in answer && typeof answer.message === 'string' ? answer.message : ''
         notTakenDirectly = response.status === 400 && error === 'InvalidRequest' && message.startsWith('only an Umbrae')
+        labelerNotAvailable = response.status === 400 && error === 'InvalidRequest' && message.toLowerCase().startsWith('labeler not available')
       }
     } catch {
       // No JSON body.
     }
-    throw new DirectReportError(response.status, error, notTakenDirectly)
+    throw new DirectReportError(response.status, error, notTakenDirectly, labelerNotAvailable)
   }
   return (await response.json()) as T
 }

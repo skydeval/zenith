@@ -145,7 +145,7 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
            * taking reports only from its community: the standard route, at
            * its limit, where the labeler's own rules decide.
            */
-          if (!(err instanceof DirectReportError) || !(err.notTakenDirectly || err.notAvailable)) throw err
+          if (!(err instanceof DirectReportError) || !(err.notTakenDirectly || err.labelerNotAvailable)) throw err
           if (details().length > MAX_DETAILS) {
             throw new Error(`This service can only take ${MAX_DETAILS.toLocaleString()} characters of details for now. Please shorten them.`)
           }
@@ -158,7 +158,9 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
       setTimeout(() => props.onClose(), 1000)
     } catch (err) {
       setState('idle')
-      setError(err instanceof Error ? err.message : String(err))
+      /* cairn's own refusals in plain words; anything else as it came. */
+      if (err instanceof DirectReportError) setError(err.retryable ? 'The moderation service couldn’t check your account just now. Please try again in a moment.' : 'The moderation service couldn’t take this report. The post or account may no longer exist.')
+      else setError(err instanceof Error ? err.message : String(err))
     }
   }
 
