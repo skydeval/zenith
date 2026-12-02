@@ -1,6 +1,6 @@
 import {Client as LexClient} from '@atproto/lex'
 import {api} from '@bsky/sdk'
-import {createMemo, createResource, createSignal, For, Show} from 'solid-js'
+import {createMemo, createResource, createSignal, For, type JSX, Show} from 'solid-js'
 
 import {isMemberLabelerId} from '#/horizon/member-labelers/ids'
 import {createDirectReport} from '#/horizon/member-labelers/reports'
@@ -14,7 +14,10 @@ import {app, com} from '../lexicons'
 import {buildReport, type Labeler, REPORT_CATEGORIES, type ReportCategory, type ReportOption, type ReportSubject, supportedLabelers} from '../lib/report'
 import {accountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
+import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
+import {CheckIcon, CloseIcon, SendIcon} from './Icons'
+import type {ProfileBasic} from '../types'
 import {focusAfter} from '../lib/focus'
 
 /*
@@ -62,7 +65,8 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
     },
   )
   const labelers = createMemo(() => {
-    const subs = subscribed.error ? [] : (subscribed() ?? [])
+    /* Read only once in: reading it while it loads would blank the column behind the dialog. */
+    const subs = subscribed.state === 'ready' ? (subscribed() ?? []) : []
     const isKryph = 'nsid' in props.subject && isKryphocronReportSubject(props.subject.nsid)
     if (isKryph) return subs
     const members = (getMemberLabelers() as unknown as Array<{id: string; kind: string; retired?: boolean; view: Labeler}>)
@@ -112,9 +116,45 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
   }
 
   const name = (l: Labeler) => l.creator.displayName || (l.creator.handle ? `@${l.creator.handle}` : 'Moderation service')
+  const [detailsOpen, setDetailsOpen] = createSignal(false)
+  /* The open step: 1 category, 2 reason, 3 moderation service, 4 send. */
+  const step = () => (!category() ? 1 : !option() ? 2 : !chosen() ? 3 : 4)
+  const servicesLoading = () => subscribed.loading
+
+  /* Each choice hands focus on: to the next step's first card, or back to this step's after a change. */
+  const pickCategory = (cat: ReportCategory) => {
+    setCategory(cat)
+    setOption(cat.options.length === 1 ? cat.options[0] : undefined)
+    setLabelerDid(undefined)
+    focusAfter(['#report-step-2 .report-card', '#report-step-3 .report-card', '#report-submit'])
+  }
+  const pickOption = (o: ReportOption) => {
+    setOption(o)
+    setLabelerDid(undefined)
+    focusAfter(['#report-step-3 button.report-card', '#report-submit', '#report-step-3 .report-card'])
+  }
+  const pickLabeler = (did: string) => {
+    setLabelerDid(did)
+    focusAfter('#report-submit')
+  }
+  const clearCategory = () => {
+    setCategory(undefined)
+    setOption(undefined)
+    setLabelerDid(undefined)
+    focusAfter('#report-step-1 .report-card')
+  }
+  const clearOption = () => {
+    setOption(undefined)
+    setLabelerDid(undefined)
+    focusAfter('#report-step-2 .report-card')
+  }
+  const clearLabeler = () => {
+    setLabelerDid(undefined)
+    focusAfter('#report-step-3 .report-card')
+  }
 
   return (
-    <Dialog open={props.open} onClose={props.onClose} title={props.label}>
+    <Dialog open={props.open} onClose={props.onClose} title={props.label} closeX>
       <Show
         when={state() !== 'sent'}
         fallback={
@@ -122,103 +162,118 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
           <p ref={(el) => focusAfter(el)}>{sentText()}</p>
         }
       >
-        <form class="dialog-form report-form" onSubmit={submit}>
-          <fieldset class="setting-choice">
-            <legend>Why should this be reviewed?</legend>
-            <div class="seg seg-stacked">
-              <For each={REPORT_CATEGORIES}>
+        <form class="report-steps" onSubmit={submit}>
+          <section id="report-step-1" class="report-step" aria-labelledby="report-step-1-title">
+            <StepTitle id="report-step-1-title" index={1} step={step()} title="Why should this be reviewed?" />
+            <Show
+              when={category()}
+              fallback={
+                <div class="report-cards">
+                  <For each={REPORT_CATEGORIES}>{(cat) => <ReportCard title={cat.title} description={cat.description} onSelect={() => pickCategory(cat)} />}</For>
+                </div>
+              }
+            >
+              {(cat) => (
+                <Chosen onClear={clearCategory} clearLabel="Change the category">
+                  <ReportCard title={cat().title} description={cat().description} />
+                </Chosen>
+              )}
+            </Show>
+          </section>
+
+          <section id="report-step-2" class="report-step" aria-labelledby="report-step-2-title">
+            <StepTitle id="report-step-2-title" index={2} step={step()} title="Select a reason" />
+            <Show when={option()} fallback={
+              <Show when={category()}>
                 {(cat) => (
-                  <label class="seg-opt">
-                    <input
-                      type="radio"
-                      name="report-category"
-                      checked={category()?.key === cat.key}
-                      onChange={() => {
-                        setCategory(cat)
-                        setOption(cat.options.length === 1 ? cat.options[0] : undefined)
-                        setLabelerDid(undefined)
-                      }}
-                    />
-                    <span>
-                      {cat.title}
-                      <span class="muted report-desc"> – {cat.description}</span>
-                    </span>
-                  </label>
+                  <div class="report-cards">
+                    <For each={cat().options}>{(o) => <ReportCard title={o.title} onSelect={() => pickOption(o)} />}</For>
+                  </div>
                 )}
-              </For>
-            </div>
-          </fieldset>
-          <Show when={category() && category()!.options.length > 1}>
-            <fieldset class="setting-choice">
-              <legend>Select a reason</legend>
-              <div class="seg seg-stacked">
-                <For each={category()!.options}>
-                  {(o) => (
-                    <label class="seg-opt">
-                      <input
-                        type="radio"
-                        name="report-reason"
-                        checked={option()?.reason === o.reason}
-                        onChange={() => {
-                          setOption(o)
-                          setLabelerDid(undefined)
-                        }}
-                      />
-                      <span>{o.title}</span>
-                    </label>
-                  )}
-                </For>
-              </div>
-            </fieldset>
-          </Show>
-          <Show when={option()}>
-            <Show when={!subscribed.loading} fallback={<p class="muted">Loading moderation services…</p>}>
-              <Show when={supported().length} fallback={<p class="setting-error-inline">None of your moderation services can take this report.</p>}>
-                <Show when={supported().length > 1}>
-                  <fieldset class="setting-choice">
-                    <legend>Send the report to</legend>
-                    <div class="seg seg-stacked">
-                      <For each={supported()}>
-                        {(l) => (
-                          <label class="seg-opt">
-                            <input type="radio" name="report-labeler" checked={chosen()?.creator.did === l.creator.did} onChange={() => setLabelerDid(l.creator.did)} />
-                            <span>{name(l)}</span>
-                          </label>
-                        )}
-                      </For>
-                    </div>
-                  </fieldset>
-                </Show>
-                <Show when={supported().length === 1}>
-                  <p class="muted">This report goes to {name(supported()[0]!)}.</p>
+              </Show>
+            }>
+              {(o) => (
+                <Chosen onClear={clearOption} clearLabel="Change the reason">
+                  <ReportCard title={o().title} />
+                </Chosen>
+              )}
+            </Show>
+          </section>
+
+          <section id="report-step-3" class="report-step" aria-labelledby="report-step-3-title">
+            <StepTitle id="report-step-3-title" index={3} step={step()} title="Select a moderation service" />
+            <Show when={option()}>
+              <Show when={!servicesLoading()} fallback={<p class="muted">Loading moderation services…</p>}>
+                <Show when={supported().length} fallback={<p class="setting-error-inline">None of your moderation services can take this report.</p>}>
+                  <Show
+                    when={chosen()}
+                    fallback={
+                      <div class="report-cards">
+                        <For each={supported()}>{(l) => <LabelerCard labeler={l} name={name(l)} onSelect={() => pickLabeler(l.creator.did)} />}</For>
+                      </div>
+                    }
+                  >
+                    {(l) => (
+                      <Show when={supported().length > 1} fallback={<LabelerCard labeler={l()} name={name(l())} />}>
+                        <Chosen onClear={clearLabeler} clearLabel="Change the moderation service">
+                          <LabelerCard labeler={l()} name={name(l())} />
+                        </Chosen>
+                      </Show>
+                    )}
+                  </Show>
                 </Show>
               </Show>
             </Show>
-            <label for="report-details" class="field-label">
-              Details (optional)
-            </label>
-            <textarea
-              id="report-details"
-              class="input"
-              rows={3}
-              value={details()}
-              maxLength={MAX_DETAILS}
-              onInput={(e) => setDetails(e.currentTarget.value)}
-            />
-          </Show>
-          <Show when={error()}>
-            <p class="setting-error-inline" role="alert">
-              {error()}
-            </p>
-          </Show>
-          <div class="dialog-actions">
-            <button type="button" class="btn" onClick={props.onClose}>
-              Cancel
-            </button>
-            <button type="submit" class="btn primary" aria-disabled={!option() || !chosen() || state() === 'sending'} aria-busy={state() === 'sending'}>
-              {state() === 'sending' ? 'Sending…' : 'Submit report'}
-            </button>
-          </div>
+          </section>
+
+          <section id="report-step-4" class="report-step" aria-labelledby="report-step-4-title">
+            <StepTitle id="report-step-4-title" index={4} step={step()} title="Submit report" />
+            <Show when={step() === 4}>
+              <p>
+                Your report will be sent to <strong>{name(chosen()!)}</strong>.{' '}
+                <Show when={!detailsOpen()}>
+                  <button
+                    type="button"
+                    class="report-details-link"
+                    onClick={() => {
+                      setDetailsOpen(true)
+                      focusAfter('#report-details')
+                    }}
+                  >
+                    Add more details (optional)
+                  </button>
+                </Show>
+              </p>
+              <Show when={detailsOpen()}>
+                <div>
+                  <label for="report-details" class="field-label">
+                    Details (optional)
+                  </label>
+                  <textarea
+                    id="report-details"
+                    class="input"
+                    rows={4}
+                    value={details()}
+                    maxLength={MAX_DETAILS}
+                    aria-describedby="report-details-count"
+                    onInput={(e) => setDetails(e.currentTarget.value)}
+                  />
+                  <p id="report-details-count" class="report-count">
+                    {details().length} / {MAX_DETAILS}
+                  </p>
+                </div>
+              </Show>
+              <button id="report-submit" type="submit" class="btn primary report-submit" aria-disabled={state() === 'sending'} aria-busy={state() === 'sending'}>
+                {state() === 'sending' ? 'Sending…' : 'Submit report'}
+                <SendIcon />
+              </button>
+            </Show>
+            <Show when={error()}>
+              <p class="setting-error-inline" role="alert">
+                {error()}
+              </p>
+            </Show>
+          </section>
         </form>
       </Show>
       {/* Always here, so what's set in it is read (one made along with its words isn't). */}
@@ -226,5 +281,77 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
         {state() === 'sent' ? sentText() : ''}
       </p>
     </Dialog>
+  )
+}
+
+/** A step's heading: its number in a circle (a tick once done), bright while it's the open step. */
+function StepTitle(props: {id: string; index: number; step: number; title: string}) {
+  const done = () => props.step > props.index
+  const active = () => props.step === props.index
+  return (
+    <h3 id={props.id} class="report-step-title" classList={{active: active(), done: done()}} aria-current={active() ? 'step' : undefined}>
+      <span class="report-step-num" aria-hidden="true">
+        {done() ? <CheckIcon /> : props.index}
+      </span>
+      <span>
+        <span class="sr">Step {props.index} of 4: </span>
+        {props.title}
+        <Show when={done()}>
+          <span class="sr"> (done)</span>
+        </Show>
+      </span>
+    </h3>
+  )
+}
+
+/** A choice: a button while choosing, plain once chosen. */
+function ReportCard(props: {title: string; description?: string; onSelect?: () => void}) {
+  const body = (
+    <>
+      <span class="report-card-title">{props.title}</span>
+      <Show when={props.description}>
+        <span class="report-card-desc">{props.description}</span>
+      </Show>
+    </>
+  )
+  return (
+    <Show when={props.onSelect} fallback={<div class="report-card">{body}</div>}>
+      <button type="button" class="report-card" onClick={() => props.onSelect?.()}>
+        {body}
+      </button>
+    </Show>
+  )
+}
+
+function LabelerCard(props: {labeler: Labeler; name: string; onSelect?: () => void}) {
+  const body = (
+    <span class="report-labeler">
+      <Avatar profile={props.labeler.creator as unknown as ProfileBasic} size={36} noCard />
+      <span>
+        <span class="report-card-title">{props.name}</span>
+        <Show when={props.labeler.creator.handle && props.labeler.creator.handle !== 'handle.invalid'}>
+          <span class="report-card-desc">By @{props.labeler.creator.handle}</span>
+        </Show>
+      </span>
+    </span>
+  )
+  return (
+    <Show when={props.onSelect} fallback={<div class="report-card">{body}</div>}>
+      <button type="button" class="report-card" aria-label={`Send the report to ${props.name}`} onClick={() => props.onSelect?.()}>
+        {body}
+      </button>
+    </Show>
+  )
+}
+
+/** What was chosen in a finished step, with a round × to choose again. */
+function Chosen(props: {onClear: () => void; clearLabel: string; children: JSX.Element}) {
+  return (
+    <div class="report-chosen">
+      {props.children}
+      <button type="button" class="btn icon-btn report-clear" aria-label={props.clearLabel} onClick={() => props.onClear()}>
+        <CloseIcon />
+      </button>
+    </div>
   )
 }

@@ -21,6 +21,19 @@ function resolve(t: Target, root?: ParentNode): HTMLElement | null {
 /** Focus the element now, making it focusable first if it isn't (a heading, a list). */
 export function focusNow(el: HTMLElement, opts?: FocusOptions): void {
   if (!el.matches('a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]')) el.tabIndex = -1
+  /*
+   * Inside an open dialog, only the dialog scrolls: the browser would also
+   * scroll every container the dialog sits in, sliding the deck behind it.
+   */
+  const dialog = el.closest('dialog')
+  if (dialog?.open && !opts?.preventScroll) {
+    el.focus({...opts, preventScroll: true})
+    const box = dialog.getBoundingClientRect()
+    const at = el.getBoundingClientRect()
+    if (at.top < box.top) dialog.scrollTop -= box.top - at.top + 8
+    else if (at.bottom > box.bottom) dialog.scrollTop += at.bottom - box.bottom + 8
+    return
+  }
   el.focus({preventScroll: false, ...opts})
 }
 
