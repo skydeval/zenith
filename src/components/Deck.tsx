@@ -616,7 +616,7 @@ function EmptyColumn(props: {index: number}) {
  * a post's thread or a profile. Each stays mounted underneath the next, so
  * Back returns to exactly where you were, scroll and all, without reloading.
  */
-type ViewTarget = {kind: 'post'; uri: string} | {kind: 'profile'; actor: string} | {kind: 'convo'; id: string} | {kind: 'route'; path: string}
+type ViewTarget = {kind: 'post'; uri: string} | {kind: 'profile'; actor: string} | {kind: 'convo'; convo: string} | {kind: 'route'; path: string}
 type View = ViewTarget & {id: number}
 let viewIds = 0
 
@@ -633,7 +633,7 @@ function viewFromHref(href: string): ViewTarget | undefined {
     const m = u.origin === location.origin ? PROFILE_HREF.exec(u.pathname) : null
     if (m) return {kind: 'profile', actor: decodeURIComponent(m[1]!)}
     const c = u.origin === location.origin && !u.search ? CONVO_HREF.exec(u.pathname) : null
-    if (c && c[1] !== 'settings') return {kind: 'convo', id: decodeURIComponent(c[1]!)}
+    if (c && c[1] !== 'settings') return {kind: 'convo', convo: decodeURIComponent(c[1]!)}
   } catch {
     /* Not a link we read. */
   }
@@ -867,10 +867,13 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
    * inside the column (Back returns) instead of in a new one.
    */
   const slotPath = () => (props.slot.kind === 'route' ? props.slot.path : '')
+  /* Notifications and Chats, whether opened as their own columns or by their addresses. */
+  const isNotifications = () => props.slot.kind === 'notifications' || slotPath().split('?')[0] === '/notifications'
+  const isChats = () => props.slot.kind === 'messages' || slotPath().split('?')[0] === '/messages'
   const postsStay = () => {
     const opens = settings.columns
     const k = props.slot.kind
-    if (k === 'notifications') return !opens.notifications
+    if (isNotifications()) return !opens.notifications
     /* A trending topic opens as its feed's page (trending.bsky.app's feeds), or as a topic page. */
     const path = slotPath()
     if (isTrendPath(path)) return !opens.trending
@@ -879,7 +882,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
   }
   /* Anything a notification opens stays with it; from Chats, a chat stays. */
   const linkStays = (path: string) =>
-    (props.slot.kind === 'notifications' && !settings.columns.notifications) || (props.slot.kind === 'messages' && !settings.columns.chats && path.startsWith('/messages/'))
+    (isNotifications() && !settings.columns.notifications) || (isChats() && !settings.columns.chats && path.startsWith('/messages/') && !path.startsWith('/messages/settings'))
   const openPost = (uri: string) => (beside && !keepIn && !postsStay() ? openPostNext(props.slot.id, uri) : push({kind: 'post', uri}))
 
   /* The address of the page this column shows on top, when it's a page column. */
@@ -1265,7 +1268,8 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
                   </Match>
                   <Match when={v.kind === 'convo'}>
                     <Suspense fallback={<p class="muted pad">Loading…</p>}>
-                      <Conversation convoId={(v as {id: string}).id} onLeave={back} />
+                      {/* `convo`, not `id`: a layer's own id would overwrite the chat's (every chat opened in a column showed chat 1). */}
+                      <Conversation convoId={(v as {convo: string}).convo} onLeave={back} />
                     </Suspense>
                   </Match>
                 </Switch>
