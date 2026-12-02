@@ -65,6 +65,12 @@ export class DirectReportError extends Error {
   constructor(
     readonly status: number,
     readonly error: string | undefined,
+    /**
+     * cairn's "only an Umbrae post is reported to this labeler directly"
+     * (before it took kryphocron posts there too): send it through the PDS
+     * instead.
+     */
+    readonly notTakenDirectly = false,
   ) {
     super(`Report failed: ${status}${error ? ` ${error}` : ''}`)
     this.name = 'DirectReportError'
@@ -116,15 +122,19 @@ async function call<T>(
   })
   if (!response.ok) {
     let error: string | undefined
+    let notTakenDirectly = false
     try {
       const answer: unknown = await response.json()
       if (answer && typeof answer === 'object' && 'error' in answer) {
         error = typeof answer.error === 'string' ? answer.error : undefined
+        /* Only whether it's that one answer is kept, not the message. */
+        const message = 'message' in answer && typeof answer.message === 'string' ? answer.message : ''
+        notTakenDirectly = response.status === 400 && error === 'InvalidRequest' && message.startsWith('only an Umbrae')
       }
     } catch {
       // No JSON body.
     }
-    throw new DirectReportError(response.status, error)
+    throw new DirectReportError(response.status, error, notTakenDirectly)
   }
   return (await response.json()) as T
 }

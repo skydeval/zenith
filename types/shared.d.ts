@@ -829,7 +829,18 @@ declare module '#/horizon/member-labelers/reports' {
   export function createDirectReport(
     pdsClient: Client,
     input: {labeler: string; subject: {$type: string; did?: string; uri?: string; cid?: string}; reasonType: string; reason?: string},
+    options?: {fetchImpl?: typeof fetch},
   ): Promise<unknown>
+  /** Why a direct report couldn't be sent. Carries no part of the report. */
+  export class DirectReportError extends Error {
+    readonly status: number
+    readonly error: string | undefined
+    /** cairn's "only an Umbrae post is reported to this labeler directly": send it through the PDS instead. */
+    readonly notTakenDirectly: boolean
+    constructor(status: number, error: string | undefined, notTakenDirectly?: boolean)
+    readonly notAvailable: boolean
+    readonly retryable: boolean
+  }
   /** Your own reports sent by the direct route, newest first. */
   export function getMyDirectReports(pdsClient: Client, params?: {cursor?: string; limit?: number}): Promise<{reports: {id: number | string; labeler: string; reasonType: string; subject: unknown; state: string; createdAt: string; updatedAt?: string}[]; cursor?: string}>
 }

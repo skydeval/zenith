@@ -3,7 +3,7 @@ import {api} from '@bsky/sdk'
 import {createMemo, createResource, createSignal, For, type JSX, Show} from 'solid-js'
 
 import {isMemberLabelerId} from '#/horizon/member-labelers/ids'
-import {createDirectReport} from '#/horizon/member-labelers/reports'
+import {createDirectReport, DirectReportError} from '#/horizon/member-labelers/reports'
 import {getMemberLabelers} from '#/horizon/member-labelers/store'
 import {canReceiveKryphocronReport, isKryphocronReportSubject} from '#/horizon/report/kryphocron-report'
 import {isNonConfigurableModerationAuthority} from '#/state/session/additional-moderation-authorities'
@@ -30,7 +30,7 @@ import {focusAfter} from '../lib/focus'
  */
 /* The standard report call's limit (com.atproto.moderation.createReport: 2,000 graphemes). */
 const MAX_DETAILS = 2000
-/* Reports sent straight to cairn (Umbrae posts, members' own labelers): it takes 20,000 bytes. */
+/* Reports sent straight to cairn (Umbrae and kryphocron posts, members’ own labelers): it takes 20,000 bytes. */
 const MAX_DIRECT_DETAILS = 20000
 const utf8Bytes = (s: string) => new TextEncoder().encode(s).length
 const RULES = {
@@ -82,13 +82,22 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
   const chosen = () => supported().find((l) => l.creator.did === labelerDid()) ?? (supported().length === 1 ? supported()[0] : undefined)
 
   /* Whether the report goes straight to cairn (the same test as in submit), and so how long its details may be. */
+  /* A kryphocron post goes straight to cairn too, so its reporter's PDS never carries it. */
+  const kryphocronSubject = () => 'nsid' in props.subject && isKryphocronReportSubject(props.subject.nsid)
   const direct = () => {
     const l = chosen()
-    return (props.subject.type === 'post' && hiddenSubject()) || (!!l && isMemberLabelerId(l.creator.did))
+    return (props.subject.type === 'post' && hiddenSubject()) || kryphocronSubject() || (!!l && isMemberLabelerId(l.creator.did))
   }
   const maxDetails = () => (direct() ? MAX_DIRECT_DETAILS : MAX_DETAILS)
   /* cairn counts bytes: some characters (emoji, many scripts) take more than one. */
   const tooLong = () => direct() && utf8Bytes(details().trim()) > MAX_DIRECT_DETAILS
+  /* The standard report: through the reporter's PDS to the labeler. */
+  const sendThroughPds = (l: Labeler, report: ReturnType<typeof buildReport>) =>
+    c.appviewClient.call(com.atproto.moderation.createReport, report as never, {
+      service: `${l.creator.did}#atproto_labeler`,
+      validateResponse: false,
+      strictResponseProcessing: false,
+    } as never)
   const sentText = () => `Thank you. Your report has been sent${import.meta.env.DEV ? ' (dry run in this development build)' : ''}.`
   const submit = async (e: Event) => {
     e.preventDefault()
@@ -114,13 +123,20 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
       } else if (isMemberLabelerId(l.creator.did)) {
         await createDirectReport(c.pdsClient, {labeler: l.creator.did, subject: report.subject as never, reasonType: report.reasonType, ...(report.reason ? {reason: report.reason} : {})})
       } else if (import.meta.env.DEV) {
-        console.info('Submitting report (dry run)', {labeler: l.creator.handle, report})
+        console.info('Submitting report (dry run)', {labeler: l.creator.handle, direct: direct(), report})
+      } else if (kryphocronSubject()) {
+        try {
+          await createDirectReport(c.pdsClient, {labeler: l.creator.did, subject: report.subject as never, reasonType: report.reasonType, ...(report.reason ? {reason: report.reason} : {})})
+        } catch (err) {
+          /* A cairn that doesn't take kryphocron posts directly yet: the standard route, at its limit. */
+          if (!(err instanceof DirectReportError) || !err.notTakenDirectly) throw err
+          if (details().length > MAX_DETAILS) {
+            throw new Error(`This service can only take ${MAX_DETAILS.toLocaleString()} characters of details for now. Please shorten them.`)
+          }
+          await sendThroughPds(l, report)
+        }
       } else {
-        await c.appviewClient.call(com.atproto.moderation.createReport, report as never, {
-          service: `${l.creator.did}#atproto_labeler`,
-          validateResponse: false,
-          strictResponseProcessing: false,
-        } as never)
+        await sendThroughPds(l, report)
       }
       setState('sent')
       setTimeout(() => props.onClose(), 1000)
