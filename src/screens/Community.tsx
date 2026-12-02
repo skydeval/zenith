@@ -655,6 +655,8 @@ function CommunityMembers(props: {community: CommunityDetail}) {
   const [removing, setRemoving] = createSignal<CommunityMember>()
   /* Invited as a writer (posts) or a reader (reads only). */
   const [inviteRole, setInviteRole] = createSignal<'writer' | 'reader'>('writer')
+  /* Whether the invitation names you: off unless you choose it. */
+  const [nameMe, setNameMe] = createSignal(false)
 
   const read = async () => {
     const c = getCurrentClients()
@@ -702,7 +704,7 @@ function CommunityMembers(props: {community: CommunityDetail}) {
           if (!handle) return
           void run(async () => {
             const {did} = await didOf(bridge.clients.appviewClient, handle)
-            await inviteToCommunity(pds(), props.community.community, did, {role: inviteRole()})
+            await inviteToCommunity(pds(), props.community.community, did, {role: inviteRole(), nameInviter: nameMe()})
             setInvite('')
           }, 'Invitation sent')
         }}
@@ -718,6 +720,10 @@ function CommunityMembers(props: {community: CommunityDetail}) {
           <option value="writer">Writer: reads and posts</option>
           <option value="reader">Reader: reads only</option>
         </select>
+        <label class="check-row">
+          <input type="checkbox" checked={nameMe()} onChange={(ev) => setNameMe(ev.currentTarget.checked)} />
+          Show my name on the invitation
+        </label>
         <button type="submit" class="btn primary" aria-busy={busy()}>
           Invite
         </button>

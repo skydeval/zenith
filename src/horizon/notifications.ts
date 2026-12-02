@@ -44,7 +44,8 @@ export type NotificationView = {
 }
 
 type InviteItem = {
-  author: {did: string; handle: string}
+  /** Only when the moderator chose to be named. */
+  author?: {did: string; handle: string}
   profile?: ProfileBasic
   indexedAt: string
   isRead: boolean
@@ -59,7 +60,7 @@ function inviteView(n: InviteItem): NotificationView {
     type: 'communityInvite',
     isRead: n.isRead,
     indexedAt: n.indexedAt,
-    actor: n.profile ?? ({did: n.author.did, handle: n.author.handle} as ProfileBasic),
+    ...(n.author ? {actor: n.profile ?? ({did: n.author.did, handle: n.author.handle} as ProfileBasic)} : {}),
     community: n.community,
     invitation: n.invitation,
   }

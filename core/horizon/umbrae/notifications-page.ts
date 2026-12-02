@@ -106,7 +106,7 @@ export async function fetchHiddenNotificationsPage({
   })
   const profiles = await fetchPublicAuthors(clients.appviewClient, [
     ...page.notifications.map(n => n.author.did),
-    ...page.invites.map(n => n.author.did),
+    ...page.invites.flatMap(n => (n.author ? [n.author.did] : [])),
   ]).catch(() => new Map<string, ProfileViewBasic>())
   const notifications = page.notifications.flatMap(
     n => toStockNotification(n, profiles.get(n.author.did)) ?? [],
@@ -114,7 +114,7 @@ export async function fetchHiddenNotificationsPage({
   /* Invitations aren't stock notifications: they go beside the page, with their inviter's profile. */
   const invites = page.invites.map(n => ({
     ...n,
-    profile: profiles.get(n.author.did),
+    profile: n.author ? profiles.get(n.author.did) : undefined,
   }))
   const grouped = await buildGroupedPage({
     client: clients.appviewClient,

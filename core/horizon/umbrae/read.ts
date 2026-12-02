@@ -221,7 +221,8 @@ export type HiddenNotification = {
  * comes as its own item, with the invitation's state now.
  */
 export type CommunityInviteNotification = {
-  author: {did: string; handle: string}
+  /** Absent unless the moderator chose to be named. */
+  author?: {did: string; handle: string}
   indexedAt: string
   isRead: boolean
   community: {app: string; key: string; name?: string}
@@ -245,11 +246,14 @@ const INVITE_STATES = new Set(['pending', 'joined', 'declined', 'withdrawn'])
 export function readCommunityInvite(each: unknown): CommunityInviteNotification | undefined {
   const n = each as Partial<CommunityInviteNotification> & {reason?: unknown}
   if (!n || n.reason !== 'communityInvite') return undefined
-  if (typeof n.author?.did !== 'string' || typeof n.indexedAt !== 'string') return undefined
+  if (typeof n.indexedAt !== 'string') return undefined
   if (typeof n.community?.app !== 'string' || typeof n.community.key !== 'string') return undefined
   const state = n.invitation?.state
   return {
-    author: {did: n.author.did, handle: typeof n.author.handle === 'string' ? n.author.handle : 'handle.invalid'},
+    /* The inviter only when the moderator chose to be named. */
+    ...(typeof n.author?.did === 'string'
+      ? {author: {did: n.author.did, handle: typeof n.author.handle === 'string' ? n.author.handle : 'handle.invalid'}}
+      : {}),
     indexedAt: n.indexedAt,
     isRead: n.isRead === true,
     community: {app: n.community.app, key: n.community.key, ...(typeof n.community.name === 'string' ? {name: n.community.name} : {})},

@@ -237,7 +237,7 @@ function InviteRow(props: {n: NotificationView}) {
     }
   }
   return (
-    <article id={rowId()} class="notif" classList={{unread: !props.n.isRead}} aria-label={`${props.n.isRead ? '' : 'Unread: '}${who(props.n)} invited you to ${name()}`}>
+    <article id={rowId()} class="notif" classList={{unread: !props.n.isRead}} aria-label={`${props.n.isRead ? '' : 'Unread: '}${props.n.actor ? `${who(props.n)} invited you` : 'You were invited'} to ${name()}`}>
       <div class="notif-avatars">
         <Show when={props.n.actor}>
           {(a) => (
@@ -248,14 +248,17 @@ function InviteRow(props: {n: NotificationView}) {
         </Show>
       </div>
       <p class="notif-line">
-        <Show when={props.n.actor} fallback={<b>Someone</b>}>
+        {/* The inviter only when the moderator chose to be named. */}
+        <Show when={props.n.actor} fallback={<>You were invited to </>}>
           {(a) => (
-            <A href={profilePath(a().handle)} class="notif-who">
-              {displayName(a())}
-            </A>
+            <>
+              <A href={profilePath(a().handle)} class="notif-who">
+                {displayName(a())}
+              </A>{' '}
+              invited you to{' '}
+            </>
           )}
-        </Show>{' '}
-        invited you to{' '}
+        </Show>
         <A href={path()} class="notif-community">
           {name()}
         </A>

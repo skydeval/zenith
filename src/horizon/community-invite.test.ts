@@ -26,8 +26,14 @@ describe('readCommunityInvite', () => {
   it('ignores other reasons and malformed items', () => {
     expect(readCommunityInvite(item({reason: 'reply'}))).toBeUndefined()
     expect(readCommunityInvite(item({community: {app: 'x'}}))).toBeUndefined()
-    expect(readCommunityInvite(item({author: {}}))).toBeUndefined()
     expect(readCommunityInvite(null)).toBeUndefined()
+  })
+
+  it('keeps an invitation whose moderator chose not to be named', () => {
+    const unnamed = readCommunityInvite(item({author: undefined}))
+    expect(unnamed?.author).toBeUndefined()
+    expect(unnamed?.community.key).toBe('open-test')
+    expect(readCommunityInvite(item({author: {}}))?.author).toBeUndefined()
   })
 
   it('never offers Join on a state prism did not say is pending', () => {

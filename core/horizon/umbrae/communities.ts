@@ -524,13 +524,14 @@ export async function inviteToCommunity(
   pds: Client,
   ref: CommunityRef,
   did: string,
-  {role}: {role?: CommunityRole} = {},
+  {role, nameInviter}: {role?: CommunityRole; nameInviter?: boolean} = {},
 ): Promise<'invited' | 'member'> {
   const out = await call(ref, (key, proxy) =>
     pdsProcedure<{state?: unknown} | undefined>(
       pds,
       COMMUNITY_METHODS.invite,
-      {key, did, ...(role ? {role} : {})},
+      /* The invitation names its moderator only when asked (Umbrae 0.11). */
+      {key, did, ...(role ? {role} : {}), ...(nameInviter ? {nameInviter: true} : {})},
       proxy,
     ),
   )

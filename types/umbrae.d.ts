@@ -373,7 +373,7 @@ declare module '#/horizon/umbrae/read' {
   /** A `communityInvite` notification item, or undefined when it isn't one or is malformed. */
   export function readCommunityInvite(each: unknown):
     | {
-        author: {did: string; handle: string}
+        author?: {did: string; handle: string}
         indexedAt: string
         isRead: boolean
         community: {app: string; key: string; name?: string}
@@ -546,7 +546,7 @@ declare module '#/horizon/umbrae/communities' {
     opts?: {state?: Exclude<MembershipState, 'none'>; limit?: number; cursor?: string},
   ): Promise<{members: CommunityMember[]; cursor?: string}>
   export function decideCommunityRequest(pds: Client, ref: CommunityRef, did: string, accept: boolean): Promise<'member' | 'none'>
-  export function inviteToCommunity(pds: Client, ref: CommunityRef, did: string, opts?: {role?: CommunityRole}): Promise<'invited' | 'member'>
+  export function inviteToCommunity(pds: Client, ref: CommunityRef, did: string, opts?: {role?: CommunityRole; nameInviter?: boolean}): Promise<'invited' | 'member'>
   export function removeFromCommunity(pds: Client, ref: CommunityRef, did: string): Promise<void>
   /** Withdraw a pending invitation, as if never sent (moderators only). */
   export function cancelCommunityInvitation(pds: Client, ref: CommunityRef, did: string): Promise<void>
