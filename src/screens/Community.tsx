@@ -31,7 +31,7 @@ import {useApp} from '../state/api-context'
 import {createFeed} from '../state/feed'
 import {showError, showMessage} from '../state/interactions'
 import {setScreenTitle} from '../state/titles'
-import {communityErrorText, isCommunityNotFound, join, leave, myCommunities, readCommunity, refreshAuthorFeeds} from '../state/umbrae-communities'
+import {communityErrorText, join, leave, myCommunities, readCommunity, refreshAuthorFeeds} from '../state/umbrae-communities'
 import type {ProfileBasic} from '../types'
 import {ListEditor as PeopleEditor} from './settings/Audiences'
 import {ListPeople} from './HiddenList'
@@ -236,37 +236,14 @@ export function CommunityScreen() {
   const [tab, setTab] = createSignal<Tab>('posts')
   const [confirmLeave, setConfirmLeave] = createSignal(false)
 
-  /*
-   * A community that isn't listed answers "not found" to anyone not in it
-   * yet, though an open one takes whoever has its key: so not found offers
-   * Join by the key, and the community's app decides.
-   */
-  const [unseen, setUnseen] = createSignal(false)
   const load = async () => {
     setError(undefined)
-    setUnseen(false)
     try {
       const r = ref()
       if (!r) return
       setDetail(await readCommunity(r))
     } catch (e) {
-      if (isCommunityNotFound(e) && umbraeReadable()) setUnseen(true)
-      else setError(communityErrorText(e))
-    }
-  }
-  const joinByKey = async () => {
-    const r = ref()
-    if (!r || busy()) return
-    setBusy(true)
-    try {
-      const state = await join(r)
-      showMessage(state === 'member' ? 'You joined' : 'Request sent')
-      await load()
-    } catch (e) {
-      showError(isCommunityNotFound(e) ? 'No community has this key, or it isn’t open to join.' : communityErrorText(e))
-      focusAfter(`#${id}-join-key`)
-    } finally {
-      setBusy(false)
+      setError(communityErrorText(e))
     }
   }
   createEffect(
@@ -320,18 +297,7 @@ export function CommunityScreen() {
           </button>
         </div>
       </Show>
-      <Show when={unseen() && !detail()}>
-        <div class="pad">
-          <h1 id={`${id}-title`}>{ref()?.key}</h1>
-          <p class="muted">This community isn’t listed, so it shows only to its members. If it’s open to join, its key is all you need.</p>
-          <div class="profile-actions">
-            <button id={`${id}-join-key`} type="button" class="btn primary" aria-busy={busy()} onClick={() => void joinByKey()}>
-              Join
-            </button>
-          </div>
-        </div>
-      </Show>
-      <Show when={!detail() && !error() && !unseen()}>
+      <Show when={!detail() && !error()}>
         <p class="muted pad">Loading…</p>
       </Show>
       <Show when={detail()}>
@@ -349,16 +315,23 @@ export function CommunityScreen() {
                   <p class="profile-bio">{d().description}</p>
                 </Show>
                 <div id={`${id}-actions`} class="profile-actions">
-                  <Show when={d().viewer.state === 'none' && d().joinMode !== 'invite'}>
-                    <button type="button" class="btn primary" aria-busy={busy()} onClick={() => void act(() => join(did()), d().joinMode === 'open' ? 'You joined' : 'Request sent')}>
-                      {d().joinMode === 'open' ? 'Join' : 'Ask to join'}
+                  {/*
+                   * Someone not in it: open joins, by request asks, and invite-only
+                   * asks its moderators for an invitation. An invite-only community
+                   * shows to strangers only when it's listed (prism hides the rest).
+                   */}
+                  <Show when={d().viewer.state === 'none'}>
+                    <button
+                      type="button"
+                      class="btn primary"
+                      aria-busy={busy()}
+                      onClick={() => void act(() => join(did()), d().joinMode === 'open' ? 'You joined' : d().joinMode === 'invite' ? 'Invitation requested' : 'Request sent')}
+                    >
+                      {d().joinMode === 'open' ? 'Join' : d().joinMode === 'invite' ? 'Request an invite' : 'Ask to join'}
                     </button>
                   </Show>
-                  <Show when={d().viewer.state === 'none' && d().joinMode === 'invite'}>
-                    <p class="muted">This community takes members by invitation.</p>
-                  </Show>
                   <Show when={d().viewer.state === 'requested'}>
-                    <span class="muted">You asked to join.</span>
+                    <span class="muted">{d().joinMode === 'invite' ? 'You asked for an invitation.' : 'You asked to join.'}</span>
                     <button type="button" class="btn" aria-busy={busy()} onClick={() => void act(() => leave(did()), 'Request withdrawn')}>
                       Withdraw request
                     </button>

@@ -170,6 +170,11 @@ export function isCommunityNotFound(e: unknown): boolean {
   return e instanceof CommunityError && e.reason === 'CommunityNotFound'
 }
 
+/** prism's "invitation only" on joining. */
+export function isJoinClosed(e: unknown): boolean {
+  return e instanceof CommunityError && e.reason === 'JoinClosed'
+}
+
 export function communityErrorText(e: unknown): string {
   if (e instanceof CommunityError) {
     switch (e.reason) {
