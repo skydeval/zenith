@@ -5,6 +5,14 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.16] - 2026-12-02
+
+### Fixed
+
+- A report the moderation service can't take (for example on a post that
+  has since been deleted) now says so, instead of asking you to shorten
+  your details.
+
 ## [0.2.15] - 2026-12-02
 
 ### Changed
