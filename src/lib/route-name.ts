@@ -22,6 +22,7 @@ const FIXED: Record<string, string> = {
   '/settings/app-passwords': 'App passwords',
   '/settings/notifications/activity': 'Activity',
   '/settings/appviews': 'AppViews',
+  '/settings/zenith': 'Zenith',
   '/moderation': 'Moderation',
   '/sending': 'Reply',
   '/moderation/inbox': 'Moderation inbox',

@@ -35,3 +35,20 @@ export function trendHref(link: string): string {
   if (feed) return `/feed/${feed[1]}/${feed[2]}`
   return link
 }
+
+/*
+ * The addresses trending topics have opened at this session, so a column
+ * showing one is known as trending (Settings › Zenith › Columns), even once
+ * the topic has left the list.
+ */
+const trendPaths = new Set<string>()
+
+/** Remember the trending list's addresses. */
+export function rememberTrendPaths(links: string[]) {
+  for (const l of links) trendPaths.add(trendHref(l))
+}
+
+/** Whether `path` is a trending topic's (a topic page, or one of the list's feeds). */
+export function isTrendPath(path: string): boolean {
+  return path.startsWith('/topic/') || trendPaths.has(path)
+}

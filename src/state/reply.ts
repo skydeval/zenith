@@ -8,8 +8,9 @@ import {authorOf, isHidden, isKryphocron, postPath} from '../lib/paths'
 import {phone} from '../lib/phone'
 import {UMBRAE_READ_ONLY_TEXT, umbraeAvailable} from '../horizon/umbrae'
 import type {PostView, StrongRef} from '../types'
-import {focusAfter} from '../lib/focus'
-import {columnIndexOf, composeColumnFor, dropPlace, holdPlace, openRoute, openRouteWhere, swapRoute} from './deck'
+import {focusAfter, focusNow} from '../lib/focus'
+import {announceDeck, columnIndexOf, composeColumnFor, dropPlace, holdPlace, openRoute, openRouteWhere, swapRoute} from './deck'
+import {settings} from './settings'
 import {forgetThread} from './threads'
 import {showPosted} from './posted'
 import {needAccount} from './guest'
@@ -321,7 +322,11 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
      * opens where it was written, in its composer's column (the deck says
      * so); on a phone, the posted toast says it, with View.
      */
-    if (uris[0] && !phone()) {
+    /* Settings › Zenith › Columns, replies off: the compose column closes and the reply shows in the thread it answers. */
+    const replyStays = !!parent && !settings.columns.replies
+    if (uris[0] && !phone() && replyStays) {
+      if (hold) dropPlace(hold)
+    } else if (uris[0] && !phone()) {
       if (hold) swapRoute(hold, postPath(uris[0]))
       else if (parent) openRouteWhere(postPath(uris[0]), col, colAt)
       else openRoute(postPath(uris[0]))
@@ -335,6 +340,36 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
       forgetThread(parent.uri)
       forgetThread(rootOf(parent).uri)
       composer.setSent((n) => n + 1)
+      /* Focus to the reply itself, where it now shows under the post it answers. */
+      if (replyStays && uris[0] && !phone()) {
+        announceDeck('Your reply was sent')
+        /*
+         * The thread reads itself again with the reply in, redrawing it: so
+         * focus goes to the reply once it shows, and back to it if the redraw
+         * drops it (never away from somewhere you've moved to meanwhile).
+         */
+        /* By author and record key: an Umbrae reply shows under its group's address, not the one sending returned. */
+        const rkey = uris[0].split('/').pop() ?? ''
+        const author = /did:[a-z]+:[A-Za-z0-9._:%-]+/.exec(uris[0])?.[0] ?? ''
+        const mine = `article.post[data-uri$="/${CSS.escape(rkey)}"][data-uri*="${CSS.escape(author)}"]`
+        /* Until you press a key or click, focus is kept on your reply (the deck and the thread's redraw move it meanwhile). */
+        let yours = false
+        const mark = () => void (yours = true)
+        window.addEventListener('keydown', mark, {capture: true, once: true})
+        window.addEventListener('pointerdown', mark, {capture: true, once: true})
+        let tries = 0
+        const settle = () => {
+          if (yours) return
+          const el = document.querySelector<HTMLElement>(mine)
+          if (el && !el.contains(document.activeElement)) focusNow(el, {preventScroll: false})
+          if (++tries < 12) setTimeout(settle, 400)
+          else {
+            window.removeEventListener('keydown', mark, {capture: true})
+            window.removeEventListener('pointerdown', mark, {capture: true})
+          }
+        }
+        settle()
+      }
     }
     return true
   } catch (e) {

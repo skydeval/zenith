@@ -1,7 +1,7 @@
 import {A, createMemoryHistory, MemoryRouter, useLocation, useNavigate} from '@solidjs/router'
 import {batch, createEffect, createMemo, createResource, createSignal, createUniqueId, ErrorBoundary, untrack, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
-import {getTrends, type Trend, trendHref} from '../horizon/trends'
+import {getTrends, isTrendPath, rememberTrendPaths, type Trend, trendHref} from '../horizon/trends'
 import {type Box, type BoxContent, COL, type Engagement, homeColumn, MENU, reorderShift, type Slot} from '../lib/deck'
 import {displayName, isHidden, isKryphocron, postUri, profilePath} from '../lib/paths'
 import {inSettings, routeName} from '../lib/route-name'
@@ -122,7 +122,11 @@ export function MenuColumn() {
     trendsReadAt = Date.now()
     const read = ++trendsRead
     getTrends(bridge, input).then(
-      (list) => read === trendsRead && setTrends(list),
+      (list) => {
+        if (read !== trendsRead) return
+        rememberTrendPaths(list.map((t) => t.link))
+        setTrends(list)
+      },
       () => {},
     )
   })
@@ -858,7 +862,25 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
     )
   /* How many layers are in view on top: the one leaving no longer counts. */
   const shown = () => stack().length - (leaving() ? 1 : 0)
-  const openPost = (uri: string) => (beside && !keepIn ? openPostNext(props.slot.id, uri) : push({kind: 'post', uri}))
+  /*
+   * Settings › Zenith › Columns: from these columns, what's turned off opens
+   * inside the column (Back returns) instead of in a new one.
+   */
+  const slotPath = () => (props.slot.kind === 'route' ? props.slot.path : '')
+  const postsStay = () => {
+    const opens = settings.columns
+    const k = props.slot.kind
+    if (k === 'notifications') return !opens.notifications
+    /* A trending topic opens as its feed's page (trending.bsky.app's feeds), or as a topic page. */
+    const path = slotPath()
+    if (isTrendPath(path)) return !opens.trending
+    if (k === 'following' || k === 'feed' || k === 'list' || path.startsWith('/feed/') || path.startsWith('/list/')) return !opens.feedPosts
+    return false
+  }
+  /* Anything a notification opens stays with it; from Chats, a chat stays. */
+  const linkStays = (path: string) =>
+    (props.slot.kind === 'notifications' && !settings.columns.notifications) || (props.slot.kind === 'messages' && !settings.columns.chats && path.startsWith('/messages/'))
+  const openPost = (uri: string) => (beside && !keepIn && !postsStay() ? openPostNext(props.slot.id, uri) : push({kind: 'post', uri}))
 
   /* The address of the page this column shows on top, when it's a page column. */
   const topPath = (): string | undefined => {
@@ -904,6 +926,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
     }
     const v = viewFromHref(href)
     if (v?.kind === 'post') return openPost(v.uri)
+    if (linkStays(path)) return push(v ?? {kind: 'route', path})
     openRoute(path, props.slot.id)
   }
   onMount(() => {

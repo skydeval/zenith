@@ -1,0 +1,66 @@
+import {Show} from 'solid-js'
+
+import {Group, LinkRows, SettingsPage, Toggle} from '../../components/settings'
+import {phone} from '../../lib/phone'
+import {type ColumnOpening, setSettings, settings} from '../../state/settings'
+
+/*
+ * Settings › Zenith: how Zenith itself behaves. Columns: what opens in a new
+ * column and what stays in the column it came from (each on is how Zenith
+ * always worked). They follow the account to its other devices. AppViews
+ * lives here too.
+ */
+const set = (key: keyof ColumnOpening) => (v: boolean) => setSettings('columns', key, v)
+
+export function ZenithSettings() {
+  return (
+    <SettingsPage title="Zenith" back={{href: '/settings', label: 'Settings'}}>
+      <Group
+        title="Columns"
+        description="What opens in a new column. Turned off, it opens in the column you’re in, and Back returns. These follow your account to your other devices."
+      >
+        <Show when={phone()}>
+          <p class="setting-tip">On a phone everything opens in place, so these apply on wider screens.</p>
+        </Show>
+        <Toggle
+          id="columns-replies"
+          label="Open your replies in a new column"
+          description="Off: once sent, the reply’s column closes and you’re taken to your reply in the thread."
+          checked={settings.columns.replies}
+          onChange={set('replies')}
+        />
+        <Toggle
+          id="columns-notifications"
+          label="Open notifications in a new column"
+          description="Off: what a notification opens stays in Notifications."
+          checked={settings.columns.notifications}
+          onChange={set('notifications')}
+        />
+        <Toggle
+          id="columns-feed-posts"
+          label="Open posts from feeds in a new column"
+          description="Following, your feeds and lists. Off: a post opens in the feed’s column."
+          checked={settings.columns.feedPosts}
+          onChange={set('feedPosts')}
+        />
+        <Toggle
+          id="columns-trending"
+          label="Open posts from trending in a new column"
+          description="Off: a post opens in the trending topic’s column."
+          checked={settings.columns.trending}
+          onChange={set('trending')}
+        />
+        <Toggle
+          id="columns-chats"
+          label="Open chats in a new column"
+          description="Off: a chat opens in the Chats column."
+          checked={settings.columns.chats}
+          onChange={set('chats')}
+        />
+      </Group>
+      <Group title="Services">
+        <LinkRows label="Zenith’s services" rows={[{href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'}]} />
+      </Group>
+    </SettingsPage>
+  )
+}

@@ -26,7 +26,6 @@ const ROWS: Row[] = [
   {href: '/settings/accessibility', label: 'Accessibility', detail: 'Alt text, motion, text size, contrast', device: true},
   {href: '/settings/account', label: 'Account', detail: 'Email, password, handle, birthday, your data'},
   {href: '/settings/appearance', label: 'Appearance', detail: 'Theme, text, backdrops', device: true},
-  {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
   {href: '/messages/settings', label: 'Chat', detail: 'Who can message you, chat notifications'},
   {href: '/settings/content-and-media', label: 'Content and media', detail: 'Feeds, threads, external media, interests'},
   /* Umbrae: where the build carries it and prism serves it to the account. */
@@ -36,6 +35,7 @@ const ROWS: Row[] = [
   {href: '/moderation', label: 'Moderation tools', detail: 'Content filters, muted words, blocks, moderation services'},
   {href: '/settings/notifications', label: 'Notifications', detail: 'Which activity notifies you, and from whom'},
   {href: '/settings/privacy-and-security', label: 'Privacy and security', detail: 'Two-factor, app passwords, visibility'},
+  {href: '/settings/zenith', label: 'Zenith', detail: 'What opens in a new column, AppViews'},
   {href: '/about/support', label: 'Help', device: true},
   {href: '/settings/about', label: 'About', detail: 'Terms, privacy, version', device: true},
 ]

@@ -60,6 +60,8 @@ export type AppSettings = {
   shortcuts: boolean
   /** Accessibility: a long song title scrolls by in the player (otherwise it's cut off with …). */
   scrollSongTitle: boolean
+  /** What opens in a column of its own (on) or inside the column it came from (off). Settings › Zenith. */
+  columns: ColumnOpening
 }
 
 export type LabelLook = 'outline' | 'soft' | 'solid'
@@ -106,6 +108,21 @@ function prefersReducedMotion() {
   }
 }
 
+/** Each on: it opens in a new column, as Zenith always has. */
+export type ColumnOpening = {
+  /** A reply you send opens in its own column; off, the compose column closes and focus goes to your reply. */
+  replies: boolean
+  /** What a notification opens. */
+  notifications: boolean
+  /** Posts opened from a feed column (Following, a feed, a list). */
+  feedPosts: boolean
+  /** Posts opened from a trending topic's column. */
+  trending: boolean
+  /** A chat opened from Chats. */
+  chats: boolean
+}
+export const DEFAULT_COLUMNS: ColumnOpening = {replies: true, notifications: true, feedPosts: true, trending: true, chats: true}
+
 export const DEFAULT_SETTINGS: AppSettings = {
   v: 2,
   appearance: DEFAULT_APPEARANCE,
@@ -133,6 +150,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   textScale: 'default',
   shortcuts: true,
   scrollSongTitle: true,
+  columns: DEFAULT_COLUMNS,
 }
 
 const key = (did: string) => `zenith:settings:${did}`
@@ -152,6 +170,7 @@ function read(did: string): AppSettings {
       languages: {...DEFAULT_SETTINGS.languages, ...(parsed.languages ?? {})},
       externalEmbeds: {...(parsed.externalEmbeds ?? {})},
       labelStyles: {...(parsed.labelStyles ?? {})},
+      columns: {...DEFAULT_COLUMNS, ...(parsed.columns ?? {})},
       /*
        * v2: popping out videos on scroll became the default. Every copy saved
        * before it holds `false` (the old default, saved with everything
@@ -174,7 +193,7 @@ const DEVICE_ONLY = new Set<keyof AppSettings>(['v', 'softness'])
 export const SYNCED_FIELDS = (Object.keys(DEFAULT_SETTINGS) as Array<keyof AppSettings>).filter((f) => !DEVICE_ONLY.has(f))
 export const syncKey = (field: keyof AppSettings) => (field === 'labelStyles' ? 'labelStyles' : `settings.${field}`)
 /* Groups of choices: one from another device fills in what it doesn't know with the defaults. */
-const MERGED = new Set<keyof AppSettings>(['appearance', 'postingDefaults', 'languages'])
+const MERGED = new Set<keyof AppSettings>(['appearance', 'postingDefaults', 'languages', 'columns'])
 
 const state = createRoot(() => {
   const [settings, setSettings] = createStore<AppSettings>(structuredClone(DEFAULT_SETTINGS))

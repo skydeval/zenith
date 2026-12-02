@@ -19,6 +19,7 @@ const Search = lazy(() => import('./screens/Search').then((m) => ({default: m.Se
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({default: m.Settings})))
 const AppearanceSettings = lazy(() => import('./screens/settings/Appearance').then((m) => ({default: m.AppearanceSettings})))
 const AccessibilitySettings = lazy(() => import('./screens/settings/Accessibility').then((m) => ({default: m.AccessibilitySettings})))
+const ZenithSettings = lazy(() => import('./screens/settings/Zenith').then((m) => ({default: m.ZenithSettings})))
 const LanguageSettings = lazy(() => import('./screens/settings/Languages').then((m) => ({default: m.LanguageSettings})))
 const contentMedia = () => import('./screens/settings/ContentMedia')
 const ContentAndMediaSettings = lazy(() => contentMedia().then((m) => ({default: m.ContentAndMediaSettings})))
@@ -116,6 +117,7 @@ export function AppRoutes() {
           <Route path="/settings/privacy-and-security" component={PrivacySettings} />
           <Route path="/settings/app-passwords" component={AppPasswordsSettings} />
           <Route path="/settings/accessibility" component={AccessibilitySettings} />
+          <Route path="/settings/zenith" component={ZenithSettings} />
           <Route path="/settings/language" component={LanguageSettings} />
           <Route path="/settings/content-and-media" component={ContentAndMediaSettings} />
           <Route path="/settings/threads" component={ThreadPreferences} />

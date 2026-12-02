@@ -272,6 +272,7 @@ export function PostCard(props: {
     >
       <article
         class={`post post-${variant()}`}
+        data-uri={props.post.uri}
         classList={{linked: !!props.linked}}
         aria-labelledby={nameId()}
         onClick={onClick}
