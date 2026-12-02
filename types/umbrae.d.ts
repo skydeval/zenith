@@ -312,6 +312,8 @@ declare module '#/horizon/umbrae/facts' {
   export function findShownHiddenPost(name: string, rkey: string): PostView | undefined
   export function shownHiddenPostByUri(uri: string): PostView | undefined
   export function rememberShownHiddenPost(view: PostView): void
+  /** What the shared code recorded about an Umbrae post when it was read: its space among them. */
+  export function getHiddenPostFacts(uri: string): {space?: string; cid?: string; authorDid?: string} | undefined
 }
 
 declare module '#/horizon/umbrae/thread' {

@@ -3,6 +3,8 @@ import {createRoot, createSignal} from 'solid-js'
 import {createStore, produce} from 'solid-js/store'
 
 import {combineVerdicts, readAppviewRelationships} from '#/horizon/private/api/reply-block'
+import {getHiddenPostFacts} from '#/horizon/umbrae/facts'
+import {postCommunity} from '#/horizon/umbrae/read'
 
 import {authorOf, isHidden, isKryphocron, postPath} from '../lib/paths'
 import {phone} from '../lib/phone'
@@ -16,6 +18,7 @@ import {showPosted} from './posted'
 import {needAccount} from './guest'
 import {markQuoted} from './quoted'
 import {umbraeBlocks, umbraeBlocksYou} from './umbrae-blocks'
+import {communityId, myCommunities, myCommunity} from './umbrae-communities'
 
 /*
  * Composing: new posts, replies and quotes. Sending goes through the core
@@ -47,11 +50,24 @@ export function repliesKryphocron(parent: PostView) {
   return isKryphocron(parent.uri) || isKryphocron(rootOf(parent).uri)
 }
 
+/** Whether `post` is in a community where you're a reader. */
+function readsOnly(post: PostView): boolean {
+  const space = (post as {space?: unknown}).space ?? getHiddenPostFacts(post.uri)?.space
+  const ref = postCommunity(post)
+  if (typeof space !== 'string' && !ref) return false
+  /* Reads your communities (loading them if nothing has yet), so the answer follows when they arrive. */
+  if (!myCommunities()) return false
+  const mine = myCommunity(typeof space === 'string' ? space : undefined) ?? (ref ? myCommunity(communityId(ref)) : undefined)
+  return mine?.role === 'reader'
+}
+
 /** Why replying to `parent` isn't possible, or undefined when it is. */
 export function replyBlockedReason(parent: PostView, canKryphocron: boolean): string | undefined {
   if (repliesKryphocron(parent) && !canKryphocron) return KRYPHOCRON_TEXT
   /* An Umbrae reply is written on your own server: read-only until it supports spaces. */
   if ((isHidden(parent.uri) || isHidden(rootOf(parent).uri)) && !umbraeAvailable()) return UMBRAE_READ_ONLY_TEXT
+  /* In a community, it's your role: a reader reads, only writers post and reply (known here even before prism says so). */
+  if (isHidden(parent.uri) && (readsOnly(parent) || (parent.viewer?.replyDisabled && postCommunity(parent)))) return 'You can read this community but not post in it.'
   if (parent.viewer?.replyDisabled) return 'The author limits who can reply to this post.'
   /* Zenith doesn't send a reply across a block with the post's author. */
   const v = parent.author.viewer as {blocking?: string; blockedBy?: boolean} | undefined
