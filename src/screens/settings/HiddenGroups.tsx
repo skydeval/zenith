@@ -41,11 +41,24 @@ export function HiddenGroupsSettings() {
   const [asking, setAsking] = createSignal(false)
   let deleteRow: Element | null = null
   /* Whether the account's server supports spaces at all: without it there's nothing to ask for. */
-  const [serverReady] = createResource(
+  const [serverSupports] = createResource(
     () => (umbraeGrantedNow() === false && c.pdsUrl ? c.pdsUrl : undefined),
-    /* The server, and this account on it: its spaces key published, or others can't read its groups yet. */
-    async (pds) => (await pdsSupportsUmbrae(pds)) && (await accountHasSpacesKey(c.did)),
+    (pds) => pdsSupportsUmbrae(pds),
   )
+  /* This account's spaces key, published in its identity: without it others can't read its groups. */
+  /* Plain signals, not a resource: reading one while it reloads would blank the column. */
+  const [keyed, setKeyed] = createSignal<boolean>()
+  const [checkingKey, setCheckingKey] = createSignal(false)
+  const checkKey = async () => {
+    setCheckingKey(true)
+    setKeyed(await accountHasSpacesKey(c.did))
+    setCheckingKey(false)
+  }
+  void checkKey()
+  const keyMissing = () => keyed() === false
+  /* The server's answer only once it's in (read while loading, it would blank the column). */
+  const supports = () => (serverSupports.state === 'ready' ? serverSupports() : undefined)
+  const serverReady = () => (supports() !== undefined && keyed() !== undefined ? supports() && !keyMissing() : undefined)
 
   /* The editor opens in place, its name field focused; closing hands focus back to the button that opened it. */
   const open = (target: GroupSummary | 'new' | 'followers') => {
@@ -93,14 +106,18 @@ export function HiddenGroupsSettings() {
       <Show when={UMBRAE_BUILD} fallback={<p class="setting-tip">Umbrae isn’t in this build.</p>}>
         <Show when={umbraePrism()} fallback={<p class="setting-tip">Umbrae isn’t available on your account right now.</p>}>
           {/* A sign-in without Umbrae's permissions: ask for them, nothing forced. */}
-          <Show when={umbraeGrantedNow() === false && serverReady() === false}>
+          {/* A server with spaces that hasn't published this account's key: the setup page adds it. */}
+          <Show when={keyMissing() && (umbraeGrantedNow() !== false || supports() === true)}>
+            <SpacesSetup did={c.did} onCheck={() => void checkKey()} checking={checkingKey()} />
+          </Show>
+          <Show when={umbraeGrantedNow() === false && supports() === false}>
             <div class="settings-group">
               <p class="setting-desc">
                 Your account’s server doesn’t support Umbrae yet, so for now you can read the Umbrae posts of groups you’re in, but not post or make groups. Bluesky’s servers get support when it reaches them; nothing needs doing until then.
               </p>
             </div>
           </Show>
-          <Show when={umbraeGrantedNow() === false && serverReady() !== false}>
+          <Show when={umbraeGrantedNow() === false && serverReady() === true}>
             <div class="settings-group">
               <p class="setting-desc">
                 Umbrae posts are seen only by the people in a group you choose. To use Umbrae, Zenith needs your server’s permission to read and write your groups.
@@ -115,7 +132,7 @@ export function HiddenGroupsSettings() {
               </Show>
             </div>
           </Show>
-          <Show when={umbraeGrantedNow() === undefined}>
+          <Show when={umbraeGrantedNow() === undefined || (umbraeGrantedNow() === false && supports() !== false && serverReady() === undefined && !keyMissing())}>
             <p class="muted pad">Checking…</p>
           </Show>
           <Show when={umbraeAvailable()}>
@@ -267,6 +284,43 @@ export function HiddenGroupsSettings() {
       </Dialog>
 
     </SettingsPage>
+  )
+}
+
+/* The separate page that adds an account's spaces key; Zenith itself never asks for identity permission. */
+const SPACES_SETUP = 'https://spaces-setup.atzenith.social/'
+
+/** An account whose spaces key isn't published yet: a link to the page that adds it, and a way to check again after. */
+function SpacesSetup(props: {did: string; onCheck: () => void; checking: boolean}) {
+  const href = () => `${SPACES_SETUP}?return=${encodeURIComponent(`${location.origin}/settings/hidden-posts`)}`
+  return (
+    <div class="settings-group">
+      <h2 class="setting-label" id="spaces-setup-title">
+        Set up spaces for this account?
+      </h2>
+      <Show
+        when={props.did.startsWith('did:plc:')}
+        fallback={
+          <p class="setting-desc">
+            Your server supports spaces but hasn’t published this account’s spaces key yet. Your account’s identity lives at your own web address, so add your server’s spaces key to your did.json, then check again.
+          </p>
+        }
+      >
+        <p class="setting-desc">
+          Your server supports spaces but hasn’t published this account’s spaces key yet, so Umbrae can’t work for it. A separate setup page adds the key: you sign in there, confirm with a code your server emails you, and it signs out when it’s done. Zenith never holds that permission.
+        </p>
+      </Show>
+      <div class="row-actions">
+        <Show when={props.did.startsWith('did:plc:')}>
+          <a class="btn primary" href={href()} aria-describedby="spaces-setup-title">
+            Set up spaces
+          </a>
+        </Show>
+        <button type="button" class="btn" aria-busy={props.checking} disabled={props.checking} onClick={props.onCheck}>
+          {props.checking ? 'Checking…' : 'Check again'}
+        </button>
+      </div>
+    </div>
   )
 }
 
