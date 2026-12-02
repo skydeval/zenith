@@ -1819,6 +1819,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .mc-cc span { font-size: calc(0.75rem * var(--fs)); font-weight: 800; letter-spacing: 0.02em; border: 1.5px solid currentColor; border-radius: 4px; padding: 1px 3px; }
 
 .hover-card-follows { justify-self: start; }
+/* Follows you, beside a handle on Liked by and Reposted by. */
+.person-follows { margin-left: 4px; font-size: calc(0.75rem * var(--fs)); vertical-align: 1px; }
 
 /* A GIF uploaded as video: the whole picture pauses and plays it; a GIF badge in the corner. */
 .gif-toggle { position: absolute; inset: 0; z-index: 2; border: 0; padding: 0; background: none; cursor: pointer; }

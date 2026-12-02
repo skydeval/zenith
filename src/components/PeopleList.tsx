@@ -23,6 +23,8 @@ import {Dialog} from './Dialog'
  */
 export function PeopleList(props: {
   label: string
+  /** Mark who follows you (on Liked by and Reposted by; a Followers list would mark everyone). */
+  followsYou?: boolean
   load: (cursor?: string) => Promise<{items: ProfileDetailed[]; cursor?: string}>
   empty?: string
   action?: (p: ProfileDetailed) => JSX.Element
@@ -71,7 +73,13 @@ export function PeopleList(props: {
                   {/* Across a block: the handle only, no name or bio. */}
                   <Show when={!blockWalled(p)} fallback={<b>@{p.handle}</b>}>
                     <b>{displayName(p)}</b>
-                    <span class="handle">@{p.handle}</span>
+                    <span class="handle">
+                      @{p.handle}
+                      <Show when={props.followsYou && p.viewer?.followedBy}>
+                        {' '}
+                        <span class="pill person-follows">Follows you</span>
+                      </Show>
+                    </span>
                     <Show when={p.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
                   </Show>
                 </span>
