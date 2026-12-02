@@ -414,6 +414,7 @@ button.report-card:focus-visible { outline: 2px solid var(--accent); outline-off
 .report-details-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .report-step textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; }
 .report-count { margin-top: 4px; color: var(--muted); font-size: calc(0.75rem * var(--fs)); text-align: right; }
+.report-count.over { color: var(--danger); font-weight: 600; }
 .btn.report-submit { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 16px; border-radius: 999px; font-weight: 600; }
 .report-submit svg { width: 16px; height: 16px; }
 .edit-page { display: flex; flex-direction: column; min-height: 100%; }

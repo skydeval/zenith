@@ -28,7 +28,11 @@ import {focusAfter} from '../lib/focus'
  * reports straight to them. In development builds the
  * report is logged, not sent.
  */
+/* The standard report call's limit (com.atproto.moderation.createReport: 2,000 graphemes). */
 const MAX_DETAILS = 2000
+/* Reports sent straight to cairn (Umbrae posts, members' own labelers): it takes 20,000 bytes. */
+const MAX_DIRECT_DETAILS = 20000
+const utf8Bytes = (s: string) => new TextEncoder().encode(s).length
 const RULES = {
   bskyDid: api.moderation.did,
   isKryphocronNsid: isKryphocronReportSubject,
@@ -77,6 +81,14 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
   const supported = createMemo(() => supportedLabelers(props.subject, labelers(), option(), RULES))
   const chosen = () => supported().find((l) => l.creator.did === labelerDid()) ?? (supported().length === 1 ? supported()[0] : undefined)
 
+  /* Whether the report goes straight to cairn (the same test as in submit), and so how long its details may be. */
+  const direct = () => {
+    const l = chosen()
+    return (props.subject.type === 'post' && hiddenSubject()) || (!!l && isMemberLabelerId(l.creator.did))
+  }
+  const maxDetails = () => (direct() ? MAX_DIRECT_DETAILS : MAX_DETAILS)
+  /* cairn counts bytes: some characters (emoji, many scripts) take more than one. */
+  const tooLong = () => direct() && utf8Bytes(details().trim()) > MAX_DIRECT_DETAILS
   const sentText = () => `Thank you. Your report has been sent${import.meta.env.DEV ? ' (dry run in this development build)' : ''}.`
   const submit = async (e: Event) => {
     e.preventDefault()
@@ -85,6 +97,9 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
     const l = chosen()
     if (!o) return setError('Please select a reason for this report')
     if (!l) return setError('Please select a moderation service')
+    if (tooLong()) return setError('Your details are a little too long for this service. Please shorten them.')
+    /* Chosen a standard service after writing for a direct one: the details must fit its limit. */
+    if (details().length > maxDetails()) return setError(`Please shorten your details to ${maxDetails().toLocaleString()} characters for this service.`)
     setError(undefined)
     setState('sending')
     try {
@@ -252,14 +267,15 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
                   <textarea
                     id="report-details"
                     class="input"
-                    rows={4}
                     value={details()}
-                    maxLength={MAX_DETAILS}
+                    rows={direct() ? 8 : 4}
+                    maxLength={maxDetails()}
                     aria-describedby="report-details-count"
+                    aria-invalid={tooLong() || details().length > maxDetails()}
                     onInput={(e) => setDetails(e.currentTarget.value)}
                   />
-                  <p id="report-details-count" class="report-count">
-                    {details().length} / {MAX_DETAILS}
+                  <p id="report-details-count" class="report-count" classList={{over: tooLong() || details().length > maxDetails()}}>
+                    {details().length.toLocaleString()} / {maxDetails().toLocaleString()}
                   </p>
                 </div>
               </Show>
