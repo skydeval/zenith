@@ -1,14 +1,17 @@
 import {Show} from 'solid-js'
 
+import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
+
 import {Group, LinkRows, SettingsPage, Toggle} from '../../components/settings'
+import {umbraePrism} from '../../horizon/umbrae'
 import {phone} from '../../lib/phone'
 import {type ColumnOpening, setSettings, settings} from '../../state/settings'
 
 /*
  * Settings › Zenith: how Zenith itself behaves. Columns: what opens in a new
  * column and what stays in the column it came from (each on is how Zenith
- * always worked). They follow the account to its other devices. AppViews
- * lives here too.
+ * always worked). They follow the account to its other devices. Umbrae and
+ * AppViews live here too.
  */
 const set = (key: keyof ColumnOpening) => (v: boolean) => setSettings('columns', key, v)
 
@@ -59,7 +62,14 @@ export function ZenithSettings() {
         />
       </Group>
       <Group title="Services">
-        <LinkRows label="Zenith’s services" rows={[{href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'}]} />
+        <LinkRows
+          label="Zenith’s services"
+          rows={[
+            /* Umbrae: where the build carries it and prism serves it to the account. */
+            ...(UMBRAE_BUILD && umbraePrism() ? [{href: '/settings/hidden-posts', label: 'Umbrae', detail: 'Groups, and posts only their members see'}] : []),
+            {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
+          ]}
+        />
       </Group>
     </SettingsPage>
   )

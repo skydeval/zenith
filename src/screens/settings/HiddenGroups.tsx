@@ -102,7 +102,7 @@ export function HiddenGroupsSettings() {
   }
 
   return (
-    <SettingsPage title="Umbrae" back={{href: '/settings', label: 'Settings'}}>
+    <SettingsPage title="Umbrae" back={{href: '/settings/zenith', label: 'Zenith'}}>
       <Show when={UMBRAE_BUILD} fallback={<p class="setting-tip">Umbrae isn’t in this build.</p>}>
         <Show when={umbraePrism()} fallback={<p class="setting-tip">Umbrae isn’t available on your account right now.</p>}>
           {/* A sign-in without Umbrae's permissions: ask for them, nothing forced. */}
