@@ -5,6 +5,16 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.14] - 2026-12-02
+
+### Fixed
+
+- Settings › Umbrae no longer says your server doesn't support Umbrae when
+  it does but hasn't published your account's spaces key yet. It now offers
+  Set up spaces, which opens a separate page
+  (spaces-setup.atzenith.social) that adds the key, and Check again for
+  when it's done.
+
 ## [0.2.13] - 2026-12-01
 
 ### Changed
