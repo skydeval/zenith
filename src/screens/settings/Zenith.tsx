@@ -66,7 +66,7 @@ export function ZenithSettings() {
           label="Zenith’s services"
           rows={[
             /* Umbrae: where the build carries it and prism serves it to the account. */
-            ...(UMBRAE_BUILD && umbraePrism() ? [{href: '/settings/hidden-posts', label: 'Umbrae', detail: 'Groups, and posts only their members see'}] : []),
+            ...(UMBRAE_BUILD && umbraePrism() ? [{href: '/settings/hidden-posts', label: 'Umbrae', detail: 'Groups, and posts only their members see, on Atproto Spaces'}] : []),
             {href: '/settings/appviews', label: 'AppViews', detail: 'Where posts, feeds and profiles come from'},
           ]}
         />
