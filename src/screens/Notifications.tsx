@@ -255,10 +255,11 @@ function InviteRow(props: {n: NotificationView}) {
             </A>
           )}
         </Show>{' '}
-        invited you{offered()} to{' '}
+        invited you to{' '}
         <A href={path()} class="notif-community">
           {name()}
         </A>
+        {offered()}
         <span class="dot" aria-hidden="true">
           {' '}
           ·{' '}
