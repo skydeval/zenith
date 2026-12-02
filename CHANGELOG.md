@@ -5,6 +5,31 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.18] - 2026-12-02
+
+### Added
+
+- Community invitations arrive as notifications, with Join and Decline,
+  and show what became of them afterwards.
+- Moderators can withdraw an invitation that hasn't been answered yet,
+  from the community's Members › Invited list.
+- When inviting someone, a moderator can choose to show their name on the
+  invitation. It's off unless they turn it on.
+- A listed invite-only community offers Request an invite.
+
+### Changed
+
+- Opening a community follows how it takes members: Join for open ones,
+  Ask to join for those by request, Request an invite for listed
+  invite-only ones. An unlisted invite-only community shows as not found
+  to anyone who isn't invited.
+- A reply to a public post can't be an Umbrae post. Quote it into Umbrae
+  instead, from Who can see.
+- In a community where you can read but not post, the reply button is off
+  and says why.
+- Threads no longer show "N more replies" under a reply; its reply count
+  says it.
+
 ## [0.2.17] - 2026-12-02
 
 ### Added
