@@ -1,6 +1,6 @@
 import {Client as LexClient} from '@atproto/lex'
 import {api} from '@bsky/sdk'
-import {createMemo, createResource, createSignal, For, type JSX, Show} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, For, type JSX, Show, untrack} from 'solid-js'
 
 import {isMemberLabelerId} from '#/horizon/member-labelers/ids'
 import {createDirectReport, DirectReportError} from '#/horizon/member-labelers/reports'
@@ -13,6 +13,7 @@ import {canReceiveHiddenReport, hiddenReportRef, isHiddenReportSubject, namesHid
 import {app, com} from '../lexicons'
 import {buildReport, type Labeler, REPORT_CATEGORIES, type ReportCategory, type ReportOption, type ReportSubject, supportedLabelers} from '../lib/report'
 import {accountPrefs} from '../state/account-prefs'
+import {runsOnCairn} from '../horizon/cairn-direct'
 import {useApp} from '../state/api-context'
 import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
@@ -81,12 +82,23 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
   const supported = createMemo(() => supportedLabelers(props.subject, labelers(), option(), RULES))
   const chosen = () => supported().find((l) => l.creator.did === labelerDid()) ?? (supported().length === 1 ? supported()[0] : undefined)
 
-  /* Whether the report goes straight to cairn (the same test as in submit), and so how long its details may be. */
-  /* A kryphocron post goes straight to cairn too, so its reporter's PDS never carries it. */
-  const kryphocronSubject = () => 'nsid' in props.subject && isKryphocronReportSubject(props.subject.nsid)
+  /*
+   * Labelers cairn runs (by cairn's own list): reports to them go straight to
+   * cairn, so they take 20,000 for details and the reporter's PDS never
+   * carries them. Asked when a service is chosen; plain signals, so nothing
+   * here suspends the column.
+   */
+  const [onCairn, setOnCairn] = createSignal(new Map<string, boolean>(), {equals: false})
+  createEffect(() => {
+    const did = chosen()?.creator.did
+    if (!did || did === api.moderation.did || isMemberLabelerId(did) || untrack(onCairn).has(did)) return
+    void runsOnCairn(did).then((yes) => setOnCairn((m) => (m.set(did, yes), m)))
+  })
+  const cairnRuns = (l: Labeler | undefined) => !!l && onCairn().get(l.creator.did) === true
+  /* Whether the report goes straight to cairn (the same tests as in submit), and so how long its details may be. */
   const direct = () => {
     const l = chosen()
-    return (props.subject.type === 'post' && hiddenSubject()) || kryphocronSubject() || (!!l && isMemberLabelerId(l.creator.did))
+    return (props.subject.type === 'post' && hiddenSubject()) || (!!l && isMemberLabelerId(l.creator.did)) || cairnRuns(l)
   }
   const maxDetails = () => (direct() ? MAX_DIRECT_DETAILS : MAX_DETAILS)
   /* cairn counts bytes: some characters (emoji, many scripts) take more than one. */
@@ -124,12 +136,16 @@ export function ReportDialog(props: {subject: ReportSubject; label: string; open
         await createDirectReport(c.pdsClient, {labeler: l.creator.did, subject: report.subject as never, reasonType: report.reasonType, ...(report.reason ? {reason: report.reason} : {})})
       } else if (import.meta.env.DEV) {
         console.info('Submitting report (dry run)', {labeler: l.creator.handle, direct: direct(), report})
-      } else if (kryphocronSubject()) {
+      } else if (cairnRuns(l) || (await runsOnCairn(l.creator.did))) {
         try {
           await createDirectReport(c.pdsClient, {labeler: l.creator.did, subject: report.subject as never, reasonType: report.reasonType, ...(report.reason ? {reason: report.reason} : {})})
         } catch (err) {
-          /* A cairn that doesn't take kryphocron posts directly yet: the standard route, at its limit. */
-          if (!(err instanceof DirectReportError) || !err.notTakenDirectly) throw err
+          /*
+           * A cairn that doesn't take this subject directly yet, or a labeler
+           * taking reports only from its community: the standard route, at
+           * its limit, where the labeler's own rules decide.
+           */
+          if (!(err instanceof DirectReportError) || !(err.notTakenDirectly || err.notAvailable)) throw err
           if (details().length > MAX_DETAILS) {
             throw new Error(`This service can only take ${MAX_DETAILS.toLocaleString()} characters of details for now. Please shorten them.`)
           }
