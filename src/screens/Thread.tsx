@@ -30,8 +30,8 @@ import {yourRepliesFirst} from '../lib/your-replies-first'
 /*
  * A thread: parents above, the post, then replies in your
  * sort. Linear view shows each reply with its own chain below it; tree view
- * indents replies by depth. A reply with more below it links on to its own
- * thread. Replies the author hid or you muted wait behind "Show more
+ * indents replies by depth. A reply with more below it says so by its reply
+ * count (open it to see them). Replies the author hid or you muted wait behind "Show more
  * replies".
  */
 /* How often a shown thread checks for new replies. */
@@ -113,16 +113,8 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
             >
               {(gap) => <LensGap gap={gap()} queueId={props.lens?.queueId} />}
             </Show>
-            <Show
-              when={lensMore()}
-              fallback={
-                <Show when={it().value.moreReplies > 0}>
-                  <A class="more-replies" href={postPath(it().value.post.uri)}>
-                    {it().value.moreReplies} more {it().value.moreReplies === 1 ? 'reply' : 'replies'}
-                  </A>
-                </Show>
-              }
-            >
+            {/* No "N more replies" link: the reply count beside the post says it, and opening the post shows them. */}
+            <Show when={lensMore()}>
               <LensMore kind="replies" uri={props.item.uri} depth={props.item.depth} below={props.lens!.below} queueId={props.lens?.queueId} />
             </Show>
           </>
