@@ -165,6 +165,11 @@ export async function leave(ref: CommunityRef): Promise<void> {
 }
 
 /** What a community call's failure means, in words. */
+/** prism's "not found": also what a community that isn't listed answers someone not in it yet. */
+export function isCommunityNotFound(e: unknown): boolean {
+  return e instanceof CommunityError && e.reason === 'CommunityNotFound'
+}
+
 export function communityErrorText(e: unknown): string {
   if (e instanceof CommunityError) {
     switch (e.reason) {
