@@ -5,6 +5,23 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.17] - 2026-12-02
+
+### Added
+
+- Settings › Zenith, with switches for what opens in a new column: your
+  replies, what notifications open, posts from feeds, posts from trending,
+  and chats. Each is on by default, as before. Turned off, it opens in the
+  column you're in, and Back returns; a sent reply's column closes and
+  you're taken to your reply in the thread. They follow your account to
+  your other devices.
+- Umbrae and AppViews settings now live under Settings › Zenith.
+
+### Fixed
+
+- A chat opened inside a column (and on phones) loads instead of showing
+  an error.
+
 ## [0.2.16] - 2026-12-02
 
 ### Fixed
