@@ -38,6 +38,31 @@ export type NotificationView = {
   items?: Array<{actor: ProfileBasic; post: PostView; parent?: ParentPost}>
   generator?: {displayName: string; uri: string}
   starterPack?: {record?: {name?: string}}
+  /** A `communityInvite`: the community, and the invitation as it stands now. */
+  community?: {app: string; key: string; name?: string}
+  invitation?: {role?: 'reader' | 'writer'; state: 'pending' | 'joined' | 'declined' | 'withdrawn'; updatedAt?: string}
+}
+
+type InviteItem = {
+  author: {did: string; handle: string}
+  profile?: ProfileBasic
+  indexedAt: string
+  isRead: boolean
+  community: {app: string; key: string; name?: string}
+  invitation: NonNullable<NotificationView['invitation']>
+}
+
+/** An invitation as a notification row of its own (it isn't a stock notification). */
+function inviteView(n: InviteItem): NotificationView {
+  return {
+    id: `invite ${n.community.app} ${n.community.key} ${n.indexedAt}`,
+    type: 'communityInvite',
+    isRead: n.isRead,
+    indexedAt: n.indexedAt,
+    actor: n.profile ?? ({did: n.author.did, handle: n.author.handle} as ProfileBasic),
+    community: n.community,
+    invitation: n.invitation,
+  }
 }
 
 export type NotificationsPage = {notifications: NotificationView[]; cursor?: string; seenAt?: string; requestedAt: number}
@@ -93,12 +118,13 @@ export async function fetchNotificationsPage(
     /* Umbrae's, and your Private account's when you have one: one cursor carries both places. */
     const at = readBoth(cursor)
     const [page, own] = await Promise.all([
-      at.h === null ? undefined : (fetchHiddenNotificationsPage({cursor: at.h, viewerDid, requestedAt}) as unknown as Promise<NotificationsPage>),
+      at.h === null ? undefined : (fetchHiddenNotificationsPage({cursor: at.h, viewerDid, requestedAt}) as unknown as Promise<NotificationsPage & {invites?: InviteItem[]}>),
       at.p === null ? undefined : privateNotificationsPage(at.p, undefined).catch(() => undefined),
     ])
     const seenAt = page?.seenAt
     const mine = own?.notifications ?? []
-    const notifications = [...(page?.notifications ?? []), ...(mine as unknown as NotificationView[])].sort((a, b) => b.indexedAt.localeCompare(a.indexedAt))
+    const invites = (page?.invites ?? []).map(inviteView)
+    const notifications = [...(page?.notifications ?? []), ...invites, ...(mine as unknown as NotificationView[])].sort((a, b) => b.indexedAt.localeCompare(a.indexedAt))
     const next = {h: page ? (page.cursor ?? null) : null, p: own ? (own.cursor ?? null) : null}
     return {
       notifications,

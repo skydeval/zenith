@@ -26,6 +26,7 @@ import {requireCurrentClients} from '#/horizon/routing/current-clients'
 import {type app} from '#/lexicons'
 import {fetchPostViews} from './adapt'
 import {
+  type CommunityInviteNotification,
   type HiddenNotification,
   listHiddenNotifications,
 } from './read'
@@ -97,20 +98,25 @@ export async function fetchHiddenNotificationsPage({
   cursor: string | undefined
   viewerDid: string | undefined
   requestedAt: number
-}): Promise<LoadedGroupedNotificationsPage> {
+}): Promise<LoadedGroupedNotificationsPage & {invites: Array<CommunityInviteNotification & {profile?: ProfileViewBasic}>}> {
   const clients = requireCurrentClients()
   const page = await listHiddenNotifications(clients.pdsClient, {
     ...(cursor ? {cursor} : {}),
     limit: HIDDEN_NOTIFICATIONS_PAGE_SIZE,
   })
-  const profiles = await fetchPublicAuthors(
-    clients.appviewClient,
-    page.notifications.map(n => n.author.did),
-  ).catch(() => new Map<string, ProfileViewBasic>())
+  const profiles = await fetchPublicAuthors(clients.appviewClient, [
+    ...page.notifications.map(n => n.author.did),
+    ...page.invites.map(n => n.author.did),
+  ]).catch(() => new Map<string, ProfileViewBasic>())
   const notifications = page.notifications.flatMap(
     n => toStockNotification(n, profiles.get(n.author.did)) ?? [],
   )
-  return buildGroupedPage({
+  /* Invitations aren't stock notifications: they go beside the page, with their inviter's profile. */
+  const invites = page.invites.map(n => ({
+    ...n,
+    profile: profiles.get(n.author.did),
+  }))
+  const grouped = await buildGroupedPage({
     client: clients.appviewClient,
     notifications,
     readPosts: uris =>
@@ -120,4 +126,5 @@ export async function fetchHiddenNotificationsPage({
     viewerDid,
     requestedAt,
   })
+  return {...grouped, invites}
 }

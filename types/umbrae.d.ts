@@ -368,6 +368,16 @@ declare module '#/horizon/umbrae/notifications-page' {
 
 declare module '#/horizon/umbrae/read' {
   import type {Client} from '@atproto/lex'
+  /** A `communityInvite` notification item, or undefined when it isn't one or is malformed. */
+  export function readCommunityInvite(each: unknown):
+    | {
+        author: {did: string; handle: string}
+        indexedAt: string
+        isRead: boolean
+        community: {app: string; key: string; name?: string}
+        invitation: {role?: 'reader' | 'writer'; state: 'pending' | 'joined' | 'declined' | 'withdrawn'; updatedAt?: string}
+      }
+    | undefined
   export function getHiddenUnreadCount(pdsClient: Client): Promise<number>
   export function updateHiddenSeen(pdsClient: Client, seenAt: string): Promise<void>
   export type HiddenFeedPage = {feed: unknown[]; items: unknown[]; cursor?: string}

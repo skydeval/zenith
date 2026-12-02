@@ -216,10 +216,50 @@ export type HiddenNotification = {
   isRead: boolean
 }
 
+/**
+ * An invitation to a community (`communityInvite`): it has no record, so it
+ * comes as its own item, with the invitation's state now.
+ */
+export type CommunityInviteNotification = {
+  author: {did: string; handle: string}
+  indexedAt: string
+  isRead: boolean
+  community: {app: string; key: string; name?: string}
+  invitation: {
+    role?: 'reader' | 'writer'
+    state: 'pending' | 'joined' | 'declined' | 'withdrawn'
+    updatedAt?: string
+  }
+}
+
 export type HiddenNotificationsPage = {
   notifications: HiddenNotification[]
+  invites: CommunityInviteNotification[]
   cursor?: string
   seenAt?: string
+}
+
+const INVITE_STATES = new Set(['pending', 'joined', 'declined', 'withdrawn'])
+
+/** A `communityInvite` item as Zenith uses it, or undefined when it isn't one or is malformed. */
+export function readCommunityInvite(each: unknown): CommunityInviteNotification | undefined {
+  const n = each as Partial<CommunityInviteNotification> & {reason?: unknown}
+  if (!n || n.reason !== 'communityInvite') return undefined
+  if (typeof n.author?.did !== 'string' || typeof n.indexedAt !== 'string') return undefined
+  if (typeof n.community?.app !== 'string' || typeof n.community.key !== 'string') return undefined
+  const state = n.invitation?.state
+  return {
+    author: {did: n.author.did, handle: typeof n.author.handle === 'string' ? n.author.handle : 'handle.invalid'},
+    indexedAt: n.indexedAt,
+    isRead: n.isRead === true,
+    community: {app: n.community.app, key: n.community.key, ...(typeof n.community.name === 'string' ? {name: n.community.name} : {})},
+    invitation: {
+      ...(n.invitation?.role === 'reader' || n.invitation?.role === 'writer' ? {role: n.invitation.role} : {}),
+      /* An unknown state reads as handled: never offer Join on something prism didn't say is pending. */
+      state: typeof state === 'string' && INVITE_STATES.has(state) ? state : 'withdrawn',
+      ...(typeof n.invitation?.updatedAt === 'string' ? {updatedAt: n.invitation.updatedAt} : {}),
+    },
+  }
 }
 
 /** The viewer's hidden notifications, newest first. */
@@ -243,8 +283,12 @@ export async function listHiddenNotifications(
           typeof each.author?.did === 'string',
       )
     : []
+  const invites = Array.isArray(page.notifications)
+    ? page.notifications.flatMap(each => readCommunityInvite(each) ?? [])
+    : []
   return {
     notifications,
+    invites,
     ...(page.cursor ? {cursor: page.cursor} : {}),
     ...(page.seenAt ? {seenAt: page.seenAt} : {}),
   }

@@ -32,6 +32,8 @@ import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
 import {setScreenTitle} from '../state/titles'
 import {focusAfter} from '../lib/focus'
+import {showError, showMessage} from '../state/interactions'
+import {communityErrorText, join, leave} from '../state/umbrae-communities'
 import {umbraeReadable} from '../horizon/umbrae'
 
 /* How often a shown list checks for new notifications. */
@@ -195,12 +197,100 @@ function NotifPost(props: {post: PostView; parent?: NotificationView['parent']; 
   )
 }
 
+const INVITE_DONE: Record<string, string> = {
+  joined: 'You joined.',
+  declined: 'You declined.',
+  withdrawn: 'This invitation was withdrawn.',
+}
+
+/**
+ * "X invited you to <community>": Join and Decline while it's pending, then
+ * what became of it. Join accepts the invitation; Decline turns it down.
+ */
+function InviteRow(props: {n: NotificationView}) {
+  const [state, setState] = createSignal(props.n.invitation?.state ?? 'withdrawn')
+  const [busy, setBusy] = createSignal(false)
+  const c = () => props.n.community!
+  const name = () => c().name || c().key
+  const path = () => `/community/${encodeURIComponent(c().key)}?app=${encodeURIComponent(c().app)}`
+  const offered = () => (props.n.invitation?.role === 'reader' ? ' to read' : props.n.invitation?.role === 'writer' ? ' to read and post' : '')
+  const rowId = () => `inv-${props.n.id.replace(/[^a-zA-Z0-9]+/g, '-')}`
+  const answer = async (yes: boolean) => {
+    if (busy()) return
+    setBusy(true)
+    try {
+      if (yes) {
+        await join({app: c().app, key: c().key})
+        setState('joined')
+        showMessage(`You joined ${name()}`)
+      } else {
+        await leave({app: c().app, key: c().key})
+        setState('declined')
+        showMessage('Invitation declined')
+      }
+      /* The buttons are gone: focus goes to the community's link in this row. */
+      focusAfter(`#${rowId()} a.notif-community`)
+    } catch (e) {
+      showError(communityErrorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <article id={rowId()} class="notif" classList={{unread: !props.n.isRead}} aria-label={`${props.n.isRead ? '' : 'Unread: '}${who(props.n)} invited you to ${name()}`}>
+      <div class="notif-avatars">
+        <Show when={props.n.actor}>
+          {(a) => (
+            <A href={profilePath(a().handle)} aria-label={`${displayName(a())}, @${a().handle}`}>
+              <Avatar profile={a()} size={28} />
+            </A>
+          )}
+        </Show>
+      </div>
+      <p class="notif-line">
+        <Show when={props.n.actor} fallback={<b>Someone</b>}>
+          {(a) => (
+            <A href={profilePath(a().handle)} class="notif-who">
+              {displayName(a())}
+            </A>
+          )}
+        </Show>{' '}
+        invited you{offered()} to{' '}
+        <A href={path()} class="notif-community">
+          {name()}
+        </A>
+        <span class="dot" aria-hidden="true">
+          {' '}
+          ·{' '}
+        </span>
+        <time class="muted" datetime={props.n.indexedAt}>
+          {ago(props.n.indexedAt, now())}
+          <span class="sr">, {fullDate(props.n.indexedAt)}</span>
+        </time>
+      </p>
+      <Show when={state() === 'pending'} fallback={<p class="muted">{INVITE_DONE[state()] ?? ''}</p>}>
+        <div class="row-actions">
+          <button type="button" class="btn primary" aria-busy={busy()} disabled={busy()} onClick={() => void answer(true)}>
+            Join<span class="sr"> {name()}</span>
+          </button>
+          <button type="button" class="btn" disabled={busy()} onClick={() => void answer(false)}>
+            Decline<span class="sr"> the invitation to {name()}</span>
+          </button>
+        </div>
+      </Show>
+    </article>
+  )
+}
+
 /** `arrived`: came in while the list was shown, so it slides in at the top. */
 function Row(props: {n: NotificationView; arrived?: boolean}) {
   return (
     <li classList={{arrived: !!props.arrived}}>
       <div class="row-in">
       <Switch fallback={<GroupRow n={props.n} />}>
+        <Match when={props.n.type === 'communityInvite' && props.n.community}>
+          <InviteRow n={props.n} />
+        </Match>
         <Match when={['reply', 'quote', 'mention'].includes(props.n.type) && props.n.post}>
           {(p) => (
             <div classList={{unread: !props.n.isRead}}>
