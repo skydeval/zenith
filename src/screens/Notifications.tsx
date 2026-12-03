@@ -4,6 +4,7 @@ import {createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Sw
 import {Avatar} from '../components/Avatar'
 import {BellIcon} from '../components/Icons'
 import {KeyedFor} from '../components/KeyedFor'
+import {VirtualRow} from '../components/VirtualRow'
 import {PostCard} from '../components/PostCard'
 import {ACTIVITY_FEATURE} from '#/horizon/private/activity-subscriptions/common'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
@@ -287,9 +288,9 @@ function InviteRow(props: {n: NotificationView}) {
 }
 
 /** `arrived`: came in while the list was shown, so it slides in at the top. */
-function Row(props: {n: NotificationView; arrived?: boolean}) {
+function Row(props: {n: NotificationView; arrived?: boolean; root: () => Element | null | undefined}) {
   return (
-    <li classList={{arrived: !!props.arrived}}>
+    <VirtualRow as="li" classList={{arrived: !!props.arrived}} root={props.root}>
       <div class="row-in">
       <Switch fallback={<GroupRow n={props.n} />}>
         <Match when={props.n.type === 'communityInvite' && props.n.community}>
@@ -307,7 +308,7 @@ function Row(props: {n: NotificationView; arrived?: boolean}) {
         </Match>
       </Switch>
       </div>
-    </li>
+    </VirtualRow>
   )
 }
 
@@ -647,7 +648,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
           {(n) => (
             /* Everyone in it is in an Umbrae block with you: dropped, as the AppView drops notifications across a public block. */
             <Show when={!notifWalled(n())}>
-              <Row n={n()} arrived={arrived.has(n().id)} />
+              <Row n={n()} arrived={arrived.has(n().id)} root={() => scroll.root()} />
             </Show>
           )}
         </KeyedFor>

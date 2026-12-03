@@ -1,4 +1,5 @@
 import {createSignal, type JSX, onCleanup, onMount, Show} from 'solid-js'
+import {Dynamic} from 'solid-js/web'
 
 /*
  * One row of a long list that only keeps its content while it's near the
@@ -13,6 +14,8 @@ import {createSignal, type JSX, onCleanup, onMount, Show} from 'solid-js'
  *   a video that's playing or popped out (taking it out would stop it).
  * - `articles`: how many posts the stand-in counts for, so the feed's
  *   numbering (aria-posinset) stays right.
+ * - `as="li"` makes the row a list item itself (in a list), with `classList`
+ *   on it.
  */
 
 /* How far beyond the column's visible part rows are kept, above and below. */
@@ -54,9 +57,9 @@ function busy(el: HTMLElement): boolean {
   return [...el.querySelectorAll('video')].some((v) => !v.paused)
 }
 
-export function VirtualRow(props: {root: () => Element | null | undefined; children: JSX.Element}) {
+export function VirtualRow(props: {root: () => Element | null | undefined; children: JSX.Element; as?: 'div' | 'li'; classList?: Record<string, boolean>}) {
   const [shown, setShown] = createSignal(true)
-  let el: HTMLDivElement | undefined
+  let el: HTMLElement | undefined
   let height = 0
   let text = ''
   let articles = 0
@@ -82,7 +85,7 @@ export function VirtualRow(props: {root: () => Element | null | undefined; child
   })
 
   return (
-    <div ref={el} class="vrow" data-articles={shown() ? undefined : String(articles)}>
+    <Dynamic component={props.as ?? 'div'} ref={(e: HTMLElement) => (el = e)} class="vrow" classList={props.classList} data-articles={shown() ? undefined : String(articles)}>
       <Show
         when={shown()}
         fallback={
@@ -101,6 +104,6 @@ export function VirtualRow(props: {root: () => Element | null | undefined; child
       >
         {props.children}
       </Show>
-    </div>
+    </Dynamic>
   )
 }
