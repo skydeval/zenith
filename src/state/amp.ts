@@ -6,6 +6,7 @@ import {isPrivateMember, subscribeMembership} from '#/horizon/routing/membership
 import {PRISM_URL} from '#/horizon/routing/prism'
 
 import config from '../../zenith.config'
+import {settings} from './settings'
 
 /*
  * Whether the music player is shown. prism says who may use it: an account's
@@ -53,11 +54,16 @@ export function decideAmp(
   return !signedIn && publicFeatures.includes('amp')
 }
 
-/** Whether this visitor gets the music player. */
-export function ampAllowed(): boolean {
+/** Whether this visitor is offered it at all. */
+export function ampOffered(): boolean {
   state.tick()
   const did = getCurrentDid()
   return decideAmp(config.amp, state.publicFeatures(), !!did, !!did && servesFeature('amp', did), isPrivateMember(did))
+}
+
+/** Whether it's shown: offered, and not turned off in Settings › Zenith. */
+export function ampAllowed(): boolean {
+  return ampOffered() && settings.playerOn
 }
 
 async function loadPublicFeatures() {

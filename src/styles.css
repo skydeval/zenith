@@ -2091,7 +2091,10 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .cmp-quote-handle { color: var(--muted); }
 .cmp-quote-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 /* An audio file has no picture: the docked player keeps no room for one. */
-.music-amp-video.audio-only { display: none; }
+.music-amp-video.audio-only, .music-amp-video.mini-hidden { display: none; }
+/* Folded down: one row of its main buttons. */
+.music-amp-mini { flex-wrap: wrap; }
+.music-mini-btn svg { width: 18px; height: 18px; }
 .music-level:disabled { opacity: 0.4; cursor: default; }
 
 /* System accounts (Edit profile, Plurality): the list, each row's state in words, Add an account. */

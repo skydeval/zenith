@@ -38,6 +38,7 @@ import {onPhoneLeave, phoneBack, phoneOverShown} from '../state/phone-nav'
 import {Menu, type MenuItem} from './Menu'
 import {announceDeck, closeInDeck, consumeDragClick, deckSlots, openInDeck, startDrag, suppressNextClick} from '../state/deck'
 import {registerSynced, touchSynced} from '../state/synced'
+import {setSettings, settings} from '../state/settings'
 import {loadScApi, type ScWidget} from '../state/soundcloud'
 import {lookUpShape, noteShape, songShape} from '../state/music-shape'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
@@ -275,7 +276,7 @@ function Grip(props: {wrap: () => HTMLElement | undefined}) {
   )
 }
 
-function Controls() {
+function Controls(props: {mini?: boolean}) {
   const song = currentSong
   const whyId = createUniqueId()
   /* A player Zenith Amp can't start or stop: the button stays (and keeps focus), saying why. */
@@ -316,8 +317,31 @@ function Controls() {
           </span>
         </Show>
       </button>
-      <Volume />
+      <Show when={!props.mini}>
+        <Volume />
+      </Show>
     </>
+  )
+}
+
+/* Folded down (Settings › Zenith keeps it): only its main buttons, then this to unfold it. */
+const mini = () => settings.playerMini
+const MiniG = (props: {open: boolean}) => svg(props.open ? 'M7 10l5 5 5-5' : 'M7 14l5-5 5 5')
+function MiniToggle() {
+  return (
+    <button
+      type="button"
+      class="music-btn music-mini-btn"
+      aria-label={mini() ? 'Expand the player' : 'Collapse the player'}
+      title={mini() ? 'Expand' : 'Collapse'}
+      aria-pressed={mini()}
+      onClick={() => {
+        if (!mini()) setListOpen(false)
+        setSettings('playerMini', !mini())
+      }}
+    >
+      <MiniG open={mini()} />
+    </button>
   )
 }
 
@@ -490,12 +514,15 @@ export function MusicStrip() {
         <Show when={!phone()}>
           <Grip wrap={() => wrap} />
         </Show>
-        <Controls />
-        <Display />
-        <PhoneVideoButton />
-        <ListToggle controls={`${id}-panel`} ref={(el) => (listBtn = el)} />
+        <Controls mini={mini()} />
+        <Show when={!mini()}>
+          <Display />
+          <PhoneVideoButton />
+          <ListToggle controls={`${id}-panel`} ref={(el) => (listBtn = el)} />
+        </Show>
+        <MiniToggle />
       </div>
-      <Show when={!playlistsInColumn()}>
+      <Show when={!playlistsInColumn() && !mini()}>
         <MusicPanel id={`${id}-panel`} open={listOpen()} detachable />
       </Show>
     </div>
@@ -686,23 +713,35 @@ function AllInOne(props: {nav?: boolean}) {
       }}
       style={props.nav ? undefined : {left: `${floatAt().x}px`, top: `${floatAt().y}px`}}
     >
-      <div class="music-amp-bar">
-        <Grip wrap={() => wrap} />
-        <span class="music-amp-name" aria-hidden="true">
-          ♫ Zenith Amp
-        </span>
-        <Show when={videoPlaceItems().length}>
-          <Menu label="Move the video" class="yt-bar-menu" items={videoPlaceItems()} />
-        </Show>
-        <ListToggle controls={`${id}-list`} ref={(el) => (listBtn = el)} />
-      </div>
-      <Display roll={props.nav ? 18 : 30} />
-      <div class="music-amp-controls">
-        <Controls />
-      </div>
+      <Show
+        when={!mini()}
+        fallback={
+          <div class="music-amp-bar music-amp-mini">
+            <Grip wrap={() => wrap} />
+            <Controls mini />
+            <MiniToggle />
+          </div>
+        }
+      >
+        <div class="music-amp-bar">
+          <Grip wrap={() => wrap} />
+          <span class="music-amp-name" aria-hidden="true">
+            ♫ Zenith Amp
+          </span>
+          <Show when={videoPlaceItems().length}>
+            <Menu label="Move the video" class="yt-bar-menu" items={videoPlaceItems()} />
+          </Show>
+          <ListToggle controls={`${id}-list`} ref={(el) => (listBtn = el)} />
+          <MiniToggle />
+        </div>
+        <Display roll={props.nav ? 18 : 30} />
+        <div class="music-amp-controls">
+          <Controls />
+        </div>
+      </Show>
       <div
         class="music-amp-video"
-        classList={{'audio-only': currentSong()?.kind === 'audio' || videoHome() !== 'player'}}
+        classList={{'audio-only': currentSong()?.kind === 'audio' || videoHome() !== 'player', 'mini-hidden': mini() && !(hasPicture() && playing() && videoHome() === 'player')}}
         style={slotStyle(currentSong())}
         ref={(el) => (setVideoSlot(el), onCleanup(() => videoSlot() === el && setVideoSlot(undefined)))}
       >
@@ -710,7 +749,7 @@ function AllInOne(props: {nav?: boolean}) {
           <span class="music-amp-idle">No song playing</span>
         </Show>
       </div>
-      <Show when={listOpen()}>
+      <Show when={listOpen() && !mini()}>
         <Show when={!playlistsInColumn()}>
           <MusicPanel id={`${id}-list`} open inline />
         </Show>

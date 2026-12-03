@@ -5,6 +5,7 @@ import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 import {Group, LinkRows, SettingsPage, Toggle} from '../../components/settings'
 import {umbraePrism} from '../../horizon/umbrae'
 import {phone} from '../../lib/phone'
+import {ampOffered} from '../../state/amp'
 import {type ColumnOpening, setSettings, settings} from '../../state/settings'
 
 /*
@@ -61,6 +62,26 @@ export function ZenithSettings() {
           onChange={set('chats')}
         />
       </Group>
+      <Show when={ampOffered()}>
+        <Group title="Music player">
+          <Toggle
+            id="player-on"
+            label="Show the music player"
+            description="Off: it’s hidden everywhere and nothing plays. Your playlists stay saved to your account."
+            checked={settings.playerOn}
+            onChange={(v) => setSettings('playerOn', v)}
+          />
+          <Show when={settings.playerOn}>
+            <Toggle
+              id="player-mini"
+              label="Collapsed"
+              description="Only its main buttons, in less room. Its own button does the same."
+              checked={settings.playerMini}
+              onChange={(v) => setSettings('playerMini', v)}
+            />
+          </Show>
+        </Group>
+      </Show>
       <Group title="Services">
         <LinkRows
           label="Zenith’s services"

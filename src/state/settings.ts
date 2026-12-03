@@ -64,6 +64,9 @@ export type AppSettings = {
   scrollSongTitle: boolean
   /** What opens in a column of its own (on) or inside the column it came from (off). Settings › Zenith. */
   columns: ColumnOpening
+  /** Settings › Zenith: shown at all (lists stay saved either way), and folded down to its main buttons. */
+  playerOn: boolean
+  playerMini: boolean
 }
 
 export type LabelLook = 'outline' | 'soft' | 'solid'
@@ -154,6 +157,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   shortcuts: true,
   scrollSongTitle: true,
   columns: DEFAULT_COLUMNS,
+  playerOn: true,
+  playerMini: false,
 }
 
 const key = (did: string) => `zenith:settings:${did}`
