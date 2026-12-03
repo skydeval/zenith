@@ -23,6 +23,7 @@ import {
   getMessages,
   leaveConvo,
   listConvos,
+  listGroupConvos,
   markRead,
   type Message,
   muteConvo,
@@ -149,6 +150,20 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
         (a) => a.did !== me,
       ),
   )
+  /*
+   * Group chats found by their name: people search only finds people. The
+   * group chats are fetched once, on the first letter typed in New chat, and
+   * matched here as the search changes. Left out while making a group.
+   */
+  const [groupsWanted, setGroupsWanted] = createSignal(false)
+  createEffect(() => newChat() && !groupMode() && q().trim() && setGroupsWanted(true))
+  createEffect(on(newChat, (open) => !open && setGroupsWanted(false), {defer: true}))
+  const [groups] = createResource(groupsWanted, () => listGroupConvos(bridge).catch(() => [] as Convo[]))
+  const foundGroups = () => {
+    const term = q().trim().toLocaleLowerCase()
+    if (!term || groupMode() || groups.loading) return []
+    return (groups() ?? []).filter((c) => (c.kind?.name ?? '').toLocaleLowerCase().includes(term))
+  }
   onMount(() => {
     setScreenTitle('Chats')
   })
@@ -286,9 +301,38 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
           </Show>
         </Show>
         <label for="chat-search" class="field-label">
-          Search for someone
+          {groupMode() ? 'Search for someone' : 'Search for someone or a group chat'}
         </label>
         <input id="chat-search" class="input" type="search" autocomplete="off" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+        <Show when={foundGroups().length}>
+          <h3 class="field-label" id="found-groups">Group chats</h3>
+          <ul class="member-list" aria-labelledby="found-groups" aria-live="polite">
+            <For each={foundGroups()}>
+              {(c) => {
+                const face = () => c.members.find((m) => m.did !== me) ?? c.members[0]
+                return (
+                  <li class="member">
+                    <Show when={face()}>{(f) => <Avatar profile={f()} size={28} />}</Show>
+                    <span class="member-name">
+                      {convoTitle(c, me)} <span class="muted">{c.members.length} members</span>
+                    </span>
+                    <button
+                      type="button"
+                      class="btn"
+                      onClick={() => {
+                        setNewChat(false)
+                        go(c.id)
+                      }}
+                    >
+                      Open<span class="sr"> {convoTitle(c, me)}</span>
+                    </button>
+                  </li>
+                )
+              }}
+            </For>
+          </ul>
+          <h3 class="field-label">People</h3>
+        </Show>
         <ul class="member-list" aria-live="polite">
           <For each={results.error ? [] : (results() ?? [])}>
             {(p) => (

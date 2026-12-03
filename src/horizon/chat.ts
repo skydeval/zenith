@@ -41,6 +41,12 @@ export async function listConvos(bridge: Bridge, status: 'accepted' | 'request',
   return r
 }
 
+/** Up to the 100 most recent group chats you're in (for finding one by its name). */
+export async function listGroupConvos(bridge: Bridge) {
+  const r = (await callOf(bridge)(chat.bsky.convo.listConvos, {limit: 100, status: 'accepted', kind: 'group'} as never)) as {convos: Convo[]}
+  return r.convos.filter(isGroup)
+}
+
 export async function getConvo(bridge: Bridge, convoId: string) {
   return ((await callOf(bridge)(chat.bsky.convo.getConvo, {convoId})) as {convo: Convo}).convo
 }
