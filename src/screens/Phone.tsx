@@ -178,6 +178,11 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
       askNotificationsRefresh()
       return
     }
+    /* Home is Following: shown if another feed is, back to its top if it already is. */
+    if (t === 'home') {
+      const following = homeFeeds().find((f) => f.type === 'timeline')
+      if (following && !(phoneTab() === 'home' && phoneFeed() === following.id)) return showHomeFeed(following.id)
+    }
     if (phoneTab() === t) return phonePageToTop(currentBox())
     goToTab(t)
   }

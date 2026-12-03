@@ -2,7 +2,7 @@ import {A, createMemoryHistory, MemoryRouter, useLocation, useNavigate} from '@s
 import {batch, createEffect, createMemo, createResource, createSignal, createUniqueId, ErrorBoundary, untrack, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch} from 'solid-js'
 
 import {getTrends, isTrendPath, rememberTrendPaths, type Trend, trendHref} from '../horizon/trends'
-import {type Box, type BoxContent, COL, type Engagement, homeColumn, MENU, reorderShift, type Slot} from '../lib/deck'
+import {type Box, type BoxContent, COL, type Engagement, MENU, reorderShift, type Slot} from '../lib/deck'
 import {displayName, isHidden, isKryphocron, postUri, profilePath} from '../lib/paths'
 import {inSettings, routeName} from '../lib/route-name'
 import {AppRoutes} from '../routes'
@@ -10,7 +10,7 @@ import {MusicDock, musicPlace, PlaylistsColumn, VideoColumn} from './MusicPlayer
 import {ampAllowed} from '../state/amp'
 import {phone} from '../lib/phone'
 import {isStaleBuild, reloadForUpdate} from '../lib/stale'
-import {goToTab, drawerOpen as phoneDrawerOpen, phoneBack, phonePushed, registerPhonePage, setDrawerOpen as setPhoneDrawerOpen} from '../state/phone-nav'
+import {drawerOpen as phoneDrawerOpen, phoneBack, phonePushed, registerPhonePage, setDrawerOpen as setPhoneDrawerOpen} from '../state/phone-nav'
 import {Welcome} from '../screens/Home'
 import {Profile} from '../screens/Profile'
 import {Thread} from '../screens/Thread'
@@ -322,17 +322,13 @@ export function MenuColumn() {
  * feed is up) comes into view, with focus on its title; with none open,
  * back to the start. On a phone, the Home tab.
  */
+/*
+ * Home: the Following feed. Open already, its column comes into view with
+ * focus; otherwise it opens in a column. On a phone, Following on the Home
+ * tab (screens/Phone.tsx).
+ */
 export function scrollDeckHome() {
-  if (phone()) return goToTab('home')
-  const home = homeColumn(deckSlots())
-  const col = home && document.querySelector<HTMLElement>(`[data-box-id="${CSS.escape(home.id)}"]`)
-  if (col) {
-    col.scrollIntoView({block: 'nearest', inline: 'start', behavior: scrollBehavior()})
-    col.querySelector<HTMLElement>('.col-title')?.focus({preventScroll: true})
-    return
-  }
-  const smooth = !reducedMotion()
-  document.querySelectorAll<HTMLElement>('.deck, .deck-row').forEach((el) => el.scrollTo({left: 0, behavior: smooth ? 'smooth' : 'auto'}))
+  openInDeck({kind: 'following'})
 }
 
 function GoTo() {
@@ -345,7 +341,7 @@ function GoTo() {
    */
   const path = (s: Box) => (s.kind === 'route' ? s.path.split('?')[0]! : undefined)
   const items = (): Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void; current?: (s: Box) => boolean}> => [
-    /* Home also brings the columns back to the far left. */
+    /* Home opens Following, or brings its column to the front. */
     {label: 'Home', icon: HomeIcon, href: '/', onSelect: scrollDeckHome},
     {label: 'Feeds', icon: HashIcon, href: '/feeds', current: (s) => path(s) === '/feeds'},
     /* Lists, Saved and your profile are an account's; signed out they aren't shown. */
