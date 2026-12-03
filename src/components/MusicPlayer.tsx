@@ -701,7 +701,7 @@ function AllInOne(props: {nav?: boolean}) {
     <section
       ref={(el) => (wrap = el)}
       class="music-amp"
-      classList={{'music-amp-nav': !!props.nav, 'music-amp-float': !props.nav, 'music-amp-bottom': !!props.nav && navAt() === 'bottom'}}
+      classList={{'music-amp-nav': !!props.nav, 'music-amp-float': !props.nav, 'music-amp-bottom': !!props.nav && navAt() === 'bottom', 'music-amp-is-mini': mini()}}
       aria-label="Music player"
       onKeyDown={(e) => {
         /* Escape folds the playlist away, as in the header's. */
@@ -718,8 +718,11 @@ function AllInOne(props: {nav?: boolean}) {
         fallback={
           <div class="music-amp-bar music-amp-mini">
             <Grip wrap={() => wrap} />
-            <Controls mini />
-            <MiniToggle />
+            {/* The grip at the left edge; these centred in the room left. */}
+            <div class="music-amp-mini-controls">
+              <Controls mini />
+              <MiniToggle />
+            </div>
           </div>
         }
       >

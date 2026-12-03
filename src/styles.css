@@ -2093,7 +2093,16 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 /* An audio file has no picture: the docked player keeps no room for one. */
 .music-amp-video.audio-only, .music-amp-video.mini-hidden { display: none; }
 /* Folded down: one row of its main buttons. */
-.music-amp-mini { flex-wrap: wrap; justify-content: center; }
+.music-amp-mini { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px; }
+.music-amp-mini > .music-grip { justify-self: start; }
+.music-amp-mini-controls { justify-self: center; display: flex; align-items: center; gap: 2px; }
+/* Floating, it's only as wide as its buttons; in the left menu, never narrower than them. */
+.music-amp-float.music-amp-is-mini { width: max-content; }
+.music-amp-nav.music-amp-is-mini { min-width: max-content; padding: 4px 6px; }
+/* In the left menu's width: a little smaller (still well over the 24px a target needs) and closer together. */
+.music-amp-nav .music-amp-mini { gap: 2px; }
+.music-amp-nav .music-amp-mini-controls { gap: 0; }
+.music-amp-nav .music-amp-mini .music-btn { width: 28px; height: 28px; }
 .music-mini-btn svg { width: 18px; height: 18px; }
 .music-level:disabled { opacity: 0.4; cursor: default; }
 
