@@ -26,6 +26,9 @@ import {Menu, type MenuItem} from './Menu'
  * author keeps from signed-out readers can't be embedded.
  */
 export function ShareMenu(props: {post: PostView}) {
+  const {bridge} = useApp()
+  /* Your own posts can always be shared as an image: kryphocron ones, and with your account private or kept from signed-out readers. */
+  const mine = () => props.post.author.did === bridge.clients.did
   const [chatting, setChatting] = createSignal(false)
   const [embedding, setEmbedding] = createSignal(false)
   const [asImage, setAsImage] = createSignal(false)
@@ -37,7 +40,7 @@ export function ShareMenu(props: {post: PostView}) {
     {label: 'Copy bsky.app link to post', hidden: hidesBlueskyShare(props.post.uri), onSelect: () => copy(readableLink(toBskyAppUrl(path())))},
     {label: 'Send via chat', hidden: hidesBlueskyShare(props.post.uri), onSelect: () => setChatting(true)},
     {label: 'Embed post', hidden: hidesBlueskyShare(props.post.uri) || signedInOnly(), onSelect: () => setEmbedding(true)},
-    {label: 'Share as image', hidden: hidesBlueskyShare(props.post.uri) || signedInOnly(), onSelect: () => setAsImage(true)},
+    {label: 'Share as image', hidden: !mine() && (hidesBlueskyShare(props.post.uri) || signedInOnly()), onSelect: () => setAsImage(true)},
   ]
   return (
     <>
@@ -155,42 +158,69 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
   const text = shownText(props.post.record.text ?? '', props.post.record.facets)
   /* The post it replies to, fetched; left out when it couldn't be shared itself. */
   const parentUri = (props.post.record as {reply?: {parent?: {uri?: string}}}).reply?.parent?.uri
-  const [parent] = createResource(
-    () => parentUri,
-    async (uri) => {
-      const r = (await bridge.clients.appviewClient.call(app.bsky.feed.getPosts, {uris: [uri]} as never)) as unknown as {posts?: PostView[]}
-      const p = r.posts?.[0]
-      return p && shareable(p.uri, p.author, p.labels) ? extraOf(p.author, p.record.text ?? '', p.record.facets) : undefined
-    },
-  )
-  const quote = quotedExtra(props.post)
+  /*
+   * Plain signals, not resources: a resource read while it loads suspends the
+   * page around it, which swapped the column out and back (scrolled to the
+   * top) as the dialog opened.
+   */
+  const [parent, setParent] = createSignal<PostImageExtra>()
+  const [parentReady, setParentReady] = createSignal(!parentUri)
+  if (parentUri)
+    void (async () => {
+      try {
+        const r = (await bridge.clients.appviewClient.call(app.bsky.feed.getPosts, {uris: [parentUri]} as never)) as unknown as {posts?: PostView[]}
+        const p = r.posts?.[0]
+        if (p && shareable(p.uri, p.author, p.labels, bridge.clients.did)) setParent(extraOf(p.author, p.record.text ?? '', p.record.facets))
+      } catch {
+        /* Drawn without it. */
+      } finally {
+        setParentReady(true)
+      }
+    })()
+  const quote = quotedExtra(props.post, bridge.clients.did)
   const [withParent, setWithParent] = createSignal(true)
   const [withQuote, setWithQuote] = createSignal(true)
-  const [image] = createResource(
-    /* Waits for the post it replies to (when there is one) before drawing. */
-    () => (parentUri && parent.loading ? undefined : {look: look(), pictures: withPictures(), parent: withParent() ? parent.error ? undefined : parent() : undefined, quote: withQuote() ? quote : undefined}),
-    async (o) => {
-      const canvas = await drawPostImage(props.post, o.look, {pictures: o.pictures, site: siteName(), text, parent: o.parent, quote: o.quote})
-      const blob = await canvasBlob(canvas)
-      return {blob, url: URL.createObjectURL(blob)}
-    },
-  )
-  /* Each drawing's address is let go once it's replaced or the dialog closes. */
-  let last: string | undefined
+  type Drawn = {blob: Blob; url: string}
+  const [drawn, setDrawn] = createSignal<Drawn>()
+  const [drawing, setDrawing] = createSignal(true)
+  const [drawFailed, setDrawFailed] = createSignal(false)
+  let alive = true
+  let run = 0
+  /* Drawn again on each change of look or switches, once the post it replies to (if any) is in; the newest drawing wins. */
   createEffect(() => {
-    const url = image.latest?.url
-    if (last && last !== url) URL.revokeObjectURL(last)
-    last = url
+    if (!parentReady()) return
+    const o = {look: look(), pictures: withPictures(), parent: withParent() ? parent() : undefined, quote: withQuote() ? quote : undefined}
+    const mine = ++run
+    setDrawing(true)
+    void (async () => {
+      try {
+        const canvas = await drawPostImage(props.post, o.look, {pictures: o.pictures, site: siteName(), text, parent: o.parent, quote: o.quote})
+        const blob = await canvasBlob(canvas)
+        if (!alive || mine !== run) return
+        const old = drawn()?.url
+        setDrawn({blob, url: URL.createObjectURL(blob)})
+        if (old) URL.revokeObjectURL(old)
+        setDrawFailed(false)
+      } catch {
+        if (alive && mine === run) setDrawFailed(true)
+      } finally {
+        if (alive && mine === run) setDrawing(false)
+      }
+    })()
   })
-  onCleanup(() => last && URL.revokeObjectURL(last))
+  onCleanup(() => {
+    alive = false
+    const u = drawn()?.url
+    if (u) URL.revokeObjectURL(u)
+  })
   const name = () => `post-${props.post.author.handle}-${props.post.uri.split('/').pop()}.png`
-  const file = () => image.latest && new File([image.latest.blob], name(), {type: 'image/png'})
+  const file = () => drawn() && new File([drawn()!.blob], name(), {type: 'image/png'})
   const canShare = () => {
     const f = file()
     return !!f && typeof navigator.share === 'function' && !!navigator.canShare?.({files: [f]})
   }
   const save = () => {
-    const u = image.latest?.url
+    const u = drawn()?.url
     if (!u) return
     const a = document.createElement('a')
     a.href = u
@@ -201,7 +231,7 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
     a.remove()
   }
   const copy = async () => {
-    const b = image.latest?.blob
+    const b = drawn()?.blob
     if (!b) return
     try {
       await navigator.clipboard.write([new ClipboardItem({'image/png': b})])
@@ -234,9 +264,9 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
       .join(' ')
   return (
     <Dialog open onClose={props.onClose} title="Share as image">
-      <div class="post-image-preview" aria-busy={image.loading}>
-        <Show when={image.latest} fallback={<p class="muted">{image.error ? 'Couldn’t draw the image.' : 'Drawing…'}</p>}>
-          {(im) => <img src={im().url} alt={alt()} classList={{stale: image.loading}} />}
+      <div class="post-image-preview" aria-busy={drawing()}>
+        <Show when={drawn()} fallback={<p class="muted">{drawFailed() ? 'Couldn’t draw the image.' : 'Drawing…'}</p>}>
+          {(im) => <img src={im().url} alt={alt()} classList={{stale: drawing()}} />}
         </Show>
       </div>
       <fieldset class="segmented">
@@ -274,15 +304,15 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
         <button type="button" class="btn" onClick={props.onClose}>
           Close
         </button>
-        <button type="button" class="btn" aria-disabled={!image.latest || image.loading} onClick={() => !image.loading && void copy()}>
+        <button type="button" class="btn" aria-disabled={!drawn() || drawing()} onClick={() => !drawing() && void copy()}>
           Copy image
         </button>
         <Show when={canShare()}>
-          <button type="button" class="btn" aria-disabled={image.loading} onClick={() => !image.loading && void share()}>
+          <button type="button" class="btn" aria-disabled={drawing()} onClick={() => !drawing() && void share()}>
             Share…
           </button>
         </Show>
-        <button type="button" class="btn primary" aria-disabled={!image.latest || image.loading} onClick={() => !image.loading && save()}>
+        <button type="button" class="btn primary" aria-disabled={!drawn() || drawing()} onClick={() => !drawing() && save()}>
           Save image
         </button>
       </div>
@@ -291,11 +321,12 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
 }
 
 /*
- * Another post may go in the image only as this one could: not kryphocron,
- * not from someone who keeps posts from signed-out readers, and not under a
- * label that hides it.
+ * Another post may go in the image only as this one could: your own, or not
+ * kryphocron, not from someone who keeps posts from signed-out readers, and
+ * not under a label that hides it.
  */
-function shareable(uri: string, author: ProfileBasic, labels: {val: string}[] | undefined): boolean {
+function shareable(uri: string, author: ProfileBasic, labels: {val: string}[] | undefined, me: string | undefined): boolean {
+  if (me && author.did === me) return true
   if (hidesBlueskyShare(uri)) return false
   if (author.labels?.some((l) => l.val === '!no-unauthenticated')) return false
   return !hiddenByLabels(labels) && !hiddenByLabels(author.labels)
@@ -306,12 +337,12 @@ function extraOf(author: ProfileBasic, text: string, facets: unknown): PostImage
 }
 
 /** The post this one quotes, when it can go in the image. */
-function quotedExtra(post: PostView): PostImageExtra | undefined {
+function quotedExtra(post: PostView, me: string | undefined): PostImageExtra | undefined {
   const e = post.embed as {$type?: string; record?: unknown} | undefined
   const rec = (e?.$type === 'app.bsky.embed.recordWithMedia#view' ? (e.record as {record?: unknown})?.record : e?.$type === 'app.bsky.embed.record#view' ? e.record : undefined) as EmbeddedRecord | undefined
   if (rec?.$type !== 'app.bsky.embed.record#viewRecord') return undefined
   const r = rec as Extract<EmbeddedRecord, {$type: 'app.bsky.embed.record#viewRecord'}>
-  if (!r.value?.text?.trim() || !shareable(r.uri, r.author, r.labels)) return undefined
+  if (!r.value?.text?.trim() || !shareable(r.uri, r.author, r.labels, me)) return undefined
   return extraOf(r.author, r.value.text, r.value.facets)
 }
 
