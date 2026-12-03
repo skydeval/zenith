@@ -1,3 +1,5 @@
+import {createSignal} from 'solid-js'
+
 /*
  * Your own recent mutes and blocks, kept for a little while: the AppView
  * takes a moment to know them, so a profile read again right after (or a
@@ -11,10 +13,33 @@ type Kept = {at: number; patch: Partial<Record<keyof Viewer, unknown>>}
 
 const kept = new Map<string, Kept>()
 
+/*
+ * The same changes for what's already on screen, for the whole visit: posts
+ * read before you muted or blocked someone carry the old state, so they're
+ * moderated with yours on top, and redrawn the moment you change it.
+ */
+const live = new Map<string, Partial<Record<keyof Viewer, unknown>>>()
+const [liveVersion, setLiveVersion] = createSignal(0)
+
 /** Note a change to how you relate to `did` (a key set to undefined is cleared). */
 export function noteViewer(did: string, patch: Partial<Record<keyof Viewer, unknown>>) {
   const was = kept.get(did)
   kept.set(did, {at: Date.now(), patch: {...(was && Date.now() - was.at < KEEP_MS ? was.patch : {}), ...patch}})
+  live.set(did, {...(live.get(did) ?? {}), ...patch})
+  setLiveVersion((n) => n + 1)
+}
+
+/** An account (a post's author) with your mutes and blocks of it this visit on top. Reactive. */
+export function withLiveViewer<T extends {did: string; viewer?: object}>(a: T): T {
+  liveVersion()
+  const patch = live.get(a.did)
+  if (!patch) return a
+  const viewer = {...(a.viewer ?? {})} as Record<string, unknown>
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete viewer[key]
+    else viewer[key] = value
+  }
+  return {...a, viewer}
 }
 
 /** A profile with your recent mutes and blocks of it on top of what the AppView sent. */

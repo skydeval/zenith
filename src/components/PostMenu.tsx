@@ -26,6 +26,7 @@ import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} f
 import {sendFeedback, useFeedFeedback} from '../state/feed-feedback'
 import {forgetThread} from '../state/threads'
 import {showError, showMessage} from '../state/interactions'
+import {noteViewer} from '../state/viewer-overrides'
 import {isPinned, isThreadMuted, removePost, setPinned, setThreadMute} from '../state/post-actions'
 import {setSettings, settings} from '../state/settings'
 import type {PostView} from '../types'
@@ -225,10 +226,12 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       onSelect: () => {
         const muted = !!(p().author.viewer as {muted?: boolean} | undefined)?.muted
         const did = p().author.did as DidString
-        void withAccountMuteNoted(did, !muted, () => c.appviewClient.call(muted ? unmuteActor : muteActor, {actor: did})).then(
-          say(muted ? 'Account unmuted' : 'Account muted'),
-          fail,
-        )
+        /* Their posts change at once, everywhere on screen; put back if it fails. */
+        noteViewer(did, {muted: !muted})
+        void withAccountMuteNoted(did, !muted, () => c.appviewClient.call(muted ? unmuteActor : muteActor, {actor: did})).then(say(muted ? 'Account unmuted' : 'Account muted'), (e) => {
+          noteViewer(did, {muted})
+          fail(e)
+        })
       },
     },
     {needsAccount: true, label: 'Block account', hidden: isAuthor() || !!p().author.viewer?.blocking, danger: true, onSelect: () => setConfirm('block')},
@@ -254,7 +257,21 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
     if (what === 'hideReply') toggleReplyHidden()
     if (what === 'detach') toggleDetached()
     if (what === 'pinGroup') pinUmbrae(true)
-    if (what === 'block') void c.pdsClient.call(blockActor, {did: p().author.did as DidString}).then(say('Account blocked'), fail)
+    if (what === 'block') {
+      const did = p().author.did
+      /* Shown as blocked at once, everywhere their posts are on screen; put back if it fails. */
+      noteViewer(did, {blocking: 'pending'})
+      void c.pdsClient.call(blockActor, {did: did as DidString}).then(
+        (res) => {
+          noteViewer(did, {blocking: (res as {uri?: string} | undefined)?.uri ?? 'pending'})
+          say('Account blocked')()
+        },
+        (e) => {
+          noteViewer(did, {blocking: undefined})
+          fail(e)
+        },
+      )
+    }
   }
   const TEXT = {
     delete: {title: 'Delete this post?', body: 'If you remove this post, you won’t be able to recover it.', go: 'Delete'},

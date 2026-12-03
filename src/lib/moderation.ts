@@ -3,6 +3,7 @@ import {type ModerationCause, type ModerationDecision, moderatePost, moderatePro
 import {moderationOpts as baseOpts} from '../horizon/moderation'
 import {settings} from '../state/settings'
 import {umbraeBlocks, umbraeBlocksYou} from '../state/umbrae-blocks'
+import {withLiveViewer} from '../state/viewer-overrides'
 import type {EmbeddedRecord, Label, PostView, ProfileBasic} from '../types'
 
 /*
@@ -176,7 +177,10 @@ function fromDecision(d: ModerationDecision, context: 'contentList' | 'contentVi
 }
 
 /** The decision for a post in a list (feeds, replies) or opened on its own. */
-export function moderatePostView(post: PostView, context: 'list' | 'view'): Decision {
+export function moderatePostView(read: PostView, context: 'list' | 'view'): Decision {
+  /* With the mutes and blocks you made since it was read, so it changes as you make them. */
+  const author = withLiveViewer(read.author)
+  const post = author === read.author ? read : {...read, author}
   const opts = moderationOpts()
   const ruled = opts ? fromDecision(moderatePost(post as never, opts), context === 'list' ? 'contentList' : 'contentView') : fallback(post.labels, post.author)
   /* A post you unhid shows, labels and all, unless its cover can't be lifted. */
