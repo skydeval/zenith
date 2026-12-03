@@ -13,8 +13,8 @@ import {showError, showMessage} from '../state/interactions'
 import {focusAfter} from '../lib/focus'
 
 /*
- * A post's video: HLS through hls.js (natively
- * where the browser plays HLS), and a kryphocron video's MP4 from its
+ * A post's video: HLS through Bluesky's small player, or hls.js if that
+ * fails (natively where the browser plays HLS), and a kryphocron video's MP4 from its
  * author's PDS as the element's own source (horizon/video/playback). It
  * starts muted when it scrolls into view unless autoplay is off in Content
  * and media; captions follow the video's own setting.
@@ -49,6 +49,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   /* The video's place in its post, which stays put while the player floats. */
   let place: HTMLDivElement | undefined
   let hls: HlsLike | undefined
+  let light: {destroy(): void} | undefined
   const [started, setStarted] = createSignal(false)
   const [error, setError] = createSignal<string>()
 
@@ -88,20 +89,48 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
       } else if (el.canPlayType('application/vnd.apple.mpegurl')) {
         el.src = props.playlist
       } else {
-        const {default: Hls} = await import('hls.js')
-        if (!Hls.isSupported()) throw new Error('This browser can’t play this video.')
-        const h = new Hls({capLevelToPlayerSize: true}) as unknown as HlsLike
-        h.subtitleDisplay = settings.subtitlesEnabled
-        /* Its caption tracks, once the stream lists them. */
-        h.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, readTracks)
-        h.on(Hls.Events.SUBTITLE_TRACK_SWITCH, readTracks)
-        h.loadSource(props.playlist)
-        h.attachMedia(el)
-        hls = h
+        await attachLight().catch(() => attachHlsJs())
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
+  }
+  /*
+   * Bluesky's own small HLS player first (made for exactly the streams its
+   * video service serves); hls.js, much larger, only if that can't start or
+   * fails while playing, picking up where it stopped.
+   */
+  const attachLight = async () => {
+    const {canPlayHls, createHlsPlayer} = await import('@bsky.app/hls')
+    if (!el || !canPlayHls()) throw new Error('unsupported')
+    const video = el
+    const p = createHlsPlayer(video, {src: props.playlist, subtitles: settings.subtitlesEnabled, preload: 'auto'})
+    light = p
+    /* Its captions are the element's own tracks: the CC menu reads them as they come. */
+    p.on('subtitles', () => readTracks())
+    p.on('error', () => {
+      if (light !== p) return
+      const at = video.currentTime
+      const wasPlaying = !video.paused
+      p.destroy()
+      light = undefined
+      void attachHlsJs(at, wasPlaying).catch((e) => setError(e instanceof Error ? e.message : String(e)))
+    })
+  }
+  const attachHlsJs = async (at = 0, resume = false) => {
+    if (!el) return
+    const video = el
+    const {default: Hls} = await import('hls.js')
+    if (!Hls.isSupported()) throw new Error('This browser can’t play this video.')
+    const h = new Hls({capLevelToPlayerSize: true, ...(at > 0 ? {startPosition: at} : {})}) as unknown as HlsLike
+    h.subtitleDisplay = settings.subtitlesEnabled
+    /* Its caption tracks, once the stream lists them. */
+    h.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, readTracks)
+    h.on(Hls.Events.SUBTITLE_TRACK_SWITCH, readTracks)
+    if (resume) h.on(Hls.Events.MANIFEST_PARSED, () => void video.play().catch(() => {}))
+    h.loadSource(props.playlist)
+    h.attachMedia(video)
+    hls = h
   }
 
   /*
@@ -161,7 +190,18 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     io.observe(place)
     onCleanup(() => io.disconnect())
   })
-  onCleanup(() => hls?.destroy())
+  onCleanup(() => {
+    light?.destroy()
+    hls?.destroy()
+  })
+  /* Caption tracks the element gains (the small player adds them as <track>s): the CC menu reads them. */
+  onMount(() => {
+    const list = el?.textTracks
+    if (!list) return
+    const onAdd = () => !hls && readTracks()
+    list.addEventListener('addtrack', onAdd)
+    onCleanup(() => list.removeEventListener('addtrack', onAdd))
+  })
 
   /* Zenith's controls, following the element. */
   const [playing, setPlaying] = createSignal(false)

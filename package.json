@@ -19,6 +19,7 @@
     "@atproto/oauth-client-browser": "0.5.4",
     "@atproto/syntax": "0.7.5",
     "@bsky.app/alf": "0.1.15",
+    "@bsky.app/hls": "0.2.1",
     "@bsky/sdk": "1.2.0",
     "@ipld/dag-cbor": "9.2.7",
     "idb-keyval": "6.2.2",
