@@ -78,6 +78,11 @@ export function postPictures(post: PostView): {first?: {url: string; ratio?: num
   return {first: {url: first.fullsize, ratio: r && r.width > 0 && r.height > 0 ? r.width / r.height : undefined}, count: imgs.length}
 }
 
+/** Whether labels keep a post itself out of the image (a parent or quoted post). */
+export function hiddenByLabels(labels: {val: string}[] | undefined): boolean {
+  return (labels ?? []).some((l) => COVERED.has(l.val))
+}
+
 /** Whether the first picture stays out: a label covers it, or its author marked it a spoiler or content warning. */
 export function picturesCovered(post: PostView): boolean {
   if ([...(post.labels ?? []), ...(post.author.labels ?? [])].some((l) => COVERED.has(l.val))) return true
@@ -150,28 +155,104 @@ function clipText(ctx: CanvasRenderingContext2D, s: string, width: number): stri
   return gs.join('') + '…'
 }
 
-/** Draw the post: `text` its words as shown (shownText); `pictures` false leaves its pictures out. */
-export async function drawPostImage(post: PostView, theme: PostImageTheme, opts: {pictures: boolean; site: string; text: string}): Promise<HTMLCanvasElement> {
+/** Another post drawn with this one: the post it replies to, or the post it quotes. `text` as shown (shownText). */
+export type PostImageExtra = {author: {displayName?: string; handle: string; avatar?: string}; text: string}
+
+type Colours = (typeof COLOURS)[PostImageTheme]
+
+function drawAvatar(ctx: CanvasRenderingContext2D, img: ImageBitmap | undefined, author: {displayName?: string; handle: string}, x: number, y: number, size: number, c: Colours) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2)
+  ctx.clip()
+  if (img) {
+    const s = Math.min(img.width, img.height)
+    ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, x, y, size, size)
+  } else {
+    ctx.fillStyle = c.accent
+    ctx.fillRect(x, y, size, size)
+    ctx.fillStyle = c.card
+    ctx.font = `600 ${Math.round(size * 0.46)}px ${FONT}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(graphemes(displayName(author))[0]?.toUpperCase() ?? '?', x + size / 2, y + size / 2 + 2)
+  }
+  ctx.restore()
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+}
+
+/** Name in bold, then @handle muted, on one line cut to `width`. */
+function drawNameLine(ctx: CanvasRenderingContext2D, author: {displayName?: string; handle: string}, x: number, baseline: number, width: number, size: number, c: Colours) {
+  ctx.font = `700 ${size}px ${FONT}`
+  const name = clipText(ctx, displayName(author), width * 0.7)
+  ctx.fillStyle = c.ink
+  ctx.fillText(name, x, baseline)
+  const used = ctx.measureText(name).width + size * 0.4
+  ctx.font = `400 ${Math.round(size * 0.85)}px ${FONT}`
+  ctx.fillStyle = c.muted
+  if (width - used > size * 2) ctx.fillText(clipText(ctx, `@${author.handle}`, width - used), x + used, baseline)
+}
+
+/** Lines of `text` in `font` within `width`, at most `max` (the last cut with …). */
+function linesOf(ctx: CanvasRenderingContext2D, text: string, font: string, width: number, max: number): string[] {
+  ctx.font = font
+  let lines = wrapLines((s) => ctx.measureText(s).width, text, width)
+  while (lines.length && !lines.at(-1)!.trim()) lines.pop()
+  if (lines.length > max) lines = [...lines.slice(0, max - 1), clipText(ctx, lines[max - 1]! + '…', width)]
+  return lines
+}
+
+/**
+ * Draw the post: `text` its words as shown (shownText); `pictures` false
+ * leaves its pictures out. `parent`: the post it replies to, drawn above it
+ * with a thread line between; `quote`: the post it quotes, as a card under it.
+ */
+export async function drawPostImage(
+  post: PostView,
+  theme: PostImageTheme,
+  opts: {pictures: boolean; site: string; text: string; parent?: PostImageExtra; quote?: PostImageExtra},
+): Promise<HTMLCanvasElement> {
   const c = COLOURS[theme]
   const pics = postPictures(post)
-  const [avatar, picture] = await Promise.all([loadPicture(post.author.avatar), opts.pictures && pics.first ? loadPicture(pics.first.url) : Promise.resolve(undefined)])
+  const [avatar, picture, parentAvatar, quoteAvatar] = await Promise.all([
+    loadPicture(post.author.avatar),
+    opts.pictures && pics.first ? loadPicture(pics.first.url) : Promise.resolve(undefined),
+    opts.parent ? loadPicture(opts.parent.author.avatar) : Promise.resolve(undefined),
+    opts.quote ? loadPicture(opts.quote.author.avatar) : Promise.resolve(undefined),
+  ])
 
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')!
+  const HEAD = 112
+  const nameX = PAD + CARD_PAD + HEAD + 28
+  const nameW = INNER - HEAD - 28
+
   const textFont = `400 44px ${FONT}`
-  ctx.font = textFont
-  let lines = wrapLines((s) => ctx.measureText(s).width, opts.text, INNER)
-  while (lines.length && !lines.at(-1)!.trim()) lines.pop()
-  if (lines.length > MAX_TEXT_LINES) lines = [...lines.slice(0, MAX_TEXT_LINES - 1), clipText(ctx, lines[MAX_TEXT_LINES - 1]! + '…', INNER)]
   const LINE_H = 60
+  const lines = linesOf(ctx, opts.text, textFont, INNER, MAX_TEXT_LINES)
+  const textH = lines.length * LINE_H
+
+  /* The post it replies to: a smaller avatar on the same line as the main one's, its words beside it. */
+  const P_AV = 84
+  const P_FONT = `400 38px ${FONT}`
+  const P_LINE = 52
+  const pLines = opts.parent ? linesOf(ctx, opts.parent.text, P_FONT, nameW, 8) : []
+  const parentH = opts.parent ? Math.max(P_AV, 46 + (pLines.length ? 12 + pLines.length * P_LINE : 0)) + 40 : 0
 
   const ratio = picture ? picture.width / picture.height : undefined
   const picH = ratio ? Math.min(MAX_PICTURE_H, Math.round(INNER / ratio)) : 0
   const picW = ratio ? Math.min(INNER, Math.round(picH * ratio)) : 0
 
-  const HEAD = 112
-  const textH = lines.length ? lines.length * LINE_H : 0
-  const cardH = CARD_PAD + HEAD + (textH ? 36 + textH : 0) + (picH ? 36 + picH : 0) + 36 + 1 + 32 + 34 + CARD_PAD
+  /* The quoted post: a bordered card. */
+  const Q_PAD = 32
+  const Q_AV = 56
+  const Q_FONT = `400 36px ${FONT}`
+  const Q_LINE = 50
+  const qLines = opts.quote ? linesOf(ctx, opts.quote.text, Q_FONT, INNER - 2 * Q_PAD, 8) : []
+  const quoteH = opts.quote ? Q_PAD + Q_AV + (qLines.length ? 20 + qLines.length * Q_LINE : 0) + Q_PAD : 0
+
+  const cardH = CARD_PAD + parentH + HEAD + (textH ? 36 + textH : 0) + (picH ? 36 + picH : 0) + (quoteH ? 36 + quoteH : 0) + 36 + 1 + 32 + 34 + CARD_PAD
   const H = PAD + cardH + PAD
   canvas.width = W
   canvas.height = H
@@ -194,29 +275,21 @@ export async function drawPostImage(post: PostView, theme: PostImageTheme, opts:
   const x = PAD + CARD_PAD
   let y = PAD + CARD_PAD
 
-  /* Avatar, or the author's initial. */
-  ctx.save()
-  ctx.beginPath()
-  ctx.arc(x + HEAD / 2, y + HEAD / 2, HEAD / 2, 0, Math.PI * 2)
-  ctx.clip()
-  if (avatar) {
-    const s = Math.min(avatar.width, avatar.height)
-    ctx.drawImage(avatar, (avatar.width - s) / 2, (avatar.height - s) / 2, s, s, x, y, HEAD, HEAD)
-  } else {
-    ctx.fillStyle = c.accent
-    ctx.fillRect(x, y, HEAD, HEAD)
-    ctx.fillStyle = c.card
-    ctx.font = `600 52px ${FONT}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(graphemes(displayName(post.author))[0]?.toUpperCase() ?? '?', x + HEAD / 2, y + HEAD / 2 + 2)
+  /* The post it replies to, then the line down to this one's avatar. */
+  if (opts.parent) {
+    const ax = x + (HEAD - P_AV) / 2
+    drawAvatar(ctx, parentAvatar, opts.parent.author, ax, y, P_AV, c)
+    drawNameLine(ctx, opts.parent.author, nameX, y + 38, nameW, 36, c)
+    ctx.fillStyle = c.ink
+    ctx.font = P_FONT
+    pLines.forEach((l, i) => ctx.fillText(l, nameX, y + 46 + 12 + i * P_LINE + 38))
+    ctx.fillStyle = c.line
+    roundRect(ctx, x + HEAD / 2 - 3, y + P_AV + 10, 6, parentH - P_AV - 20, 3)
+    ctx.fill()
+    y += parentH
   }
-  ctx.restore()
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'alphabetic'
 
-  const nameX = x + HEAD + 28
-  const nameW = INNER - HEAD - 28
+  drawAvatar(ctx, avatar, post.author, x, y, HEAD, c)
   ctx.fillStyle = c.ink
   ctx.font = `700 44px ${FONT}`
   ctx.fillText(clipText(ctx, displayName(post.author), nameW), nameX, y + 50)
@@ -256,6 +329,22 @@ export async function drawPostImage(post: PostView, theme: PostImageTheme, opts:
     y += picH
   }
 
+  /* The quoted post, in its card. */
+  if (opts.quote) {
+    y += 36
+    ctx.strokeStyle = c.line
+    ctx.lineWidth = 3
+    roundRect(ctx, x + 1.5, y + 1.5, INNER - 3, quoteH - 3, 28)
+    ctx.stroke()
+    const qx = x + Q_PAD
+    drawAvatar(ctx, quoteAvatar, opts.quote.author, qx, y + Q_PAD, Q_AV, c)
+    drawNameLine(ctx, opts.quote.author, qx + Q_AV + 18, y + Q_PAD + 40, INNER - 2 * Q_PAD - Q_AV - 18, 32, c)
+    ctx.fillStyle = c.ink
+    ctx.font = Q_FONT
+    qLines.forEach((l, i) => ctx.fillText(l, qx, y + Q_PAD + Q_AV + 20 + i * Q_LINE + 36))
+    y += quoteH
+  }
+
   /* Rule, then when, and where it was made. */
   y += 36
   ctx.fillStyle = c.line
@@ -270,8 +359,7 @@ export async function drawPostImage(post: PostView, theme: PostImageTheme, opts:
   ctx.fillText(opts.site, x + INNER, y + 28)
   ctx.textAlign = 'left'
 
-  avatar?.close()
-  picture?.close()
+  for (const b of [avatar, picture, parentAvatar, quoteAvatar]) b?.close()
   return canvas
 }
 

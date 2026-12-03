@@ -8,12 +8,13 @@ import {convoTitle, convoWith, listConvos} from '../horizon/chat'
 import {searchPeople} from '../horizon/extras'
 import {type ColorMode, embedSnippet} from '../lib/embed-snippet'
 import {displayName, postPath, readableLink} from '../lib/paths'
-import {canvasBlob, drawPostImage, picturesCovered, postPictures, shownText, type PostImageTheme} from '../lib/post-image'
+import {canvasBlob, drawPostImage, hiddenByLabels, picturesCovered, postPictures, shownText, type PostImageExtra, type PostImageTheme} from '../lib/post-image'
+import {app} from '../lexicons'
 import {fullDate} from '../lib/time'
 import {theme} from '../state/theme'
 import {useApp} from '../state/api-context'
 import {showError, showMessage} from '../state/interactions'
-import type {PostView} from '../types'
+import type {EmbeddedRecord, PostView, ProfileBasic} from '../types'
 import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
 import {Menu, type MenuItem} from './Menu'
@@ -146,15 +147,30 @@ const siteName = () => (/^(localhost|127\.|\[?::1)/.test(location.host) || !loca
  * to the device's share sheet.
  */
 function ShareAsImage(props: {post: PostView; onClose: () => void}) {
+  const {bridge} = useApp()
   const [look, setLook] = createSignal<PostImageTheme>(theme() === 'light' ? 'light' : 'dark')
   const pics = postPictures(props.post)
   const covered = picturesCovered(props.post)
   const [withPictures, setWithPictures] = createSignal(!!pics.first && !covered)
   const text = shownText(props.post.record.text ?? '', props.post.record.facets)
+  /* The post it replies to, fetched; left out when it couldn't be shared itself. */
+  const parentUri = (props.post.record as {reply?: {parent?: {uri?: string}}}).reply?.parent?.uri
+  const [parent] = createResource(
+    () => parentUri,
+    async (uri) => {
+      const r = (await bridge.clients.appviewClient.call(app.bsky.feed.getPosts, {uris: [uri]} as never)) as unknown as {posts?: PostView[]}
+      const p = r.posts?.[0]
+      return p && shareable(p.uri, p.author, p.labels) ? extraOf(p.author, p.record.text ?? '', p.record.facets) : undefined
+    },
+  )
+  const quote = quotedExtra(props.post)
+  const [withParent, setWithParent] = createSignal(true)
+  const [withQuote, setWithQuote] = createSignal(true)
   const [image] = createResource(
-    () => ({look: look(), pictures: withPictures()}),
+    /* Waits for the post it replies to (when there is one) before drawing. */
+    () => (parentUri && parent.loading ? undefined : {look: look(), pictures: withPictures(), parent: withParent() ? parent.error ? undefined : parent() : undefined, quote: withQuote() ? quote : undefined}),
     async (o) => {
-      const canvas = await drawPostImage(props.post, o.look, {pictures: o.pictures, site: siteName(), text})
+      const canvas = await drawPostImage(props.post, o.look, {pictures: o.pictures, site: siteName(), text, parent: o.parent, quote: o.quote})
       const blob = await canvasBlob(canvas)
       return {blob, url: URL.createObjectURL(blob)}
     },
@@ -207,7 +223,15 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
     {value: 'light', label: 'Light'},
     {value: 'dark', label: 'Dark'},
   ]
-  const alt = () => `The post by ${displayName(props.post.author)} (@${props.post.author.handle})${text.trim() ? `: ${text.trim()}` : ''}`
+  const said = (e: PostImageExtra) => `${displayName(e.author)} (@${e.author.handle})${e.text.trim() ? `: ${e.text.trim()}` : ''}`
+  const alt = () =>
+    [
+      withParent() && parent() ? `Replying to ${said(parent()!)}.` : '',
+      `The post by ${displayName(props.post.author)} (@${props.post.author.handle})${text.trim() ? `: ${text.trim()}` : ''}`,
+      withQuote() && quote ? `Quoting ${said(quote)}.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
   return (
     <Dialog open onClose={props.onClose} title="Share as image">
       <div class="post-image-preview" aria-busy={image.loading}>
@@ -226,6 +250,18 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
           )}
         </For>
       </fieldset>
+      <Show when={parent()}>
+        <label class="check">
+          <input type="checkbox" checked={withParent()} onChange={(e) => setWithParent(e.currentTarget.checked)} />
+          <span>Include the post it replies to</span>
+        </label>
+      </Show>
+      <Show when={quote}>
+        <label class="check">
+          <input type="checkbox" checked={withQuote()} onChange={(e) => setWithQuote(e.currentTarget.checked)} />
+          <span>Include the quoted post</span>
+        </label>
+      </Show>
       <Show when={pics.first}>
         <Show when={!covered} fallback={<p class="muted">The post’s pictures are covered, so they’re left out.</p>}>
           <label class="check">
@@ -252,6 +288,31 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
       </div>
     </Dialog>
   )
+}
+
+/*
+ * Another post may go in the image only as this one could: not kryphocron,
+ * not from someone who keeps posts from signed-out readers, and not under a
+ * label that hides it.
+ */
+function shareable(uri: string, author: ProfileBasic, labels: {val: string}[] | undefined): boolean {
+  if (hidesBlueskyShare(uri)) return false
+  if (author.labels?.some((l) => l.val === '!no-unauthenticated')) return false
+  return !hiddenByLabels(labels) && !hiddenByLabels(author.labels)
+}
+
+function extraOf(author: ProfileBasic, text: string, facets: unknown): PostImageExtra {
+  return {author: {displayName: author.displayName, handle: author.handle, avatar: author.avatar}, text: shownText(text, facets)}
+}
+
+/** The post this one quotes, when it can go in the image. */
+function quotedExtra(post: PostView): PostImageExtra | undefined {
+  const e = post.embed as {$type?: string; record?: unknown} | undefined
+  const rec = (e?.$type === 'app.bsky.embed.recordWithMedia#view' ? (e.record as {record?: unknown})?.record : e?.$type === 'app.bsky.embed.record#view' ? e.record : undefined) as EmbeddedRecord | undefined
+  if (rec?.$type !== 'app.bsky.embed.record#viewRecord') return undefined
+  const r = rec as Extract<EmbeddedRecord, {$type: 'app.bsky.embed.record#viewRecord'}>
+  if (!r.value?.text?.trim() || !shareable(r.uri, r.author, r.labels)) return undefined
+  return extraOf(r.author, r.value.text, r.value.facets)
 }
 
 /** Embed a post: the HTML to paste into a website, with its color theme. */
