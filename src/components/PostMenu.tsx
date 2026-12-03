@@ -247,6 +247,8 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
     if (what === 'delete') void removePost(c.pdsClient, p().uri).then(say('Post deleted'), () => showError('Failed to delete post, please try again'))
     if (what === 'hide') {
       setSettings('hiddenPosts', (list) => [...list, p().uri])
+      /* Hidden again: no longer one you unhid. */
+      setSettings('unhiddenPosts', (list) => list.filter((u) => u !== p().uri))
       showMessage('Post hidden')
     }
     if (what === 'hideReply') toggleReplyHidden()

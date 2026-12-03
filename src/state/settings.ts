@@ -40,6 +40,8 @@ export type AppSettings = {
   bskyModerationOff: boolean
   /** Posts hidden with "Hide post for me". */
   hiddenPosts: string[]
+  /** Posts you unhid: shown even where a muted word, label or other rule would cover them (not over a block, or a cover that can't be lifted). */
+  unhiddenPosts: string[]
   /** The Home welcome card was dismissed. */
   welcomeDismissed: boolean
   /** "Cover ||spoilers|| from other apps": a post's ||text|| written in another app is drawn as a spoiler. */
@@ -140,6 +142,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   subtitlesEnabled: true,
   bskyModerationOff: false,
   hiddenPosts: [],
+  unhiddenPosts: [],
   welcomeDismissed: false,
   trendingDisabled: false,
   otherAppSpoilers: true,

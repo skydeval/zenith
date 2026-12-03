@@ -178,7 +178,9 @@ function fromDecision(d: ModerationDecision, context: 'contentList' | 'contentVi
 /** The decision for a post in a list (feeds, replies) or opened on its own. */
 export function moderatePostView(post: PostView, context: 'list' | 'view'): Decision {
   const opts = moderationOpts()
-  const d = opts ? fromDecision(moderatePost(post as never, opts), context === 'list' ? 'contentList' : 'contentView') : fallback(post.labels, post.author)
+  const ruled = opts ? fromDecision(moderatePost(post as never, opts), context === 'list' ? 'contentList' : 'contentView') : fallback(post.labels, post.author)
+  /* A post you unhid shows, labels and all, unless its cover can't be lifted. */
+  const d = !ruled.noOverride && settings.unhiddenPosts.includes(post.uri) ? {...ruled, filter: false, blur: false} : ruled
   /* An Umbrae block either way drops their posts from lists, as a public block does (the AppView can't know of it). */
   if (context === 'list' && !d.filter && umbraeWalled(post.author.did)) return {...d, filter: true}
   return d

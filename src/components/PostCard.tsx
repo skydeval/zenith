@@ -11,7 +11,8 @@ import {umbraeAvailable} from '../horizon/umbrae'
 import {displayName, isHidden, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
-import {isOn, shownCount, toggle} from '../state/interactions'
+import {isOn, showMessage, shownCount, toggle} from '../state/interactions'
+import {setSettings} from '../state/settings'
 import {freshPost, notePost} from '../state/post-fresh'
 import {isQuoted} from '../state/quoted'
 import {canPostKryphocron} from '../horizon/posting'
@@ -265,6 +266,20 @@ export function PostCard(props: {
               }}
             >
               Show<span class="sr"> post</span>
+            </button>
+            {/* For good: off your hidden posts, and shown over the rule that covered it. */}
+            <button
+              type="button"
+              class="btn"
+              onClick={() => {
+                const uri = props.post.uri
+                setSettings('hiddenPosts', (list) => list.filter((u) => u !== uri))
+                setSettings('unhiddenPosts', (list) => (list.includes(uri) ? list : [...list, uri]))
+                showMessage('Post unhidden')
+                focusAfter(() => articleEl)
+              }}
+            >
+              Unhide post
             </button>
           </Show>
         </div>
