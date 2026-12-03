@@ -12,7 +12,23 @@ export function usePinnedAnchor(root: () => HTMLElement | undefined, anchor: () 
   let until = 0
   const pin = () => {
     if (Date.now() > until) return
-    if (hasAbove()) anchor()?.scrollIntoView({block: 'start'})
+    const a = anchor()
+    const r = root()
+    if (!hasAbove() || !a) return
+    /*
+     * With too little below it (the thread's last post), it can't reach the
+     * top: scrolling would only push it down against the bottom. While it's
+     * wholly in view it stays where it is.
+     */
+    if (r) {
+      const ab = a.getBoundingClientRect()
+      const rb = r.getBoundingClientRect()
+      const margin = parseFloat(getComputedStyle(a).scrollMarginTop) || 0
+      const wanted = r.scrollTop + (ab.top - rb.top) - margin
+      const furthest = r.scrollHeight - r.clientHeight
+      if (wanted > furthest + 1 && ab.top >= rb.top && ab.bottom <= rb.bottom) return
+    }
+    a.scrollIntoView({block: 'start'})
   }
   const unpin = () => (until = 0)
   createEffect(() => {
