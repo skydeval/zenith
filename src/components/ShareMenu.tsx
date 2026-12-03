@@ -1,5 +1,5 @@
 import {useNavigate} from '@solidjs/router'
-import {createResource, createSignal, For, Show} from 'solid-js'
+import {createEffect, createResource, createSignal, For, onCleanup, Show} from 'solid-js'
 
 import {hidesBlueskyShare} from '#/horizon/private/uri'
 import {toBskyAppUrl, toShareUrl} from '#/lib/strings/url-helpers'
@@ -8,7 +8,9 @@ import {convoTitle, convoWith, listConvos} from '../horizon/chat'
 import {searchPeople} from '../horizon/extras'
 import {type ColorMode, embedSnippet} from '../lib/embed-snippet'
 import {displayName, postPath, readableLink} from '../lib/paths'
+import {canvasBlob, drawPostImage, picturesCovered, postPictures, shownText, type PostImageTheme} from '../lib/post-image'
 import {fullDate} from '../lib/time'
+import {theme} from '../state/theme'
 import {useApp} from '../state/api-context'
 import {showError, showMessage} from '../state/interactions'
 import type {PostView} from '../types'
@@ -25,6 +27,7 @@ import {Menu, type MenuItem} from './Menu'
 export function ShareMenu(props: {post: PostView}) {
   const [chatting, setChatting] = createSignal(false)
   const [embedding, setEmbedding] = createSignal(false)
+  const [asImage, setAsImage] = createSignal(false)
   const path = () => postPath(props.post.uri)
   const signedInOnly = () => !!props.post.author.labels?.some((l) => l.val === '!no-unauthenticated')
   const copy = (text: string) => void navigator.clipboard?.writeText(text).then(() => showMessage('Copied to clipboard'))
@@ -33,6 +36,7 @@ export function ShareMenu(props: {post: PostView}) {
     {label: 'Copy bsky.app link to post', hidden: hidesBlueskyShare(props.post.uri), onSelect: () => copy(readableLink(toBskyAppUrl(path())))},
     {label: 'Send via chat', hidden: hidesBlueskyShare(props.post.uri), onSelect: () => setChatting(true)},
     {label: 'Embed post', hidden: hidesBlueskyShare(props.post.uri) || signedInOnly(), onSelect: () => setEmbedding(true)},
+    {label: 'Share as image', hidden: hidesBlueskyShare(props.post.uri) || signedInOnly(), onSelect: () => setAsImage(true)},
   ]
   return (
     <>
@@ -51,6 +55,9 @@ export function ShareMenu(props: {post: PostView}) {
       </Show>
       <Show when={embedding()}>
         <EmbedPost post={props.post} onClose={() => setEmbedding(false)} />
+      </Show>
+      <Show when={asImage()}>
+        <ShareAsImage post={props.post} onClose={() => setAsImage(false)} />
       </Show>
     </>
   )
@@ -124,6 +131,123 @@ function SendViaChat(props: {post: PostView; onClose: () => void}) {
       <div class="dialog-actions">
         <button type="button" class="btn" onClick={props.onClose}>
           Cancel
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+
+/* The name drawn in the image's corner: where this Zenith is, or Zenith's own address when run locally. */
+const siteName = () => (/^(localhost|127\.|\[?::1)/.test(location.host) || !location.host ? 'atzenith.social' : location.host)
+
+/**
+ * Share as image: the post drawn as a picture (lib/post-image), light or
+ * dark, with or without its first picture; then save it, copy it or hand it
+ * to the device's share sheet.
+ */
+function ShareAsImage(props: {post: PostView; onClose: () => void}) {
+  const [look, setLook] = createSignal<PostImageTheme>(theme() === 'light' ? 'light' : 'dark')
+  const pics = postPictures(props.post)
+  const covered = picturesCovered(props.post)
+  const [withPictures, setWithPictures] = createSignal(!!pics.first && !covered)
+  const text = shownText(props.post.record.text ?? '', props.post.record.facets)
+  const [image] = createResource(
+    () => ({look: look(), pictures: withPictures()}),
+    async (o) => {
+      const canvas = await drawPostImage(props.post, o.look, {pictures: o.pictures, site: siteName(), text})
+      const blob = await canvasBlob(canvas)
+      return {blob, url: URL.createObjectURL(blob)}
+    },
+  )
+  /* Each drawing's address is let go once it's replaced or the dialog closes. */
+  let last: string | undefined
+  createEffect(() => {
+    const url = image.latest?.url
+    if (last && last !== url) URL.revokeObjectURL(last)
+    last = url
+  })
+  onCleanup(() => last && URL.revokeObjectURL(last))
+  const name = () => `post-${props.post.author.handle}-${props.post.uri.split('/').pop()}.png`
+  const file = () => image.latest && new File([image.latest.blob], name(), {type: 'image/png'})
+  const canShare = () => {
+    const f = file()
+    return !!f && typeof navigator.share === 'function' && !!navigator.canShare?.({files: [f]})
+  }
+  const save = () => {
+    const u = image.latest?.url
+    if (!u) return
+    const a = document.createElement('a')
+    a.href = u
+    a.download = name()
+    a.style.display = 'none'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  }
+  const copy = async () => {
+    const b = image.latest?.blob
+    if (!b) return
+    try {
+      await navigator.clipboard.write([new ClipboardItem({'image/png': b})])
+      showMessage('Image copied')
+    } catch {
+      showError('Couldn’t copy the image')
+    }
+  }
+  const share = async () => {
+    const f = file()
+    if (!f) return
+    try {
+      await navigator.share({files: [f]})
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') showError('Couldn’t share the image')
+    }
+  }
+  const looks: Array<{value: PostImageTheme; label: string}> = [
+    {value: 'light', label: 'Light'},
+    {value: 'dark', label: 'Dark'},
+  ]
+  const alt = () => `The post by ${displayName(props.post.author)} (@${props.post.author.handle})${text.trim() ? `: ${text.trim()}` : ''}`
+  return (
+    <Dialog open onClose={props.onClose} title="Share as image">
+      <div class="post-image-preview" aria-busy={image.loading}>
+        <Show when={image.latest} fallback={<p class="muted">{image.error ? 'Couldn’t draw the image.' : 'Drawing…'}</p>}>
+          {(im) => <img src={im().url} alt={alt()} classList={{stale: image.loading}} />}
+        </Show>
+      </div>
+      <fieldset class="segmented">
+        <legend>Look</legend>
+        <For each={looks}>
+          {(m) => (
+            <label>
+              <input type="radio" name="post-image-look" value={m.value} checked={look() === m.value} onChange={() => setLook(m.value)} />
+              {m.label}
+            </label>
+          )}
+        </For>
+      </fieldset>
+      <Show when={pics.first}>
+        <Show when={!covered} fallback={<p class="muted">The post’s pictures are covered, so they’re left out.</p>}>
+          <label class="check">
+            <input type="checkbox" checked={withPictures()} onChange={(e) => setWithPictures(e.currentTarget.checked)} />
+            <span>{pics.count > 1 ? 'Include the first picture' : 'Include the picture'}</span>
+          </label>
+        </Show>
+      </Show>
+      <div class="dialog-actions">
+        <button type="button" class="btn" onClick={props.onClose}>
+          Close
+        </button>
+        <button type="button" class="btn" aria-disabled={!image.latest || image.loading} onClick={() => !image.loading && void copy()}>
+          Copy image
+        </button>
+        <Show when={canShare()}>
+          <button type="button" class="btn" aria-disabled={image.loading} onClick={() => !image.loading && void share()}>
+            Share…
+          </button>
+        </Show>
+        <button type="button" class="btn primary" aria-disabled={!image.latest || image.loading} onClick={() => !image.loading && save()}>
+          Save image
         </button>
       </div>
     </Dialog>
