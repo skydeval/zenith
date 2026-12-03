@@ -5,8 +5,8 @@ import {count} from '../lib/time'
 /**
  * How often your own post was seen, on its opened view. Bluesky's AppView
  * sends `viewCount` only to the post's author, only when they may see it, and
- * only from 100 views; this shows it when it's there, with a button that
- * says what the number is.
+ * only from 100 views; this shows it when it's there (and Settings › Zenith
+ * has it on), with a button that says what the number is.
  */
 export function ViewCount(props: {views: unknown; mine: boolean}) {
   const n = () => (props.mine && typeof props.views === 'number' && Number.isSafeInteger(props.views) && props.views >= 100 ? props.views : undefined)

@@ -11,8 +11,8 @@ import {type ColumnOpening, setSettings, settings} from '../../state/settings'
 /*
  * Settings › Zenith: how Zenith itself behaves. Columns: what opens in a new
  * column and what stays in the column it came from (each on is how Zenith
- * always worked). They follow the account to its other devices. Umbrae and
- * AppViews live here too.
+ * always worked). They follow the account to its other devices. View counts
+ * on your own posts, Umbrae and AppViews live here too.
  */
 const set = (key: keyof ColumnOpening) => (v: boolean) => setSettings('columns', key, v)
 
@@ -60,6 +60,15 @@ export function ZenithSettings() {
           description="Off: a chat opens in the Chats column."
           checked={settings.columns.chats}
           onChange={set('chats')}
+        />
+      </Group>
+      <Group title="Posts">
+        <Toggle
+          id="view-counts"
+          label="Show view counts on your posts"
+          description="Roughly how often your own post was seen, beside its date when you open it. Only you see it, and only from 100 views."
+          checked={settings.viewCounts}
+          onChange={(v) => setSettings('viewCounts', v)}
         />
       </Group>
       <Show when={ampOffered()}>

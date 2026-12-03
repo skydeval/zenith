@@ -67,6 +67,8 @@ export type AppSettings = {
   /** Settings › Zenith: shown at all (lists stay saved either way), and folded down to its main buttons. */
   playerOn: boolean
   playerMini: boolean
+  /** Settings › Zenith: your own opened post's view count, when Bluesky sends it. Off unless turned on. */
+  viewCounts: boolean
 }
 
 export type LabelLook = 'outline' | 'soft' | 'solid'
@@ -159,6 +161,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   columns: DEFAULT_COLUMNS,
   playerOn: true,
   playerMini: false,
+  viewCounts: false,
 }
 
 const key = (did: string) => `zenith:settings:${did}`
