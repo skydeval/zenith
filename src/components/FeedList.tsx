@@ -14,6 +14,7 @@ import {A} from '@solidjs/router'
 import {type Slice, sliceOf, trimSlices} from '../lib/feed-slice'
 import {postPath} from '../lib/paths'
 import {PostCard} from './PostCard'
+import {VirtualRow} from './VirtualRow'
 
 /*
  * The next page is requested well before the end of the list comes into view,
@@ -27,7 +28,6 @@ function parentAuthor(item: FeedItem) {
   return isPostView(p) ? p.author : undefined
 }
 
-const postOf = (row: Element | null | undefined) => (row ? (row.matches('.post') ? row : row.querySelector<HTMLElement>('.post')) : null) as HTMLElement | null
 
 /**
  * Focus the next (1) or previous (-1) post in a feed list, from the post
@@ -35,11 +35,11 @@ const postOf = (row: Element | null | undefined) => (row ? (row.matches('.post')
  * Page Down and Page Up use it, and the J and K shortcuts.
  */
 export function stepPost(feed: HTMLElement, from: Element | null, dir: 1 | -1): boolean {
-  let row: Element | null = from
-  while (row && row.parentElement !== feed) row = row.parentElement
-  let next: Element | null = row ? (dir > 0 ? row.nextElementSibling : row.previousElementSibling) : dir > 0 ? feed.firstElementChild : null
-  while (next && !postOf(next)) next = dir > 0 ? next.nextElementSibling : next.previousElementSibling
-  const post = postOf(next)
+  /* The list's posts in order (a row can hold a thread's few), not ones quoted inside a post. */
+  const posts = [...feed.querySelectorAll<HTMLElement>('.post')].filter((p) => !p.parentElement?.closest('.post'))
+  let at = -1
+  for (let i = 0; i < posts.length; i++) if (from && posts[i]!.contains(from)) at = i
+  const post = at < 0 ? (dir > 0 ? posts[0] : undefined) : posts[at + dir]
   if (!post) return false
   focusNow(post, {preventScroll: true})
   post.scrollIntoView({block: 'nearest'})
@@ -185,11 +185,17 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
     if (!feedEl) return
     let n = 0
     for (const row of feedEl.children) {
-      const post = postOf(row)
-      if (!post || post.tagName !== 'ARTICLE') continue
-      n++
-      if (post.getAttribute('aria-posinset') !== String(n)) post.setAttribute('aria-posinset', String(n))
-      if (post.getAttribute('aria-setsize') !== '-1') post.setAttribute('aria-setsize', '-1')
+      /* A row standing in for posts scrolled far away still counts them. */
+      const away = (row as HTMLElement).dataset.articles
+      if (away !== undefined) {
+        n += Number(away) || 0
+        continue
+      }
+      for (const post of row.matches('article.post') ? [row] : row.querySelectorAll('article.post')) {
+        n++
+        if (post.getAttribute('aria-posinset') !== String(n)) post.setAttribute('aria-posinset', String(n))
+        if (post.getAttribute('aria-setsize') !== '-1') post.setAttribute('aria-setsize', '-1')
+      }
     }
   }
   let numbering = 0
@@ -272,13 +278,18 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
                 />
               </Show>
             )
-            /* Came in on top while the list was shown: it slides in. */
-            return props.feed.takeArrived(item) ? (
-              <div class="arrived">
-                <div class="row-in">{card()}</div>
-              </div>
-            ) : (
-              card()
+            /* Came in on top while the list was shown: it slides in. Far from the screen, a row stands in for it (VirtualRow). */
+            const arrived = props.feed.takeArrived(item)
+            return (
+              <VirtualRow root={() => scroll.root()}>
+                {arrived ? (
+                  <div class="arrived">
+                    <div class="row-in">{card()}</div>
+                  </div>
+                ) : (
+                  card()
+                )}
+              </VirtualRow>
             )
           }}
         </For>

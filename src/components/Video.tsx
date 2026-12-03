@@ -318,7 +318,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
 
   const ratio = () => (props.aspectRatio ? `${props.aspectRatio.width} / ${props.aspectRatio.height}` : '16 / 9')
   return (
-    <div ref={place} class="video" classList={{covered: covered()}} style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
+    <div ref={place} class="video" classList={{covered: covered()}} data-popped={po.active() ? "" : undefined} style={{'aspect-ratio': ratio()}} onClick={(e) => e.stopPropagation()}>
       <PopOutFrame ctl={po} title={props.alt || 'Video'} class="video-frame" ref={(f) => (frame = f)}>
       {/* Loop is on from the start (its button and L turn it off). */}
       <video
