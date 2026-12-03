@@ -5,6 +5,36 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.20] - 2026-12-03
+
+### Added
+
+- Share as image, in a post's share menu: the post drawn as a picture,
+  light or dark, to save, copy or share. A reply can carry the post it
+  answers, and a quote the quoted post. Your own posts can always be
+  shared this way.
+- New chat's search finds your group chats by name.
+- Settings › Zenith › Posts: show view counts on your own posts, beside
+  the date when you open one. Off unless you turn it on.
+- The moderation inbox says what became of a reported account or post,
+  and shows a removed post's words as reported.
+- Page dots in the image viewer, to go straight to an image.
+
+### Changed
+
+- Home opens Following, or brings its column to the front. On a phone it
+  shows Following on the Home tab.
+- Long feeds and notifications stay light however far you scroll.
+- Videos start sooner, with a lighter player.
+- Zoomed images in the viewer are drawn sharp.
+- Quick reactions in chats are now 😂 and 😭 in place of 😆 and 😢.
+
+### Fixed
+
+- Copy image and Share image in the image viewer work for Bluesky
+  pictures.
+- The last post in a thread no longer jumps to the bottom of its column.
+
 ## [0.2.19] - 2026-12-03
 
 ### Added
