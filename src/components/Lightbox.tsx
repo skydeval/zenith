@@ -1,5 +1,6 @@
 import {createEffect, createRoot, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
 import {cdnDownloadUrl, savedName} from '../lib/save-image'
+import {pictureBlob} from '../lib/post-image'
 
 import {provideContextMenu} from '../state/context-menu'
 import {showError, showMessage} from '../state/interactions'
@@ -423,8 +424,9 @@ function imageMenu(src: string) {
   ]
 }
 
+/* A Bluesky picture comes from its author's server (the image server won't let a page read it); others straight from where they are. */
 async function fetchBlob(src: string) {
-  return (await fetch(src)).blob()
+  return (await pictureBlob(src)) ?? (await fetch(src)).blob()
 }
 
 /** Copy the picture itself; clipboards take PNG, so others are redrawn as one. */

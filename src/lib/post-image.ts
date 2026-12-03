@@ -40,15 +40,28 @@ export function blobRefOf(url: string | undefined): {did: string; cid: string} |
   return m ? {did: decodeURIComponent(m[1]!), cid: m[2]!} : undefined
 }
 
-async function loadPicture(url: string | undefined): Promise<ImageBitmap | undefined> {
+/**
+ * A Bluesky image-server picture's own file, from its author's server (the
+ * image server doesn't let a page read its pictures). Nothing when the
+ * address isn't one, or it can't be had.
+ */
+export async function pictureBlob(url: string | undefined): Promise<Blob | undefined> {
   const ref = blobRefOf(url)
   if (!ref) return undefined
   try {
     const identity = await resolvePdsForIdentifier(ref.did)
     if (!identity?.pdsUrl) return undefined
     const res = await fetch(`${identity.pdsUrl.replace(/\/$/, '')}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(ref.did)}&cid=${encodeURIComponent(ref.cid)}`, {signal: AbortSignal.timeout(15_000)})
-    if (!res.ok) return undefined
-    return await createImageBitmap(await res.blob())
+    return res.ok ? await res.blob() : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function loadPicture(url: string | undefined): Promise<ImageBitmap | undefined> {
+  const blob = await pictureBlob(url)
+  try {
+    return blob ? await createImageBitmap(blob) : undefined
   } catch {
     return undefined
   }
