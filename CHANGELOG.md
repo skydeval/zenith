@@ -5,6 +5,24 @@ All notable changes to Zenith are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.19] - 2026-12-03
+
+### Added
+
+- Unhide post on a hidden post's cover: it stays shown for good, whether
+  you hid it or a muted word, label or other rule did (not over a block).
+  Hiding it again from the post menu undoes it.
+
+### Changed
+
+- Muting or blocking an account changes what's on screen at once: their
+  posts leave feeds and are covered in threads, without columns reloading.
+
+### Fixed
+
+- The Update in lists dialog no longer loses its backdrop and slips under
+  the profile when you add or remove someone. No dialog does that now.
+
 ## [0.2.18] - 2026-12-02
 
 ### Added
