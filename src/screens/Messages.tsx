@@ -51,7 +51,7 @@ import {signIn} from '../auth'
  * mute and leave. Group chats: make one, its name and members, and the
  * lines it shows when someone joins, leaves or renames it.
  */
-const QUICK_REACTIONS = ['👍', '😆', '❤️', '👀', '😢']
+const QUICK_REACTIONS = ['👍', '😂', '❤️', '👀', '😭']
 
 /*
  * A fresh copy of a list, with every item that hasn't changed kept as the
