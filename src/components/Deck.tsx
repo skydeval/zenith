@@ -29,7 +29,9 @@ import {
   menuWidth,
   moveInDeck,
   nameOf,
+  isOpen,
   openInDeck,
+  placeInDeck,
   openPostNext,
   openEngagementNext,
   openRoute,
@@ -324,11 +326,13 @@ export function MenuColumn() {
  */
 /*
  * Home: the Following feed. Open already, its column comes into view with
- * focus; otherwise it opens in a column. On a phone, Following on the Home
- * tab (screens/Phone.tsx).
+ * focus, where it is; otherwise it opens as the leftmost column. On a phone,
+ * Following on the Home tab (screens/Phone.tsx).
  */
 export function scrollDeckHome() {
-  openInDeck({kind: 'following'})
+  const following = {kind: 'following'} as const
+  if (phone() || isOpen(following)) return openInDeck(following)
+  placeInDeck(following, 0)
 }
 
 function GoTo() {
