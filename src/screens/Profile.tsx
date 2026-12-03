@@ -77,7 +77,7 @@ export function Profile(props: {actor?: string}) {
   const {api, bridge} = useApp()
   const actor = () => props.actor ?? decodeURIComponent(params.actor)
   /* A handle that won't resolve (changed, or its check failing) is read again by the DID last seen with it. */
-  const [profile, {refetch}] = createResource(actor, async (a) => {
+  const readProfile = async (a: string) => {
     try {
       return await api.profile(a)
     } catch (e) {
@@ -85,7 +85,23 @@ export function Profile(props: {actor?: string}) {
       if (!did) throw e
       return api.profile(did)
     }
-  })
+  }
+  const [profile, {mutate}] = createResource(actor, readProfile)
+  /*
+   * Read again quietly: the profile stays on screen and the new copy takes
+   * its place when it comes. A refetch would take the profile off the page
+   * meanwhile, and an open dialog in it (Add to lists) with it, which then
+   * came back open but no longer modal, drawn under the profile's picture.
+   */
+  const refetch = async () => {
+    const a = actor()
+    try {
+      const next = await readProfile(a)
+      if (actor() === a) mutate(next)
+    } catch {
+      /* Keep what's shown; the next read tries again. */
+    }
+  }
   /* Editing in place: which part it opens on. */
   const [editing, setEditingNow] = createSignal<false | 'profile' | 'plurality' | 'front' | 'umbrae'>(false)
   /* Ids unique to this profile (a deck can show several). */

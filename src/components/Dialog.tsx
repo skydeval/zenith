@@ -23,12 +23,34 @@ export function Dialog(props: {
   let el: HTMLDialogElement | undefined
   const titleId = createUniqueId()
   const descId = createUniqueId()
+  /* Closes this component makes itself (to make the dialog modal again), not the person's: not passed on. */
+  let ownCloses = 0
   createEffect(() => {
     if (!el) return
-    if (props.open && !el.open) el.showModal()
+    if (props.open && !el.open && el.isConnected) el.showModal()
     if (!props.open && el.open) el.close()
   })
-  onCleanup(() => el?.open && el.close())
+  /*
+   * A modal dialog whose part of the page is redrawn is taken off the page and
+   * put back, and comes back open but no longer modal: no backdrop, drawn
+   * among the column's own content. While it should be open, it's made modal
+   * again whenever that happens.
+   */
+  const keepModal = setInterval(() => {
+    if (!el || !props.open || !el.isConnected || el.matches(':modal')) return
+    /* Focus stays where it was (opening as modal would move it to the first control). */
+    const at = document.activeElement as HTMLElement | null
+    if (el.open) {
+      ownCloses++
+      el.close()
+    }
+    el.showModal()
+    if (at && at !== document.body && el.contains(at)) at.focus({preventScroll: true})
+  }, 250)
+  onCleanup(() => {
+    clearInterval(keepModal)
+    if (el?.open) el.close()
+  })
   return (
     <dialog
       ref={el}
@@ -36,7 +58,13 @@ export function Dialog(props: {
       classList={{wide: !!props.wide}}
       aria-labelledby={titleId}
       aria-describedby={props.description ? descId : undefined}
-      onClose={() => props.onClose()}
+      onClose={() => {
+        if (ownCloses > 0) {
+          ownCloses--
+          return
+        }
+        props.onClose()
+      }}
       onClick={(e) => {
         /* A click on the backdrop (the dialog element itself) closes it. */
         if (e.target === el) props.onClose()
