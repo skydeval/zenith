@@ -39,6 +39,12 @@ export type InboxReport = {
   updatedAt: string
   lastActionTaken?: string
   layer: InboxLayer
+  /** The reported record as the service kept it, when it's a record (a report's own view only). */
+  record?: unknown
+  /** Where the reported account stands now, apart from this report's outcome. */
+  accountStatus?: {hosting?: string; enforcement: string}
+  /** Where a reported record stands now, when known. */
+  subjectStatus?: {deleted?: boolean; takendown: boolean}
 }
 
 export type Resolution = {outcome: 'actionTaken' | 'noAction' | 'other' | string; resolvedAt: string; actionTaken?: string}

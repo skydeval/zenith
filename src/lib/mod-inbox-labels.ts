@@ -111,3 +111,32 @@ export function appealSummary(appeal?: {state: string; outcome?: string}): strin
   if (appeal.state === 'expired') return 'The time to appeal this has passed.'
   return 'Your appeal was reviewed.'
 }
+
+/** Where a reported account and record stand now, apart from the report's outcome: one line each. */
+export function subjectStatusLabels(accountStatus?: {hosting?: string; enforcement?: string}, subjectStatus?: {deleted?: boolean; takendown?: boolean}): string[] {
+  const out: string[] = []
+  const states = new Set([accountStatus?.enforcement, accountStatus?.hosting])
+  if (states.has('takendown')) out.push('Account taken down')
+  if (states.has('suspended')) out.push('Account suspended')
+  if (accountStatus?.hosting === 'deleted') out.push('Account deleted')
+  else if (accountStatus?.hosting === 'deactivated') out.push('Account deactivated')
+  if (subjectStatus?.takendown) out.push('Content taken down by moderation')
+  if (subjectStatus?.deleted) out.push('Content deleted')
+  return out
+}
+
+/**
+ * The words of a reported record as the moderation service kept them, for
+ * when it can't be shown live (deleted or taken down): a post's text, a
+ * feed's or list's or starter pack's name and description.
+ */
+export function recordSnapshotText(uri: string | undefined, record: unknown): {title?: string; text?: string} | undefined {
+  if (!uri || !record || typeof record !== 'object') return undefined
+  const r = record as Record<string, unknown>
+  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined)
+  const collection = uri.split('/')[3]
+  if (collection === 'app.bsky.feed.post') return str(r.text) ? {text: str(r.text)} : undefined
+  if (collection === 'app.bsky.feed.generator') return str(r.displayName) || str(r.description) ? {title: str(r.displayName), text: str(r.description)} : undefined
+  if (collection === 'app.bsky.graph.list' || collection === 'app.bsky.graph.starterpack') return str(r.name) || str(r.description) ? {title: str(r.name), text: str(r.description)} : undefined
+  return undefined
+}

@@ -24,7 +24,7 @@ import {
 import {umbraeReadable} from '../horizon/umbrae'
 import {app} from '../lexicons'
 import {labelNameFor} from '../lib/moderation'
-import {appealSummary, enforcementHeading, reasonLabel, reportStatusLabel, standingLabel, subjectKind, subjectKindName, subjectOwner} from '../lib/mod-inbox-labels'
+import {appealSummary, enforcementHeading, reasonLabel, recordSnapshotText, reportStatusLabel, standingLabel, subjectKind, subjectKindName, subjectOwner, subjectStatusLabels} from '../lib/mod-inbox-labels'
 import {postPath, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {accountLabel} from '../state/handles'
@@ -100,11 +100,20 @@ function postPreview(uri: string): Promise<PostView | undefined> {
 }
 
 /** What a report or action was about: "Post by @x: its text", "Account @x". */
-function SubjectLine(props: {subject: InboxReport['subject']; layer?: InboxLayer}) {
+function SubjectLine(props: {subject: InboxReport['subject']; layer?: InboxLayer; record?: unknown}) {
   const kind = () => subjectKind(props.subject)
   const owner = () => subjectOwner(props.subject)
   const publicPost = () => kind() === 'post' && props.subject.uri?.startsWith('at://') && (props.layer ?? 'public') === 'public'
   const [post] = createResource(() => (publicPost() ? props.subject.uri : undefined), postPreview)
+  /*
+   * The record as the service kept it, when it was given (a report's own
+   * view) and it can't be shown live: a deleted or taken-down post, or a
+   * feed, list or starter pack. Marked as the reported version.
+   */
+  const snapshot = () => {
+    if (!props.record || (publicPost() && (post.loading || post()))) return undefined
+    return recordSnapshotText(props.subject.uri, props.record)
+  }
   /* "Post", or with its layer, "Umbrae post"; then whose. */
   const name = () => {
     const k = subjectKindName(props.subject)
@@ -117,6 +126,16 @@ function SubjectLine(props: {subject: InboxReport['subject']; layer?: InboxLayer
         {owner() ? `${kind() === 'account' ? ' ' : ' by '}${accountLabel(owner()!)}` : ''}
       </b>
       <Show when={post()?.record.text}>{(t) => <span class="inbox-snippet">{t()}</span>}</Show>
+      <Show when={snapshot()}>
+        {(snap) => (
+          <span class="inbox-snippet inbox-snapshot">
+            <span class="muted">As reported: </span>
+            <Show when={snap().title}>{(t) => <b>{t()}</b>}</Show>
+            <Show when={snap().title && snap().text}>{' — '}</Show>
+            {snap().text}
+          </span>
+        )}
+      </Show>
     </span>
   )
 }
@@ -373,8 +392,8 @@ export function InboxReportScreen() {
               <dl class="inbox-facts">
                 <dt>About</dt>
                 <dd>
-                  <SubjectLine subject={d().report.subject} layer={d().report.layer} />
-                  <Show when={subjectKind(d().report.subject) === 'post' && d().report.layer === 'public' && d().report.subject.uri}>
+                  <SubjectLine subject={d().report.subject} layer={d().report.layer} record={d().report.record} />
+                  <Show when={subjectKind(d().report.subject) === 'post' && d().report.layer === 'public' && !d().report.subjectStatus?.deleted && !d().report.subjectStatus?.takendown && d().report.subject.uri}>
                     {(u) => (
                       <>
                         {' '}
@@ -391,6 +410,12 @@ export function InboxReportScreen() {
                     )}
                   </Show>
                 </dd>
+                <Show when={subjectStatusLabels(d().report.accountStatus, d().report.subjectStatus).length}>
+                  <dt>Now</dt>
+                  <dd>
+                    <For each={subjectStatusLabels(d().report.accountStatus, d().report.subjectStatus)}>{(l) => <span class="inbox-now">{l}</span>}</For>
+                  </dd>
+                </Show>
                 <dt>Reason</dt>
                 <dd>{reasonLabel(d().report.reasonType)}</dd>
                 <Show when={d().report.reason}>
