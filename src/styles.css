@@ -1038,7 +1038,9 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 /* Pinch zooms the image, never the page; while it's zoomed, swipes pan it. */
 .lightbox-strip { touch-action: pan-x; }
 .lightbox-strip.zoomed { overflow-x: hidden; touch-action: none; }
-.lightbox-slide img { transform-origin: center; will-change: transform; }
+.lightbox-slide img { transform-origin: center; }
+/* A ready-drawn layer only while fingers move it; at rest a zoomed image is drawn sharp. */
+.lightbox-slide img.moving { will-change: transform; }
 .lightbox-strip.single { justify-content: center; }
 .lightbox-slide { flex: none; margin: 0; display: grid; place-items: center; scroll-snap-align: center; }
 /* Each slide is as wide as its image, so the next one starts right beside it. */
@@ -1058,6 +1060,13 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .lightbox-alt-more { justify-self: end; color: #c9d4ff; font-size: calc(0.8125rem * var(--fs)); }
 .lightbox-alt-text.toggles { cursor: pointer; }
 .lightbox-count { color: #e6e9f0; text-align: center; margin: 0; font-size: calc(0.8125rem * var(--fs)); }
+/* Page dots: each a 24px target around an 8px dot; the current one filled. */
+.lightbox-dots { pointer-events: auto; display: flex; justify-content: center; }
+.lightbox-dot { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; border-radius: 50%; }
+.lightbox-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid #e6e9f0; background: rgb(0 0 0 / 0.5); }
+.lightbox-dot[aria-current="true"]::before { background: #e6e9f0; }
+.lightbox-dot:hover::before { transform: scale(1.25); }
+.lightbox-dot:focus-visible { outline: 2px solid #c9d4ff; outline-offset: -2px; }
 .lightbox-controls { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; }
 .banner-btn, .avatar-btn { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; }
 .banner-btn { width: 100%; }

@@ -150,6 +150,12 @@ export function Lightbox() {
   let lastTap = {at: 0, x: 0, y: 0}
   let gestured = 0
   const currentImg = () => slideAt(state.index())?.querySelector('img') ?? undefined
+  /*
+   * While fingers move it, the image is a ready-drawn layer (smooth); once
+   * they stop, it's drawn again at its zoomed size from the full picture, so
+   * a zoomed image is sharp rather than an enlarged screen-sized copy.
+   */
+  const moving = (on: boolean) => currentImg()?.classList.toggle('moving', on)
   const applyZoom = () => {
     const img = currentImg()
     if (img) img.style.transform = zoom.s === 1 ? '' : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`
@@ -159,7 +165,7 @@ export function Lightbox() {
   const resetZoom = () => {
     zoom = {s: 1, x: 0, y: 0}
     applyZoom()
-    for (const img of strip?.querySelectorAll('img') ?? []) img.style.transform = ''
+    for (const img of strip?.querySelectorAll('img') ?? []) (img.style.transform = ''), img.classList.remove('moving')
   }
   /* The image's centre without the zoom's move (scaling keeps the centre where it is). */
   const centre = () => {
@@ -185,9 +191,11 @@ export function Lightbox() {
       /* The point of the image under the fingers, which stays under them. */
       pinch = {d0: dist(e.touches), s0: zoom.s, q: {x: (m.x - c.x - zoom.x) / zoom.s, y: (m.y - c.y - zoom.y) / zoom.s}}
       pan = undefined
+      moving(true)
       e.preventDefault()
     } else if (e.touches.length === 1 && zoom.s > 1) {
       pan = {x0: e.touches[0]!.clientX, y0: e.touches[0]!.clientY, tx: zoom.x, ty: zoom.y}
+      moving(true)
     }
   }
   const onTouchMove = (e: TouchEvent) => {
@@ -210,6 +218,7 @@ export function Lightbox() {
     }
   }
   const onTouchEnd = (e: TouchEvent) => {
+    if (!e.touches.length) moving(false)
     if (pinch && e.touches.length < 2) {
       pinch = undefined
       if (zoom.s < 1.05) resetZoom()
@@ -318,7 +327,21 @@ export function Lightbox() {
           {(alt) => <AltText text={alt} />}
         </Show>
         <Show when={many()}>
-          <p class="lightbox-count" aria-live="polite">
+          {/* One dot per image, the current one filled; a dot goes to its image. */}
+          <div class="lightbox-dots" role="group" aria-label="Images">
+            <For each={state.images()}>
+              {(_, i) => (
+                <button
+                  type="button"
+                  class="lightbox-dot"
+                  aria-label={`Image ${i() + 1} of ${state.images().length}`}
+                  aria-current={i() === state.index() ? 'true' : undefined}
+                  onClick={() => go(i() - state.index())}
+                />
+              )}
+            </For>
+          </div>
+          <p class="lightbox-count sr" aria-live="polite">
             {state.index() + 1} of {state.images().length}
           </p>
         </Show>
