@@ -104,6 +104,8 @@ export type PostView = {
   repostCount?: number
   likeCount?: number
   quoteCount?: number
+  /** Sent only to the post's author, from 100 views. */
+  viewCount?: number
   indexedAt: string
   labels?: Label[]
   viewer?: {like?: string; repost?: string; replyDisabled?: boolean; embeddingDisabled?: boolean; threadMuted?: boolean; pinned?: boolean}

@@ -920,6 +920,11 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .post-number { margin: 4px 0 0; display: inline-block; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 10%, var(--bg)); color: var(--muted); font-size: calc(0.8125rem * var(--fs)); font-weight: 600; font-variant-numeric: tabular-nums; }
 .post-focus .post-text { font-size: calc(1.0625rem * var(--fs)); }
 .post-fulltime { margin: 10px 0 0; color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
+.post-fulltime .view-count { margin-left: 10px; color: inherit; font-size: inherit; text-decoration: none; }
+.post-fulltime .view-count:hover { text-decoration: underline; }
+.post-fulltime .view-count b { color: var(--fg); }
+.post-fulltime .view-count[aria-expanded="true"] { color: var(--accent); }
+.view-count-about:not([hidden]) { display: block; margin-top: 4px; }
 a.tag { color: var(--accent2-text, var(--accent)); }
 
 .post-counts { list-style: none; display: flex; gap: 28px; margin: 8px 0 0; padding: 0; color: var(--muted); font-size: calc(0.8125rem * var(--fs)); font-variant-numeric: tabular-nums; }

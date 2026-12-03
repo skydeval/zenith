@@ -11,6 +11,7 @@ import {umbraeAvailable} from '../horizon/umbrae'
 import {displayName, isHidden, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
+import {ViewCount} from './ViewCount'
 import {isOn, showMessage, shownCount, toggle} from '../state/interactions'
 import {setSettings} from '../state/settings'
 import {freshPost, notePost} from '../state/post-fresh'
@@ -439,6 +440,7 @@ export function PostCard(props: {
             <Show when={variant() === 'focus'}>
               <p class="post-fulltime">
                 <time datetime={props.post.record.createdAt}>{fullDate(props.post.record.createdAt)}</time>
+                <ViewCount views={freshPost(props.post).viewCount} mine={props.post.author.did === bridge.clients.did} />
                 <Show when={isKryphocron(props.post.uri)}>
                   <AudienceLabel uri={props.post.uri} ownerHandle={props.post.author.handle} />
                 </Show>
