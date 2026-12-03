@@ -104,8 +104,10 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     const {canPlayHls, createHlsPlayer} = await import('@bsky.app/hls')
     if (!el || !canPlayHls()) throw new Error('unsupported')
     const video = el
-    const p = createHlsPlayer(video, {src: props.playlist, subtitles: settings.subtitlesEnabled, preload: 'auto'})
+    /* Just its details until it plays (it may be set up before it's on screen), then all of it. */
+    const p = createHlsPlayer(video, {src: props.playlist, subtitles: settings.subtitlesEnabled, preload: video.paused ? 'metadata' : 'auto'})
     light = p
+    video.addEventListener('play', () => light === p && p.setPreload('auto'), {once: true})
     /* Its captions are the element's own tracks: the CC menu reads them as they come. */
     p.on('subtitles', () => readTracks())
     p.on('error', () => {
@@ -189,6 +191,18 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     )
     io.observe(place)
     onCleanup(() => io.disconnect())
+    /*
+     * Set up a little before it's on screen (half a screen ahead), so it's
+     * ready to play when it gets there; behind a spoiler, only once shown.
+     */
+    const ahead = new IntersectionObserver(
+      (es) => {
+        if (es.some((e) => e.isIntersecting) && !covered()) void attach()
+      },
+      {rootMargin: '50% 0px'},
+    )
+    ahead.observe(place)
+    onCleanup(() => ahead.disconnect())
   })
   onCleanup(() => {
     light?.destroy()
