@@ -102,7 +102,7 @@ export function HiddenGroupsSettings() {
   }
 
   return (
-    <SettingsPage title="Umbrae" back={{href: '/settings/zenith', label: 'Zenith'}}>
+    <SettingsPage title="Umbrae" back={{href: '/settings/zenith-social', label: 'Zenith Social'}}>
       <Show when={UMBRAE_BUILD} fallback={<p class="setting-tip">Umbrae isn’t in this build.</p>}>
         <Show when={umbraePrism()} fallback={<p class="setting-tip">Umbrae isn’t available on your account right now.</p>}>
           {/* A sign-in without Umbrae's permissions: ask for them, nothing forced. */}
@@ -120,7 +120,7 @@ export function HiddenGroupsSettings() {
           <Show when={umbraeGrantedNow() === false && serverReady() === true}>
             <div class="settings-group">
               <p class="setting-desc">
-                Umbrae posts are seen only by the people in a group you choose. To use Umbrae, Zenith needs your server’s permission to read and write your groups.
+                Umbrae posts are seen only by the people in a group you choose. To use Umbrae, Zenith Social needs your server’s permission to read and write your groups.
               </p>
               <button type="button" class="btn primary" aria-busy={asking()} onClick={ask}>
                 {asking() ? 'Opening your server…' : 'Turn on Umbrae'}
@@ -307,7 +307,7 @@ function SpacesSetup(props: {did: string; onCheck: () => void; checking: boolean
         }
       >
         <p class="setting-desc">
-          Your server supports spaces but hasn’t published this account’s spaces key yet, so Umbrae can’t work for it. A separate setup page adds the key: you sign in there, confirm with a code your server emails you, and it signs out when it’s done. Zenith never holds that permission.
+          Your server supports spaces but hasn’t published this account’s spaces key yet, so Umbrae can’t work for it. A separate setup page adds the key: you sign in there, confirm with a code your server emails you, and it signs out when it’s done. Zenith Social never holds that permission.
         </p>
       </Show>
       <div class="row-actions">

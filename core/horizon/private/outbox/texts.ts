@@ -101,7 +101,7 @@ export function outboxFailureText(
     case 'parent-partly':
       return t`The thread you replied to was only partly posted.`
     case 'parent-undecided':
-      return t`Zenith is still checking whether the post you replied to was posted.`
+      return t`Zenith Social is still checking whether the post you replied to was posted.`
     case 'audience-missing':
       return t`This audience no longer exists. Choose another audience.`
     case 'encoder':
@@ -121,7 +121,7 @@ export function outboxFailureText(
         ? t`The video needs adding again. Delete what was posted, then use Edit.`
         : t`The video needs adding again. Use Edit.`
     case 'not-saved':
-      return t`Zenith couldn’t save this post on this device. Nothing was posted.`
+      return t`Zenith Social couldn’t save this post on this device. Nothing was posted.`
     case 'changed':
       return t`This post changed since it was posted. Delete what was posted, then use Edit.`
     case 'delete-posted':

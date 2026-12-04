@@ -28,12 +28,12 @@ export function AboutSettings() {
         ]}
       />
       <Group title="Version">
-        <p>Zenith {VERSION}</p>
+        <p>Zenith Social {VERSION}</p>
         <button
           type="button"
           class="btn"
           onClick={() => {
-            void navigator.clipboard?.writeText(`Zenith ${VERSION}; ${navigator.userAgent}`).then(
+            void navigator.clipboard?.writeText(`Zenith Social ${VERSION}; ${navigator.userAgent}`).then(
               () => {
                 setCopied(true)
                 announceDeck('Version copied')
@@ -168,7 +168,7 @@ export function AppViewSettings() {
     }
   }
   return (
-    <SettingsPage title="AppViews" back={{href: '/settings/zenith', label: 'Zenith'}}>
+    <SettingsPage title="AppViews" back={{href: '/settings/zenith-social', label: 'Zenith Social'}}>
       <form class="settings-group appview-form" onSubmit={save}>
         <Choice
           legend="Public AppView"

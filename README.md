@@ -1,9 +1,9 @@
-# Zenith
+# Zenith Social
 
-Zenith is a web client for Bluesky, built from the ground up as a deck.
+Zenith Social is a web client for Bluesky, built from the ground up as a deck.
 
 Most Bluesky clients are versions of Bluesky's own app, so they share its
-layout: one timeline down the middle of the screen. Zenith is built around
+layout: one timeline down the middle of the screen. Zenith Social is built around
 columns instead. Home, a custom feed, notifications, a thread, someone's
 profile and a draft can all sit side by side, and every new thing you open
 gets a column of its own beside the one you were reading. On a phone, the
@@ -13,7 +13,7 @@ It's live at [atzenith.social](https://atzenith.social).
 
 ## Quick and steady
 
-Zenith is written in [SolidJS](https://www.solidjs.com/), which changes only
+Zenith Social is written in [SolidJS](https://www.solidjs.com/), which changes only
 the parts of the page that need to change. A new like doesn't redraw a
 timeline. Typing doesn't make the page stutter, and columns don't jump while
 you read. It's built to feel instant: likes, reposts and follows show the
@@ -42,7 +42,7 @@ ahead of time.
   emoji, alt text in one panel, and threads of several posts.
 - **Pronouns and plural systems.** Pronoun sets on profiles and posts, and
   fronters shown on what a system posts.
-- **Link cards that look right.** Zenith links shared in Discord and other
+- **Link cards that look right.** Zenith Social links shared in Discord and other
   chat apps unfurl with the post, picture or profile.
 - **Accessible throughout.** Full keyboard use, screen reader support,
   reduced motion, larger text and higher contrast, built to WCAG Level AA.
@@ -58,6 +58,6 @@ Design notes are in [docs/design](docs/design/README.md). Changes are listed in
 
 ## License
 
-Zenith is licensed under the [Apache License 2.0](LICENSE). The name is covered
+Zenith Social is licensed under the [Apache License 2.0](LICENSE). The name is covered
 separately; see [TRADEMARKS.md](TRADEMARKS.md). Files from other projects keep
 their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -218,7 +218,7 @@ export class PrivateMediaUnreadableError extends Error {
 export class PrivateOutboxNotSavedError extends Error {
   constructor() {
     super(
-      t`Zenith couldn’t save this post on this device. Nothing was posted.`,
+      t`Zenith Social couldn’t save this post on this device. Nothing was posted.`,
     )
     this.name = 'PrivateOutboxNotSavedError'
   }

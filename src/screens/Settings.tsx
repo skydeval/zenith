@@ -31,7 +31,7 @@ const ROWS: Row[] = [
   {href: '/moderation', label: 'Moderation tools', detail: 'Content filters, muted words, blocks, moderation services'},
   {href: '/settings/notifications', label: 'Notifications', detail: 'Which activity notifies you, and from whom'},
   {href: '/settings/privacy-and-security', label: 'Privacy and security', detail: 'Two-factor, app passwords, visibility'},
-  {href: '/settings/zenith', label: 'Zenith', detail: 'What opens in a new column, Umbrae, AppViews'},
+  {href: '/settings/zenith-social', label: 'Zenith Social', detail: 'What opens in a new column, Umbrae, AppViews'},
   {href: '/about/support', label: 'Help', device: true},
   {href: '/settings/about', label: 'About', detail: 'Terms, privacy, version', device: true},
 ]

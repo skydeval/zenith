@@ -251,7 +251,7 @@ export function profileCardPage(
       meta('og:title', title),
       meta(
         'og:description',
-        'This account may not exist. Open Zenith to look.',
+        'This account may not exist. Open Zenith Social to look.',
       ),
       meta('og:type', 'website'),
       meta('twitter:card', 'summary', 'name'),

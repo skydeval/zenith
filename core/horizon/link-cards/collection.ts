@@ -416,11 +416,11 @@ function meta(property: string, content: string, attr = 'property'): string {
 }
 
 const MISSING_WORDS: Record<CollectionType, [string, string]> = {
-  list: ['List not found', 'This list may not exist. Open Zenith to look.'],
-  feed: ['Feed not found', 'This feed may not exist. Open Zenith to look.'],
+  list: ['List not found', 'This list may not exist. Open Zenith Social to look.'],
+  feed: ['Feed not found', 'This feed may not exist. Open Zenith Social to look.'],
   'starter-pack': [
     'Starter pack not found',
-    'This starter pack may not exist. Open Zenith to look.',
+    'This starter pack may not exist. Open Zenith Social to look.',
   ],
 }
 

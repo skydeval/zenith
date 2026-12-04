@@ -143,7 +143,7 @@ describe('the post card', () => {
       'https://cdn.example/full/2',
     ])
     expect(media[0].description).toBe('photo 1')
-    expect((status.application as {name: string}).name).toBe('Zenith')
+    expect((status.application as {name: string}).name).toBe('Zenith Social')
   })
 
   it('shows at most four images', () => {

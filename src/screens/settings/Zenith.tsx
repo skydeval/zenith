@@ -18,7 +18,7 @@ const set = (key: keyof ColumnOpening) => (v: boolean) => setSettings('columns',
 
 export function ZenithSettings() {
   return (
-    <SettingsPage title="Zenith" back={{href: '/settings', label: 'Settings'}}>
+    <SettingsPage title="Zenith Social" back={{href: '/settings', label: 'Settings'}}>
       <Group
         title="Columns"
         description="What opens in a new column. Turned off, it opens in the column you’re in, and Back returns. These follow your account to your other devices."
@@ -93,7 +93,7 @@ export function ZenithSettings() {
       </Show>
       <Group title="Services">
         <LinkRows
-          label="Zenith’s services"
+          label="Zenith Social’s services"
           rows={[
             /* Umbrae: where the build carries it and prism serves it to the account. */
             ...(UMBRAE_BUILD && umbraePrism() ? [{href: '/settings/hidden-posts', label: 'Umbrae', detail: 'Groups, and posts only their members see, on Atproto Spaces'}] : []),

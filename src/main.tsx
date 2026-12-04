@@ -85,7 +85,7 @@ function CrashNote(props: {error: unknown}) {
   console.error('[crash]', e)
   return (
     <div class="notice pad" role="alert">
-      <p>Something went wrong drawing Zenith: {message}</p>
+      <p>Something went wrong drawing Zenith Social: {message}</p>
       <p class="muted">{where}</p>
       <button type="button" class="btn" onClick={() => location.reload()}>
         Reload

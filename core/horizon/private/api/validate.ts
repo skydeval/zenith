@@ -187,7 +187,7 @@ function checkMedia(embed: Record<string, unknown>, path: string) {
       return
     }
     case `${POST_PUBLIC}#embedGallery`: {
-      if (!PRIVATE_GALLERY) fail(path, 'not an embed Zenith writes')
+      if (!PRIVATE_GALLERY) fail(path, 'not an embed Zenith Social writes')
       if (!Array.isArray(embed.items)) fail(`${path}.items`, 'not an array')
       if (embed.items.length > MAX_GALLERY_ITEMS) {
         fail(`${path}.items`, `more than ${MAX_GALLERY_ITEMS} items`)
@@ -206,7 +206,7 @@ function checkMedia(embed: Record<string, unknown>, path: string) {
       return
     }
     case `${POST_PUBLIC}#embedVideo`: {
-      if (!PRIVATE_VIDEO) fail(path, 'not an embed Zenith writes')
+      if (!PRIVATE_VIDEO) fail(path, 'not an embed Zenith Social writes')
       const blob = embed.video
       if (!isObject(blob)) fail(`${path}.video`, 'not a blob')
       if (blob.mimeType !== 'video/mp4') {
@@ -233,7 +233,7 @@ export function validatePrivateRecord(record: unknown): PostPrivate {
   for (const key of Object.keys(record)) {
     if (ALLOWED_KEYS.has(key)) continue
     if (PRIVATE_LANGS_LABELS && LANGS_LABELS_KEYS.has(key)) continue
-    fail(key, 'not a field Zenith writes')
+    fail(key, 'not a field Zenith Social writes')
   }
   checkFronters(record)
 
@@ -264,7 +264,7 @@ export function validatePrivateRecord(record: unknown): PostPrivate {
     if (!isObject(embed)) fail('embed', 'not an object')
     if (embed.$type === `${POST_PUBLIC}#embedRecordWithMedia`) {
       if (!PRIVATE_QUOTE_WITH_MEDIA)
-        fail('embed', 'not an embed Zenith writes')
+        fail('embed', 'not an embed Zenith Social writes')
       if (!isObject(embed.media)) fail('embed.media', 'not an object')
       checkMedia(embed.media, 'embed.media')
     } else {
@@ -420,7 +420,7 @@ export function validateEncodedRecord(
     for (const key of Object.keys(record)) {
       if (ENCODED_CREATE_KEYS.has(key)) continue
       if (PRIVATE_LANGS_LABELS && LANGS_LABELS_KEYS.has(key)) continue
-      fail(key, 'not a field Zenith writes')
+      fail(key, 'not a field Zenith Social writes')
     }
     if (!isAudienceUri(record.audienceList as string | undefined)) {
       fail('audienceList', 'not the at-uri of an audience record')

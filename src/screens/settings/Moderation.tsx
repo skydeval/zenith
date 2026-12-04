@@ -99,7 +99,7 @@ function BskyModerationSwitch() {
         disabled={lock() !== null}
         describedBy={lock() !== null ? 'bsky-moderation-lock' : undefined}
         onChange={(v) => setSettings('bskyModerationOff', !v)}
-        description="Bluesky’s moderation service labels and hides posts and accounts across the network. Turning it off stops its labels in Zenith for this account on this device. Posts Bluesky has taken down, and legal blocks where you live, still apply."
+        description="Bluesky’s moderation service labels and hides posts and accounts across the network. Turning it off stops its labels in Zenith Social for this account on this device. Posts Bluesky has taken down, and legal blocks where you live, still apply."
       />
       <Show when={lock() === 'underAge' || lock() === 'ageCheck'}>
         <p id="bsky-moderation-lock" class="muted setting-desc">

@@ -191,7 +191,7 @@ function CommunityLanding() {
           <p class="muted">
             <span class="kryph-badge hidden-badge">Umbrae community</span> {key()}
           </p>
-          <p class="profile-bio">Its posts are seen only by the people in it. Sign in to Zenith with your Bluesky account to see it and join.</p>
+          <p class="profile-bio">Its posts are seen only by the people in it. Sign in to Zenith Social with your Bluesky account to see it and join.</p>
           <div class="profile-actions">
             <button
               type="button"

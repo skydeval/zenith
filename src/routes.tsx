@@ -1,4 +1,4 @@
-import {Route} from '@solidjs/router'
+import {Navigate, Route} from '@solidjs/router'
 import {lazy} from 'solid-js'
 
 import {FeedScreen} from './screens/FeedScreen'
@@ -117,7 +117,9 @@ export function AppRoutes() {
           <Route path="/settings/privacy-and-security" component={PrivacySettings} />
           <Route path="/settings/app-passwords" component={AppPasswordsSettings} />
           <Route path="/settings/accessibility" component={AccessibilitySettings} />
-          <Route path="/settings/zenith" component={ZenithSettings} />
+          <Route path="/settings/zenith-social" component={ZenithSettings} />
+          {/* The page's address before it was named Zenith Social: saved columns and links still land on it. */}
+          <Route path="/settings/zenith" component={() => <Navigate href="/settings/zenith-social" />} />
           <Route path="/settings/language" component={LanguageSettings} />
           <Route path="/settings/content-and-media" component={ContentAndMediaSettings} />
           <Route path="/settings/threads" component={ThreadPreferences} />

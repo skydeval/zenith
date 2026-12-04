@@ -372,7 +372,7 @@ export function addFailureMessage(
     case 'refused':
       return t`Couldn’t add ${lala}. Try again.`
     default:
-      return t`Couldn’t reach Zenith’s server. Try again.`
+      return t`Couldn’t reach Zenith Social’s server. Try again.`
   }
 }
 

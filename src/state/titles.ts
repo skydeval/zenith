@@ -31,5 +31,5 @@ export const setTabPage = state.setPage
 /** The browser tab's title: the page's name, the app's name, and the unread count in front. */
 export function tabTitle(page: string | undefined, unread: number, atLeast = false): string {
   const label = unread > 999 ? '999+' : unread > 0 ? `${Math.floor(unread)}${atLeast ? '+' : ''}` : ''
-  return `${label ? `(${label}) ` : ''}${page ? `${page} — ` : ''}Zenith`
+  return `${label ? `(${label}) ` : ''}${page ? `${page} — ` : ''}Zenith Social`
 }

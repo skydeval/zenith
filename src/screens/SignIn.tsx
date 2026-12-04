@@ -26,7 +26,7 @@ export function SignIn(props: {error?: string; adding?: boolean}) {
       <p class="signin-note muted">
           You sign in on your account’s own server.
           <br />
-          Zenith never sees your password.
+          Zenith Social never sees your password.
         </p>
     </main>
   )
@@ -62,7 +62,7 @@ export function SignInDialog(props: {open: boolean; onClose: () => void; current
         <p class="signin-note muted">
           You sign in on your account’s own server.
           <br />
-          Zenith never sees your password.
+          Zenith Social never sees your password.
         </p>
       </Show>
     </dialog>
@@ -126,7 +126,7 @@ function SignInCard(props: {error?: string; adding?: boolean; current?: string; 
           <span class="signin-logo">
             <ZenithLogo />
           </span>
-          <h1 id={props.titleId}>{props.adding ? 'Add an account' : 'Sign in to Zenith'}</h1>
+          <h1 id={props.titleId}>{props.adding ? 'Add an account' : 'Sign in to Zenith Social'}</h1>
           <p class="muted">{props.adding ? 'Your accounts stay signed in. Switch between them from your handle in the top bar.' : 'Use your Bluesky account, or any account on the AT Protocol.'}</p>
         </header>
 
@@ -228,7 +228,7 @@ function SignInCard(props: {error?: string; adding?: boolean; current?: string; 
               when={props.onCancel}
               fallback={
                 <a class="signin-link" href="/">
-                  <span aria-hidden="true">‹</span> Back to Zenith
+                  <span aria-hidden="true">‹</span> Back to Zenith Social
                 </a>
               }
             >

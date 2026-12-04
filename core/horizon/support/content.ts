@@ -16,7 +16,7 @@ export const PRIVACY_SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        'Welcome to Zenith. This policy explains our approach to your data when you use Zenith, an independent app for Bluesky. Zenith is not affiliated with Bluesky Social PBC.',
+        'Welcome to Zenith Social. This policy explains our approach to your data when you use Zenith Social, an independent app for Bluesky. Zenith Social is not affiliated with Bluesky Social PBC.',
       ],
     ],
   },
@@ -24,7 +24,7 @@ export const PRIVACY_SECTIONS: Section[] = [
     heading: 'Your account and the network',
     paragraphs: [
       [
-        'Zenith connects you to the Bluesky network through your Personal Data Server (PDS) and an AppView, which store and manage your account, posts and related data. Their terms and privacy policies govern that data. For reference, see ',
+        'Zenith Social connects you to the Bluesky network through your Personal Data Server (PDS) and an AppView, which store and manage your account, posts and related data. Their terms and privacy policies govern that data. For reference, see ',
         {
           text: 'Bluesky’s privacy policy',
           to: 'https://bsky.social/about/support/privacy-policy',
@@ -36,14 +36,14 @@ export const PRIVACY_SECTIONS: Section[] = [
   {
     heading: 'Data stored on your device',
     paragraphs: [
-      ['Zenith stores your session and settings on your own device to work.'],
+      ['Zenith Social stores your session and settings on your own device to work.'],
     ],
   },
   {
     heading: 'Services we operate',
     paragraphs: [
       [
-        'Some features, such as kryphocron posts, notifications and feedback, run on services we operate. We handle the information these features need to work, and keep it only as long as necessary. We may share it with service providers that help us run these features, or where required by law or to keep Zenith safe.',
+        'Some features, such as kryphocron posts, notifications and feedback, run on services we operate. We handle the information these features need to work, and keep it only as long as necessary. We may share it with service providers that help us run these features, or where required by law or to keep Zenith Social safe.',
       ],
     ],
   },
@@ -57,7 +57,7 @@ export const PRIVACY_SECTIONS: Section[] = [
   },
   {
     heading: 'Contact us',
-    paragraphs: [['For questions about Zenith itself, email ', email, '.']],
+    paragraphs: [['For questions about Zenith Social itself, email ', email, '.']],
   },
 ]
 
@@ -65,7 +65,7 @@ export const TERMS_SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        'Welcome to Zenith! These terms govern your use of Zenith, an independent app for Bluesky. Zenith is not affiliated with Bluesky Social PBC. By using Zenith, you agree to these terms. Please also read our ',
+        'Welcome to Zenith Social! These terms govern your use of Zenith Social, an independent app for Bluesky. Zenith Social is not affiliated with Bluesky Social PBC. By using Zenith Social, you agree to these terms. Please also read our ',
         {text: 'privacy policy', to: '/about/support/privacy-policy'},
         '.',
       ],
@@ -75,7 +75,7 @@ export const TERMS_SECTIONS: Section[] = [
     heading: 'Relationship to other services',
     paragraphs: [
       [
-        'Zenith is a client. It lets you use the Bluesky network through your Personal Data Server (PDS) and an AppView. We don’t host your account or control those servers. Your use of them is governed by their own terms and policies. For reference, see ',
+        'Zenith Social is a client. It lets you use the Bluesky network through your Personal Data Server (PDS) and an AppView. We don’t host your account or control those servers. Your use of them is governed by their own terms and policies. For reference, see ',
         {
           text: 'Bluesky’s terms of service',
           to: 'https://bsky.social/about/support/tos',
@@ -96,7 +96,7 @@ export const TERMS_SECTIONS: Section[] = [
     heading: 'Disclaimer of warranty',
     paragraphs: [
       [
-        'Zenith is provided “AS IS” and “AS AVAILABLE”, without warranty of any kind, express or implied. We don’t warrant that it will be available, secure or error-free.',
+        'Zenith Social is provided “AS IS” and “AS AVAILABLE”, without warranty of any kind, express or implied. We don’t warrant that it will be available, secure or error-free.',
       ],
     ],
   },
@@ -104,7 +104,7 @@ export const TERMS_SECTIONS: Section[] = [
     heading: 'Limitation of liability',
     paragraphs: [
       [
-        'To the fullest extent permitted by law, we are not liable for any indirect, incidental, special, consequential or punitive damages, or any loss of data, profits or goodwill, resulting from your use of Zenith or the services it connects to. Our total liability shall not exceed zero U.S. dollars ($0.00).',
+        'To the fullest extent permitted by law, we are not liable for any indirect, incidental, special, consequential or punitive damages, or any loss of data, profits or goodwill, resulting from your use of Zenith Social or the services it connects to. Our total liability shall not exceed zero U.S. dollars ($0.00).',
       ],
     ],
   },
@@ -112,7 +112,7 @@ export const TERMS_SECTIONS: Section[] = [
     heading: 'Changes to these terms',
     paragraphs: [
       [
-        'We may revise these terms. By continuing to use Zenith after changes take effect, you agree to the revised terms.',
+        'We may revise these terms. By continuing to use Zenith Social after changes take effect, you agree to the revised terms.',
       ],
     ],
   },

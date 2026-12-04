@@ -31,7 +31,7 @@ function readDefaults(p: Interaction | undefined): {reply: ReplyChoice; quotes: 
 }
 
 const STANDING: Array<{mode: string; label: string}> = [
-  {mode: 'everyone', label: 'Zenith members – everyone who can see kryphocron posts'},
+  {mode: 'everyone', label: 'Zenith Social members – everyone who can see kryphocron posts'},
   {mode: 'followers', label: 'Followers'},
   {mode: 'following', label: 'People you follow'},
 ]
@@ -100,7 +100,7 @@ function KryphocronDefaults() {
           </label>
         </div>
         <Show when={!audience()}>
-          <p class="muted setting-desc">Until you choose, kryphocron posts and quotes of kryphocron posts go to Zenith members.</p>
+          <p class="muted setting-desc">Until you choose, kryphocron posts and quotes of kryphocron posts go to Zenith Social members.</p>
         </Show>
         <Show when={audiences.error}>
           <p class="muted setting-desc">Your lists could not be loaded.</p>

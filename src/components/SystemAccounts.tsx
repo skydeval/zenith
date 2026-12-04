@@ -263,8 +263,8 @@ function Section() {
             <ConfirmDialog
               title={`Remove ${lala} from your system accounts?`}
               body={[
-                `You won’t be able to post or act as ${lala} from ${current}. This signs ${lala} out of Posting as on this device. Your other devices do the same the next time they open Zenith.`,
-                `To sign ${lala} out everywhere now, remove Zenith from ${lala}’s connected apps at its server.`,
+                `You won’t be able to post or act as ${lala} from ${current}. This signs ${lala} out of Posting as on this device. Your other devices do the same the next time they open Zenith Social.`,
+                `To sign ${lala} out everywhere now, remove Zenith Social from ${lala}’s connected apps at its server.`,
               ]}
               cta="Remove"
               ctaLabel={`Remove ${lala} from system accounts`}
@@ -345,7 +345,7 @@ function SystemAccountStatus(props: {did: string; handle: string; served: boolea
   return (
     <Show when={registered()}>
       <div class="sa-status">
-        <p class="muted">At least one account can post as {lala} in Zenith.</p>
+        <p class="muted">At least one account can post as {lala} in Zenith Social.</p>
         <Show when={error()}>
           <p class="ep-error" role="alert">
             {error()}
@@ -356,9 +356,9 @@ function SystemAccountStatus(props: {did: string; handle: string; served: boolea
         </button>
         <Show when={confirm()}>
           <ConfirmDialog
-            title={`Remove ${lala} from every system account list in Zenith?`}
+            title={`Remove ${lala} from every system account list in Zenith Social?`}
             body={[
-              `Anyone who already has ${lala}’s sign-in can still use it. To stop that, change ${lala}’s password or remove Zenith from ${lala}’s connected apps at its server.`,
+              `Anyone who already has ${lala}’s sign-in can still use it. To stop that, change ${lala}’s password or remove Zenith Social from ${lala}’s connected apps at its server.`,
             ]}
             cta="Leave every system"
             ctaLabel="Leave every system"
@@ -654,7 +654,7 @@ export function AddDialog(props: {registrar: string; reverify?: Target; onClose:
               <p tabIndex={-1} data-lead>
                 <b>{lala()}</b>
               </p>
-              <p class="muted">Your server’s page will ask to allow email and chat. Zenith asks for the same access as a normal sign-in, and doesn’t use email or chat for Posting as.</p>
+              <p class="muted">Your server’s page will ask to allow email and chat. Zenith Social asks for the same access as a normal sign-in, and doesn’t use email or chat for Posting as.</p>
               <p class="muted">You’ll have 5 minutes at your server. If you need longer, use an app password.</p>
               <Show when={pending()}>
                 <p class="muted">
@@ -778,9 +778,9 @@ function AppPasswordStep(props: {kind: string; lala: string; failure: string | u
         <b>{props.lala}</b>
       </p>
       <Show when={isInstalledMobileWebApp()}>
-        <p class="muted">In the installed app, add system accounts with an app password. To use your server’s sign-in page instead, open Zenith in your browser.</p>
+        <p class="muted">In the installed app, add system accounts with an app password. To use your server’s sign-in page instead, open Zenith Social in your browser.</p>
       </Show>
-      <p class="muted">Use an app password. Zenith keeps it only on this device. You can revoke it at your server at any time.</p>
+      <p class="muted">Use an app password. Zenith Social keeps it only on this device. You can revoke it at your server at any time.</p>
       <label class="sa-field">
         <span>App password</span>
         <input

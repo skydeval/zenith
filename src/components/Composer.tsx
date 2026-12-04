@@ -123,7 +123,7 @@ function graphemes(s: string) {
 }
 
 const STANDING: Array<{mode: 'everyone' | 'followers' | 'following' | 'nobody'; label: string; detail?: string}> = [
-  {mode: 'everyone', label: 'Zenith members', detail: 'Everyone who can see kryphocron posts'},
+  {mode: 'everyone', label: 'Zenith Social members', detail: 'Everyone who can see kryphocron posts'},
   {mode: 'followers', label: 'Followers'},
   {mode: 'following', label: 'People you follow'},
   {mode: 'nobody', label: 'Only me'},

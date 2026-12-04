@@ -1,9 +1,9 @@
 # Changelog
 
-All notable changes to Zenith are listed here.
+All notable changes to Zenith Social are listed here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.2.20] - 2026-12-03
 
@@ -14,7 +14,7 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   answers, and a quote the quoted post. Your own posts can always be
   shared this way.
 - New chat's search finds your group chats by name.
-- Settings › Zenith › Posts: show view counts on your own posts, beside
+- Settings › Zenith Social › Posts: show view counts on your own posts, beside
   the date when you open one. Off unless you turn it on.
 - The moderation inbox says what became of a reported account or post,
   and shows a removed post's words as reported.
@@ -83,13 +83,13 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Settings › Zenith, with switches for what opens in a new column: your
+- Settings › Zenith Social, with switches for what opens in a new column: your
   replies, what notifications open, posts from feeds, posts from trending,
   and chats. Each is on by default, as before. Turned off, it opens in the
   column you're in, and Back returns; a sent reply's column closes and
   you're taken to your reply in the thread. They follow your account to
   your other devices.
-- Umbrae and AppViews settings now live under Settings › Zenith.
+- Umbrae and AppViews settings now live under Settings › Zenith Social.
 
 ### Fixed
 
@@ -193,7 +193,7 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- A block list no longer blocks someone you follow anywhere in Zenith, and
+- A block list no longer blocks someone you follow anywhere in Zenith Social, and
   someone else's block list no longer blocks you from them while they follow
   you. Blocking one person directly still holds.
 
@@ -239,7 +239,7 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Zenith's own moderation service always applies, like Bluesky's. Its
+- Zenith Social's own moderation service always applies, like Bluesky's. Its
   labels can still be set to hide, warn or show.
 
 ### Fixed
@@ -274,7 +274,7 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- Settings › About shows Zenith's version number instead of the date and
+- Settings › About shows Zenith Social's version number instead of the date and
   time it was built.
 
 ## [0.1.2] - 2026-11-30
@@ -312,9 +312,9 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   page's title, description and picture, shown as it will be posted. It stays
   put while you write and add other links, until you remove it with its ✕. A
   link to a Bluesky post becomes a quote of it.
-- Link cards: Zenith links to posts, profiles, lists, feeds and starter packs
+- Link cards: Zenith Social links to posts, profiles, lists, feeds and starter packs
   unfurl in Discord and other chat apps, with the post's text and pictures,
-  the profile's picture, or the list's picture, edged in Zenith's sun yellow.
+  the profile's picture, or the list's picture, edged in Zenith Social's sun yellow.
 - List pictures: add, change or remove a list's picture. The list editor is
   cleaner, with what the list does as two cards, and counts on the name and
   description.
@@ -366,11 +366,11 @@ and Zenith uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Across a block, profiles show only the handle and pronouns, with no labels.
 - Typing in the people editor no longer makes its column flash.
 - Shared links to lists, feeds, short starter pack links and support pages
-  open in Zenith.
+  open in Zenith Social.
 
 ## [0.1.0] - 2026-11-28
 
-The first release of Zenith, a Bluesky client built as a deck.
+The first release of Zenith Social, a Bluesky client built as a deck.
 
 ### Added
 
@@ -378,7 +378,7 @@ The first release of Zenith, a Bluesky client built as a deck.
   chat and drafts in resizable columns side by side, with a menu column for
   your feeds. Anything you open gets a new column beside the one you were
   reading. Columns can be pinned, moved and closed in groups, and they slide in
-  and out. On narrow screens Zenith becomes a phone layout with tabs.
+  and out. On narrow screens Zenith Social becomes a phone layout with tabs.
 - **Quick and steady.** Built with SolidJS, so only what changed is redrawn.
   Likes, reposts and follows show the moment you press them, and the threads
   and profiles you're likely to open next are fetched ahead of time.
@@ -391,7 +391,7 @@ The first release of Zenith, a Bluesky client built as a deck.
   labels that say who gave them.
 - **Hover cards** on every name and avatar: profile, pronouns and "Follows
   you".
-- **Video.** Zenith's own player for uploaded and YouTube videos: captions,
+- **Video.** Zenith Social's own player for uploaded and YouTube videos: captions,
   loop, volume, save, and a pop-out player that keeps playing while you scroll.
 - **Composer.** Bold, italic, strikethrough and code shown as you type; up to
   ten pictures as a gallery or carousel; video; a GIF picker; an emoji picker;
