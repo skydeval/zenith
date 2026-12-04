@@ -104,7 +104,7 @@ export type PostCard = {
   /** A content warning's line; the text and media are then left out. */
   contentWarning?: string
   replyTo?: string
-  quote?: {author: string; handle: string; text: string}
+  quote?: {author: string; handle: string; text: string; media?: CardMedia[]}
   /** The post's link card, when it has one (not a GIF from the picker). */
   link?: {url: string; title: string; description: string; domain: string}
   media: CardMedia[]
@@ -253,6 +253,30 @@ function mediaOf(
     })
     return out
   }
+  /* Bluesky's gallery (more than four pictures): `items`, each with `thumbnail` rather than `thumb`. */
+  if (type.startsWith('app.bsky.embed.gallery')) {
+    const recordItems = arr(embedRecord?.items)
+    arr(embedView.items).forEach((item, i) => {
+      const view = obj(item)
+      if (!view) return
+      if (obj(recordItems[i])?.[MEDIA_SPOILER_FIELD] === true) {
+        out.hiddenFlagged++
+        return
+      }
+      const fullsize = str(view.fullsize)
+      if (!fullsize) return
+      const ratio = obj(view.aspectRatio)
+      out.media.push({
+        type: 'image',
+        url: fullsize,
+        previewUrl: str(view.thumbnail) ?? str(view.thumb),
+        description: str(view.alt) || undefined,
+        width: num(ratio?.width) || undefined,
+        height: num(ratio?.height) || undefined,
+      })
+    })
+    return out
+  }
   if (type.startsWith('app.bsky.embed.video')) {
     if (embedRecord?.[MEDIA_SPOILER_FIELD] === true) {
       out.hiddenFlagged++
@@ -328,8 +352,14 @@ function linkOf(embedView: Obj | undefined): PostCard['link'] {
   }
 }
 
-/** The quoted post of an embed view, when it is a viewable record. */
-function quoteOf(embedView: Obj | undefined): PostCard['quote'] {
+/**
+ * The quoted post of an embed view, when it is a viewable record, with its
+ * own pictures (none when it's marked adult or under a content warning).
+ */
+function quoteOf(
+  embedView: Obj | undefined,
+  videoUrl: (cid: string) => string | undefined = () => undefined,
+): PostCard['quote'] {
   if (!embedView) return undefined
   const type = str(embedView.$type) ?? ''
   const record = type.startsWith('app.bsky.embed.recordWithMedia')
@@ -349,10 +379,15 @@ function quoteOf(embedView: Obj | undefined): PostCard['quote'] {
       text: `⚠️ ${contentWarningLine(str(value?.text) ?? '')}`,
     }
   }
+  const quoteLabels = [...labelValues(record.labels), ...selfLabelValues(value)]
+  const media = quoteLabels.some(label => ADULT_LABELS.has(label))
+    ? []
+    : mediaOf(obj(arr(record.embeds)[0]), obj(value?.embed), videoUrl).media
   return {
     author: str(author?.displayName) || str(author?.handle) || '',
     handle: str(author?.handle) ?? '',
     text: maskSpoilers(str(value?.text) ?? '', value?.facets),
+    media,
   }
 }
 
@@ -411,7 +446,7 @@ export function buildPostCard({
   }
 
   card.text = maskSpoilers(text, record?.facets)
-  card.quote = quoteOf(obj(post.embed))
+  card.quote = quoteOf(obj(post.embed), videoUrl)
   card.link = linkOf(obj(post.embed))
   const adult = labels.some(label => ADULT_LABELS.has(label))
   const {media, hiddenFlagged} = mediaOf(
@@ -422,7 +457,9 @@ export function buildPostCard({
   if (adult && media.length + hiddenFlagged > 0) {
     card.mediaNote = 'Media hidden: marked as adult content.'
   } else {
-    card.media = media.slice(0, MAX_MEDIA)
+    /* No pictures of its own: the quoted post's, as Bluesky's own cards show them. */
+    const shown = media.length || hiddenFlagged ? media : (card.quote?.media ?? [])
+    card.media = shown.slice(0, MAX_MEDIA)
     if (hiddenFlagged > 0) {
       card.mediaNote =
         hiddenFlagged === 1
@@ -458,12 +495,14 @@ export function statusContent(card: PostCard): string {
   } else if (card.text) {
     parts.push(`<p>${paragraphs(card.text)}</p>`)
   }
+  /* Plain paragraphs: Discord leaves out a <blockquote> in these cards, so a quote inside one never showed. */
   if (card.quote) {
     parts.push(
-      `<blockquote><b>${escapeHtml(card.quote.author)}</b> (@${escapeHtml(
+      `<p>↘️ Quoting <b>${escapeHtml(card.quote.author)}</b> (@${escapeHtml(
         card.quote.handle,
-      )})<br>${paragraphs(card.quote.text)}</blockquote>`,
+      )})</p>`,
     )
+    if (card.quote.text) parts.push(`<p>${paragraphs(card.quote.text)}</p>`)
   }
   if (card.link) {
     const {url, title, description, domain} = card.link
@@ -472,7 +511,7 @@ export function statusContent(card: PostCard): string {
       ...(description ? [paragraphs(description)] : []),
       `<i>${escapeHtml(domain)}</i>`,
     ]
-    parts.push(`<blockquote>${lines.join('<br>')}</blockquote>`)
+    parts.push(`<p>${lines.join('<br>')}</p>`)
   }
   if (card.mediaNote) parts.push(`<p><i>${escapeHtml(card.mediaNote)}</i></p>`)
   const {replies, reposts, likes} = card.counts

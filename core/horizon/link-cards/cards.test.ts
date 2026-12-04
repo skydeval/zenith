@@ -156,6 +156,48 @@ describe('the post card', () => {
     expect(card.media).toHaveLength(4)
   })
 
+  it('shows a gallery’s pictures (Bluesky’s embed for more than four)', () => {
+    const items = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => image(n))
+    const card = asPost(
+      buildPostCard({
+        thread: post({
+          embed: {
+            $type: 'app.bsky.embed.gallery#view',
+            items: items.map(({view}) => ({$type: 'app.bsky.embed.gallery#viewImage', fullsize: view.fullsize, thumbnail: view.thumb, alt: view.alt, aspectRatio: view.aspectRatio})),
+          },
+          recordEmbed: {$type: 'app.bsky.embed.gallery', items: items.map(item => item.record)},
+        }),
+        url: URL_,
+      }),
+    )
+    expect(card.media).toHaveLength(4)
+    expect(card.media[0]).toMatchObject({url: 'https://cdn.example/full/1', previewUrl: 'https://cdn.example/thumb/1', description: 'photo 1'})
+  })
+
+  it('shows a quote in plain paragraphs, and the quoted post’s pictures when the post has none', () => {
+    const quoted = image(7)
+    const card = asPost(
+      buildPostCard({
+        thread: post({
+          embed: {
+            $type: 'app.bsky.embed.record#view',
+            record: {
+              $type: 'app.bsky.embed.record#viewRecord',
+              author: {did: 'did:plc:robin', handle: 'robin.example', displayName: 'Robin'},
+              value: {$type: 'app.bsky.feed.post', text: 'look at this sky'},
+              embeds: [{$type: 'app.bsky.embed.images#view', images: [quoted.view]}],
+            },
+          },
+        }),
+        url: URL_,
+      }),
+    )
+    const content = statusContent(card)
+    expect(content).not.toContain('<blockquote>')
+    expect(content).toContain('<p>↘️ Quoting <b>Robin</b> (@robin.example)</p><p>look at this sky</p>')
+    expect(card.media.map(m => m.url)).toEqual(['https://cdn.example/full/7'])
+  })
+
   it('a content warning shows only its line: no text, no media', () => {
     const card = asPost(
       buildPostCard({
