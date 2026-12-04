@@ -6,14 +6,15 @@ import {isPrivateMember, subscribeMembership} from '#/horizon/routing/membership
 
 import {ampAllowed} from '../state/amp'
 import {applySyncedLists, listStamp, type ListValue, listValue, musicState, onListChange} from '../state/music'
+import {browserListsTransport} from './browser-music'
 import {bothListsTransports, type Lists, type ListsTransport, spaceListsTransport} from './space-music'
 import {umbraeGrantedNow} from './umbrae'
 
 /*
- * Your lists between your own devices. They're kept in the account's own
- * only-me space where it can have one, and by prism where an operator
- * turns it on; with both, each hands the other what it lacks. With
- * neither, lists stay on the device and none of this runs.
+ * Your lists, kept: in the account's own only-me space where it can have
+ * one, else in this browser for 30 days from the last visit (signed-out
+ * visitors too, horizon/browser-music.ts); and by prism beside either for a
+ * member where an operator turns it on, each handing the other what it lacks.
  *
  * As the settings sync: each list has the time it last changed; signing in
  * pulls the kept copy and merges list by list, the later change winning; a
@@ -111,20 +112,27 @@ export function prismListsTransport(prism: Client, onNotEnrolled: () => void = (
   }
 }
 
-/** Where the lists are kept, given what the account has. */
-export function listsHome(has: {space: boolean; prism: boolean}): 'both' | 'space' | 'prism' | 'device' {
-  return has.space ? (has.prism ? 'both' : 'space') : has.prism ? 'prism' : 'device'
+/**
+ * Where the lists are kept, given what the account has: its space where it
+ * has one, else this browser; and prism's copy beside either, for a member.
+ */
+export function listsHome(has: {space: boolean; prism: boolean}): 'space+prism' | 'space' | 'browser+prism' | 'browser' {
+  return has.space ? (has.prism ? 'space+prism' : 'space') : has.prism ? 'browser+prism' : 'browser'
 }
 
 /*
- * Starts once the lists can be kept somewhere: the account's own space
- * (once the session carries Umbrae's permissions), and prism's copy for a
- * member where prism lists the module. Either can arrive after sign-in, and
- * it moves up as they do. Only while it's allowed. Returns the stop.
+ * Keeps the lists while the player is allowed: in the account's own space
+ * once the session carries Umbrae's permissions, else in this browser (for
+ * 30 days from the last visit); and with prism's copy too for a member where
+ * prism lists the module. The space or prism can arrive after sign-in, and
+ * it moves up as they do; lists in this browser move into the space, and the
+ * browser's copy is cleared. `did` '' is a signed-out visitor: this browser
+ * only. Returns the stop.
  */
 export function startMusicSync(did: string, pds: Client, prism: Client): () => void {
   let stopped = false
-  let home: ReturnType<typeof listsHome> = 'device'
+  let home: ReturnType<typeof listsHome> | 'off' | undefined
+  const browser = browserListsTransport(did)
   let prismRefused = false
   let transport: ListsTransport | undefined
   let stopChanges = () => {}
@@ -145,13 +153,17 @@ export function startMusicSync(did: string, pds: Client, prism: Client): () => v
       for (const id of Object.keys(lists)) pending.add(id)
     })
   }
-  const begin = async (t: ListsTransport) => {
+  const begin = async (t: ListsTransport, intoSpace: boolean) => {
     try {
+      /* Moving into the space: what this browser kept comes along first. */
+      if (intoSpace) applySyncedLists(mergeLists(localLists(), await browser.get()).apply)
       const kept = await t.get()
       if (stopped || transport !== t) return
       const {apply, push} = mergeLists(localLists(), kept)
       applySyncedLists(apply)
       await t.put(push)
+      /* Safely in the space: the browser's copy isn't needed. */
+      if (intoSpace) browser.clear()
     } catch {
       /* Not answered: this device's lists stand, and changes still go up. */
     }
@@ -160,10 +172,10 @@ export function startMusicSync(did: string, pds: Client, prism: Client): () => v
     if (stopped) return
     const next = ampAllowed()
       ? listsHome({
-          space: umbraeGrantedNow() === true,
-          prism: !prismRefused && isPrivateMember(did) && servesFeatureForWrite(MUSIC_SYNC_FEATURE, did),
+          space: !!did && umbraeGrantedNow() === true,
+          prism: !!did && !prismRefused && isPrivateMember(did) && servesFeatureForWrite(MUSIC_SYNC_FEATURE, did),
         })
-      : 'device'
+      : 'off'
     if (next === home) return
     home = next
     const fromPrism = () =>
@@ -171,11 +183,20 @@ export function startMusicSync(did: string, pds: Client, prism: Client): () => v
         prismRefused = true
         check()
       })
-    transport = next === 'both' ? bothListsTransports(spaceListsTransport(pds), fromPrism()) : next === 'space' ? spaceListsTransport(pds) : next === 'prism' ? fromPrism() : undefined
+    transport =
+      next === 'space+prism'
+        ? bothListsTransports(spaceListsTransport(pds), fromPrism())
+        : next === 'space'
+          ? spaceListsTransport(pds)
+          : next === 'browser+prism'
+            ? bothListsTransports(browser, fromPrism())
+            : next === 'browser'
+              ? browser
+              : undefined
     stopChanges()
     stopChanges = () => {}
     if (!transport) return
-    void begin(transport)
+    void begin(transport, next.startsWith('space'))
     stopChanges = onListChange((id) => {
       pending.add(id)
       clearTimeout(timer)
@@ -184,7 +205,7 @@ export function startMusicSync(did: string, pds: Client, prism: Client): () => v
   }
   const unsubs = [subscribeMembership(check), subscribePrismFeatures(check)]
   const disposeGrant = createRoot((dispose) => {
-    createEffect(on(umbraeGrantedNow, check))
+    createEffect(on([umbraeGrantedNow, ampAllowed], check))
     return dispose
   })
   check()

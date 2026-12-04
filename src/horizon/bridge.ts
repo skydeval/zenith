@@ -218,6 +218,8 @@ export async function startGuestBridge(): Promise<Bridge> {
   publishCurrentClients(clients)
   await countryKnown()
   const stopModeration = await startGuestModeration(publicClient)
+  /* The player's lists, kept by this browser while there's no account. */
+  const stopMusicSync = startMusicSync('', publicClient, publicClient)
   return {
     clients,
     chatClient: publicClient,
@@ -226,6 +228,7 @@ export async function startGuestBridge(): Promise<Bridge> {
     followingApi: () => new FollowingFeedAPI({client: publicClient}),
     dispose() {
       stopModeration()
+      stopMusicSync()
       clearCurrentClients(clients)
     },
   }

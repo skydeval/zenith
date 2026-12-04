@@ -4,18 +4,18 @@ import {createStore, produce} from 'solid-js/store'
 import {fillTitles, type FoundList, MAX_PLAYLIST_SONGS, readArchiveItem, readSoundCloudPlaylist, readYouTubePlaylist, youTubePlaylistId} from './music-playlists'
 
 /*
- * The music player's lists and what's playing. For now everything lives
- * in memory (it starts fresh on every reload) while the player takes
- * shape; keeping lists in browser storage, and sharing ticked songs
- * through prism, come after.
+ * The music player's lists and what's playing. Your lists are kept by
+ * horizon/music-sync.ts: in your account's space where it has one, else in
+ * this browser for 30 days from your last visit, and with prism too for a
+ * member. What's playing starts fresh on every reload.
  *
  * Lists are kept side by side, each with its owner: your own, and later
  * other Horizon members' (a friend's list loaded to listen to never
  * replaces yours). A song is a link to where it streams (YouTube, YouTube
  * Music or SoundCloud); `shared` is the tick for "plays for others too"
- * (your profile songs), stored but not used yet. Syncing lists and sharing
- * songs are prism modules an operator turns on (`music.sync`,
- * `music.share`); without them, lists are yours alone, on this device.
+ * (your profile songs), stored but not used yet. prism's copy of the lists
+ * and sharing songs are prism modules an operator turns on (`music.sync`,
+ * `music.share`).
  */
 export type SongKind = 'youtube' | 'soundcloud' | 'vimeo' | 'mixcloud' | 'bandcamp' | 'audio'
 export type Song = {id: string; url: string; kind: SongKind; ref: string; title?: string; shared: boolean}
