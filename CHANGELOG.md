@@ -5,6 +5,19 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.21] - 2026-12-03
+
+### Changed
+
+- Zenith is now called Zenith Social everywhere: on screens, in page titles,
+  at sign-in and in link cards. Settings › Zenith Social has a new address;
+  the old one still opens it.
+
+### Fixed
+
+- Share as image on a reply to a kryphocron post brings the post it answers
+  again.
+
 ## [0.2.20] - 2026-12-03
 
 ### Added
