@@ -168,7 +168,7 @@ export function AppViewSettings() {
     }
   }
   return (
-    <SettingsPage title="AppViews" back={{href: '/settings/zenith-social', label: 'Zenith Social'}}>
+    <SettingsPage title="AppViews" back={{href: '/settings/zenith-social', label: 'Zenith'}}>
       <form class="settings-group appview-form" onSubmit={save}>
         <Choice
           legend="Public AppView"

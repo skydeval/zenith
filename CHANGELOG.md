@@ -10,7 +10,7 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Changed
 
 - Zenith is now called Zenith Social everywhere: on screens, in page titles,
-  at sign-in and in link cards. Settings › Zenith Social has a new address;
+  at sign-in and in link cards. Settings › Zenith has a new address;
   the old one still opens it.
 
 ### Fixed
@@ -27,7 +27,7 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   answers, and a quote the quoted post. Your own posts can always be
   shared this way.
 - New chat's search finds your group chats by name.
-- Settings › Zenith Social › Posts: show view counts on your own posts, beside
+- Settings › Zenith › Posts: show view counts on your own posts, beside
   the date when you open one. Off unless you turn it on.
 - The moderation inbox says what became of a reported account or post,
   and shows a removed post's words as reported.
@@ -96,13 +96,13 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Added
 
-- Settings › Zenith Social, with switches for what opens in a new column: your
+- Settings › Zenith, with switches for what opens in a new column: your
   replies, what notifications open, posts from feeds, posts from trending,
   and chats. Each is on by default, as before. Turned off, it opens in the
   column you're in, and Back returns; a sent reply's column closes and
   you're taken to your reply in the thread. They follow your account to
   your other devices.
-- Umbrae and AppViews settings now live under Settings › Zenith Social.
+- Umbrae and AppViews settings now live under Settings › Zenith.
 
 ### Fixed
 
