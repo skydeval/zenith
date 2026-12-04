@@ -5,6 +5,29 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.24] - 2026-12-04
+
+### Added
+
+- **Zenith Amp, a music player.** Make playlists from YouTube, YouTube
+  Music, SoundCloud, Mixcloud, Vimeo, Bandcamp, Internet Archive items and
+  links to audio files. Paste a whole YouTube or SoundCloud playlist to add
+  it in one go.
+  - Play, pause, stop, previous and next, repeat one song or the whole list,
+    and volume with mute.
+  - As many playlists as you like: reorder songs, remove them, and delete
+    lists.
+  - Videos play right in the player. Put the video above or below your
+    playlists, in a column of its own, or open it as a page on a phone.
+  - Put the player in the top bar (and slide it along), in its own window
+    you can drag anywhere, or at the top or bottom of the left menu.
+  - Collapse it to just its main buttons, and open your playlists in a column
+    of their own.
+  - Settings › Zenith › Music player turns it off, or keeps it collapsed. Long
+    song titles scroll by, and Accessibility can turn that off.
+  - Your playlists are kept in your account's space, or, without one, in this
+    browser for 30 days from your last visit.
+
 ## [0.2.23] - 2026-12-04
 
 ### Fixed
