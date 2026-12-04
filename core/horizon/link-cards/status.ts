@@ -495,14 +495,12 @@ export function statusContent(card: PostCard): string {
   } else if (card.text) {
     parts.push(`<p>${paragraphs(card.text)}</p>`)
   }
-  /* Plain paragraphs: Discord leaves out a <blockquote> in these cards, so a quote inside one never showed. */
   if (card.quote) {
     parts.push(
-      `<p>↘️ Quoting <b>${escapeHtml(card.quote.author)}</b> (@${escapeHtml(
+      `<blockquote><b>${escapeHtml(card.quote.author)}</b> (@${escapeHtml(
         card.quote.handle,
-      )})</p>`,
+      )})<br>${paragraphs(card.quote.text)}</blockquote>`,
     )
-    if (card.quote.text) parts.push(`<p>${paragraphs(card.quote.text)}</p>`)
   }
   if (card.link) {
     const {url, title, description, domain} = card.link
@@ -511,7 +509,7 @@ export function statusContent(card: PostCard): string {
       ...(description ? [paragraphs(description)] : []),
       `<i>${escapeHtml(domain)}</i>`,
     ]
-    parts.push(`<p>${lines.join('<br>')}</p>`)
+    parts.push(`<blockquote>${lines.join('<br>')}</blockquote>`)
   }
   if (card.mediaNote) parts.push(`<p><i>${escapeHtml(card.mediaNote)}</i></p>`)
   const {replies, reposts, likes} = card.counts

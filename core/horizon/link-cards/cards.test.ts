@@ -174,7 +174,7 @@ describe('the post card', () => {
     expect(card.media[0]).toMatchObject({url: 'https://cdn.example/full/1', previewUrl: 'https://cdn.example/thumb/1', description: 'photo 1'})
   })
 
-  it('shows a quote in plain paragraphs, and the quoted post’s pictures when the post has none', () => {
+  it('shows a quote in its box, and the quoted post’s pictures when the post has none', () => {
     const quoted = image(7)
     const card = asPost(
       buildPostCard({
@@ -193,8 +193,7 @@ describe('the post card', () => {
       }),
     )
     const content = statusContent(card)
-    expect(content).not.toContain('<blockquote>')
-    expect(content).toContain('<p>↘️ Quoting <b>Robin</b> (@robin.example)</p><p>look at this sky</p>')
+    expect(content).toContain('<blockquote><b>Robin</b> (@robin.example)<br>look at this sky</blockquote>')
     expect(card.media.map(m => m.url)).toEqual(['https://cdn.example/full/7'])
   })
 
