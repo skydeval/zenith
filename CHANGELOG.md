@@ -10,8 +10,8 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Fixed
 
 - Zenith Social links in Discord and other chat apps show a post's pictures
-  when it has more than four, and show the post it quotes. A post that only
-  quotes shows the quoted post's pictures.
+  when it has more than four. A post that quotes one with pictures, and has
+  none of its own, shows the quoted post's pictures.
 
 ## [0.2.21] - 2026-12-03
 
