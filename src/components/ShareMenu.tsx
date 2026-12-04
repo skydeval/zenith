@@ -11,6 +11,7 @@ import {displayName, postPath, readableLink} from '../lib/paths'
 import {canvasBlob, drawPostImage, hiddenByLabels, picturesCovered, postPictures, shownText, type PostImageExtra, type PostImageTheme} from '../lib/post-image'
 import {app} from '../lexicons'
 import {fullDate} from '../lib/time'
+import {seenPost} from '../state/post-fresh'
 import {theme} from '../state/theme'
 import {useApp} from '../state/api-context'
 import {showError, showMessage} from '../state/interactions'
@@ -168,8 +169,10 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
   if (parentUri)
     void (async () => {
       try {
-        const r = (await bridge.clients.appviewClient.call(app.bsky.feed.getPosts, {uris: [parentUri]} as never)) as unknown as {posts?: PostView[]}
-        const p = r.posts?.[0]
+        /* Already on screen (the thread above it): that copy, which kryphocron posts need; else asked for. */
+        const p =
+          seenPost(parentUri) ??
+          ((await bridge.clients.appviewClient.call(app.bsky.feed.getPosts, {uris: [parentUri]} as never)) as unknown as {posts?: PostView[]}).posts?.[0]
         if (p && shareable(p.uri, p.author, p.labels, bridge.clients.did)) setParent(extraOf(p.author, p.record.text ?? '', p.record.facets))
       } catch {
         /* Drawn without it. */

@@ -39,6 +39,11 @@ export function freshPost(post: PostView): PostView {
   return latest.get(post.uri)?.[0]() ?? post
 }
 
+/** The newest copy of a post already seen anywhere, by its address (kryphocron posts included). Not reactive. */
+export function seenPost(uri: string): PostView | undefined {
+  return latest.get(uri)?.[0]()
+}
+
 /** Tests only. */
 export function resetFreshPosts() {
   latest.clear()
