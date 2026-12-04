@@ -104,7 +104,7 @@ export type PostCard = {
   /** A content warning's line; the text and media are then left out. */
   contentWarning?: string
   replyTo?: string
-  quote?: {author: string; handle: string; text: string; media?: CardMedia[]}
+  quote?: {author: string; handle: string; text: string; media?: CardMedia[]; link?: {url: string; title: string; description: string; domain: string}}
   /** The post's link card, when it has one (not a GIF from the picker). */
   link?: {url: string; title: string; description: string; domain: string}
   media: CardMedia[]
@@ -388,6 +388,7 @@ function quoteOf(
     handle: str(author?.handle) ?? '',
     text: maskSpoilers(str(value?.text) ?? '', value?.facets),
     media,
+    link: linkOf(obj(arr(record.embeds)[0])),
   }
 }
 
@@ -496,10 +497,15 @@ export function statusContent(card: PostCard): string {
     parts.push(`<p>${paragraphs(card.text)}</p>`)
   }
   if (card.quote) {
+    /* The quoted post's own link card: its title and site, under its text. */
+    const qLink = card.quote.link
+    const linkLine = qLink
+      ? `<br><br>🔗 <a href="${escapeHtml(qLink.url)}">${escapeHtml(qLink.title || qLink.domain)}</a><br><i>${escapeHtml(qLink.domain)}</i>`
+      : ''
     parts.push(
       `<blockquote><b>${escapeHtml(card.quote.author)}</b> (@${escapeHtml(
         card.quote.handle,
-      )})<br>${paragraphs(card.quote.text)}</blockquote>`,
+      )})<br>${paragraphs(card.quote.text)}${linkLine}</blockquote>`,
     )
   }
   if (card.link) {

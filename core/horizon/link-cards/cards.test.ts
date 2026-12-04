@@ -197,6 +197,27 @@ describe('the post card', () => {
     expect(card.media.map(m => m.url)).toEqual(['https://cdn.example/full/7'])
   })
 
+  it('a quoted post’s link card brings its picture, and its title and site inside the quote', () => {
+    const card = asPost(
+      buildPostCard({
+        thread: post({
+          embed: {
+            $type: 'app.bsky.embed.record#view',
+            record: {
+              $type: 'app.bsky.embed.record#viewRecord',
+              author: {did: 'did:plc:robin', handle: 'robin.example', displayName: 'Robin'},
+              value: {$type: 'app.bsky.feed.post', text: 'worth a read'},
+              embeds: [{$type: 'app.bsky.embed.external#view', external: {uri: 'https://news.example/story', title: 'A story', description: 'About things', thumb: 'https://cdn.example/link-thumb'}}],
+            },
+          },
+        }),
+        url: URL_,
+      }),
+    )
+    expect(card.media.map(m => m.url)).toEqual(['https://cdn.example/link-thumb'])
+    expect(statusContent(card)).toContain('worth a read<br><br>🔗 <a href="https://news.example/story">A story</a><br><i>news.example</i></blockquote>')
+  })
+
   it('a content warning shows only its line: no text, no media', () => {
     const card = asPost(
       buildPostCard({
