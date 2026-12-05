@@ -42,6 +42,7 @@ import {setSettings, settings} from '../state/settings'
 import {loadScApi, type ScWidget} from '../state/soundcloud'
 import {lookUpShape, noteShape, songShape} from '../state/music-shape'
 import {servesFeature, subscribePrismFeatures} from '#/horizon/routing/features'
+import {watchMusicForVideos} from '../lib/audio-focus'
 
 /*
  * The music player in the header, Winamp and old MySpace style: a strip
@@ -467,6 +468,8 @@ export function PlaylistsColumn() {
 
 /* In the header: the strip, along the header where you put it, with the playlist dropping down. */
 export function MusicStrip() {
+  /* Zenith Amp starting mutes any video being heard (lib/audio-focus.ts). */
+  watchMusicForVideos()
   const id = createUniqueId()
   const [room, setRoom] = createSignal(0)
   let wrap: HTMLDivElement | undefined
@@ -1524,6 +1527,7 @@ function AudioEngine(props: {song: Song}) {
   return (
     <audio
       ref={el}
+      data-amp=""
       src={props.song.ref}
       preload="auto"
       onPlay={() => setStatus('playing')}

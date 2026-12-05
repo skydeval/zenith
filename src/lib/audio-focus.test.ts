@@ -10,7 +10,7 @@ vi.mock('../state/music', () => ({
   pause: music.pause,
 }))
 
-import {audible, claimAudio} from './audio-focus'
+import {audible, claimAudio, hushVideos} from './audio-focus'
 
 type Fake = {paused: boolean; ended: boolean; muted: boolean; volume: number; pause: () => void; closest: (s: string) => unknown}
 const media = (over: Partial<Fake> = {}, inPlayer = false): Fake => {
@@ -61,5 +61,18 @@ describe('claimAudio', () => {
     claimAudio(mine as unknown as HTMLMediaElement)
     expect(music.pause).not.toHaveBeenCalled()
     expect(audible(mine as unknown as HTMLMediaElement)).toBe(true)
+  })
+})
+
+describe('hushVideos', () => {
+  it('mutes every video being heard, leaving it playing, and never Zenith Amp', () => {
+    const heard = media()
+    const quiet = media({muted: true})
+    const amp = media({}, true)
+    page([heard, quiet, amp])
+    hushVideos()
+    expect(heard.muted).toBe(true)
+    expect(heard.paused).toBe(false)
+    expect(amp.muted).toBe(false)
   })
 })
