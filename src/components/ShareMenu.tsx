@@ -1,4 +1,5 @@
 import {useNavigate} from '@solidjs/router'
+import {settled} from '../lib/resource'
 import {createEffect, createResource, createSignal, For, onCleanup, Show} from 'solid-js'
 
 import {hidesBlueskyShare} from '#/horizon/private/uri'
@@ -119,7 +120,7 @@ function SendViaChat(props: {post: PostView; onClose: () => void}) {
         }
       >
         <ul class="pick-list" aria-label="People">
-          <For each={people.error ? [] : (people() ?? [])} fallback={<li class="muted">{people.loading ? 'Searching…' : 'No one found.'}</li>}>
+          <For each={settled(people)} fallback={<li class="muted">{people.loading ? 'Searching…' : 'No one found.'}</li>}>
             {(p) => (
               <li>
                 <button type="button" class="pick-row" disabled={busy()} onClick={() => void openWith(p.did)}>

@@ -3,6 +3,7 @@ import {myCommunities} from '../state/umbrae-communities'
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {blockActorList, muteActorList, unblockActorList, unmuteActorList} from '@bsky/sdk'
 import {A, useNavigate, useParams} from '@solidjs/router'
+import {settled} from '../lib/resource'
 import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
 
 import {uploadBlob} from '#/lib/api/upload-blob'
@@ -769,7 +770,7 @@ function AddPeople(props: {list: ListView; onClose: () => void}) {
   const found = () => {
     if (!q().trim() || results.loading) return ''
     if (results.error) return 'Couldn’t search right now.'
-    const n = results()?.length ?? 0
+    const n = settled(results).length
     return n ? `${n} ${n === 1 ? 'person' : 'people'} found` : 'No one found'
   }
   return (
@@ -791,8 +792,9 @@ function AddPeople(props: {list: ListView; onClose: () => void}) {
       <div class="sr" role="status" aria-live="polite">
         {said() || found()}
       </div>
+      {/* The results it has, never waiting for new ones (lib/resource.ts says why). */}
       <ul class="member-list">
-        <For each={results.error ? [] : (results() ?? [])}>
+        <For each={settled(results)}>
           {(p) => (
             <li class="member">
               <Avatar profile={p} size={28} />

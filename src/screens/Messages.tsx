@@ -1,4 +1,5 @@
 import {A, useNavigate, useParams, useSearchParams} from '@solidjs/router'
+import {settled} from '../lib/resource'
 import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
@@ -334,7 +335,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
           <h3 class="field-label">People</h3>
         </Show>
         <ul class="member-list" aria-live="polite">
-          <For each={results.error ? [] : (results() ?? [])}>
+          <For each={settled(results)}>
             {(p) => (
               <li class="member">
                 <Avatar profile={p} size={28} />
@@ -453,7 +454,7 @@ function GroupDialog(props: {convoId: string; name: string; onClose: () => void;
       </label>
       <input id="group-add" class="input" type="search" autocomplete="off" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
       <ul class="member-list" aria-live="polite">
-        <For each={results.error ? [] : (results() ?? [])}>
+        <For each={settled(results)}>
           {(p) => (
             <li class="member">
               <Avatar profile={p} size={24} />
