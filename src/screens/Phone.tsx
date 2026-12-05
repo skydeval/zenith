@@ -31,6 +31,7 @@ import {
 import {composer, openComposer} from '../state/reply'
 import {type ResolvedFeed, savedFeeds} from '../state/saved-feeds'
 import {askNotificationsRefresh, unreadAtLeast, unreadCount} from '../state/unread'
+import {settings} from '../state/settings'
 
 /*
  * The phone layout (up to 800px wide):
@@ -224,7 +225,7 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
   const composing = () => composer.composes().some((e) => e.col === PHONE_COMPOSE)
 
   return (
-    <div class="phone" ref={root} classList={{'bars-hidden': barHidden()}}>
+    <div class="phone" ref={root} classList={{'bars-hidden': barHidden(), 'backdrop-sides': settings.backdropSides !== false}}>
       {/* Scrolling doesn't bubble: caught on the way down from every page. */}
       <div class="phone-screens" ref={(el) => (el.addEventListener('scroll', onScroll, {capture: true, passive: true}), onCleanup(() => el.removeEventListener('scroll', onScroll, {capture: true})))}>
         {/* Home: the pinned feeds, one page each, under the bar with their names. */}

@@ -17,6 +17,8 @@
   .music-phone .music-strip { overflow: hidden; }
   .phone [hidden] { display: none !important; }
   .phone-screens { flex: 1; min-height: 0; position: relative; }
+  /* Backdrop down the sides (Settings › Appearance): the pages sit in from each edge, the backdrop showing either side. */
+  .phone.backdrop-sides .phone-screens { margin: 0 max(8px, var(--inset-right)) 0 max(8px, var(--inset-left)); }
   .phone-tab, .phone-feed { position: absolute; inset: 0; display: flex; flex-direction: column; }
 
   /* Each page fills the screen: no column frame. */

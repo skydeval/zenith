@@ -455,6 +455,13 @@ export function AppearanceSettings() {
           onChange={(v) => setSettings('matchBackdrop', v)}
           description="Buttons, tabs, badges and the music player take your backdrop's colors, in light, dim and dark. Off, they stay Zenith Social's own. Custom backdrops keep Zenith Social's own for now."
         />
+        <Toggle
+          id="backdrop-sides"
+          label="Backdrop down the sides"
+          checked={settings.backdropSides}
+          onChange={(v) => setSettings('backdropSides', v)}
+          description="On a phone, your backdrop shows in a strip down each side of the page. Off, the page fills the screen from edge to edge."
+        />
       </Group>
       <Group title="Text">
         <Choice
