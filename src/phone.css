@@ -125,6 +125,8 @@
   .phone-drawer-close { position: absolute; top: 4px; right: 4px; margin: 0; }
   /* Feeds can't be dragged into order here, so no Locked switch. */
   .phone-drawer .col-live { display: none; }
+  /* Go to folded to icons: no Settings gear among them (it read as the section's own settings, like Feeds' beside it); opened, Settings is there. */
+  .phone-drawer .menu-nav.compact li:has(> a[href="/settings"]) { display: none; }
   .phone-drawer-close { width: 44px; height: 44px; font-size: 24px; color: var(--muted); }
   .phone-drawer .menu-wrap { flex: 1; min-height: 0; }
   .phone-drawer .menu-col { border-right: 0; background: transparent; }
