@@ -138,11 +138,12 @@ export async function readyCommunitySpace(pds: Client, did: string, space: Space
 /*
  * `space`: a group or community to share it with (v0.7.0); Only me without
  * one. A moderation list applies to you through your own subscription to
- * it, made with `action` (Umbrae 0.10); a list nobody subscribes to applies
- * to nobody. `picture` is uploaded and written with the list in one go.
+ * it, made with `action` (Umbrae 0.10); without one (as Lists makes them:
+ * a moderation list is just that, and how it's used is each subscriber's
+ * choice, its maker's too, on its page) it applies to nobody yet. `picture` is uploaded and written with the list in one go.
  */
 export async function makeHiddenList(
-  opts: ({purpose: 'mod'; action: ListAction} | {purpose: 'curate' | 'reference'}) & {name: string; description?: string; members?: string[]; space?: string; picture?: ListPicture},
+  opts: ({purpose: 'mod'; action?: ListAction} | {purpose: 'curate' | 'reference'}) & {name: string; description?: string; members?: string[]; space?: string; picture?: ListPicture},
 ): Promise<HiddenList> {
   const c = need()
   const ref = opts.space ? SpaceRef.parse(opts.space) : undefined
@@ -152,7 +153,7 @@ export async function makeHiddenList(
   const avatar = opts.picture ? await uploadListPicture(c.pdsClient, opts.picture) : undefined
   const common = {name: opts.name, description: opts.description, avatar, space: ref?.value}
   /* A reference list (v0.10.6) is a user list for starter packs, whose people can ask to be left out; the shared writer takes its purpose as given. */
-  const made = await createHiddenList(c.pdsClient, c.did, opts.purpose === 'mod' ? {...common, purpose: 'mod', action: opts.action} : ({...common, purpose: opts.purpose} as {purpose: 'curate'} & typeof common))
+  const made = await createHiddenList(c.pdsClient, c.did, opts.purpose === 'mod' ? ({...common, purpose: 'mod', action: opts.action} as {purpose: 'mod'; action: ListAction} & typeof common) : ({...common, purpose: opts.purpose} as {purpose: 'curate'} & typeof common))
   for (const did of opts.members ?? []) await addToHiddenList(c.pdsClient, c.did, fresh(made), did)
   bump()
   return fresh(made)

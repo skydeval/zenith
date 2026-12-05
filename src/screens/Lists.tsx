@@ -97,7 +97,6 @@ export function ListEditor(props: {
   }
   const groupsToShare = () => (ownGroups() ?? []).map((g) => ({value: g.space.toString(), label: g.name?.trim() || 'Unnamed group'}))
   const communitiesToShare = () => (myCommunities() ?? []).filter((c) => c.role === 'writer').map((c) => ({value: c.space, label: `Everyone in ${c.name}`}))
-  const [hiddenKind, setHiddenKind] = createSignal<'mute' | 'block'>('mute')
   /* A shared Umbrae user list can be for starter packs (a reference list, v0.10.6): people on it can ask to be left out of its packs. */
   const [forPacks, setForPacks] = createSignal(false)
   const offerHidden = () => !props.list && !!props.onSavedHidden && umbraeAvailable()
@@ -169,10 +168,11 @@ export function ListEditor(props: {
     setError(undefined)
     try {
       if (offerHidden() && where() !== 'public') {
-        /* Umbrae: the picture goes up with the list; a moderation list applies to you as you chose here. */
+        /* Umbrae: the picture goes up with the list. */
         const picture = (await preparedPicture()) ?? undefined
         const common = {name: name().trim(), description: description().trim() || undefined, space: where() === 'umbrae' ? undefined : where(), picture}
-        const made = await makeHiddenList(purpose() === MOD ? {...common, purpose: 'mod', action: hiddenKind()} : {...common, purpose: forPacks() && where() !== 'umbrae' ? 'reference' : 'curate'})
+        /* A moderation list is just that: whether it mutes or blocks is each subscriber's choice, yours too, on its page. */
+        const made = await makeHiddenList(purpose() === MOD ? {...common, purpose: 'mod'} : {...common, purpose: forPacks() && where() !== 'umbrae' ? 'reference' : 'curate'})
         props.onSavedHidden!(hiddenListPath(made))
       } else if (props.list) {
         const avatar = await avatarField()
@@ -250,18 +250,6 @@ export function ListEditor(props: {
               <input type="checkbox" checked={forPacks()} onChange={(e) => setForPacks(e.currentTarget.checked)} />
               For starter packs: people on it can ask to be left out of them
             </label>
-          </Show>
-          <Show when={where() !== 'public' && purpose() === MOD}>
-            <OptionCards
-              legend="For you, it"
-              name="list-hidden-kind"
-              value={hiddenKind()}
-              options={[
-                {value: 'mute', label: 'Mutes', detail: 'Mutes everyone on it; you can switch later'},
-                {value: 'block', label: 'Blocks', detail: 'Blocks everyone on it; you can switch later'},
-              ]}
-              onChange={(v) => setHiddenKind(v)}
-            />
           </Show>
         </Show>
         {/* The picture on the left with its buttons under it; the name and description beside it. Hidden lists have no picture. */}
