@@ -26,7 +26,7 @@ export type AppSettings = {
   matchBackdrop: boolean
   /** Phone layout: the backdrop shows in a strip down each side of the page. */
   backdropSides: boolean
-  /** In the phone app: links to other sites open in the in-app browser, or the phone's browser. */
+  /** Where the host offers it: links to other sites open in its own browser, or the device's browser. */
   openLinksIn: 'app' | 'browser'
   /** Kryphocron posting defaults: "New posts start as" and the default audience. */
   postingDefaults: PrivateDefaults

@@ -72,7 +72,7 @@ export function ZenithSettings() {
           onChange={(v) => setSettings('viewCounts', v)}
         />
       </Group>
-      {/* Only in the phone app: in a browser, a link opens as the browser opens links. */}
+      {/* Only where the host offers it: in a plain browser, a link opens as the browser opens links. */}
       <Show when={inApp()}>
         <Group title="Links">
           <Choice
