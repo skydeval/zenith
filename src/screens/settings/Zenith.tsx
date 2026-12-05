@@ -2,9 +2,10 @@ import {Show} from 'solid-js'
 
 import {UMBRAE_BUILD} from '#/horizon/umbrae/switch'
 
-import {Group, LinkRows, SettingsPage, Toggle} from '../../components/settings'
+import {Choice, Group, LinkRows, SettingsPage, Toggle} from '../../components/settings'
 import {umbraePrism} from '../../horizon/umbrae'
 import {phone} from '../../lib/phone'
+import {inApp} from '../../lib/app-links'
 import {ampOffered} from '../../state/amp'
 import {type ColumnOpening, setSettings, settings} from '../../state/settings'
 
@@ -71,6 +72,21 @@ export function ZenithSettings() {
           onChange={(v) => setSettings('viewCounts', v)}
         />
       </Group>
+      {/* Only in the phone app: in a browser, a link opens as the browser opens links. */}
+      <Show when={inApp()}>
+        <Group title="Links">
+          <Choice
+            legend="Open links to other sites"
+            name="open-links"
+            value={settings.openLinksIn ?? 'app'}
+            options={[
+              {value: 'app', label: 'In Zenith Social'},
+              {value: 'browser', label: 'In your browser'},
+            ]}
+            onChange={(v) => setSettings('openLinksIn', v as 'app' | 'browser')}
+          />
+        </Group>
+      </Show>
       <Show when={ampOffered()}>
         <Group title="Music player">
           <Toggle

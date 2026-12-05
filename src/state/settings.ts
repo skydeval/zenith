@@ -26,6 +26,8 @@ export type AppSettings = {
   matchBackdrop: boolean
   /** Phone layout: the backdrop shows in a strip down each side of the page. */
   backdropSides: boolean
+  /** In the phone app: links to other sites open in the in-app browser, or the phone's browser. */
+  openLinksIn: 'app' | 'browser'
   /** Kryphocron posting defaults: "New posts start as" and the default audience. */
   postingDefaults: PrivateDefaults
   /** Language preferences: codes are BCP-47 without region; post languages are comma-joined. */
@@ -140,6 +142,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   southern: false,
   matchBackdrop: true,
   backdropSides: true,
+  openLinksIn: 'app',
   postingDefaults: DEFAULT_PRIVATE_DEFAULTS,
   languages: defaultLanguages(),
   requireAltText: false,

@@ -10,6 +10,7 @@ import {applyPalette, paletteFor, setActiveBackdropColours} from '../state/backd
 import {settings} from '../state/settings'
 import {theme} from '../state/theme'
 import {followThemeInSystemBars} from '../lib/system-bars'
+import {startAppLinks} from '../lib/app-links'
 
 /*
  * The backdrop as one fixed layer behind the page, painted with the core
@@ -38,6 +39,7 @@ function useViewport() {
 
 export function Backdrop() {
   followThemeInSystemBars()
+  startAppLinks()
   const frame = useViewport()
   const [tick, setTick] = createSignal(0)
   const timer = setInterval(() => setTick((n) => n + 1), RESOLVE_EVERY_MS)
