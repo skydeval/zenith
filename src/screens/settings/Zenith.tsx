@@ -19,13 +19,12 @@ const set = (key: keyof ColumnOpening) => (v: boolean) => setSettings('columns',
 export function ZenithSettings() {
   return (
     <SettingsPage title="Zenith" back={{href: '/settings', label: 'Settings'}}>
+      {/* Not on a phone: everything opens in place there, so these do nothing (they still follow the account to wider screens). */}
+      <Show when={!phone()}>
       <Group
         title="Columns"
         description="What opens in a new column. Turned off, it opens in the column you’re in, and Back returns. These follow your account to your other devices."
       >
-        <Show when={phone()}>
-          <p class="setting-tip">On a phone everything opens in place, so these apply on wider screens.</p>
-        </Show>
         <Toggle
           id="columns-replies"
           label="Open your replies in a new column"
@@ -62,6 +61,7 @@ export function ZenithSettings() {
           onChange={set('chats')}
         />
       </Group>
+      </Show>
       <Group title="Posts">
         <Toggle
           id="view-counts"
