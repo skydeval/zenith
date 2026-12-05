@@ -1134,7 +1134,8 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
             <span aria-hidden="true">ⓘ</span>
           </button>
         </Show>
-        <Show when={props.slot.kind === 'notifications' || props.slot.kind === 'following'}>
+        {/* Not on a phone: there Notifications is always live (Home's feeds have no box). */}
+        <Show when={!props.phone && (props.slot.kind === 'notifications' || props.slot.kind === 'following')}>
           <label class="col-live" title={props.slot.kind === 'following' ? 'Load new posts as they come' : 'Load new notifications as they come'}>
             <input
               type="checkbox"
@@ -1203,7 +1204,8 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
               </Match>
               <Match when={props.slot.kind === 'notifications'}>
                 <Suspense fallback={<p class="muted pad">Loading…</p>}>
-                  <Notifications inColumn live={live} pauseLive={() => setLive(false)} />
+                  {/* A phone's Notifications: new ones come in at the top, or wait behind Show N new while you're scrolled down. */}
+                  <Notifications inColumn live={props.phone ? () => true : live} pauseLive={props.phone ? undefined : () => setLive(false)} />
                 </Suspense>
               </Match>
               <Match when={props.slot.kind === 'engagement' && (props.slot as Extract<BoxContent, {kind: 'engagement'}>)}>

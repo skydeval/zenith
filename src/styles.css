@@ -70,6 +70,13 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/*
+ * No browser tap flash: on Android it lit up the whole post (a tappable
+ * box) when one of its buttons was tapped. A post's buttons dim as they're
+ * pressed instead, and keyboard focus keeps its own outline.
+ */
+html { -webkit-tap-highlight-color: transparent; }
+.post-actions .act:active, .post-actions .menu-btn:active { opacity: 0.6; }
 body {
   margin: 0;
   background: var(--bg);
