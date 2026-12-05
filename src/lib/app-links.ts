@@ -64,11 +64,13 @@ export function startAppLinks() {
   if (started || !inApp() || !canOpenOutside()) return
   started = true
   /*
-   * Links: last in line (on window, as it bubbles), so a link's own handler
-   * (the warning for a link that isn't where its text says) goes first and
-   * can stop it.
+   * Links: on the document, as it bubbles. Solid's own handlers sit there
+   * too and were added first, so a link's handler (the warning for a link
+   * that isn't where its text says) goes first and can stop it; and a link
+   * that stops the click going further (a post's links and link cards, so
+   * the post doesn't open too) still reaches this, which window wouldn't.
    */
-  window.addEventListener('click', (e) => {
+  document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0) return
     const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
     if (!a || a.hasAttribute('download')) return
