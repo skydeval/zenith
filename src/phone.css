@@ -139,9 +139,20 @@
 
 @media (max-width: 799px) {
   /* "Show N new posts": a big target (WCAG 2.5.8), and below Home's bar while that's showing. */
-  .notif-new-btn { min-height: 48px; padding: 12px 22px; font-size: calc(1rem * var(--fs)); font-weight: 700; }
-  .notif-new-btn .icon { width: 20px; height: 20px; }
-  .phone:not(.bars-hidden) .phone-feed .column:not(.stacked) .notif-new { top: var(--phone-top-h, 96px); }
+  /*
+   * "Show N new": a round up arrow with the count on it, low on the left
+   * across from New post, so it neither covers the posts at the top nor
+   * moves as Home's bar comes and goes. Its name still says it in full
+   * (WCAG 2.5.8: 52px).
+   */
+  .notif-new-btn {
+    position: fixed; left: max(20px, var(--inset-left)); bottom: calc(var(--dock-h, 110px) + 16px); z-index: 9;
+    width: 52px; height: 52px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  }
+  .notif-new-btn > .icon:not(.new-up) { display: none; }
+  .notif-new-btn .new-up { display: block; width: 24px; height: 24px; }
+  .notif-new-btn .new-count { display: block; top: -4px; right: -4px; min-width: 20px; height: 20px; line-height: 20px; font-size: calc(0.6875rem * var(--fs)); box-shadow: 0 0 0 2px var(--surface); }
+  .notif-new-btn .new-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 @media (max-width: 799px) {

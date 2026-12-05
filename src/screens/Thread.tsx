@@ -75,7 +75,6 @@ type Lens = {state?: LensState; queueId?: string; below: number}
 function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens; linked?: boolean; rails?: TreeRails; parentHandle?: (uri: string | undefined) => string | undefined}) {
   const depth = () => Math.max(0, props.item.depth - 1)
   /* Thread Lens: the lens's own row for more replies under this post. */
-  const lensMore = () => props.lens?.state?.markers.get(props.item.uri)?.kind === 'replies'
   return (
     <li class="thread-reply" style={props.tree ? {'--indent': String(props.rails?.indent ?? 0)} : undefined} classList={{tree: props.tree, chained: !props.tree && depth() > 0}}>
       {/* Tree view: the branch lines into this reply, and past it for the levels still going (lib/thread-tree.ts). */}
@@ -113,10 +112,7 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
             >
               {(gap) => <LensGap gap={gap()} queueId={props.lens?.queueId} />}
             </Show>
-            {/* No "N more replies" link: the reply count beside the post says it, and opening the post shows them. */}
-            <Show when={lensMore()}>
-              <LensMore kind="replies" uri={props.item.uri} depth={props.item.depth} below={props.lens!.below} queueId={props.lens?.queueId} />
-            </Show>
+            {/* No "N more replies" or "Load more replies" under a reply: the reply count beside the post says it, and opening the post shows them. */}
           </>
         )}
       </Show>

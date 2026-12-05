@@ -241,7 +241,11 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
         <div class="notif-new" role="status">
           <Show when={pending() > 0}>
             <button type="button" class="btn primary notif-new-btn" style={showNewStyle()} onClick={(e) => fresh() && apply(fresh()!, e.currentTarget)}>
-              <span>
+              <svg class="icon new-up" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+              <span class="badge new-count" aria-hidden="true">{pending() > 99 ? '99+' : pending()}</span>
+              <span class="new-label">
                 Show {pending()} new {pending() === 1 ? 'post' : 'posts'}
               </span>
             </button>

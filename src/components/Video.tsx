@@ -11,6 +11,7 @@ import {uploadedVideoRef} from '../lib/video-ref'
 import {resolvePdsForIdentifier} from '#/state/queries/pds-detection'
 import {showError, showMessage} from '../state/interactions'
 import {focusAfter} from '../lib/focus'
+import {claimAudio} from '../lib/audio-focus'
 
 /*
  * A post's video: HLS through Bluesky's small player, or hls.js if that
@@ -37,6 +38,9 @@ async function saveUploadedVideo(ref: {did: string; cid: string}, name: string) 
   showMessage('Saving the video…')
   await saveFile(url, `${name}.*`)
 }
+
+/* Whether streams can be fed to a video element (Media Source, or Safari's Managed Media Source). */
+const hasMediaSource = () => typeof window !== 'undefined' && ('MediaSource' in window || 'ManagedMediaSource' in window)
 
 /* The video that popped out on scrolling away, put back (and paused) when another one does. */
 let poppedOne: (() => void) | undefined
@@ -86,7 +90,12 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     try {
       if (playsAsDirectSource(props.playlist)) {
         el.src = directSourceUrl(props.playlist)
-      } else if (el.canPlayType('application/vnd.apple.mpegurl')) {
+      } else if (!hasMediaSource() && el.canPlayType('application/vnd.apple.mpegurl')) {
+        /*
+         * The browser's own HLS only where there's no Media Source (an
+         * iPhone): Android's web view says it can play HLS ("maybe") and
+         * then can't.
+         */
         el.src = props.playlist
       } else {
         await attachLight().catch(() => attachHlsJs())
@@ -338,12 +347,19 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
       <video
         ref={el}
         loop
-        onPlay={sync}
+        onPlay={() => {
+          sync()
+          if (el) claimAudio(el)
+        }}
         onPause={sync}
         onEnded={sync}
         onTimeUpdate={sync}
         onDurationChange={sync}
-        onVolumeChange={sync}
+        onVolumeChange={() => {
+          sync()
+          /* Unmuted while playing: its sound takes over from the music and any other video. */
+          if (el) claimAudio(el)
+        }}
         onLoadedMetadata={() => {
           sync()
           if (!hls) {
