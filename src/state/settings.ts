@@ -18,6 +18,8 @@ import {DEFAULT_PRIVATE_DEFAULTS, type PrivateDefaults} from '#/horizon/private/
 export type AppSettings = {
   v: 2
   appearance: Appearance
+  /** The phone layout's own theme, backdrop and text (state/appearance.ts); null until first changed there, until then the same as appearance. */
+  phoneAppearance: Appearance | null
   /** Device-only: backdrop softness in dim and dark. */
   softness: SoftnessValues
   grain: boolean
@@ -137,6 +139,7 @@ export const DEFAULT_COLUMNS: ColumnOpening = {replies: true, notifications: tru
 export const DEFAULT_SETTINGS: AppSettings = {
   v: 2,
   appearance: DEFAULT_APPEARANCE,
+  phoneAppearance: null,
   softness: DEFAULT_SOFTNESS,
   grain: false,
   southern: false,
@@ -182,6 +185,7 @@ function read(did: string): AppSettings {
       ...structuredClone(DEFAULT_SETTINGS),
       ...parsed,
       appearance: {...DEFAULT_APPEARANCE, ...(parsed.appearance ?? {})},
+      phoneAppearance: parsed.phoneAppearance ? {...DEFAULT_APPEARANCE, ...parsed.phoneAppearance} : null,
       softness: {...DEFAULT_SOFTNESS, ...(parsed.softness ?? {})},
       postingDefaults: {...DEFAULT_PRIVATE_DEFAULTS, ...(parsed.postingDefaults ?? {})},
       languages: {...DEFAULT_SETTINGS.languages, ...(parsed.languages ?? {})},
@@ -210,7 +214,7 @@ const DEVICE_ONLY = new Set<keyof AppSettings>(['v', 'softness'])
 export const SYNCED_FIELDS = (Object.keys(DEFAULT_SETTINGS) as Array<keyof AppSettings>).filter((f) => !DEVICE_ONLY.has(f))
 export const syncKey = (field: keyof AppSettings) => (field === 'labelStyles' ? 'labelStyles' : `settings.${field}`)
 /* Groups of choices: one from another device fills in what it doesn't know with the defaults. */
-const MERGED = new Set<keyof AppSettings>(['appearance', 'postingDefaults', 'languages', 'columns'])
+const MERGED = new Set<keyof AppSettings>(['appearance', 'phoneAppearance', 'postingDefaults', 'languages', 'columns'])
 
 const state = createRoot(() => {
   const [settings, setSettings] = createStore<AppSettings>(structuredClone(DEFAULT_SETTINGS))
@@ -273,7 +277,8 @@ for (const field of SYNCED_FIELDS) {
     read: () => JSON.parse(JSON.stringify(state.settings[field])) as unknown,
     apply: (v) => {
       if (!fitsSetting(field, v)) return
-      const next = MERGED.has(field) ? {...(DEFAULT_SETTINGS[field] as object), ...(v as object)} : v
+      const base = field === 'phoneAppearance' ? DEFAULT_APPEARANCE : (DEFAULT_SETTINGS[field] as object)
+      const next = MERGED.has(field) ? {...base, ...(v as object)} : v
       state.setSettings(field, (typeof next === 'object' ? reconcile(next as never) : next) as never)
       state.applied(field)
     },

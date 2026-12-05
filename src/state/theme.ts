@@ -1,6 +1,6 @@
 import {createMemo, createRoot, createSignal} from 'solid-js'
 
-import {settings} from './settings'
+import {appearance} from './appearance'
 
 export type ThemeName = 'light' | 'dim' | 'dark'
 
@@ -19,5 +19,5 @@ export const theme = createRoot(() => {
   const query = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : undefined
   const [prefersDark, setPrefersDark] = createSignal(!!query?.matches)
   query?.addEventListener?.('change', (e) => setPrefersDark(e.matches))
-  return createMemo<ThemeName>(() => resolveTheme(settings.appearance.colorMode, settings.appearance.darkTheme, prefersDark()))
+  return createMemo<ThemeName>(() => resolveTheme(appearance().colorMode, appearance().darkTheme, prefersDark()))
 })

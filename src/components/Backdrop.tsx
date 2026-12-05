@@ -9,6 +9,7 @@ import {BACKDROPS} from '#/horizon/switches'
 import {applyPalette, paletteFor, setActiveBackdropColours} from '../state/backdrop-colours'
 import {settings} from '../state/settings'
 import {theme} from '../state/theme'
+import {appearance} from '../state/appearance'
 import {followThemeInSystemBars} from '../lib/system-bars'
 import {startAppLinks} from '../lib/app-links'
 
@@ -48,8 +49,8 @@ export function Backdrop() {
   createEffect(() => {
     const root = document.documentElement
     root.dataset.theme = theme()
-    root.dataset.font = settings.appearance.font ?? 'theme'
-    root.dataset.fontSize = settings.appearance.fontSize ?? 'default'
+    root.dataset.font = appearance().font ?? 'theme'
+    root.dataset.fontSize = appearance().fontSize ?? 'default'
     /* Accessibility settings, read by the stylesheet. */
     root.dataset.motion = settings.reduceMotion === 'on' ? 'reduce' : 'system'
     root.dataset.underlineLinks = settings.underlineLinks ? 'all' : 'text'
@@ -77,7 +78,7 @@ export function Backdrop() {
    */
   const colourId = createMemo(() => {
     void tick()
-    const a = settings.appearance
+    const a = appearance()
     if (settings.matchBackdrop === false || a.backdrop === BACKDROP_CUSTOM) return undefined
     return resolveBackdrop(a, undefined, {month: new Date().getMonth(), southern: settings.southern})?.id
   })
@@ -95,7 +96,7 @@ export function Backdrop() {
 
   const style = createMemo(() => {
     void tick()
-    const a = settings.appearance
+    const a = appearance()
     if (!BACKDROPS) return undefined
     const resolved = resolveBackdrop(a, undefined, {month: new Date().getMonth(), southern: settings.southern})
     if (!resolved) return undefined

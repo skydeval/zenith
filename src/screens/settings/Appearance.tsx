@@ -34,9 +34,12 @@ import {
 import {BackdropSwatch} from '../../components/BackdropSwatch'
 import {Dialog} from '../../components/Dialog'
 import {focusAfter} from '../../lib/focus'
+import {phone} from '../../lib/phone'
 import {Choice, Group, SettingsPage, Toggle} from '../../components/settings'
 import {LabelColours} from './LabelColours'
 import {setSettings, settings} from '../../state/settings'
+import {appearance, setAppearance} from '../../state/appearance'
+import type {Appearance} from '#/horizon/appearance/model'
 
 /*
  * Appearance, with its Zenith sections, on the app's own settings.
@@ -69,13 +72,13 @@ function nameOf(def: BackdropDef) {
 
 function BackdropPicker() {
   const [hover, setHover] = createSignal<{section: string; name: string}>()
-  const selected = () => settings.appearance.backdrop
+  const selected = () => appearance().backdrop
   const season = () => ({month: new Date().getMonth(), southern: settings.southern})
-  const pick = (id: string) => setSettings('appearance', 'backdrop', id)
+  const pick = (id: string) => setAppearance('backdrop', id)
   /* The auto backdrops show what they'd draw now. */
   const shown = (def: BackdropDef) =>
     def.id === BACKDROP_SKIES_AUTO || def.id === BACKDROP_SEASON_AUTO
-      ? (resolveBackdrop({...settings.appearance, backdrop: def.id}, undefined, season()) ?? def)
+      ? (resolveBackdrop({...appearance(), backdrop: def.id}, undefined, season()) ?? def)
       : def
 
   return (
@@ -135,7 +138,7 @@ function BackdropPicker() {
       />
       <label class="swatch custom-chip">
         <input type="radio" name="backdrop" class="sr" value={BACKDROP_CUSTOM} checked={selected() === BACKDROP_CUSTOM} onChange={() => pick(BACKDROP_CUSTOM)} />
-        <BackdropSwatch def={customDef(settings.appearance.custom) as BackdropDef} size={14} round />
+        <BackdropSwatch def={customDef(appearance().custom) as BackdropDef} size={14} round />
         <span>Custom</span>
       </label>
       <Show when={selected() === BACKDROP_SEASON_AUTO}>
@@ -206,13 +209,13 @@ function ColorField(props: {id: string; label: string; draft: ColorDraft; onChan
 }
 
 function CustomEditor() {
-  const [state, setState] = createSignal<EditorState>(initEditor(settings.appearance.custom))
+  const [state, setState] = createSignal<EditorState>(initEditor(appearance().custom))
   /* Apply each valid change at once, as the backdrop's preview. */
   createEffect(
     on(state, (s) => {
       if (!isEditorValid(s)) return
       const next = editorConfig(s)
-      if (!sameConfig(next, settings.appearance.custom)) setSettings('appearance', 'custom', next)
+      if (!sameConfig(next, appearance().custom)) setAppearance('custom', next)
     }),
   )
   const update = (fn: (s: EditorState) => EditorState) => setState((s) => fn(s))
@@ -323,16 +326,16 @@ function CustomEditor() {
   )
 }
 
-function Presets(props: {onLoad: (custom: typeof settings.appearance.custom) => void}) {
+function Presets(props: {onLoad: (custom: Appearance['custom']) => void}) {
   const slots = () => {
-    const p = (settings.appearance.presets ?? []) as Array<{custom: typeof settings.appearance.custom; savedAt: string} | null>
+    const p = (appearance().presets ?? []) as Array<{custom: Appearance['custom']; savedAt: string} | null>
     return Array.from({length: PRESET_SLOT_COUNT}, (_, i) => p[i] ?? null)
   }
   const [replacing, setReplacing] = createSignal<number>()
   const save = (i: number) => {
     const next = [...slots()]
-    next[i] = {custom: {...settings.appearance.custom}, savedAt: new Date().toISOString()}
-    setSettings('appearance', 'presets', next as never)
+    next[i] = {custom: {...appearance().custom}, savedAt: new Date().toISOString()}
+    setAppearance('presets', next as never)
   }
   return (
     <fieldset class="presets">
@@ -352,7 +355,7 @@ function Presets(props: {onLoad: (custom: typeof settings.appearance.custom) => 
                 onClick={() => {
                   const s = slot
                   if (s) {
-                    setSettings('appearance', 'custom', {...s.custom})
+                    setAppearance('custom', {...s.custom})
                     props.onLoad(s.custom)
                   }
                 }}
@@ -426,27 +429,30 @@ function SoftnessSliders() {
 export function AppearanceSettings() {
   return (
     <SettingsPage title="Appearance">
+      <p class="setting-tip pad">
+        {phone() ? 'Theme, backdrop and text here are for phones: they follow your account to your other phones, and wider screens keep their own.' : 'Theme, backdrop and text here are for wider screens: they follow your account to your other computers and tablets, and phones keep their own.'}
+      </p>
       <Group title="Theme">
         <Choice
           legend="Color mode"
           name="color-mode"
-          value={settings.appearance.colorMode ?? 'system'}
+          value={appearance().colorMode ?? 'system'}
           options={[
             {value: 'system', label: 'System'},
             {value: 'light', label: 'Light'},
             {value: 'dark', label: 'Dark'},
           ]}
-          onChange={(v) => setSettings('appearance', 'colorMode', v)}
+          onChange={(v) => setAppearance('colorMode', v)}
         />
         <Choice
           legend="Dark theme"
           name="dark-theme"
-          value={settings.appearance.darkTheme ?? 'dark'}
+          value={appearance().darkTheme ?? 'dark'}
           options={[
             {value: 'dim', label: 'Dim'},
             {value: 'dark', label: 'Dark'},
           ]}
-          onChange={(v) => setSettings('appearance', 'darkTheme', v)}
+          onChange={(v) => setAppearance('darkTheme', v)}
         />
         <Toggle
           id="match-backdrop"
@@ -467,23 +473,23 @@ export function AppearanceSettings() {
         <Choice
           legend="Font"
           name="font"
-          value={settings.appearance.font ?? 'theme'}
+          value={appearance().font ?? 'theme'}
           options={[
             {value: 'theme', label: 'Theme'},
             {value: 'system', label: 'System'},
           ]}
-          onChange={(v) => setSettings('appearance', 'font', v)}
+          onChange={(v) => setAppearance('font', v)}
         />
         <Choice
           legend="Font size"
           name="font-size"
-          value={settings.appearance.fontSize ?? 'default'}
+          value={appearance().fontSize ?? 'default'}
           options={[
             {value: 'smaller', label: 'Smaller'},
             {value: 'default', label: 'Default'},
             {value: 'larger', label: 'Larger'},
           ]}
-          onChange={(v) => setSettings('appearance', 'fontSize', v)}
+          onChange={(v) => setAppearance('fontSize', v)}
         />
       </Group>
       <Group title="Backdrops">
