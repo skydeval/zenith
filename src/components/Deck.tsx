@@ -69,7 +69,8 @@ import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
 import {reducedMotion, scrollBehavior} from '../lib/motion'
 import {umbraeReadable} from '../horizon/umbrae'
-import {MenuIcon, BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, PersonIcon} from './Icons'
+import {MenuIcon, BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, PersonIcon, ShieldIcon} from './Icons'
+import {inboxUnreadTotal} from '../state/mod-inbox'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const ComposeEditor = lazy(() => import('./Composer').then((m) => ({default: m.ComposeEditor})))
@@ -335,6 +336,19 @@ export function scrollDeckHome() {
   placeInDeck(following, 0)
 }
 
+/* What's new beside a Go to item (a badge on its icon when folded), and said in its name. */
+function Count(props: {n?: () => number}) {
+  const n = () => props.n?.() ?? 0
+  return (
+    <Show when={n() > 0}>
+      <span class="badge menu-link-count" aria-hidden="true">
+        {n() > 99 ? '99+' : n()}
+      </span>
+      <span class="sr">, {n()} new</span>
+    </Show>
+  )
+}
+
 function GoTo() {
   const {bridge} = useApp()
   const open = () => drawerOpen('nav')
@@ -344,7 +358,7 @@ function GoTo() {
    * Home is the whole deck, never one column: it's never marked.
    */
   const path = (s: Box) => (s.kind === 'route' ? s.path.split('?')[0]! : undefined)
-  const items = (): Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void; current?: (s: Box) => boolean}> => [
+  const items = (): Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void; current?: (s: Box) => boolean; count?: () => number}> => [
     /* Home opens Following, or brings its column to the front. */
     {label: 'Home', icon: HomeIcon, href: '/', onSelect: scrollDeckHome},
     {label: 'Feeds', icon: HashIcon, href: '/feeds', current: (s) => path(s) === '/feeds'},
@@ -357,6 +371,8 @@ function GoTo() {
           /* Umbrae communities, where Umbrae reads for this account. */
           ...(umbraeReadable() ? [{label: 'Communities', icon: PeopleIcon, href: '/communities', current: (s: Box) => path(s) === '/communities'}] : []),
           {label: 'Profile', icon: PersonIcon, href: profilePath(bridge.clients.handle), current: (s: Box) => path(s) === profilePath(bridge.clients.handle)},
+          /* On a phone there's no top bar with its shield: the moderation inbox is here, with what's new. */
+          ...(phone() ? [{label: 'Moderation inbox', icon: ShieldIcon, href: '/moderation/inbox', current: (s: Box) => path(s) === '/moderation/inbox', count: inboxUnreadTotal}] : []),
         ]),
     {label: 'Settings', icon: GearIcon, href: '/settings', current: (s) => !!path(s) && inSettings(path(s)!)},
   ]
@@ -387,6 +403,7 @@ function GoTo() {
                   <a href={href()} class="menu-link" classList={{active: here()}} aria-current={here() ? 'page' : undefined} title={open() ? undefined : it.label} onClick={() => it.onSelect?.()}>
                     {it.icon()}
                     <span class="menu-link-label">{it.label}</span>
+                    <Count n={it.count} />
                   </a>
                 )}
               </Show>

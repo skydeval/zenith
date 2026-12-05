@@ -1429,6 +1429,10 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .menu-link.active, .menu-link.active .icon { color: var(--accent); font-weight: 600; }
 .menu-nav.compact .menu-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px; }
 .menu-nav.compact .menu-link { width: auto; padding: 7px 6px; }
+/* A Go to item's count of what's new: at the end of its row; folded, on its icon's corner. */
+.menu-link { position: relative; }
+.menu-link .menu-link-count { position: static; margin-left: auto; }
+.menu-nav.compact .menu-link .menu-link-count { position: absolute; top: 0; right: -2px; margin: 0; }
 .menu-nav.compact .menu-link-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* A hover card around an avatar keeps the avatar's own box. */
