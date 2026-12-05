@@ -2,7 +2,8 @@ import {nanoid} from 'nanoid'
 import {isOwnPrivate} from '#/horizon/umbrae/private-writes'
 import {isPrivateSpaceUri, ownerOf} from '../horizon/private-reading'
 import {accountLabel} from '../state/handles'
-import {createEffect, createMemo, createResource, createSignal, For, Index, on, onCleanup, onMount, Show, untrack} from 'solid-js'
+import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, Index, on, onCleanup, onMount, Show, untrack} from 'solid-js'
+import type {JSX} from 'solid-js'
 
 import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
 import {chooseComposeVisibility} from '#/horizon/private/composer/state'
@@ -1281,6 +1282,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 )
                 return (
                 <blockquote class="composer-parent">
+                  <ComposeExpand label={`@${p().author.handle}'s post`}>
                   <span class="composer-parent-name">
                     <Show when={fronters()}>
                       {(f) => (
@@ -1294,6 +1296,14 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     <AuthorPronouns did={p().author.did} fallback={(p().author as {pronouns?: string}).pronouns} fronters={fronters()} />
                   </span>
                   <RichText text={p().record.text} class="composer-parent-text" inline marks />
+                  {/* Its pictures (tap one to see it whole), GIF, video, link card or the post it quotes, as the post shows them. */}
+                  <Show when={p().embed}>
+                    {(e) => {
+                      const mod = createMemo(() => moderatePostView(p(), 'list'))
+                      return <Embed embed={e()} record={p().record} author={p().author.handle} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} depth={1} />
+                    }}
+                  </Show>
+                  </ComposeExpand>
                 </blockquote>
                 )
               }}
@@ -2033,6 +2043,43 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
 
 const MAX_ALT = 2000
 
+/*
+ * The post you're replying to or quoting, in the composer: all of it (its
+ * whole text, pictures, link card, the post it quotes). A long one starts
+ * folded to a few lines' height with Show more, so what you're writing stays
+ * in view; Show less folds it again.
+ */
+function ComposeExpand(props: {label: string; children: JSX.Element}) {
+  const id = createUniqueId()
+  const [open, setOpen] = createSignal(false)
+  const [long, setLong] = createSignal(false)
+  let box: HTMLDivElement | undefined
+  onMount(() => {
+    if (!box) return
+    const el = box
+    const measure = () => setLong(el.scrollHeight > el.clientHeight + 2 || (open() && el.scrollHeight > FOLDED_PX + 2))
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    for (const c of el.children) ro.observe(c)
+    measure()
+    onCleanup(() => ro.disconnect())
+  })
+  return (
+    <>
+      <div ref={box} id={id} class="cmp-expand" classList={{open: open(), long: long()}} style={{'--folded': `${FOLDED_PX}px`}}>
+        {props.children}
+      </div>
+      <Show when={long()}>
+        <button type="button" class="linklike cmp-expand-btn" aria-expanded={open()} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+          {open() ? 'Show less' : 'Show more'}
+          <span class="sr"> of {props.label}</span>
+        </button>
+      </Show>
+    </>
+  )
+}
+const FOLDED_PX = 180
+
 /* The post being quoted, under what you write: whose it is and what it says. */
 function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
   const fronters = usePostFronters(
@@ -2043,6 +2090,7 @@ function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
   const mod = createMemo(() => moderatePostView(props.post, 'list'))
   return (
     <figure class="cmp-quote" aria-label={`Quoting @${props.post.author.handle}`}>
+      <ComposeExpand label={`@${props.post.author.handle}'s post`}>
       <div class="cmp-quote-head">
         <Avatar profile={props.post.author} size={20} noCard />
         <span class="cmp-quote-name">
@@ -2065,6 +2113,7 @@ function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
       <Show when={props.post.embed}>
         {(e) => <Embed embed={e()} record={props.post.record} author={props.post.author.handle} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} depth={1} />}
       </Show>
+      </ComposeExpand>
     </figure>
   )
 }

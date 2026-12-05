@@ -980,11 +980,17 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .composer-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 .composer-form { display: grid; gap: 10px; padding: 16px; }
 .composer-title { font-family: var(--display); font-size: calc(1.0625rem * var(--fs)); margin: 0; }
-.composer-parent { margin: 0; padding: 8px 10px; border-left: 3px solid var(--line); color: var(--muted); font-size: calc(0.875rem * var(--fs)); display: grid; gap: 2px; max-height: 6.5em; overflow: hidden; }
+.composer-parent { margin: 0; padding: 8px 10px; border-left: 3px solid var(--line); color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
 /* A code block needs more room than a few lines of text, so the preview grows for one instead of cutting it off. */
-.composer-parent:has(.post-codeblock) { max-height: 16em; padding-bottom: 12px; }
 .composer-parent .post-codeblock { margin-bottom: 2px; }
 .composer-parent-name { font-weight: 600; }
+/* The replied-to or quoted post in the composer: folded to a few lines' height until Show more, then all of it. */
+.cmp-expand { display: grid; gap: 4px; max-height: var(--folded, 180px); overflow: hidden; position: relative; }
+.cmp-expand.open { max-height: none; }
+.cmp-expand > * { min-width: 0; }
+.cmp-expand.long:not(.open)::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: linear-gradient(transparent, var(--surface)); pointer-events: none; }
+.cmp-expand .embed, .cmp-expand .media, .cmp-expand .video { margin-top: 6px; }
+.cmp-expand-btn { justify-self: start; margin-top: 4px; font-size: calc(0.8125rem * var(--fs)); font-weight: 600; }
 .composer-parent-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .composer-form textarea { font: inherit; font-size: calc(1rem * var(--fs)); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: vertical; min-height: 110px; }
 /* Alt text, GIF and video descriptions: a ring when focused (WCAG 2.4.7). The post's own text box has its line under it (.cf). */
@@ -2127,7 +2133,7 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .cmp-quote-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: calc(0.875rem * var(--fs)); min-width: 0; }
 .cmp-quote-name { font-weight: 700; }
 .cmp-quote-handle { color: var(--muted); }
-.cmp-quote-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.cmp-quote-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* An audio file has no picture: the docked player keeps no room for one. */
 .music-amp-video.audio-only, .music-amp-video.mini-hidden { display: none; }
 /* Folded down: one row of its main buttons. */

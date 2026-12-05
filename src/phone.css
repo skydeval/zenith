@@ -141,6 +141,8 @@
     height: 100dvh;
   }
   .phone-compose .compose-stack { flex: 1; margin: 0; padding: 0; list-style: none; }
+  /* Full screen, nowhere to move it: no grip (or its Move menu). */
+  .phone-compose .cmp-grip { display: none; }
 
   /* Messages sit above the dock, not under it. */
   .toast-region { bottom: calc(var(--dock-h, 110px) + 12px); }
