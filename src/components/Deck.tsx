@@ -1069,7 +1069,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
   return (
     <section
       class="column"
-      classList={{over: dragOver() === props.index() && !held(), held: held(), page: isPage, pinned: pinned(), 'phone-page': !!props.phone, stacked: stack().length > 0}}
+      classList={{over: dragOver() === props.index() && !held(), held: held(), page: isPage, pinned: pinned(), 'phone-page': !!props.phone, stacked: shown() > 0}}
       data-slot={props.index()}
       data-box-id={props.slot.id}
       data-kind={props.slot.kind}

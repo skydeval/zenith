@@ -126,10 +126,23 @@ function keepInside(list: HTMLElement) {
   /* Still too wide for where it is: slid back in. */
   const shift = r.right > box.right - 4 ? box.right - 4 - r.right : r.left < box.left + 4 ? box.left + 4 - r.left : 0
   if (shift) list.style.transform = `translateX(${Math.round(Math.max(box.left + 4 - r.left, shift))}px)`
-  /* Up only when the browser window would cut it off below, and there's room above. */
-  if (button && r.bottom > innerHeight - 4 && button.top > r.height + 8) {
-    list.style.top = 'auto'
-    list.style.bottom = 'calc(100% + 4px)'
+  /*
+   * Cut off below (by the window, or by what it scrolls in: on a phone, the
+   * page ends at the player and tabs): up, when there's more room above.
+   * Taller than either side: it scrolls, in the larger one.
+   */
+  if (button && r.bottom > box.bottom - 4) {
+    const above = button.top - box.top - 8
+    const below = box.bottom - button.bottom - 8
+    if (above > below) {
+      list.style.top = 'auto'
+      list.style.bottom = 'calc(100% + 4px)'
+    }
+    const room = Math.max(above, below)
+    if (r.height > room) {
+      list.style.maxHeight = `${Math.max(120, Math.floor(room))}px`
+      list.style.overflowY = 'auto'
+    }
   }
 }
 

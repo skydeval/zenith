@@ -24,6 +24,13 @@
 
   /* Home: its own bar over the feeds (their names as tabs); a feed's own title row only once something's open on top. */
   .phone-home .column.phone-page:not(.stacked) > .col-head { display: none; }
+  /*
+   * A page opened on Home: its bar laid over the top instead of pushing the
+   * feed down, so Back's slide shows the feed already in its place (Home's
+   * bar back at once), with nothing jumping when the page is gone.
+   */
+  .phone-home .column.phone-page > .col-head { position: absolute; top: 0; left: 0; right: 0; z-index: 6; height: 52px; background: var(--surface); }
+  .phone-home .column.phone-page .col-body > .col-layer:not(:first-child) { padding-top: 52px; }
   .phone-home .column.phone-page:not(.stacked) .phone-menu-btn { display: none; }
   .phone-feed .col-body > .col-layer:first-child { padding-top: var(--phone-top-h, 96px); }
   .phone-top {
