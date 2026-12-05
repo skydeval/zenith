@@ -17,8 +17,9 @@
   .music-phone .music-strip { overflow: hidden; }
   .phone [hidden] { display: none !important; }
   .phone-screens { flex: 1; min-height: 0; position: relative; }
-  /* Backdrop down the sides (Settings › Appearance): the pages sit in from each edge, the backdrop showing either side. */
-  .phone.backdrop-sides .phone-screens { margin: 0 max(8px, var(--inset-right)) 0 max(8px, var(--inset-left)); }
+  /* Backdrop down the sides (Settings › Appearance): everything sits in from each edge, from the status bar to the gesture bar, the backdrop showing either side all the way. */
+  .phone.backdrop-sides { padding-left: max(8px, var(--inset-left)); padding-right: max(8px, var(--inset-right)); }
+  .phone.backdrop-sides::before { left: max(8px, var(--inset-left)); right: max(8px, var(--inset-right)); }
   .phone-tab, .phone-feed { position: absolute; inset: 0; display: flex; flex-direction: column; }
 
   /* Each page fills the screen: no column frame. */
@@ -97,6 +98,8 @@
   /* The player: a full-width strip along the top of the dock. */
   .music.music-phone { position: relative; top: auto; transform: none; max-width: none; padding: 6px 8px 0; }
   .music-phone .music-strip { width: 100%; }
+  /* Collapsed: its few buttons in the middle. */
+  .music-phone.music-is-mini .music-strip { justify-content: center; }
   .music-phone .music-btn { width: 36px; height: 36px; }
   .music-phone .music-title { display: block; flex: 1; width: auto; min-width: 0; margin: 0 4px; }
   /* A phone's own buttons set the volume; pause stops it well enough. */
@@ -114,8 +117,15 @@
     padding-top: var(--inset-top);
   }
   .phone-drawer-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 12px 4px 16px; }
+  /* The account across the drawer's top, the close button in its corner. */
+  .phone-drawer-head { position: relative; padding-right: 52px; }
   .phone-drawer-head .me-menu { flex: 1; min-width: 0; }
-  .phone-drawer-close { margin-left: auto; width: 40px; height: 40px; font-size: 24px; color: var(--muted); }
+  .phone-drawer-head .me-menu .menu-btn { max-width: 100%; }
+  .phone-drawer-head .me-handle { max-width: none; }
+  .phone-drawer-close { position: absolute; top: 4px; right: 4px; margin: 0; }
+  /* Feeds can't be dragged into order here, so no Locked switch. */
+  .phone-drawer .col-live { display: none; }
+  .phone-drawer-close { width: 44px; height: 44px; font-size: 24px; color: var(--muted); }
   .phone-drawer .menu-wrap { flex: 1; min-height: 0; }
   .phone-drawer .menu-col { border-right: 0; background: transparent; }
   .phone-drawer .resizer { display: none; }

@@ -501,7 +501,7 @@ export function MusicStrip() {
     <div
       class="music"
       ref={wrap}
-      classList={{'music-phone': phone()}}
+      classList={{'music-phone': phone(), 'music-is-mini': mini()}}
       style={phone() ? undefined : {left: `${16 + headerAt() * room()}px`}}
       role="group"
       aria-label="Music player"
