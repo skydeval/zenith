@@ -9,6 +9,7 @@ import {BACKDROPS} from '#/horizon/switches'
 import {applyPalette, paletteFor, setActiveBackdropColours} from '../state/backdrop-colours'
 import {settings} from '../state/settings'
 import {theme} from '../state/theme'
+import {followThemeInSystemBars} from '../lib/system-bars'
 
 /*
  * The backdrop as one fixed layer behind the page, painted with the core
@@ -36,6 +37,7 @@ function useViewport() {
 }
 
 export function Backdrop() {
+  followThemeInSystemBars()
   const frame = useViewport()
   const [tick, setTick] = createSignal(0)
   const timer = setInterval(() => setTick((n) => n + 1), RESOLVE_EVERY_MS)

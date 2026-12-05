@@ -10,6 +10,8 @@
   /* Never wider than the screen: a long song title (or anything else) can't stretch the layout. */
   .phone-main { flex: 1; min-height: 0; min-width: 0; max-width: 100vw; display: flex; outline: none; }
   /* Clear of the status bar or notch above, where the page runs under it. */
+  /* The strip behind the phone's status bar: the page's surface, never the backdrop (a flag's yellow under white icons), with the icons matched to the theme (lib/system-bars.ts). */
+  .phone::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--inset-top); background: var(--surface); z-index: 60; pointer-events: none; }
   .phone { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; position: relative; padding-top: var(--inset-top); }
   .phone-dock, .phone-dock > *, .music-phone, .music-phone .music-strip { min-width: 0; max-width: 100%; }
   .music-phone .music-strip { overflow: hidden; }
