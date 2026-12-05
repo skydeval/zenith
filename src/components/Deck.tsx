@@ -371,8 +371,8 @@ function GoTo() {
           /* Umbrae communities, where Umbrae reads for this account. */
           ...(umbraeReadable() ? [{label: 'Communities', icon: PeopleIcon, href: '/communities', current: (s: Box) => path(s) === '/communities'}] : []),
           {label: 'Profile', icon: PersonIcon, href: profilePath(bridge.clients.handle), current: (s: Box) => path(s) === profilePath(bridge.clients.handle)},
-          /* On a phone there's no top bar with its shield: the moderation inbox is here, with what's new. */
-          ...(phone() ? [{label: 'Moderation inbox', icon: ShieldIcon, href: '/moderation/inbox', current: (s: Box) => path(s) === '/moderation/inbox', count: inboxUnreadTotal}] : []),
+          /* On a phone there's no top bar with its shield: Moderation tools are here, with what's new in the inbox. */
+          ...(phone() ? [{label: 'Moderation', icon: ShieldIcon, href: '/moderation', current: (s: Box) => !!path(s)?.startsWith('/moderation'), count: inboxUnreadTotal}] : []),
         ]),
     {label: 'Settings', icon: GearIcon, href: '/settings', current: (s) => !!path(s) && inSettings(path(s)!)},
   ]

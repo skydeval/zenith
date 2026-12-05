@@ -453,9 +453,39 @@ export function ListScreen() {
   const navigate = useNavigate()
   const c = bridge.clients
   const uri = () => listUri(decodeURIComponent(params.did), decodeURIComponent(params.rkey))
+  /*
+   * A list just made isn't on the AppView for a moment: asked again a few
+   * times before giving up, and your own list, still missing, is shown from
+   * your server's copy meanwhile (its people come once the AppView has it).
+   */
   const [list, {refetch}] = createResource(uri, async (u) => {
-    const r = (await c.appviewClient.call(app.bsky.graph.getList, {list: u as never, limit: 1} as never)) as unknown as {list: ListView}
-    return r.list
+    let last: unknown
+    for (const wait of [0, 1000, 2000, 3000, 4000]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait))
+      try {
+        const r = (await c.appviewClient.call(app.bsky.graph.getList, {list: u as never, limit: 1} as never)) as unknown as {list: ListView}
+        return r.list
+      } catch (e) {
+        last = e
+      }
+    }
+    const [, , did, , rkey] = u.split('/')
+    if (did === c.did && rkey) {
+      const got = (await c.pdsClient.call(com.atproto.repo.getRecord, {repo: did as never, collection: 'app.bsky.graph.list' as never, rkey})) as unknown as {
+        cid?: string
+        value: {name?: string; purpose?: string; description?: string}
+      }
+      return {
+        uri: u,
+        cid: got.cid ?? '',
+        name: got.value.name ?? 'List',
+        purpose: got.value.purpose ?? CURATE,
+        description: got.value.description,
+        creator: {did, handle: c.handle},
+        listItemCount: 0,
+      } as ListView
+    }
+    throw last
   })
   const l = () => (list.error ? undefined : list())
   const owner = () => l()?.creator.did === c.did
@@ -561,6 +591,9 @@ export function ListScreen() {
       <Show when={list.error}>
         <div class="notice" role="alert">
           <span>Couldn't load this list.</span>
+          <button type="button" class="btn" onClick={() => void refetch()}>
+            Try again
+          </button>
         </div>
       </Show>
       <Show when={l()}>

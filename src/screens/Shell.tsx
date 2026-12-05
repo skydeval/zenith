@@ -213,10 +213,10 @@ export function Shell(props: {children?: JSX.Element}) {
               <SearchIcon />
               <span class="sr">Search</span>
             </button>
-            {/* The moderation inbox: your reports and what moderators did, with what's new on its badge. */}
-            <button type="button" class="navlink btn-plain" onClick={() => openRoute('/moderation/inbox')}>
+            {/* Moderation tools (Settings): the inbox first among them, with what's new in it on the badge. */}
+            <button type="button" class="navlink btn-plain" onClick={() => openRoute('/moderation')}>
               <ShieldIcon />
-              <span class="sr">Moderation inbox</span>
+              <span class="sr">Moderation</span>
               <Show when={inboxUnreadTotal() > 0}>
                 <span class="badge" aria-hidden="true">
                   {inboxUnreadTotal() > 99 ? '99+' : inboxUnreadTotal()}
