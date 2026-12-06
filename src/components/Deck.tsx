@@ -72,7 +72,7 @@ import {umbraeReadable} from '../horizon/umbrae'
 import {MenuIcon, BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, PersonIcon, ShieldIcon} from './Icons'
 import {inboxUnreadTotal} from '../state/mod-inbox'
 import {canReveal} from '../state/moderate'
-import {asterLabels, asterSwitch, revealModeSwitch, setAster, setRevealMode} from '../state/reveal-mode'
+import {asterLabels, asterSwitch, modWords, revealModeSwitch, setAster, setRevealMode} from '../state/reveal-mode'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const ComposeEditor = lazy(() => import('./Composer').then((m) => ({default: m.ComposeEditor})))
@@ -1061,7 +1061,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
       ...lensItems,
       ...asterItems,
       /* Reveal (Cairn-Mod): ignore blocks everywhere, for holders of the moderation service's reveal role. */
-      ...(canReveal() ? (['divider', {label: 'Reveal (moderation): ignore blocks', checked: revealModeSwitch(), onSelect: () => setRevealMode(!revealModeSwitch())}] as MenuItem[]) : []),
+      ...(canReveal() ? (['divider', {label: modWords().action, checked: revealModeSwitch(), onSelect: () => setRevealMode(!revealModeSwitch())}] as MenuItem[]) : []),
     ]
   }
 

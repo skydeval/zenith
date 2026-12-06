@@ -1,6 +1,6 @@
 import {Client as LexClient} from '@atproto/lex'
 import {canReveal} from '../../state/moderate'
-import {asterLabels, asterSwitch, revealModeSwitch, setAster, setRevealMode} from '../../state/reveal-mode'
+import {asterLabels, asterSwitch, modWords, revealModeSwitch, setAster, setRevealMode} from '../../state/reveal-mode'
 import {accountLabel} from '../../state/handles'
 import {removeLabeler, setAdultContentEnabled, setContentLabelPref, setVerificationPrefs} from '@bsky/sdk'
 import {A} from '@solidjs/router'
@@ -376,7 +376,7 @@ export function ModerationSettings() {
       </Show>
       {/* Reveal (Cairn-Mod): only for holders of the moderation service's reveal role. */}
       <Show when={canReveal()}>
-        <Group title="Reveal (moderation)">
+        <Group title={modWords().action}>
           <Toggle
             id="reveal-mode"
             label="Ignore blocks while moderating"
