@@ -1,5 +1,5 @@
 import {A, useNavigate} from '@solidjs/router'
-import {createEffect, createMemo, createSignal, For, Show, useContext, onCleanup} from 'solid-js'
+import {createEffect, createMemo, createSignal, For, mergeProps, Show, useContext, onCleanup} from 'solid-js'
 
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {shownReplyRules} from '#/horizon/umbrae/gates'
@@ -43,6 +43,8 @@ import {focusAfter} from '../lib/focus'
 import {hasSpoilers, postFacets, SpoilerText} from './SpoilerText'
 import {ColumnBox, InColumnRoute, usePostOpener} from '../state/open-post'
 import {openEngagementNext} from '../state/deck'
+import {withEdit} from '../state/post-edits'
+import {EditHistoryDialog, InlinePostEditor} from './PostEditDialogs'
 import {coverText} from './LabelInfo'
 import type {Engagement} from '../lib/deck'
 
@@ -73,7 +75,7 @@ const HOLD_MS = 500
 /** A count's noun for screen readers: one reply, two replies. */
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
-export function PostCard(props: {
+export function PostCard(rawProps: {
   post: PostView
   variant?: Variant
   repostedBy?: ProfileBasic
@@ -99,6 +101,15 @@ export function PostCard(props: {
   feedContext?: string
   reqId?: string
 }) {
+  /* An edit made here shows at once, on every copy, until the AppView's own copy has it (state/post-edits). */
+  const props = mergeProps(rawProps, {
+    get post() {
+      return withEdit(rawProps.post)
+    },
+  })
+  const [history, setHistory] = createSignal(false)
+  const [editing, setEditing] = createSignal(false)
+  const editedAt = () => (props.post as {editedAt?: string}).editedAt
   const {api, bridge} = useApp()
   const navigate = useNavigate()
   const openPost = usePostOpener()
@@ -370,6 +381,14 @@ export function PostCard(props: {
                   </time>
                   <span class="sr">, open thread</span>
                 </A>
+                {/* Edited: a pencil after the time, opening what it said before. */}
+                <Show when={editedAt()}>
+                  <button type="button" class="post-edited" title={`Edited ${fullDate(editedAt()!)}`} aria-label={`Edited ${fullDate(editedAt()!)}. See the edit history`} onClick={(e) => (e.stopPropagation(), setHistory(true))}>
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+                    </svg>
+                  </button>
+                </Show>
               </Show>
             </div>
             <Show
@@ -414,7 +433,11 @@ export function PostCard(props: {
                 <For each={mod().labels}>{(l) => <LabelPill {...l} subject={props.post.author.did} />}</For>
               </ul>
             </Show>
-            <Show when={props.post.record.text}>
+            {/* Editing it (its menu's Edit post): the composer's field in place of its text, the rest of the post as it is around it. */}
+            <Show when={editing()}>
+              <InlinePostEditor post={props.post} onDone={() => setEditing(false)} />
+            </Show>
+            <Show when={!editing() && props.post.record.text}>
               <Show
                 when={hasSpoilers(props.post.record.text, textFacets())}
                 fallback={<RichText text={props.post.record.text} facets={props.post.record.facets} marks />}
@@ -440,6 +463,12 @@ export function PostCard(props: {
             <Show when={variant() === 'focus'}>
               <p class="post-fulltime">
                 <time datetime={props.post.record.createdAt}>{fullDate(props.post.record.createdAt)}</time>
+                <Show when={editedAt()}>
+                  {' · '}
+                  <button type="button" class="linklike post-edited-full" aria-label={`Edited ${fullDate(editedAt()!)}. See the edit history`} onClick={(e) => (e.stopPropagation(), setHistory(true))}>
+                    Edited
+                  </button>
+                </Show>
                 <Show when={settings.viewCounts}>
                   <ViewCount views={freshPost(props.post).viewCount} mine={props.post.author.did === bridge.clients.did} />
                 </Show>
@@ -583,7 +612,7 @@ export function PostCard(props: {
                 <Show when={!isHidden(props.post.uri)}>
                   <ShareMenu post={props.post} />
                 </Show>
-                <PostMenu post={props.post} feedContext={props.feedContext} reqId={props.reqId} repostUri={props.repostUri} repostedBy={props.repostedBy} />
+                <PostMenu post={props.post} onEdit={() => setEditing(true)} feedContext={props.feedContext} reqId={props.reqId} repostUri={props.repostUri} repostedBy={props.repostedBy} />
               </div>
               }
             >
@@ -591,7 +620,10 @@ export function PostCard(props: {
             </Show>
           </div>
         </div>
-      </article>
+      <Show when={history()}>
+            <EditHistoryDialog uri={props.post.uri} onClose={() => setHistory(false)} />
+          </Show>
+          </article>
     </Show>
     </Show>
     </Show>

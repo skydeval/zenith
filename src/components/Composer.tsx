@@ -84,6 +84,7 @@ import {rowsFor} from '#/horizon/system-accounts/hooks'
 import {knownAccounts} from '../auth'
 import {requestSystemAccountSignIn} from '../state/act-as-request'
 import {canActAsOthers, SYSTEM_ACCOUNTS_EDIT, systemAccountsVersion} from '../state/system-accounts-store'
+import {ago, fullDate, now} from '../lib/time'
 
 /** The language menu's last entry, which opens the full list. */
 const MORE_LANGUAGES = '__more'
@@ -669,7 +670,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     fetchResolveLinkQuery(bridge.clients.queryClient as never, {appviewClient: bridge.clients.appviewClient, chatClient: bridge.chatClient}, url).catch(() => undefined),
   )
   /* What the card shows: an external page's title, text and picture, or a Bluesky record's name. */
-  const linkPreview = () => {
+  const linkPreview = (): {url: string; title: string; description?: string; thumb?: string; post?: NonNullable<Target['quote']>} | undefined => {
     const url = linkCardUrl()
     /* Read only once it's in: reading it while it loads would blank the whole column until it arrives. */
     if (!url || linkCard.state !== 'ready') return undefined
@@ -679,7 +680,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     /* Beside a quote, a link to another record has no card: the post quotes one. */
     if (r.type === 'record' && !target().quote) {
       const v = r.view as {author?: {handle?: string}; displayName?: string; name?: string; record?: {text?: string; name?: string}}
-      if (r.kind === 'post') return {url, title: `Quote of a post by @${v.author?.handle ?? ''}`, description: v.record?.text ?? ''}
+      /* A post: shown as the quote it becomes, like Quote's own. */
+      if (r.kind === 'post') return {url, title: `Quote of a post by @${v.author?.handle ?? ''}`, description: v.record?.text ?? '', post: r.view as NonNullable<Target['quote']>}
       return {url, title: v.displayName ?? v.name ?? v.record?.name ?? url, description: ''}
     }
     return undefined
@@ -1669,23 +1671,30 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </Show>
                 <Show when={linkPreview()}>
                   {(lp) => (
-                    <div class="cmp-link-card" role="group" aria-label="Link card">
-                      <div class="external">
-                        <Show when={lp().thumb}>
-                          <img src={lp().thumb} alt="" />
-                        </Show>
-                        <span class="external-body">
-                          <span class="external-host">{linkHost(lp().url)}</span>
-                          <span class="external-title">{lp().title}</span>
-                          <Show when={lp().description}>
-                            <span class="external-desc">{lp().description}</span>
-                          </Show>
-                        </span>
-                      </div>
+                    <div class="cmp-link-card" classList={{'cmp-link-quote': !!lp().post}} role="group" aria-label={lp().post ? 'Quoted post' : 'Link card'}>
+                      <Show
+                        when={lp().post}
+                        fallback={
+                          <div class="external">
+                            <Show when={lp().thumb}>
+                              <img src={lp().thumb} alt="" />
+                            </Show>
+                            <span class="external-body">
+                              <span class="external-host">{linkHost(lp().url)}</span>
+                              <span class="external-title">{lp().title}</span>
+                              <Show when={lp().description}>
+                                <span class="external-desc">{lp().description}</span>
+                              </Show>
+                            </span>
+                          </div>
+                        }
+                      >
+                        {(post) => <ComposeQuote post={post()} />}
+                      </Show>
                       <button
                         type="button"
                         class="cmp-thumb-x"
-                        aria-label="Remove link card"
+                        aria-label={lp().post ? 'Remove quote' : 'Remove link card'}
                         onClick={() => {
                           focusAfter(field)
                           dismissLink(lp().url)
@@ -2113,11 +2122,27 @@ function ComposeExpand(props: {label: string; children: JSX.Element}) {
     if (!box) return
     const el = box
     const measure = () => setLong(el.scrollHeight > el.clientHeight + 2 || (open() && el.scrollHeight > FOLDED_PX + 2))
+    /*
+     * What's inside can grow after it's drawn (a picture loading, a quoted
+     * post's embed arriving), deep inside: every element is watched, pictures
+     * as they load, and anything added later too.
+     */
     const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    for (const c of el.children) ro.observe(c)
-    measure()
-    onCleanup(() => ro.disconnect())
+    const watch = () => {
+      ro.disconnect()
+      ro.observe(el)
+      for (const c of el.querySelectorAll('*')) ro.observe(c)
+      measure()
+    }
+    const mo = new MutationObserver(watch)
+    mo.observe(el, {childList: true, subtree: true})
+    el.addEventListener('load', measure, true)
+    watch()
+    onCleanup(() => {
+      ro.disconnect()
+      mo.disconnect()
+      el.removeEventListener('load', measure, true)
+    })
   })
   return (
     <>
@@ -2135,7 +2160,7 @@ function ComposeExpand(props: {label: string; children: JSX.Element}) {
 }
 const FOLDED_PX = 180
 
-/* The post being quoted, under what you write: whose it is and what it says. */
+/* The post being quoted, under what you write: whose it is and what it says, whole (as the post will show it), tall pictures and all. */
 function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
   const fronters = usePostFronters(
     () => props.post.author.did,
@@ -2145,7 +2170,6 @@ function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
   const mod = createMemo(() => moderatePostView(props.post, 'list'))
   return (
     <figure class="cmp-quote" aria-label={`Quoting @${props.post.author.handle}`}>
-      <ComposeExpand label={`@${props.post.author.handle}'s post`}>
       <div class="cmp-quote-head">
         <Avatar profile={props.post.author} size={20} noCard />
         <span class="cmp-quote-name">
@@ -2160,6 +2184,20 @@ function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
         </span>
         <span class="cmp-quote-handle">@{props.post.author.handle}</span>
         <AuthorPronouns did={props.post.author.did} fallback={(props.post.author as {pronouns?: string}).pronouns} fronters={fronters()} />
+        {/* When it was posted, as a quoted post says it. */}
+        <Show when={(props.post.record as {createdAt?: string}).createdAt ?? props.post.indexedAt}>
+          {(at) => (
+            <>
+              <span class="dot" aria-hidden="true">
+                ·
+              </span>
+              <time class="cmp-quote-time" datetime={at()}>
+                {ago(at(), now())}
+                <span class="sr">, {fullDate(at())}</span>
+              </time>
+            </>
+          )}
+        </Show>
       </div>
       <Show when={(props.post.record as {text?: string}).text}>
         <p class="cmp-quote-text">{(props.post.record as {text?: string}).text}</p>
@@ -2168,7 +2206,95 @@ function ComposeQuote(props: {post: NonNullable<Target['quote']>}) {
       <Show when={props.post.embed}>
         {(e) => <Embed embed={e()} record={props.post.record} author={props.post.author.handle} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaNoOverride={mod().noOverride} depth={1} />}
       </Show>
-      </ComposeExpand>
     </figure>
+  )
+}
+
+/*
+ * The composer's own bar, for editing a post in place (PostEditDialogs):
+ * emoji, spoiler, the text styles, fancy letters, the language and the count
+ * work as they do here; what an edit can't change (pictures, a GIF, a
+ * content warning, another post) is there but greyed out, saying why.
+ */
+export function EditToolbar(props: {field: () => HTMLTextAreaElement | undefined; lang: string; onLang: (v: string) => void; left: number; ring: number; children?: JSX.Element}) {
+  const uid = createUniqueId()
+  const [pickingLangs, setPickingLangs] = createSignal(false)
+  const f = () => props.field()
+  const applyStyle = (st: TextStyle) => {
+    const ta = f()
+    if (ta) replaceText(ta, styleSelection(ta.value, ta.selectionStart, ta.selectionEnd, st))
+  }
+  const applyAlphabet = (alphabet: Alphabet | 'plain') => {
+    const ta = f()
+    if (!ta) return
+    const all = ta.selectionStart === ta.selectionEnd
+    const a = all ? 0 : ta.selectionStart
+    const b = all ? ta.value.length : ta.selectionEnd
+    const part = ta.value.slice(a, b)
+    const styled = alphabet === 'plain' ? plainLetters(part) : toAlphabet(part, alphabet)
+    replaceText(ta, {value: ta.value.slice(0, a) + styled + ta.value.slice(b), start: a, end: a + styled.length})
+  }
+  const styleItems = (): MenuItem[] => [...STYLES.map((st): MenuItem => ({label: `${STYLE_LABEL[st]}  (${STYLE_KEYS[st]})`, onSelect: () => applyStyle(st)})), 'divider', ...fancy()]
+  const fancy = (): MenuItem[] => [...ALPHABETS.map((al) => ({label: `${al.sample}  (${al.label})`, onSelect: () => applyAlphabet(al.id)})), 'divider', {label: 'Plain letters', onSelect: () => applyAlphabet('plain')}]
+  const langChoices = () => [...new Set([props.lang, ...settings.languages.postLanguageHistory])].filter((c) => c === props.lang || (c && c.split(',').every((x) => LANGUAGES_MAP_CODE2[x])))
+  return (
+    <>
+    <div class="cmp-bar">
+      <div class="cmp-tools" role="toolbar" aria-label="Edit your post" onKeyDown={toolbarKeys} ref={rovingToolbar}>
+        <div class="tool-group">
+          <EmojiButton onPick={(e) => f() && insertAtCaret(f()!, e)} />
+          <button
+            type="button"
+            class="tool"
+            aria-label="Spoiler: hide the selected text"
+            title="Spoiler (hide the selected text)"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const ta = f()
+              if (!ta) return
+              const {selectionStart: a, selectionEnd: b, value} = ta
+              replaceText(ta, {value: `${value.slice(0, a)}||${value.slice(a, b)}||${value.slice(b)}`, start: a + 2, end: b + 2})
+            }}
+          >
+            <EyeOffIcon />
+          </button>
+        </div>
+        {/* One menu for the text styles and fancy letters, to keep the bar to a row. */}
+        <Menu label="Text style" class="tool-menu" button={<span aria-hidden="true" class="tool-fancy">𝒜𝒶</span>} items={styleItems()} />
+      </div>
+      <div class="cmp-send">
+        <label class="sr" for={`${uid}-lang`}>
+          Post language
+        </label>
+        <select
+          id={`${uid}-lang`}
+          class="cmp-pill pill-select pill-lang"
+          value={props.lang}
+          onChange={(e) => {
+            const v = e.currentTarget.value
+            if (v !== MORE_LANGUAGES) return props.onLang(v)
+            e.currentTarget.value = props.lang
+            setPickingLangs(true)
+          }}
+        >
+          <For each={langChoices()}>{(c) => <option value={c}>{languagesLabel(c) || 'Language'}</option>}</For>
+          <option value={MORE_LANGUAGES}>More languages…</option>
+        </select>
+        <PostLanguageDialog open={pickingLangs()} current={props.lang.split(',').filter(Boolean)} onClose={() => setPickingLangs(false)} onDone={(codes) => props.onLang(codes.join(','))} />
+        <span class="cmp-count" classList={{over: props.left < 0, near: props.left >= 0 && props.left <= 20}}>
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="15" class="cmp-count-track" />
+            <circle cx="18" cy="18" r="15" class="cmp-count-fill" style={{'stroke-dasharray': `${props.ring * 94.25} 94.25`}} />
+          </svg>
+          <span class="cmp-count-n" aria-hidden="true">
+            <Show when={props.left <= 20}>{props.left}</Show>
+          </span>
+          <span class="sr">{props.left < 0 ? `${-props.left} characters over the limit` : `${props.left} characters left`}</span>
+        </span>
+      </div>
+    </div>
+    {/* Its own row: Cancel and Save. */}
+    <div class="post-edit-actions">{props.children}</div>
+    </>
   )
 }

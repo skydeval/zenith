@@ -24,11 +24,23 @@ export function providerOf(el: Element): ContextProvider | undefined {
   return providers.get(el)
 }
 
+/* The kind of the last press, for a context menu that doesn't say (a long-press on a phone). */
+let lastPointer = ''
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType), {capture: true, passive: true})
+}
+const byTouch = (e: MouseEvent) => {
+  const kind = (e as PointerEvent).pointerType
+  return (typeof kind === 'string' && kind !== '' ? kind : lastPointer) === 'touch'
+}
+
 /** Whether the browser's own menu should show for this right-click. */
 export function leaveToBrowser(e: MouseEvent): boolean {
   if (e.shiftKey) return true
   const t = e.target as Element | null
   if (!t || !(t instanceof Element)) return true
+  /* A long-press in a text box on a phone selects text: the phone's own cut, copy and paste bar, never the style menu (that's the Aa button). */
+  if (byTouch(e) && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return true
   /* Selected post text in the composer gets Zenith's style menu; any other text box keeps the browser's (spelling and all). */
   const ta = t.closest('textarea')
   if (ta && ta.dataset.styleMenu !== undefined && ta.selectionStart !== ta.selectionEnd) return false

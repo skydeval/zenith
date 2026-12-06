@@ -150,7 +150,7 @@ export function Embed(props: {
         {(e) => <ExternalEmbed external={e().external} blurMedia={props.blurMedia} saveName={mediaFileName({handle: props.author, text: (props.record as {text?: string} | undefined)?.text, alt: parseAltFromGIFDescription(e().external.description ?? '').alt}, 'gif')} />}
       </Match>
       <Match when={props.embed.$type === 'app.bsky.embed.record#view' && (props.embed as Of<'app.bsky.embed.record#view'>)}>
-        {(e) => <Quote record={e().record} depth={depth()} />}
+        {(e) => <Quote record={e().record} depth={depth()} quotedAt={(props.record as {createdAt?: string} | undefined)?.createdAt} />}
       </Match>
       <Match
         when={props.embed.$type === 'app.bsky.embed.recordWithMedia#view' && (props.embed as Of<'app.bsky.embed.recordWithMedia#view'>)}
@@ -158,7 +158,7 @@ export function Embed(props: {
         {(e) => (
           <>
             <Embed embed={e().media} record={props.record} author={props.author} blurMedia={props.blurMedia} mediaReasons={props.mediaReasons} mediaBy={props.mediaBy} mediaNoOverride={props.mediaNoOverride} depth={depth()} />
-            <Quote record={e().record.record} depth={depth()} />
+            <Quote record={e().record.record} depth={depth()} quotedAt={(props.record as {createdAt?: string} | undefined)?.createdAt} />
           </>
         )}
       </Match>
@@ -243,7 +243,7 @@ const CARD_TYPES = new Set([
  * as Bluesky sends one across a public block. Umbrae's answer can come after
  * the first draw, so this is checked as it changes.
  */
-function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean}) {
+function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean; quotedAt?: string}) {
   const author = () =>
     props.record.$type === 'app.bsky.embed.record#viewRecord' ? (props.record as {author?: {did?: string}}).author?.did : undefined
   const walled = () => {
@@ -257,7 +257,7 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean})
   )
 }
 
-function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boolean}) {
+function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boolean; quotedAt?: string}) {
   if (CARD_TYPES.has(props.record.$type)) return <RecordCard view={props.record as unknown as CardView} />
   if (props.record.$type === 'app.bsky.embed.record#viewBlocked') return <BlockedQuote uri={(props.record as {uri: string}).uri} depth={props.depth} />
   type ViewRecord = Extract<EmbeddedRecord, {$type: 'app.bsky.embed.record#viewRecord'}>
@@ -377,6 +377,20 @@ function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boole
               {ago(r().value.createdAt ?? r().indexedAt, now())}
               <span class="sr">, {fullDate(r().value.createdAt ?? r().indexedAt)}</span>
             </time>
+            {/* Edited: a pencil, and said when that was after this quote was written. */}
+            <Show when={(r() as {editedAt?: string}).editedAt}>
+              {(ed) => {
+                const after = () => !!props.quotedAt && Date.parse(ed()) > Date.parse(props.quotedAt)
+                return (
+                  <span class="quote-edited" title={`Edited ${fullDate(ed())}`}>
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+                    </svg>
+                    <span classList={{sr: !after()}}>{after() ? 'edited after it was quoted' : 'edited'}</span>
+                  </span>
+                )
+              }}
+            </Show>
           </div>
           {/* Spoilers in a quoted post are covered too (its own, or ||text|| from another app). */}
           <Show

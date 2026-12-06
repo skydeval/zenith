@@ -5,6 +5,24 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.44] - 2026-12-06
+
+### Added
+
+- **Edit your posts.** For five minutes after posting, Edit post in a
+  post's menu changes its text, its pictures' descriptions and its
+  language, right where the post is. An edited post says so, and pressing
+  Edited shows the earlier version.
+
+### Fixed
+
+- A single picture in a post shows whole, at its own shape, instead of
+  being cut to a fixed height.
+- Pasting a link to a post into the composer shows the post it quotes, as
+  Quote does. Quoted posts in the composer show in full, with their date.
+- On a touch screen, holding down to select text in a text box brings up
+  the device's own cut, copy and paste.
+
 ## [0.2.24] - 2026-12-04
 
 ### Added

@@ -1040,7 +1040,14 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .images[data-count="3"] { grid-template-columns: 1fr 1fr; }
 .images[data-count="3"] .image:first-child { grid-row: span 2; }
 .image { position: relative; padding: 0; border: 0; background: var(--line); cursor: zoom-in; aspect-ratio: 1; overflow: hidden; }
-.images.single .image { max-height: 520px; width: 100%; }
+/*
+ * One picture keeps its own shape: as wide as the column until that would
+ * make it taller than the cap, then narrower (never cropped). The post's own
+ * page lets it be taller.
+ */
+.images.single { justify-items: start; overflow: visible; }
+.images.single .image { width: min(100%, calc(600px * var(--r, 1))); border-radius: 12px; }
+.post-focus .images.single .image { width: min(100%, calc(85vh * var(--r, 1))); }
 .images[data-count="3"] .image:first-child { aspect-ratio: auto; }
 .image img { width: 100%; height: 100%; object-fit: cover; }
 .alt-badge { position: absolute; left: 6px; bottom: 6px; font-size: calc(0.6875rem * var(--fs)); font-weight: 700; background: rgb(0 0 0 / 0.6); color: #fff; border-radius: 4px; padding: 1px 5px; }
@@ -1676,6 +1683,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cmp-thumb-x:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .cmp-link-card { position: relative; margin-top: 8px; }
 .cmp-link-card .external { cursor: default; }
+/* A pasted post link, shown as the quote it becomes; room for its ✕. */
+.cmp-link-quote .cmp-quote { margin-top: 0; padding-right: 44px; }
 .cmp-link-reading { margin-top: 8px; }
 .cmp .compose-gif, .cmp .compose-video { max-width: 280px; }
 .cmp-video-status { margin: 0; font-size: calc(0.8125rem * var(--fs)); }
@@ -1708,11 +1717,11 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .tool.style-underline span { text-decoration: underline; font-size: calc(1rem * var(--fs)); }
 .tool.style-strike span { text-decoration: line-through; font-size: calc(1rem * var(--fs)); }
 .tool-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
-.cmp .tool-menu .menu-btn { min-width: 38px; height: 38px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--accent); }
-.cmp .tool-menu .menu-btn:hover { filter: brightness(1.3); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.cmp .tool-menu .menu-btn, .post-inline-edit .tool-menu .menu-btn { min-width: 38px; height: 38px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--accent); }
+.cmp .tool-menu .menu-btn:hover, .post-inline-edit .tool-menu .menu-btn:hover { filter: brightness(1.3); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .tool-fancy { font-size: calc(1.0625rem * var(--fs)); }
 /* Composer tool menus open downward, flipping up (Menu's keepInside) only when there's no room below. */
-.cmp .tool-menu .menu-list { left: 0; right: auto; }
+.cmp .tool-menu .menu-list, .post-inline-edit .tool-menu .menu-list { left: 0; right: auto; }
 .cmp-send { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-left: auto; min-width: 0; max-width: 100%; }
 /* In a narrow column the language picker gives way first, so Post always fits. */
 .cmp-send .pill-lang { min-width: 0; flex: 0 1 auto; width: auto; max-width: 100%; text-overflow: ellipsis; }
@@ -2134,9 +2143,10 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .cmp-alt-note-i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 11px; font-weight: 800; font-style: italic; font-family: Georgia, serif; }
 /* The quoted post, under what you write. */
 .cmp-quote { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 4px; }
-.cmp-quote-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: calc(0.875rem * var(--fs)); min-width: 0; }
-.cmp-quote-name { font-weight: 700; }
-.cmp-quote-handle { color: var(--muted); }
+.cmp-quote-head { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; font-size: calc(0.875rem * var(--fs)); min-width: 0; }
+.cmp-quote-name { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 0 auto; max-width: 60%; }
+.cmp-quote-handle { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 100 auto; }
+.cmp-quote-head .dot, .cmp-quote-time { color: var(--muted); white-space: nowrap; flex: none; }
 .cmp-quote-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* An audio file has no picture: the docked player keeps no room for one. */
 .music-amp-video.audio-only, .music-amp-video.mini-hidden { display: none; }
@@ -2317,3 +2327,45 @@ p.inbox-status { display: inline-block; margin: 0 0 12px; }
 .post-image-preview { display: grid; place-items: center; min-height: 160px; max-height: 52vh; margin-bottom: 12px; border-radius: 12px; background: var(--line, rgb(0 0 0 / 0.06)); overflow: auto; }
 .post-image-preview img { display: block; max-width: 100%; max-height: 52vh; object-fit: contain; border-radius: 12px; }
 .post-image-preview img.stale { opacity: 0.6; }
+
+/* Editing a post: the pencil after an edited post's time, the edit form and the history. */
+.post-edited { display: inline-grid; place-items: center; margin-left: 4px; padding: 2px; border: 0; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; border-radius: 6px; }
+.post-edited .icon { width: 14px; height: 14px; }
+.post-edited:hover { color: var(--fg); }
+.post-edited:focus-visible { outline: 2px solid var(--accent); }
+.post-edit-left { margin: 0; color: var(--muted); font-size: calc(0.8125rem * var(--fs)); font-variant-numeric: tabular-nums; }
+.post-edit-alt { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: start; }
+/* Editing in place: a composer's field where the text was, its own bar under it. */
+.post-inline-edit { display: grid; gap: 10px; margin: 6px 0; padding: 0; border: 0; background: none; cursor: auto; }
+.post-inline-edit-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.post-inline-edit-foot .post-edit-left { margin-right: auto; }
+.post-inline-edit-foot .over { color: var(--danger); font-weight: 700; }
+.post-edit-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
+.post-history { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.post-history-version { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.post-history-head { margin: 0 0 4px; }
+.post-history-alt { margin: 4px 0 0; font-size: calc(0.8125rem * var(--fs)); }
+.quote-edited { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; color: var(--muted); font-size: calc(0.75rem * var(--fs)); }
+.quote-edited .icon { width: 12px; height: 12px; }
+/*
+ * Editing in place: the bar kept to one row where the column allows: smaller
+ * tools, no gaps between groups, the language narrowed, Cancel and Save at
+ * its end. It wraps (as a whole group at a time) only when it must.
+ */
+.post-inline-edit .cmp-bar { flex-wrap: wrap; gap: 4px 6px; justify-content: flex-start; }
+.post-inline-edit .cmp-tools { flex-wrap: nowrap; gap: 0 4px; margin-left: -4px; }
+.post-inline-edit .tool { min-width: 32px; height: 32px; padding: 0 4px; }
+.post-inline-edit .tool .icon { width: 19px; height: 19px; }
+.post-inline-edit .tool-sep { margin: 0 2px; height: 18px; }
+.post-inline-edit .cmp-send { flex-wrap: nowrap; gap: 6px; }
+.post-inline-edit .pill-lang { max-width: 92px; min-height: 30px; padding: 2px 6px; }
+.post-inline-edit .cmp-bar { flex-wrap: nowrap; }
+.post-inline-edit .cmp-send { margin-left: auto; }
+.post-edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.post-edit-actions .btn { min-width: 84px; justify-content: center; border-radius: 999px; }
+.post-inline-edit .cmp-count { width: 28px; height: 28px; }
+/* Editing in place: its boxes take the column's width; only their height is dragged. */
+.post-inline-edit textarea { resize: vertical; max-width: 100%; }
+/* Editing in place: the text box as the composer's, with no box when focused, just its accent line under it (WCAG 2.4.7). */
+.post-inline-edit .cf-input { color: transparent; caret-color: var(--fg); background: transparent; border: 0; border-radius: 0; outline: none; box-shadow: none; }
+.post-inline-edit .cf:focus-within { box-shadow: inset 0 -2px 0 var(--accent); }

@@ -26,6 +26,10 @@ export function Images(props: {
       ? `${img.aspectRatio.width} / ${img.aspectRatio.height}`
       : '4 / 3'
 
+  /* Width over height, for a single picture's size (it keeps its shape; a tall one is narrower, never cropped). */
+  const num = (img: ImageView) =>
+    img.aspectRatio && img.aspectRatio.width > 0 && img.aspectRatio.height > 0 ? img.aspectRatio.width / img.aspectRatio.height : 4 / 3
+
   const isCarousel = () => !!props.carousel && !single()
   /*
    * A carousel moves by dragging it with the mouse, with a swipe or
@@ -53,7 +57,7 @@ export function Images(props: {
             type="button"
             class="image"
             classList={{covered: !!props.covered?.[i()]}}
-            style={single() || (props.carousel && !single()) ? {'aspect-ratio': ratio(img)} : undefined}
+            style={single() ? {'aspect-ratio': ratio(img), '--r': String(num(img))} : props.carousel ? {'aspect-ratio': ratio(img)} : undefined}
             onClick={(e) => {
               e.stopPropagation()
               if (props.covered?.[i()]) {

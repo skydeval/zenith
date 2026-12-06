@@ -22,6 +22,8 @@ import {segments, textWithFullLinks} from '../lib/richtext'
 import {openPostNext, openRoute} from '../state/deck'
 import {ColumnBox} from '../state/open-post'
 import {useApp} from '../state/api-context'
+import {withEdit} from '../state/post-edits'
+import {editTimeLeft} from '../horizon/post-edit'
 import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} from '../state/gates'
 import {sendFeedback, useFeedFeedback} from '../state/feed-feedback'
 import {forgetThread} from '../state/threads'
@@ -48,7 +50,7 @@ import {canActAsOthers} from '../state/system-accounts-store'
  * layout: open the post, its author or anyone it mentions in a new column,
  * right after the one it's in.
  */
-export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: string; repostUri?: string; repostedBy?: {did: string; handle: string; displayName?: string}}) {
+export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContext?: string; reqId?: string; repostUri?: string; repostedBy?: {did: string; handle: string; displayName?: string}}) {
   const {bridge} = useApp()
   const c = bridge.clients
   const navigate = useNavigate()
@@ -56,6 +58,7 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
   const [editing, setEditing] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
   const [reportingRepost, setReportingRepost] = createSignal(false)
+  const editLeft = () => editTimeLeft(withEdit(p()), bridge.clients.did)
   /* An Umbrae repost someone else made: it can be reported on its own. */
   const umbraeRepost = () => {
     const r = hiddenRepostOf(props.repostUri)
@@ -182,6 +185,8 @@ export function PostMenu(props: {post: PostView; feedContext?: string; reqId?: s
       hidden: !isAuthor() || !umbraeAvailable() || !ownHiddenProfile() || isPrivatePostUri(p().uri) || (isHiddenPost() && !isHidden(p().uri)),
       onSelect: () => (umbraePinned() ? pinUmbrae(false) : inGroup() ? setConfirm('pinGroup') : pinUmbrae(true)),
     },
+    /* Your own public post, once, within five minutes of posting (Bluesky's rules for edits). */
+    {needsAccount: true, label: editLeft() > 0 ? `Edit post (${Math.ceil(editLeft() / 60000)} min left)` : 'Edit post', hidden: editLeft() <= 0 || !props.onEdit, onSelect: () => props.onEdit?.()},
     {
       label: 'Translate',
       hidden: !p().record.text,
