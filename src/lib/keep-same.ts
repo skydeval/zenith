@@ -9,17 +9,22 @@ const plain = (v: unknown): v is Record<string, unknown> | unknown[] => {
   return Array.isArray(v) || proto === Object.prototype || proto === null
 }
 
-/** `next`, with every part equal to the same part of `prev` swapped for `prev`'s. */
-export function share<T>(prev: unknown, next: T): T {
+/**
+ * `next`, with every part equal to the same part of `prev` swapped for `prev`'s.
+ * A part `whole` picks is never rebuilt: it is kept as sent (something known
+ * by its identity, like a Thread Lens placeholder).
+ */
+export function share<T>(prev: unknown, next: T, whole?: (v: unknown) => boolean): T {
   if (Object.is(prev, next)) return next
   if (!plain(prev) || !plain(next) || Array.isArray(prev) !== Array.isArray(next)) return next
+  if (whole?.(next) || whole?.(prev)) return next
   const p = prev as Record<string, unknown>
   const n = next as Record<string, unknown>
   const keys = Object.keys(n)
   let same = keys.length === Object.keys(p).length
   const out: Record<string, unknown> = Array.isArray(n) ? ([] as unknown as Record<string, unknown>) : {}
   for (const k of keys) {
-    const v = share(p[k], n[k])
+    const v = share(p[k], n[k], whole)
     out[k] = v
     if (!Object.hasOwn(p, k) || v !== p[k]) same = false
   }
@@ -27,12 +32,12 @@ export function share<T>(prev: unknown, next: T): T {
 }
 
 /** A fresh list against the shown one: each item shares with the shown item of the same key. */
-export function shareList<T>(prev: readonly T[], next: readonly T[], keyOf: (t: T) => string): T[] {
+export function shareList<T>(prev: readonly T[], next: readonly T[], keyOf: (t: T) => string, whole?: (v: unknown) => boolean): T[] {
   const old = new Map<string, T>()
   for (const t of prev) old.set(keyOf(t), t)
   return next.map((t) => {
     const was = old.get(keyOf(t))
-    return was === undefined ? t : share(was, t)
+    return was === undefined ? t : share(was, t, whole)
   })
 }
 

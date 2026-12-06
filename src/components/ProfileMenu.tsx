@@ -11,6 +11,8 @@ import {toShareUrl} from '#/lib/strings/url-helpers'
 
 import {displayName, readableLink} from '../lib/paths'
 import {useApp} from '../state/api-context'
+import {canModerate} from '../state/moderate'
+import {ModerateDialog} from './ModerateDialog'
 import {isFollowing, toggleFollow} from '../state/follows'
 import {showError, showMessage} from '../state/interactions'
 import type {ProfileDetailed} from '../types'
@@ -57,6 +59,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
   }
   const [confirmLoggedOut, setConfirmLoggedOut] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
+  const [moderating, setModerating] = createSignal(false)
   const [lists, setLists] = createSignal(false)
   const [vouching, setVouching] = createSignal(false)
   const [exemptions, setExemptions] = createSignal(false)
@@ -214,6 +217,8 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
     /* Umbrae: labels you chose not to apply to this account, each with a way to apply it again. */
     {needsAccount: true, label: 'Label exemptions', hidden: self() || !exemptionsFor(props.profile.did).length, onSelect: () => setExemptions(true)},
     {needsAccount: true, label: 'Report account', hidden: self(), danger: true, onSelect: () => setReporting(true)},
+    /* For members of a labeler's team: moderate the account straight through the moderation service (ModerateDialog). */
+    {needsAccount: true, label: 'Moderate', hidden: !canModerate(), onSelect: () => setModerating(true)},
     'divider',
     {label: 'Copy at:// URI', onSelect: () => copy(`at://${props.profile.did}`, 'Copied to clipboard')},
     {label: 'Copy DID', onSelect: () => copy(props.profile.did, 'Copied to clipboard')},
@@ -305,6 +310,9 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
       </Dialog>
       <Show when={reporting()}>
         <ReportDialog subject={{type: 'account', did: props.profile.did}} label={`Report ${who()}`} open onClose={() => setReporting(false)} />
+      </Show>
+      <Show when={moderating()}>
+        <ModerateDialog target={{did: props.profile.did}} label={`Moderate ${who()}`} onClose={() => setModerating(false)} />
       </Show>
       <Dialog
         open={exemptions()}

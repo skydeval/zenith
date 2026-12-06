@@ -1,4 +1,5 @@
 import {A, useParams} from '@solidjs/router'
+import {RevealThread} from '../components/RevealPanel'
 import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, Match, on, onCleanup, onMount, Show, Switch, useContext, type JSX} from 'solid-js'
 
 import type {QueryClient, QueryKey} from '@tanstack/query-core'
@@ -7,6 +8,8 @@ import {gapInfoOf, type LensState} from '#/horizon/thread-lens/adapt'
 import {KeyedFor} from '../components/KeyedFor'
 import {LensGap, LensMore} from '../components/LensRows'
 import {LENS_REFRESH_MS, lensWanted, reselectLens, watchLens} from '../state/thread-lens'
+import {ignoringBlocks, prefetchUnblocked} from '../state/reveal-mode'
+import {offersAster} from '#/horizon/thread-lens/aster'
 import {LocalReplies} from '../components/LocalReplies'
 import {PostCard, postNumberOf} from '../components/PostCard'
 import {isLensStub} from '../lib/lens-stub'
@@ -65,7 +68,15 @@ function Missing(props: {item: ThreadItem}) {
         return 'This post was deleted.'
     }
   }
-  return <div class="post post-hidden">{text()}</div>
+  return (
+    <div class="post post-hidden">
+      {text()}
+      {/* Reveal (Cairn-Mod): a blocked post's thread, for holders of the moderation service's reveal role. */}
+      <Show when={props.item.value.$type === 'app.bsky.unspecced.defs#threadItemBlocked'}>
+        <RevealThread uri={props.item.uri} />
+      </Show>
+    </div>
+  )
 }
 
 /** A thread's Thread Lens state, when it came through the lens: its markers and its queue. */
@@ -146,6 +157,9 @@ export function SpacePostThread() {
   return <Thread uri={privatePostUri(decodeURIComponent(params.actor), decodeURIComponent(params.author), decodeURIComponent(params.rkey))} />
 }
 
+/* A Thread Lens placeholder is known by its identity: rows sharing keeps it as sent, never a copy. */
+const isPlaceholder = (v: unknown) => typeof v === 'object' && v !== null && (v as {cid?: unknown}).cid === '' && !!gapInfoOf(v as never)
+
 export function Thread(props: {uri?: string}) {
   const params = useParams<{actor: string; rkey: string}>()
   const {bridge} = useApp()
@@ -158,7 +172,7 @@ export function Thread(props: {uri?: string}) {
    */
   /* A fresh answer against the shown one: every row that didn't change keeps its object, so it isn't drawn again. */
   const keepRows = (prev: ThreadAnswer | undefined, next: ThreadAnswer): ThreadAnswer =>
-    prev ? {...next, thread: shareList(prev.thread, next.thread, (i) => i.uri)} : next
+    prev ? {...next, thread: shareList(prev.thread, next.thread, (i) => i.uri, isPlaceholder)} : next
   const [thread, {mutate}] = createResource(key, async () => {
     try {
       return await loadThread(bridge, uri())
@@ -212,14 +226,20 @@ export function Thread(props: {uri?: string}) {
       },
     )
   }
-  const applyLens = async (fresh: boolean) => {
+  const applyLens = async (fresh: boolean | 'held') => {
     const k = key()
-    lensRead = Date.now()
+    /* A held answer shown again keeps the refresh on its schedule, so an old one is read again soon. */
+    if (fresh !== 'held') lensRead = Date.now()
     try {
       const next = await loadLensThread(bridge, uri(), fresh)
       if (!next || k !== key() || lensOff || !lensOn()) return
       mutate(keepRows(thread(), next))
       watch(next.lensKey)
+      /* A block placeholder here: a Reveal holder's unblocked read is made ahead, so switching on is instant. */
+      if (!ignoringBlocks() && next.thread.some((i) => {
+        const g = (i.value as {post?: PostView}).post && gapInfoOf((i.value as {post: PostView}).post)
+        return !!g && offersAster(g.uri, g.gap)
+      })) prefetchUnblocked(uri())
     } catch (e) {
       console.warn('thread lens: fell back', e)
     }
@@ -228,6 +248,22 @@ export function Thread(props: {uri?: string}) {
     lensOff = false
     lensRead = 0
   }))
+  /*
+   * Either Reveal switched on or off: the lens answer for the other way is
+   * swapped in where the thread stands (at once when it was read in the last
+   * minute), with no reload.
+   */
+  createEffect(
+    on(
+      ignoringBlocks,
+      () => {
+        if (!lensOn() || !thread() || thread.loading) return
+        lensOff = false
+        void applyLens('held')
+      },
+      {defer: true},
+    ),
+  )
   createEffect(
     on([key, lensOn, () => !!thread() && !thread.loading] as const, ([, on, ready]) => {
       if (!ready) return

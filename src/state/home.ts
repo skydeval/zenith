@@ -1,5 +1,8 @@
 import {createRoot} from 'solid-js'
 
+import {revealAuthorFeed, revealPrivateAuthorFeed} from '../horizon/reveal-reads'
+import {toFeedViewPosts} from '#/horizon/private/adapt/feed-view'
+import {noteShownAcrossBlock} from '#/horizon/thread-lens/public-views'
 import type {Api} from '../api'
 import type {Bridge} from '../horizon/bridge'
 import {profileTabDesc, type ProfileTab, wrappedFeed} from '../horizon/feeds'
@@ -70,6 +73,37 @@ async function authorPage(did: string, filter: string, cursor: string | undefine
   const rest = await stock().catch((): FeedPage => ({feed: []}))
   const seen = new Set(page.feed.map((i) => i.post.uri))
   return {feed: [...page.feed, ...rest.feed.filter((i) => !seen.has(i.post.uri))], ...(rest.cursor ? {cursor: `s:${rest.cursor}`} : {})}
+}
+
+/** Reveal (Cairn-Mod): a revealed profile's tab, read through the reveal reads (as a signed-out reader sees it). */
+export function revealProfileFeed(pdsClient: Parameters<typeof revealAuthorFeed>[0], did: string, tab: ProfileTab) {
+  const filter = profileTabDesc(did, tab).split('|')[2]!
+  return cachedFeed(`reveal|${did}|${filter}`, () =>
+    createFeed(async (cursor) => {
+      const page = await revealAuthorFeed(pdsClient, did, cursor, filter)
+      noteAcrossBlock(page.feed)
+      return {feed: page.feed as never, cursor: page.cursor}
+    }),
+  )
+}
+
+/* Every post a revealed tab shows is read-only, as in a revealed thread. */
+function noteAcrossBlock(items: unknown[]) {
+  for (const it of items as {post?: {uri?: string}}[]) if (it.post?.uri) noteShownAcrossBlock(it.post.uri)
+}
+
+/** A revealed profile's Kryphocron tab: its kryphocron posts as you'd see them without the block. Needs the reader's own kryphocron access. */
+export function revealKryphocronFeed(bridge: Bridge, did: string) {
+  return cachedFeed(`reveal|${did}|kryphocron`, () =>
+    createFeed(async (cursor) => {
+      const source = bridge.source()
+      if (!source) return {feed: []}
+      const page = await revealPrivateAuthorFeed(bridge.clients.pdsClient, did, cursor)
+      const feed = (await toFeedViewPosts(page.feed.map((view) => ({view})), source)) as FeedItem[]
+      noteAcrossBlock(feed)
+      return {feed, cursor: page.cursor}
+    }),
+  )
 }
 
 export function profileFeed(api: Api, bridge: Bridge, did: string, tab: ProfileTab) {

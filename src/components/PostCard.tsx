@@ -3,6 +3,8 @@ import {createEffect, createMemo, createSignal, For, mergeProps, Show, useContex
 
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {shownReplyRules} from '#/horizon/umbrae/gates'
+import {isShownAcrossBlock} from '#/horizon/thread-lens/public-views'
+import {asterQuiet} from '../state/reveal-mode'
 
 import {moderatePostView, moderateProfileView, umbraeWalled} from '../lib/moderation'
 import type {AllowSetting} from '../lib/settings-edits'
@@ -75,6 +77,10 @@ const HOLD_MS = 500
 /** A count's noun for screen readers: one reply, two replies. */
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
+const REVEALED_LOOK_ONLY = 'Shown for moderation (Reveal). You can’t interact with it here.'
+/* Aster says nothing of the block: only that the post can't be acted on. */
+const QUIET_LOOK_ONLY = 'You can’t interact with this post.'
+
 export function PostCard(rawProps: {
   post: PostView
   variant?: Variant
@@ -105,6 +111,10 @@ export function PostCard(rawProps: {
   const props = mergeProps(rawProps, {
     get post() {
       return withEdit(rawProps.post)
+    },
+    /* Shown across a block by Reveal (moderation): read-only, like any revealed post. */
+    get lookOnly() {
+      return rawProps.lookOnly ?? (isShownAcrossBlock(rawProps.post.uri) ? (asterQuiet() ? QUIET_LOOK_ONLY : REVEALED_LOOK_ONLY) : undefined)
     },
   })
   const [history, setHistory] = createSignal(false)
@@ -300,7 +310,7 @@ export function PostCard(rawProps: {
       <article
         class={`post post-${variant()}`}
         data-uri={props.post.uri}
-        classList={{linked: !!props.linked}}
+        classList={{linked: !!props.linked, 'look-only': !!props.lookOnly}}
         aria-labelledby={nameId()}
         onClick={onClick}
         ref={(el) => {

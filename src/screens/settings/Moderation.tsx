@@ -1,4 +1,6 @@
 import {Client as LexClient} from '@atproto/lex'
+import {canReveal} from '../../state/moderate'
+import {asterLabels, asterSwitch, revealModeSwitch, setAster, setRevealMode} from '../../state/reveal-mode'
 import {accountLabel} from '../../state/handles'
 import {removeLabeler, setAdultContentEnabled, setContentLabelPref, setVerificationPrefs} from '@bsky/sdk'
 import {A} from '@solidjs/router'
@@ -358,6 +360,32 @@ export function ModerationSettings() {
       <Group title="Moderation tools">
         <LinkRows label="Moderation tools" rows={MODERATION_TOOLS} />
       </Group>
+      {/* Aster: only for members of the moderation team set on Cairn-Mod, named by its settings. The same switch as the thread menu's. */}
+      <Show when={asterLabels()}>
+        {(labels) => (
+          <Group title="Reveal">
+            <Toggle
+              id="aster"
+              label={labels().setting}
+              description="Threads, profiles and quotes show in full, as though there were no blocks. Posts shown this way are read-only. It stays on until you turn it off."
+              checked={asterSwitch()}
+              onChange={(v) => setAster(v)}
+            />
+          </Group>
+        )}
+      </Show>
+      {/* Reveal (Cairn-Mod): only for holders of the moderation service's reveal role. */}
+      <Show when={canReveal()}>
+        <Group title="Reveal (moderation)">
+          <Toggle
+            id="reveal-mode"
+            label="Ignore blocks while moderating"
+            description="Threads, blocked profiles and quotes show as though there were no blocks, read-only, so you can moderate without going around a block another way. Only you see this, and it stays on until you turn it off."
+            checked={revealModeSwitch()}
+            onChange={(v) => setRevealMode(v)}
+          />
+        </Group>
+      </Show>
       <Show when={accountPrefs()}>
         <ContentFilters />
         <Group title="Advanced">

@@ -79,8 +79,13 @@ function strippedUpstream(view: PostView): boolean {
  * enough to render; otherwise `undefined`, and the stock rows apply.
  */
 export function restoredViewOf(node: CheckedPost): PostView | undefined {
+  if (!readRestored(node.post)) return undefined
+  return wholeViewOf(node)
+}
+
+/** The lens answer's own view of a post node when it is complete enough to render. */
+function wholeViewOf(node: CheckedPost): PostView | undefined {
   const post = node.post
-  if (!readRestored(post)) return undefined
   const author = post.author
   if (
     typeof post.cid !== 'string' ||
@@ -110,7 +115,39 @@ function isListUri(uri: string): boolean {
  * else the list URI stock puts in `blocking` for a block through a list
  * (its list view can be missing when the AppView could not read the list).
  */
+/*
+ * Ignoring blocks (Reveal's switches): while the client's
+ * switch is on, the public view's block flags give no gap, so the thread
+ * shows as though there were no block.
+ */
+let ignoreBlocks: () => boolean = () => false
+export function setLensIgnoreBlocks(read: (() => boolean) | undefined): void {
+  ignoreBlocks = read ?? (() => false)
+}
+
+/* The posts shown across a block this way: read-only while the switch is on. */
+const shownAcrossBlock = new Set<string>()
+/** A post shown across a block outside a thread (a revealed profile's tabs): read-only the same way. */
+export function noteShownAcrossBlock(uri: string): void {
+  shownAcrossBlock.add(uri)
+}
+
+/** Whether this post shows only because blocks are being ignored (its actions stay off). */
+export function isShownAcrossBlock(uri: string): boolean {
+  return ignoreBlocks() && shownAcrossBlock.has(uri)
+}
+
+/** The view without the reader's block state on its author (for ignore blocks). */
+function unblocked(view: PostView, dropped = false): PostView {
+  const viewer = view.author.viewer
+  if (dropped || viewer?.blocking || viewer?.blockingByList || viewer?.blockedBy) shownAcrossBlock.add(view.uri)
+  if (!viewer) return view
+  const {blocking: _b, blockingByList: _l, blockedBy: _by, ...rest} = viewer
+  return {...view, author: {...view.author, viewer: rest}} as PostView
+}
+
 function blockOutcome(view: PostView): PublicOutcome | undefined {
+  if (ignoreBlocks()) return undefined
   const viewer = view.author.viewer
   if (viewer?.blockingByList) {
     return {kind: 'gap', gap: 'blocked-by-you', list: viewer.blockingByList}
@@ -185,8 +222,12 @@ export function publicOutcomeOf(
   if (restored && (!view || strippedUpstream(view))) {
     return {kind: 'restored', view: restored}
   }
+  /* Ignoring blocks: a post the AppView leaves out for a block shows from the lens answer's own view. */
+  const whole = !view && ignoreBlocks() ? wholeViewOf(node) : undefined
+  if (whole) return {kind: 'view', view: unblocked(whole, true)}
   if (view) {
-    return {kind: 'view', view: lensLabels ? withLensLabels(view, node) : view}
+    const shown = ignoreBlocks() ? unblocked(view) : view
+    return {kind: 'view', view: lensLabels ? withLensLabels(shown, node) : shown}
   }
   return {kind: 'gap', gap: 'content-stripped'}
 }
@@ -216,6 +257,8 @@ type Pooled = {
   view: Promise<PostView | undefined>
   /** Set once the request answered. */
   answered?: {view: PostView | undefined}
+  /** How long it waits to be taken, when not {@link LENS_VIEW_POOL_MS}. */
+  ttl?: number
 }
 
 const pool = new Map<string, Pooled>()
@@ -228,7 +271,7 @@ export function resetLensViewPool() {
 function pooled(did: string, uri: string, now: number) {
   const entry = pool.get(uri)
   if (!entry) return undefined
-  if (entry.did !== did || now - entry.at > LENS_VIEW_POOL_MS) {
+  if (entry.did !== did || now - entry.at > (entry.ttl ?? LENS_VIEW_POOL_MS)) {
     pool.delete(uri)
     return undefined
   }
@@ -244,11 +287,13 @@ export function warmPublicViews(
   appview: Client,
   did: string,
   uris: Iterable<string>,
+  /** How long they wait to be taken (Zenith's Reveal prefetch holds them longer). */
+  ttl?: number,
 ) {
   const now = Date.now()
   // Drop views nobody took in time, so the pool can't grow on a long session
   for (const [uri, entry] of pool) {
-    if (now - entry.at > LENS_VIEW_POOL_MS) pool.delete(uri)
+    if (now - entry.at > (entry.ttl ?? LENS_VIEW_POOL_MS)) pool.delete(uri)
   }
   const missing = Array.from(new Set(uris)).filter(
     uri => !pooled(did, uri, now),
@@ -256,7 +301,7 @@ export function warmPublicViews(
   if (missing.length === 0) return
   const batch = fetchPublicPosts(appview, missing, {strict: true})
   for (const uri of missing) {
-    const entry: Pooled = {did, at: now, view: batch.then(map => map.get(uri))}
+    const entry: Pooled = {did, at: now, ttl, view: batch.then(map => map.get(uri))}
     entry.view.then(
       view => {
         entry.answered = {view}

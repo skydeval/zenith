@@ -2328,6 +2328,39 @@ p.inbox-status { display: inline-block; margin: 0 0 12px; }
 .post-image-preview img { display: block; max-width: 100%; max-height: 52vh; object-fit: contain; border-radius: 12px; }
 .post-image-preview img.stale { opacity: 0.6; }
 
+/* Moderate (ModerateDialog): what the labeler holds on it, its reports and its last events. */
+.moderate-form { gap: 14px; }
+.moderate-now p { margin: 4px 0 0; }
+.moderate-labels { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.moderate-label { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: calc(0.8125rem * var(--fs)); }
+.moderate-reports, .moderate-values { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 2px; }
+.moderate-report-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; max-height: 240px; overflow-y: auto; }
+.moderate-report { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.moderate-report .check-row { padding: 0; }
+.moderate-report-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.moderate-said:empty { display: none; }
+.moderate-said ul { margin: 4px 0 0; padding-left: 18px; }
+.moderate-events summary { cursor: pointer; font-weight: 600; font-size: calc(0.8125rem * var(--fs)); }
+.moderate-events ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: calc(0.8125rem * var(--fs)); }
+.moderate-events p { margin: 2px 0 0; }
+
+/* Reveal (Cairn-Mod): a blocked profile or thread read for moderation, read-only and marked. */
+.reveal { display: grid; gap: 8px; margin: 12px 0; }
+/* The button: centred under the block note, outlined in the accent. */
+.reveal > .reveal-btn { justify-self: center; border: 1.5px solid var(--accent); color: var(--accent); background: transparent; padding-inline: 18px; border-radius: 999px; }
+.reveal > .reveal-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.reveal-profile-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 16px; }
+.reveal-profile-actions > .reveal { margin: 0; }
+.reveal-profile-actions:empty { display: none; }
+.reveal-note { margin: 0 16px; padding: 6px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: calc(0.8125rem * var(--fs)); }
+/* A revealed profile lines up with an ordinary one: 16px in, the name as the heading, then the counts and the bio. */
+.reveal-profile { display: grid; }
+.reveal-names { padding: 4px 16px 0; }
+.reveal-name { margin: 0; font-family: var(--display); font-weight: 700; font-size: calc(1.3125rem * var(--fs)); overflow-wrap: anywhere; }
+.reveal-names .handle { margin: 2px 0 0; }
+.reveal-posts { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; border: 1px dashed var(--line); border-radius: 10px; overflow: hidden; }
+.reveal-anchor { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
 /* Editing a post: the pencil after an edited post's time, the edit form and the history. */
 .post-edited { display: inline-grid; place-items: center; margin-left: 4px; padding: 2px; border: 0; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; border-radius: 6px; }
 .post-edited .icon { width: 14px; height: 14px; }
@@ -2369,3 +2402,9 @@ p.inbox-status { display: inline-block; margin: 0 0 12px; }
 /* Editing in place: the text box as the composer's, with no box when focused, just its accent line under it (WCAG 2.4.7). */
 .post-inline-edit .cf-input { color: transparent; caret-color: var(--fg); background: transparent; border: 0; border-radius: 0; outline: none; box-shadow: none; }
 .post-inline-edit .cf:focus-within { box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* A revealed post (shown past a block): its actions are read-only, and the pointer says so. */
+.post.look-only .post-actions .act[aria-disabled='true'],
+.post.look-only .post-actions [aria-disabled='true'] {
+  cursor: not-allowed;
+}

@@ -1,4 +1,8 @@
 import {A, useParams, useSearchParams} from '@solidjs/router'
+import {RevealProfileButton} from '../components/RevealPanel'
+import {asterLabels, ignoringBlocks, modWords, revealMode} from '../state/reveal-mode'
+import {canReveal} from '../state/moderate'
+import {revealProfile} from '../horizon/reveal-reads'
 import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, on, Show, untrack} from 'solid-js'
 
 import {loadSharedSongs} from '../horizon/shared-songs'
@@ -31,7 +35,7 @@ import {displayName, profilePath} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {followerCount} from '../state/follows'
-import {profileFeed} from '../state/home'
+import {profileFeed, revealKryphocronFeed, revealProfileFeed} from '../state/home'
 import {setScreenTitle} from '../state/titles'
 import {focusAfter} from '../lib/focus'
 import {didSeenFor} from '../state/post-fresh'
@@ -121,7 +125,38 @@ export function Profile(props: {actor?: string}) {
     }
     setEditingNow(next)
   }
-  const loaded = () => (profile.error ? undefined : profile())
+  /*
+   * Reveal (Cairn-Mod): a blocked profile read as a signed-out reader sees it
+   * stands in for the profile, so it shows in full (header, every tab), read
+   * through the reveal reads, until Hide or another profile.
+   */
+  const [revealed, setRevealed] = createSignal<ProfileDetailed>()
+  /* Which Reveal showed it: the strip uses that one's words. */
+  const [revealedBy, setRevealedBy] = createSignal<'moderation' | 'aster'>('moderation')
+  createEffect(on(actor, () => setRevealed(undefined), {defer: true}))
+  const revealWith = (by: 'moderation' | 'aster') => (rp: Record<string, unknown>) => {
+    setHiddenHere(false)
+    setRevealedBy(by)
+    setRevealed(rp as unknown as ProfileDetailed)
+  }
+  const stripWords = () => (revealedBy() === 'aster' ? asterLabels() : undefined) ?? modWords()
+  /* The profile as the AppView gave it (its menu acts on this one). */
+  const real = () => (profile.error ? undefined : profile())
+  const loaded = () => revealed() ?? real()
+  /* With Reveal (moderation) switched on, a blocked profile opens revealed (Hide still folds it back for this visit). */
+  const [hiddenHere, setHiddenHere] = createSignal(false)
+  createEffect(on(actor, () => setHiddenHere(false), {defer: true}))
+  /* Switched off: the profile folds back to its block note at once. */
+  createEffect(on(ignoringBlocks, (v) => !v && setRevealed(undefined), {defer: true}))
+  createEffect(() => {
+    const r = real()
+    if (!r || !ignoringBlocks() || revealed() || hiddenHere() || !blockWalled(r)) return
+    const did = r.did
+    void revealProfile(bridge.clients.pdsClient, did).then(
+      (rp) => real()?.did === did && !hiddenHere() && revealWith(revealMode() ? 'moderation' : 'aster')({...rp, viewer: undefined}),
+      () => {},
+    )
+  })
   /* Umbrae starter packs by this account that you may see (v0.10.6). */
   const umbraePacks = useUmbraePacks(() => loaded()?.did)
   /*
@@ -221,6 +256,8 @@ export function Profile(props: {actor?: string}) {
   const extraTab = (t: 'kryphocron' | 'hidden') => {
     const p = loaded()
     if (!p) return false
+    /* Revealed: Kryphocron through the reveal read, once it finds a post (Umbrae has no reveal read). */
+    if (revealed()) return t === 'kryphocron' && !!bridge.source() && revealKryphocronFeed(bridge, p.did).items().length > 0
     if (t === 'kryphocron' ? !bridge.source() : !umbraeReadable()) return false
     if (p.did === bridge.clients.did) return true
     const seen = hasOwnPosts()
@@ -247,9 +284,10 @@ export function Profile(props: {actor?: string}) {
     out.push('replies', 'media', 'videos')
     if (p && p.did === bridge.clients.did) out.push('likes')
     const a = (p?.associated ?? {}) as {feedgens?: number; starterPacks?: number; lists?: number}
-    if (a.feedgens) out.push('feeds')
-    if (a.starterPacks || umbraePacks()?.length) out.push('starterpacks')
-    if (a.lists || sharedLists().length) out.push('lists')
+    /* A revealed profile's counts don't come with it: all three are offered, empty when there's none. */
+    if (a.feedgens || revealed()) out.push('feeds')
+    if (a.starterPacks || umbraePacks()?.length || revealed()) out.push('starterpacks')
+    if (a.lists || sharedLists().length || revealed()) out.push('lists')
     return out
   })
 
@@ -278,7 +316,7 @@ export function Profile(props: {actor?: string}) {
   createEffect(() => {
     const p = loaded()
     /* Read ahead whenever each is on: what it finds decides whether its tab shows. */
-    if (p && bridge.source()) untrack(() => profileFeed(api, bridge, p.did, 'kryphocron').start())
+    if (p && bridge.source()) untrack(() => (revealed() ? revealKryphocronFeed(bridge, p.did) : profileFeed(api, bridge, p.did, 'kryphocron')).start())
     /* Umbrae's too, the same way (once Umbrae is on). */
     if (p && umbraeReadable()) untrack(() => profileFeed(api, bridge, p.did, 'hidden').start())
   })
@@ -286,6 +324,10 @@ export function Profile(props: {actor?: string}) {
   const feed = createMemo(() => {
     const p = loaded()
     const t = selected()
+    if (p && revealed() && !isCollection(t)) {
+      if (t === 'kryphocron') return revealKryphocronFeed(bridge, p.did)
+      return t === 'likes' || t === 'hidden' ? undefined : revealProfileFeed(bridge.clients.pdsClient, p.did, t)
+    }
     return p && !isCollection(t) ? profileFeed(api, bridge, p.did, t) : undefined
   })
 
@@ -369,8 +411,8 @@ export function Profile(props: {actor?: string}) {
             {/* The buttons on a row of their own above the name, so a narrow column never squeezes the name, handle or pronouns. */}
             <div class="profile-bar">
               <div class="profile-actions">
-                <ProfileMenu profile={p()} onChanged={() => void refetch()} />
-                <Show when={p().did !== bridge.clients.did && !blockWalled(p())}>
+                <ProfileMenu profile={real() ?? p()} onChanged={() => void refetch()} />
+                <Show when={p().did !== bridge.clients.did && !blockWalled(p()) && !revealed()}>
                   <ProfileActions profile={p()} />
                 </Show>
                 <Show when={p().did === bridge.clients.did}>
@@ -379,7 +421,7 @@ export function Profile(props: {actor?: string}) {
                   </button>
                 </Show>
               </div>
-              <Show when={p().did !== bridge.clients.did && !blockWalled(p())}>
+              <Show when={p().did !== bridge.clients.did && !blockWalled(p()) && !revealed()}>
                 <FollowButton profile={p()} />
                 <PrivateAccountTag did={p().did} />
               </Show>
@@ -442,6 +484,23 @@ export function Profile(props: {actor?: string}) {
                 </Show>
               </p>
             </Show>
+            {/* A blocked profile: each Reveal this account holds can show it in full, read-only (again after Obscure, too). */}
+            <Show when={blockWalled(p())}>
+              <div class="reveal-profile-actions">
+                <Show when={canReveal()}>
+                  <RevealProfileButton actor={p().did} label={modWords().action} onReveal={revealWith('moderation')} />
+                </Show>
+                <Show when={asterLabels()}>{(w) => <RevealProfileButton actor={p().did} label={w().action} onReveal={revealWith('aster')} />}</Show>
+              </div>
+            </Show>
+            <Show when={revealed()}>
+              <p class="reveal-note reveal-profile-note">
+                {stripWords().marker}. Read-only.{' '}
+                <button type="button" class="linklike" onClick={() => (setHiddenHere(true), setRevealed(undefined))}>
+                  {stripWords().undo}
+                </button>
+              </p>
+            </Show>
             {/* A mute, said where a block would be (a block says more, so it shows instead). */}
             <Show when={!blockWalled(p()) && muteNote(p())}>
               {(note) => <p class="profile-block-note">{note()}</p>}
@@ -449,12 +508,12 @@ export function Profile(props: {actor?: string}) {
             <Show when={!blockWalled(p())}>
             <ul class="profile-stats">
               <li>
-                <A href={`${profilePath(p().handle)}/followers`}>
+                <A href={`${profilePath(p().handle)}/followers${revealed() ? '?revealed' : ''}`}>
                   <b>{count(followerCount(p()))}</b> followers
                 </A>
               </li>
               <li>
-                <A href={`${profilePath(p().handle)}/follows`}>
+                <A href={`${profilePath(p().handle)}/follows${revealed() ? '?revealed' : ''}`}>
                   <b>{count(p().followsCount)}</b> following
                 </A>
               </li>
@@ -518,8 +577,11 @@ export function Profile(props: {actor?: string}) {
           <Show when={isCollection(selected()) && loaded()}>
             {(p) => (
               <>
-                <Show when={(selected() !== 'lists' || ((p().associated ?? {}) as {lists?: number}).lists) && (selected() !== 'starterpacks' || ((p().associated ?? {}) as {starterPacks?: number}).starterPacks)}>
-                  <ProfileCollection kind={selected() as CollectionTab} did={p().did} />
+                <Show when={revealed() || ((selected() !== 'lists' || ((p().associated ?? {}) as {lists?: number}).lists) && (selected() !== 'starterpacks' || ((p().associated ?? {}) as {starterPacks?: number}).starterPacks))}>
+                  {/* One per tab: switching between Feeds, Starter Packs and Lists starts the list afresh. */}
+                  <Show when={selected() as CollectionTab} keyed>
+                    {(kind) => <ProfileCollection kind={kind} did={p().did} signedOut={!!revealed()} />}
+                  </Show>
                 </Show>
                 <Show when={selected() === 'starterpacks'}>
                   <UmbraePackRows packs={umbraePacks()} />

@@ -3,8 +3,7 @@ import {createRoot, createSignal, createUniqueId, onCleanup, Show} from 'solid-j
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {type GapInfo} from '#/horizon/thread-lens/adapt'
-import {getAsterPost} from '#/horizon/thread-lens/api'
-import {asterOutcome, offersAster} from '#/horizon/thread-lens/aster'
+import {offersAster} from '#/horizon/thread-lens/aster'
 import {loadEarlierLensPosts, loadMoreLensReplies, retryLensGaps} from '#/horizon/thread-lens/fetch'
 import {BLOCKED_BY_A_LIST, GAP_GENERIC, GAP_TEXT, LOAD_EARLIER, LOAD_MORE_REPLIES, RETRY, ROW_FAILED} from '#/horizon/thread-lens/strings'
 
@@ -14,9 +13,11 @@ import {useApp} from '../state/api-context'
 import {hiddenListAtView} from '../state/umbrae-lists'
 import {announceDeck} from '../state/deck'
 import {focusAfter} from '../lib/focus'
-import {lensSwitches} from '../state/thread-lens'
 import type {PostView} from '../types'
 import {PostCard} from './PostCard'
+import {revealOnePost} from './RevealPanel'
+import {canReveal} from '../state/moderate'
+import {modWords, REVEAL_BUTTONS} from '../state/reveal-mode'
 
 /*
  * Thread Lens rows: a placeholder in a hidden
@@ -82,88 +83,56 @@ const textOf = (gap: GapInfo) => {
 export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean}) {
   const {bridge} = useApp()
   const qc = useQc()
-  const switches = () => lensSwitches(bridge.clients.did, props.gap.uri)
-  /* The action applies to this kind of placeholder, the grant is held, and the switch is on. */
-  const labels = () => (offersAster(props.gap.uri, props.gap.gap) && switches().aster ? switches().asterLabels : undefined)
-  const [state, setState] = createSignal<{status: 'idle' | 'loading' | 'error'} | {status: 'done'; view?: PostView}>({status: 'idle'})
   /*
-   * The read starts once the pointer rests on the action or it takes focus,
-   * so it's usually back by the press. Only then (not for every row shown):
-   * each read counts against the server's limit and is recorded there.
+   * Reveal (Cairn-Mod), for holders of the moderation service's reveal
+   * role: this one post in the placeholder's place, read-only, with its
+   * undo; the lens keeps the thread.
    */
-  let warm: {c: AbortController; p: Promise<PostView | undefined | 'error'>} | undefined
-  onCleanup(() => warm?.c.abort())
-  const start = () => {
-    if (warm) return warm
-    const did = bridge.clients.did
-    const clients = getCurrentClients()
-    if (!labels() || !clients || clients.did !== did) return undefined
-    const c = new AbortController()
-    const p = getAsterPost(clients.prismClient, did, props.gap.uri, c.signal).then(
-      (node) => {
-        const out = asterOutcome(node, props.gap.uri)
-        return out.kind === 'post' ? (out.view as unknown as PostView) : undefined
+  const offersMod = () => REVEAL_BUTTONS && canReveal() && offersAster(props.gap.uri, props.gap.gap)
+  const [mod, setMod] = createSignal<{status: 'idle' | 'loading' | 'error'} | {status: 'done'; view?: PostView}>({status: 'idle'})
+  let modBtn: HTMLButtonElement | undefined
+  let modUndo: HTMLButtonElement | undefined
+  const runMod = () => {
+    if (mod().status === 'loading') return
+    setMod({status: 'loading'})
+    const hadFocus = document.activeElement === modBtn
+    void revealOnePost(bridge.clients.pdsClient, props.gap.uri).then(
+      (view) => {
+        setMod({status: 'done', view})
+        if (!view) announceDeck('Still unavailable')
+        else if (hadFocus) focusAfter(() => modUndo)
       },
-      () => 'error' as const,
-    )
-    return (warm = {c, p})
-  }
-  const warmUp = () => void (state().status === 'idle' && start())
-  const run = () => {
-    /* A read started early that failed is asked again once, at the press. */
-    const early = !!warm
-    const w = start()
-    if (!w) return
-    setState({status: 'loading'})
-    void w.p.then((view) => {
-      if (w.c.signal.aborted) return
-      /* Read once per press: the next press asks again. */
-      warm = undefined
-      if (view === 'error' && early) return run()
-      if (view === 'error') {
-        setState({status: 'error'})
+      () => {
+        setMod({status: 'error'})
         announceDeck(i18n._(ROW_FAILED))
-        return
-      }
-      const hadFocus = document.activeElement === actionBtn
-      setState({status: 'done', view})
-      /* Said through the shared live region (a status made along with its words isn't read). */
-      if (!view) announceDeck('Still unavailable')
-      /* The placeholder became the post: its undo is where the action was. */
-      else if (hadFocus) focusAfter(() => undoBtn)
-    })
+      },
+    )
   }
-  let actionBtn: HTMLButtonElement | undefined
+  const modShown = () => {
+    const m = mod()
+    return m.status === 'done' ? m.view : undefined
+  }
   /* Each row is named by its own words (once), not a copy of them. */
   const gid = createUniqueId()
-  let undoBtn: HTMLButtonElement | undefined
-  const shown = () => {
-    const s = state()
-    return labels() && s.status === 'done' ? s.view : undefined
-  }
   return (
     <Show
-      when={shown()}
+      when={modShown()}
       fallback={
         <div class="post post-hidden lens-gap" classList={{anchor: !!props.anchor}} role="group" aria-labelledby={`${gid}-t`}>
           <span id={`${gid}-t`}>{textOf(props.gap)}</span>
           <span class="lens-gap-actions">
-            <Show when={state().status === 'error' || (state().status === 'done' && !shown())}>
-              <span class="muted">
-                {state().status === 'error' ? i18n._(ROW_FAILED) : 'Still unavailable'}
-              </span>
+            <Show when={mod().status === 'error' || (mod().status === 'done' && !modShown())}>
+              <span class="muted">{mod().status === 'error' ? i18n._(ROW_FAILED) : 'Still unavailable'}</span>
             </Show>
             <Show when={props.gap.retryable && qc}>
               <button type="button" class="btn" onClick={() => retryLensGaps(qc!, props.queueId, {uri: props.gap.uri})}>
                 {i18n._(RETRY)}
               </button>
             </Show>
-            <Show when={labels()}>
-              {(l) => (
-                <button type="button" class="btn" ref={actionBtn} aria-disabled={state().status === 'loading'} aria-busy={state().status === 'loading'} onPointerEnter={warmUp} onFocus={warmUp} onClick={() => state().status !== 'loading' && run()}>
-                  {l().action}
-                </button>
-              )}
+            <Show when={offersMod()}>
+              <button type="button" class="btn reveal-mod-btn" ref={modBtn} aria-disabled={mod().status === 'loading'} aria-busy={mod().status === 'loading'} onClick={runMod}>
+                {modWords().action}
+              </button>
             </Show>
           </span>
         </div>
@@ -171,25 +140,24 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
     >
       {(view) => (
         <div class="lens-shown">
-          {/* The same bar as the placeholder it replaced, with its undo where that one's action was. */}
-          <div class="post post-hidden lens-gap lens-marker" role="group" aria-labelledby={`${gid}-m`}>
-            <span id={`${gid}-m`}>{labels()!.marker}</span>
+          {/* The placeholder's bar, now saying what this is, with the undo where the action was. */}
+          <div class="post post-hidden lens-gap lens-marker" role="group" aria-label={modWords().marker}>
+            <span>{modWords().marker}. Read-only.</span>
             <span class="lens-gap-actions">
               <button
                 type="button"
                 class="btn"
-                ref={undoBtn}
+                ref={modUndo}
                 onClick={() => {
-                  setState({status: 'idle'})
-                  focusAfter(() => actionBtn)
+                  setMod({status: 'idle'})
+                  focusAfter(() => modBtn)
                 }}
               >
-                {labels()!.undo}
+                {modWords().undo}
               </button>
             </span>
           </div>
-          {/* Shown to look at: its counts open who interacted, but nothing can be done to it from here. */}
-          <PostCard post={view()} variant={props.anchor ? 'focus' : 'reply'} lookOnly="You can’t interact with this post" />
+          <PostCard post={view()} variant={props.anchor ? 'focus' : 'reply'} lookOnly="Shown for moderation (Reveal). You can’t interact with it here." />
         </div>
       )}
     </Show>

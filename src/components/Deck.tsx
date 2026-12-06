@@ -71,6 +71,8 @@ import {reducedMotion, scrollBehavior} from '../lib/motion'
 import {umbraeReadable} from '../horizon/umbrae'
 import {MenuIcon, BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, PersonIcon, ShieldIcon} from './Icons'
 import {inboxUnreadTotal} from '../state/mod-inbox'
+import {canReveal} from '../state/moderate'
+import {asterLabels, asterSwitch, revealModeSwitch, setAster, setRevealMode} from '../state/reveal-mode'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const ComposeEditor = lazy(() => import('./Composer').then((m) => ({default: m.ComposeEditor})))
@@ -1044,9 +1046,11 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
       ? [
           'divider',
           {label: 'Thread Lens', checked: lens.lens, onSelect: () => lens.setLens(!lens.lens)},
-          ...(lens.asterLabels ? [{label: lens.asterLabels.setting, checked: lens.aster, onSelect: () => lens.setAster(!lens.aster)}] : []),
         ]
       : []
+    /* Aster, named by its settings: only for members of the moderation team set on Cairn-Mod. */
+    const aster = asterLabels()
+    const asterItems: MenuItem[] = aster ? [...(lens.served ? [] : (['divider'] as MenuItem[])), {label: aster.setting, checked: asterSwitch(), onSelect: () => setAster(!asterSwitch())}] : []
     return [
       {label: 'Linear', radio: true, checked: p.view === 'linear', onSelect: () => void setThreadPrefs({lab_treeViewEnabled: false}).catch(() => {})},
       {label: 'Threaded', radio: true, checked: p.view === 'tree', onSelect: () => void setThreadPrefs({lab_treeViewEnabled: true}).catch(() => {})},
@@ -1055,6 +1059,9 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
       {label: 'Oldest replies first', radio: true, checked: p.sort === 'oldest', onSelect: () => void setThreadPrefs({sort: 'oldest'}).catch(() => {})},
       {label: 'Newest replies first', radio: true, checked: p.sort === 'newest', onSelect: () => void setThreadPrefs({sort: 'newest'}).catch(() => {})},
       ...lensItems,
+      ...asterItems,
+      /* Reveal (Cairn-Mod): ignore blocks everywhere, for holders of the moderation service's reveal role. */
+      ...(canReveal() ? (['divider', {label: 'Reveal (moderation): ignore blocks', checked: revealModeSwitch(), onSelect: () => setRevealMode(!revealModeSwitch())}] as MenuItem[]) : []),
     ]
   }
 

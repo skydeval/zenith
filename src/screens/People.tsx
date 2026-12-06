@@ -1,7 +1,9 @@
-import {useParams} from '@solidjs/router'
+import {useParams, useSearchParams} from '@solidjs/router'
 import {createUniqueId, onMount, Show} from 'solid-js'
 
 import {PeopleList} from '../components/PeopleList'
+import {revealFollowers, revealFollows} from '../horizon/reveal-reads'
+import {ignoringBlocks} from '../state/reveal-mode'
 import {followers, follows, knownFollowers, likedBy, repostedBy} from '../horizon/extras'
 import {postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
@@ -27,12 +29,16 @@ export function People(props: {kind: Kind; kryphocron?: boolean; uri?: string; i
   onMount(() => {
     setScreenTitle(TITLE[props.kind])
   })
+  /* Opened from a revealed profile: the whole list, past the block (nobody left out for a block with you). */
+  const [search] = useSearchParams()
+  const acrossBlock = <T,>(normal: () => Promise<T>, past: () => Promise<T>): Promise<T> =>
+    ignoringBlocks() && search.revealed !== undefined ? past() : normal()
   const load = (cursor?: string) => {
     switch (props.kind) {
       case 'followers':
-        return followers(bridge, actor(), cursor)
+        return acrossBlock(() => followers(bridge, actor(), cursor), () => revealFollowers(bridge.clients.pdsClient, actor(), cursor).then((r) => ({items: r.followers as never[], cursor: r.cursor})))
       case 'follows':
-        return follows(bridge, actor(), cursor)
+        return acrossBlock(() => follows(bridge, actor(), cursor), () => revealFollows(bridge.clients.pdsClient, actor(), cursor).then((r) => ({items: r.follows as never[], cursor: r.cursor})))
       case 'known-followers':
         return knownFollowers(bridge, actor(), cursor)
       case 'liked-by':

@@ -1,13 +1,12 @@
 import {hashKey, type QueryClient, type QueryKey} from '@tanstack/query-core'
+import {ignoringBlocks} from './reveal-mode'
 import {createRoot, createSignal} from 'solid-js'
 
 import {isPrivatePostUri} from '#/horizon/private/uri'
-import {getAsterLabels, subscribeAster, type AsterLabels} from '#/horizon/routing/aster'
 import {subscribePrismFeatures} from '#/horizon/routing/features'
 import {subscribeMembership} from '#/horizon/routing/membership'
 import {subscribeLocalPrefix} from '#/horizon/session/local-store'
 import {type LensState} from '#/horizon/thread-lens/adapt'
-import {getAsterPreference, setAsterPreference} from '#/horizon/thread-lens/aster-preference'
 import {isLensServed} from '#/horizon/thread-lens/availability'
 import {readLensPreference, threadLensPreferenceKey} from '#/horizon/thread-lens/preference'
 import {writeLocal} from '#/horizon/session/local-store'
@@ -27,7 +26,6 @@ import {hasLensGap} from '#/horizon/thread-lens/registry'
 const store = createRoot(() => {
   const [tick, setTick] = createSignal(0)
   const bump = () => setTick((n) => n + 1)
-  subscribeAster(bump)
   subscribeMembership(bump)
   subscribePrismFeatures(bump)
   subscribeLocalPrefix('horizon:', bump)
@@ -86,14 +84,10 @@ export const lensTripped = () => tripped
 export function lensSwitches(did: string | undefined, anchor: string | undefined) {
   lensTick()
   const served = LENS_ENABLED && !!did && !!anchor && !isPrivatePostUri(anchor) && isLensServed(did)
-  const labels: AsterLabels | undefined = did ? getAsterLabels(did) : undefined
   return {
     served,
     lens: served && getThreadLensPreference(did),
     setLens: (on: boolean) => setThreadLensPreference(did, on),
-    asterLabels: labels,
-    aster: !!labels && getAsterPreference(did),
-    setAster: (on: boolean) => setAsterPreference(did, on),
   }
 }
 
@@ -102,6 +96,8 @@ export function lensWanted(did: string | undefined, uri: string): boolean {
   if (!LENS_ENABLED || tripped) return false
   lensTick()
   if (!did || isPrivatePostUri(uri)) return false
+  /* Either Reveal ignoring blocks: every public thread is read past its blocks, through the lens. */
+  if (ignoringBlocks()) return true
   return (isLensServed(did) && getThreadLensPreference(did)) || hasLensGap(did, uri)
 }
 
@@ -110,7 +106,9 @@ export type LensAnswer<T> = T & {lensState?: LensState; lensKey?: QueryKey; queu
 type Held = {lens: ReturnType<typeof createThreadLens>; inflight?: Promise<unknown>; at: number}
 /* One lens per account, thread, sort and view, reused across reads. */
 const held = new Map<string, Held>()
-const heldId = (did: string, uri: string, opts: {sort: string; view: string}) => `${did}|${uri}|${opts.sort}|${opts.view}`
+/* Ignoring blocks reads a different thread: its own held answer, so a switch (or a grant arriving late) never reuses the other. */
+const heldId = (did: string, uri: string, opts: {sort: string; view: string}) =>
+  `${did}|${uri}|${opts.sort}|${opts.view}${ignoringBlocks() ? '|unblocked' : ''}`
 /** A lens thread is read again no more often than this. */
 export const LENS_REFRESH_MS = 60_000
 
@@ -119,13 +117,15 @@ export const LENS_REFRESH_MS = 60_000
  * involved. `stock` is the ordinary read, used when prism can't answer
  * (the lens then marks the fallback as such). One read in flight per
  * thread; another call while one runs shares it, and within a minute of
- * the last one gets the held answer again unless `fresh`.
+ * the last one gets the held answer again unless `fresh`. With `fresh:
+ * 'held'`, any held answer comes back at once whatever its age (a Reveal
+ * switch flipped back; the screen's own refresh brings it up to date).
  */
 export async function readLensThread<T>(
   qc: QueryClient,
   did: string,
   uri: string,
-  opts: {sort: string; view: 'tree' | 'linear'; fresh?: boolean},
+  opts: {sort: string; view: 'tree' | 'linear'; fresh?: boolean | 'held'},
   stock: () => Promise<T>,
 ): Promise<LensAnswer<T> | undefined> {
   const id = heldId(did, uri, opts)
@@ -151,10 +151,12 @@ export async function readLensThread<T>(
     h = {lens, at: 0}
     held.set(id, h)
   }
-  const key = h.lens.key
-  if (!key) return undefined
+  /* Ignoring blocks keeps its own cached answer beside the usual one, so flipping a Reveal switch swaps between them. */
+  const base = h.lens.key
+  if (!base) return undefined
+  const key = (id.endsWith('|unblocked') ? [base[0], {...(base[1] as object), unblocked: true}] : base) as typeof base
   if (h.inflight) return (await h.inflight, selectHeld(qc, key, h.lens.select) as LensAnswer<T>)
-  if (!opts.fresh && h.at && Date.now() - h.at < LENS_REFRESH_MS && qc.getQueryData(key) !== undefined) {
+  if (opts.fresh !== true && h.at && (opts.fresh === 'held' || Date.now() - h.at < LENS_REFRESH_MS) && qc.getQueryData(key) !== undefined) {
     return selectHeld(qc, key, h.lens.select) as LensAnswer<T>
   }
   const entry = h

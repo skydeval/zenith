@@ -1,4 +1,6 @@
 import {A} from '@solidjs/router'
+import {createLexClient} from '#/lib/lexClient'
+import {PUBLIC_BSKY_SERVICE} from '#/lib/constants'
 import {createSignal, For, onCleanup, onMount, Show} from 'solid-js'
 
 import {app} from '../lexicons'
@@ -16,9 +18,10 @@ import {Avatar} from './Avatar'
 type Kind = 'feeds' | 'starterpacks' | 'lists'
 type Item = {uri: string; name: string; avatar?: string; detail?: string; href?: string}
 
-export function ProfileCollection(props: {kind: Kind; did: string}) {
+export function ProfileCollection(props: {kind: Kind; did: string; signedOut?: boolean}) {
   const {bridge} = useApp()
-  const av = bridge.clients.appviewClient
+  /* A revealed profile's (Reveal (Cairn-Mod)): read as a signed-out reader, where no block applies. */
+  const av = props.signedOut ? createLexClient({service: PUBLIC_BSKY_SERVICE}) : bridge.clients.appviewClient
   const [items, setItems] = createSignal<Item[]>([])
   const [cursor, setCursor] = createSignal<string>()
   const [done, setDone] = createSignal(false)

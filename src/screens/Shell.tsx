@@ -22,6 +22,9 @@ import {LabelInfoHost} from '../components/LabelInfo'
 import {composer, draftKey, openComposer} from '../state/reply'
 import {BellIcon, ChatIcon, CheckIcon, CloseIcon, GearIcon, ShieldIcon, ZenithLogo, SearchIcon} from '../components/Icons'
 import {inboxUnreadTotal, startInboxPolling} from '../state/mod-inbox'
+import {startTeamWatch} from '../state/moderate'
+import {startRevealMode} from '../state/reveal-mode'
+import {startSpaceSettings} from '../state/space-settings'
 import {phone} from '../lib/phone'
 import {PhoneLayout} from './Phone'
 import {postPath, profilePath} from '../lib/paths'
@@ -82,6 +85,9 @@ export function Shell(props: {children?: JSX.Element}) {
     onCleanup(startServerClock())
     onCleanup(startUnreadPolling(bridge))
     onCleanup(startInboxPolling())
+    onCleanup(startTeamWatch(() => bridge.clients))
+    onCleanup(startRevealMode(() => bridge.clients as never))
+    onCleanup(startSpaceSettings(() => bridge.clients as never))
     onCleanup(startChatUnreadPolling(bridge))
   }
   onCleanup(startAmpAccess())

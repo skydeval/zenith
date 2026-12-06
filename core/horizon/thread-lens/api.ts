@@ -32,9 +32,7 @@ import {type AtUriString} from '@atproto/syntax'
 import {nearhorizon} from '#/horizon/lexicons'
 import {reportedPrismCall} from '#/horizon/private/api/reads'
 import {leadErrorOf, retryAfterMs} from '#/horizon/private/api/transient'
-import {clearAster} from '#/horizon/routing/aster'
 import {
-  ASTER_GET_POST_LXM,
   LENS_GET_THREAD_LXM,
   LENS_RESOLVE_LXM,
   sendLensCall,
@@ -420,6 +418,16 @@ function throwIfWaiting(did: string) {
 }
 
 /**
+ * Another source for a thread read, set by the app (a mode that reads
+ * threads another way): its answer, or undefined to read as usual.
+ */
+type LensThreadSource = (body: LensThreadBody, signal?: AbortSignal) => Promise<LensThreadAnswer> | undefined
+let threadSource: LensThreadSource | undefined
+export function setLensThreadSource(source: LensThreadSource | undefined): void {
+  threadSource = source
+}
+
+/**
  * `getThread` for `did` (5.2). Fails at once with {@link LensWaitError}
  * during the account's wait; otherwise the call, its failures written to
  * `did`'s stores and rethrown.
@@ -436,6 +444,15 @@ export async function getLensThread(
    */
   {handleForm = false}: {handleForm?: boolean} = {},
 ): Promise<LensThreadAnswer> {
+  const other = threadSource?.(body, signal)
+  if (other) {
+    /* A source that can't answer (its role gone, say) leaves the read to the lens as usual. */
+    try {
+      return await other
+    } catch (e) {
+      if (signal?.aborted) throw e
+    }
+  }
   throwIfWaiting(did)
   const input = {
     ...body,
@@ -538,50 +555,3 @@ export async function resolveLens(
   }
 }
 
-/**
- * `aster.getPost` for `did`: one post as an aster node, through the same
- * path as {@link resolveLens}. `NotPermitted` clears `did`'s aster grant,
- * so the action goes away; it never asks for a membership recheck.
- */
-export async function getAsterPost(
-  prism: Client,
-  did: string,
-  uri: string,
-  signal?: AbortSignal,
-): Promise<unknown> {
-  throwIfWaiting(did)
-  const input = {uri: uri as AtUriString}
-  try {
-    const res = await reportedPrismCall(nearhorizon.asterGetPost, {
-      did,
-      params: input,
-      signal,
-      send: callSignal =>
-        sendLensCall(
-          prism,
-          did,
-          ASTER_GET_POST_LXM,
-          callSignal,
-          async client => {
-            const answer = await client.xrpc(nearhorizon.asterGetPost, {
-              body: input,
-              signal: callSignal,
-            })
-            return answer.body
-          },
-        ),
-    })
-    return res.body.node
-  } catch (error) {
-    if (isNotPermitted(error)) clearAster(did)
-    else noteLensError(did, error, Date.now())
-    throw error
-  }
-}
-
-function isNotPermitted(error: unknown): boolean {
-  return (
-    error instanceof XrpcResponseError &&
-    (error as {error?: unknown}).error === 'NotPermitted'
-  )
-}

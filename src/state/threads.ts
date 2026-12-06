@@ -153,7 +153,7 @@ export function loadThread(bridge: Bridge, uri: string): Promise<ThreadAnswer> {
  * and switched on, or a post only the lens can read); undefined otherwise.
  * The screen shows the ordinary read first and swaps this in when it comes.
  */
-export async function loadLensThread(bridge: Bridge, uri: string, fresh = false): Promise<ThreadAnswer | undefined> {
+export async function loadLensThread(bridge: Bridge, uri: string, fresh: boolean | 'held' = false): Promise<ThreadAnswer | undefined> {
   const did = bridge.clients.did
   const qc = (bridge.clients as {queryClient?: QueryClient}).queryClient
   if (!qc || !lensWanted(did, uri)) return undefined

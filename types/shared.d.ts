@@ -31,6 +31,21 @@ declare module '#/features/followingV2/home/api/following' {
   }
 }
 
+declare module '#/horizon/umbrae/pds' {
+  import type {Client} from '@atproto/lex'
+  export class UmbraePdsError extends Error {
+    readonly status: number
+    readonly error: string | undefined
+  }
+  export function pdsQuery<T>(pdsClient: Client, nsid: string, params: Record<string, string | string[]>, opts?: {proxy?: string}): Promise<T>
+  export function pdsProcedure<T>(pdsClient: Client, nsid: string, body: unknown, opts?: {proxy?: string}): Promise<T>
+}
+
+declare module '#/horizon/private/adapt/feed-view' {
+  import type {Client} from '@atproto/lex'
+  export function toFeedViewPosts(inputs: {view: unknown}[], clients: {prism: Client; appview: Client}): Promise<unknown[]>
+}
+
 declare module '#/horizon/private/membership' {
   import type {Client} from '@atproto/lex'
   export type PrivateFeedSource = {did: string; prism: Client; appview: Client}
@@ -73,6 +88,8 @@ declare module '#/horizon/routing/membership' {
   export function getMembership(did: string | undefined): 'unknown' | 'indexing' | 'member' | 'not-member'
   export function isPrivateMember(did: string | undefined): did is string
   export function subscribeMembership(listener: () => void): () => void
+  export function isMembershipConfirmed(did: string | undefined): boolean
+  export function getUmbraePermission(did: string | undefined): boolean | undefined
   export function startMembershipProbe(did: string, prismClient: Client): () => void
 }
 
@@ -843,6 +860,8 @@ declare module '#/horizon/member-labelers/reports' {
     readonly notAvailable: boolean
     readonly retryable: boolean
   }
+  /** cairn's service DID, from its address (`did:web:<host>`). */
+  export function cairnServiceDid(base?: string): string | undefined
   /** Your own reports sent by the direct route, newest first. */
   export function getMyDirectReports(pdsClient: Client, params?: {cursor?: string; limit?: number}): Promise<{reports: {id: number | string; labeler: string; reasonType: string; subject: unknown; state: string; createdAt: string; updatedAt?: string}[]; cursor?: string}>
 }
@@ -991,12 +1010,6 @@ declare module '@lingui/core' {
   export const i18n: {_(descriptor: MessageDescriptor | string): string}
 }
 
-declare module '#/horizon/routing/aster' {
-  export type AsterLabels = {action: string; undo: string; marker: string; setting: string}
-  export function getAsterLabels(did: string | undefined): AsterLabels | undefined
-  export function subscribeAster(listener: () => void): () => void
-}
-
 declare module '#/horizon/session/local-store' {
   export function subscribeLocalPrefix(prefix: string, listener: (key: string) => void): () => void
   export function readLocal(key: string): string | undefined
@@ -1007,6 +1020,10 @@ declare module '#/horizon/session/local-store' {
 
 declare module '#/horizon/thread-lens/public-views' {
   export function passReasonOf(node: {post: Record<string, unknown>; embedWhole?: boolean}): string | undefined
+  export function setLensIgnoreBlocks(read: (() => boolean) | undefined): void
+  export function isShownAcrossBlock(uri: string): boolean
+  export function noteShownAcrossBlock(uri: string): void
+  export function warmPublicViews(appview: unknown, did: string, uris: Iterable<string>, ttl?: number): void
 }
 
 declare module '#/horizon/thread-lens/adapt' {
@@ -1078,13 +1095,13 @@ declare module '#/horizon/thread-lens/fetch' {
 
 declare module '#/horizon/thread-lens/api' {
   import type {Client} from '@atproto/lex'
-  export function getAsterPost(prism: Client, did: string, uri: string, signal?: AbortSignal): Promise<unknown>
+  export type LensThreadBody = {anchor: string; depth?: number; parentHeight?: number; repliesCursor?: string}
+  export type LensThreadAnswer = {anchor: string; nodes: unknown[]; bridging: string; servedAs?: string; readerLabels?: boolean}
+  export function setLensThreadSource(source: ((body: LensThreadBody, signal?: AbortSignal) => Promise<LensThreadAnswer> | undefined) | undefined): void
 }
 
 declare module '#/horizon/thread-lens/aster' {
-  export type AsterOutcome = {kind: 'post'; view: unknown} | {kind: 'gap'; gap: string} | {kind: 'none'}
   export function offersAster(uri: string, gap: string): boolean
-  export function asterOutcome(node: unknown, uri: string): AsterOutcome
   export function offersAsterQuote(uri: string): boolean
   export function asterQuoteRecord(view: unknown): unknown
 }
@@ -1341,4 +1358,10 @@ declare module '#/horizon/verification/api' {
     reset(): void
   }
   export const heldBadgesLoader: HeldBadgesLoader
+}
+
+declare module '#/lib/media/video/upload.shared' {
+  import type {Client} from '@atproto/lex'
+  /** A service token from the account's PDS for one method at one service. */
+  export function getServiceAuthToken(input: {client: Client; dispatchUrl?: string | URL; aud?: string; lxm: string; exp?: number}): Promise<string>
 }

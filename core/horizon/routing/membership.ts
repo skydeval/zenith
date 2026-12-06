@@ -30,7 +30,6 @@ import {
   retryAfterMs,
   secondsToMs,
 } from '#/horizon/private/api/transient'
-import {answerAster, resetAster} from '#/horizon/routing/aster'
 import {
   answerPrismFeatures,
   featuresAnswered,
@@ -289,7 +288,6 @@ export function resetMembership() {
   confirmed.clear()
   privateIndexed.clear()
   umbraePermitted.clear()
-  resetAster()
 }
 
 /**
@@ -535,8 +533,6 @@ export function startMembershipProbe(
       return askLegacy()
     }
     const {status, features, permissions, validForSecs} = res.body
-    // The aster grant rides on every answer, whatever the status.
-    if (!cancelled) answerAster(did, permissions, res.body.aster)
     // Whether prism serves Umbrae to this account now, member or not.
     const umbrae = (permissions as {umbrae?: unknown} | undefined)?.umbrae
     if (!cancelled) {

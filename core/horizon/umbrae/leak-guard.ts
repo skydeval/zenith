@@ -109,6 +109,8 @@ const UMBRAE_APP_METHODS = [
   'tools.umbrae.community.',
   // A hidden feed generator's skeleton (v0.10.5), at the service it names.
   'tools.umbrae.feed.',
+  // Records of a space you're a member of, read through its serving app.
+  'tools.umbrae.space.',
 ]
 
 function isUmbraeAppCall(path: string, init?: RequestInit): boolean {

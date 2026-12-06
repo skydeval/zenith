@@ -22,8 +22,10 @@ import {segments, textWithFullLinks} from '../lib/richtext'
 import {openPostNext, openRoute} from '../state/deck'
 import {ColumnBox} from '../state/open-post'
 import {useApp} from '../state/api-context'
+import {canModerate} from '../state/moderate'
 import {withEdit} from '../state/post-edits'
 import {editTimeLeft} from '../horizon/post-edit'
+import {ModerateDialog} from './ModerateDialog'
 import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} from '../state/gates'
 import {sendFeedback, useFeedFeedback} from '../state/feed-feedback'
 import {forgetThread} from '../state/threads'
@@ -58,6 +60,7 @@ export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContex
   const [editing, setEditing] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
   const [reportingRepost, setReportingRepost] = createSignal(false)
+  const [moderating, setModerating] = createSignal(false)
   const editLeft = () => editTimeLeft(withEdit(p()), bridge.clients.did)
   /* An Umbrae repost someone else made: it can be reported on its own. */
   const umbraeRepost = () => {
@@ -210,6 +213,8 @@ export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContex
       },
     },
     {needsAccount: true, label: 'Mute words & tags', onSelect: () => navigate('/moderation/muted-words')},
+    /* For members of a labeler's team: moderate it straight through the moderation service (ModerateDialog). */
+    {needsAccount: true, label: 'Moderate', hidden: !canModerate(), onSelect: () => setModerating(true)},
     {needsAccount: true, label: isReply() ? 'Hide reply for me' : 'Hide post for me', hidden: isAuthor() || settings.hiddenPosts.includes(p().uri), onSelect: () => setConfirm('hide')},
     {
       needsAccount: true,
@@ -322,6 +327,9 @@ export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContex
           open
           onClose={() => setReporting(false)}
         />
+      </Show>
+      <Show when={moderating()}>
+        <ModerateDialog target={{uri: p().uri, cid: p().cid}} label={`Moderate post by ${author()}`} onClose={() => setModerating(false)} />
       </Show>
       <Show when={reportingRepost() && umbraeRepost()}>
         {(r) => (

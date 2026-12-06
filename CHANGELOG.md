@@ -5,6 +5,25 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-06
+
+### Added
+
+- **Moderate, with Cairn-Mod.** For members of a labeler's team on
+  Cairn-Mod, Moderate in a post's or an account's menu shows what that
+  labeler holds on it (labels in force, its status, open reports and the
+  latest events) and takes the actions your role allows there, sent
+  straight to Cairn-Mod.
+- **Reveal (Moderation), with Cairn-Mod.** For moderators who hold
+  Cairn-Mod's reveal role, to moderate without going around a block another
+  way:
+  - A blocked profile offers Reveal (Moderation), which shows it in full,
+    with every tab. Obscure folds it back.
+  - A switch in a thread's menu and in Settings › Moderation shows threads,
+    profiles and quoted posts as though there were no blocks. It stays on
+    until you turn it off, and flips in place.
+  - Posts shown this way are read-only.
+
 ## [0.2.44] - 2026-12-06
 
 ### Added

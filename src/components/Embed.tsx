@@ -1,19 +1,15 @@
 import {A} from '@solidjs/router'
+import {ignoringBlocks, asterQuiet, modWords} from '../state/reveal-mode'
+import {revealOnePost} from './RevealPanel'
 import {i18n} from '@lingui/core'
-import {createMemo, createSignal, createUniqueId, Match, onCleanup, Show, Switch, type JSX} from 'solid-js'
+import {createEffect, createMemo, createSignal, createUniqueId, Match, Show, Switch, type JSX} from 'solid-js'
 
-import {getCurrentClients} from '#/horizon/routing/current-clients'
-import {getAsterPost} from '#/horizon/thread-lens/api'
-import {asterOutcome, asterQuoteRecord, offersAsterQuote, type AsterOutcome} from '#/horizon/thread-lens/aster'
-import {GAP_GENERIC, GAP_TEXT, ROW_FAILED, STILL_UNAVAILABLE} from '#/horizon/thread-lens/strings'
+import {asterQuoteRecord, offersAsterQuote} from '#/horizon/thread-lens/aster'
 
 import {mediaItemKeys, mediaSpoilerState} from '#/horizon/media-spoilers/read'
 
-import {focusAfter} from '../lib/focus'
 import {blockWalled, moderateQuoted} from '../lib/moderation'
 import {useApp} from '../state/api-context'
-import {announceDeck} from '../state/deck'
-import {lensSwitches} from '../state/thread-lens'
 import {displayName, postPath, profilePath, starterPackPath} from '../lib/paths'
 import {feedPath} from '../state/saved-feeds'
 import {ago, fullDate, now} from '../lib/time'
@@ -427,127 +423,37 @@ function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boole
 
 /*
  * A quote of a post across a block. Which way the block runs can't be told
- * from a quote, so the card just says Blocked. Where the account holds the
- * grant and has its switch on, a post's card also offers the server-named
- * action. What comes back shows in the card's place,
- * read-only and not linked, under the server's marker line with its undo.
- * Nothing of it is kept.
+ * from a quote, so the card just says Blocked. While a Reveal switch has
+ * blocks ignored, the quoted post is read past the block and shows in the
+ * card's place, read-only and not linked.
  */
 function BlockedQuote(props: {uri: string; depth: number}) {
   const {bridge} = useApp()
-  const labels = () => {
-    const s = lensSwitches(bridge.clients.did, props.uri)
-    return s.aster && offersAsterQuote(props.uri) ? s.asterLabels : undefined
-  }
-  const [state, setState] = createSignal<{status: 'idle' | 'loading' | 'error'} | {status: 'done'; outcome: AsterOutcome}>({status: 'idle'})
-  let actionBtn: HTMLButtonElement | undefined
-  let undoBtn: HTMLButtonElement | undefined
-  /*
-   * The read starts once the pointer rests on the action or it takes focus,
-   * so it's usually back by the press. Only then (not for every card shown):
-   * each read counts against the server's limit and is recorded there.
-   */
-  let warm: {c: AbortController; p: Promise<AsterOutcome | 'error'>} | undefined
-  onCleanup(() => warm?.c.abort())
-  const start = () => {
-    if (warm) return warm
-    const did = bridge.clients.did
-    const clients = getCurrentClients()
-    if (!labels() || !did || !clients || clients.did !== did) return undefined
-    const c = new AbortController()
-    const p = getAsterPost(clients.prismClient, did, props.uri, c.signal).then(
-      (node) => asterOutcome(node, props.uri),
-      () => 'error' as const,
+  const [modRec, setModRec] = createSignal<EmbeddedRecord>()
+  createEffect(() => {
+    if (!ignoringBlocks() || !offersAsterQuote(props.uri) || modRec()) return
+    void revealOnePost(bridge.clients.pdsClient, props.uri).then(
+      (view) => view && setModRec(asterQuoteRecord(view) as unknown as EmbeddedRecord),
+      () => {},
     )
-    return (warm = {c, p})
-  }
-  const warmUp = () => void (state().status === 'idle' && start())
-  const run = () => {
-    /* A read started early that failed is asked again once, at the press. */
-    const early = !!warm
-    const w = start()
-    if (!w) return
-    setState({status: 'loading'})
-    void w.p.then((outcome) => {
-      if (w.c.signal.aborted) return
-      /* Read once per press: the next press asks again. */
-      warm = undefined
-      if (outcome === 'error' && early) return run()
-      if (outcome === 'error') {
-        setState({status: 'error'})
-        announceDeck(i18n._(ROW_FAILED))
-        return
-      }
-      const hadFocus = document.activeElement === actionBtn
-      setState({status: 'done', outcome})
-      if (outcome.kind !== 'post') announceDeck(outcome.kind === 'gap' ? i18n._(GAP_TEXT[outcome.gap] ?? GAP_GENERIC) : i18n._(STILL_UNAVAILABLE))
-      else if (hadFocus) focusAfter(() => undoBtn)
-    })
-  }
-  const shown = () => {
-    const s = state()
-    return labels() && s.status === 'done' && s.outcome.kind === 'post' ? (asterQuoteRecord(s.outcome.view) as unknown as EmbeddedRecord) : undefined
-  }
-  const status = () => {
-    const s = state()
-    if (s.status === 'error') return i18n._(ROW_FAILED)
-    if (s.status !== 'done') return undefined
-    if (s.outcome.kind === 'gap') return i18n._(GAP_TEXT[s.outcome.gap] ?? GAP_GENERIC)
-    if (s.outcome.kind === 'none') return i18n._(STILL_UNAVAILABLE)
-    return undefined
-  }
-  const gid = createUniqueId()
+  })
   return (
     <Show
-      when={shown()}
+      when={!(ignoringBlocks() && modRec())}
       fallback={
-        <div class="quote quote-missing quote-blocked" role="group" aria-labelledby={`${gid}-t`}>
-          <span id={`${gid}-t`}>Blocked</span>
-          <Show when={labels()}>
-            {(l) => (
-              <span class="quote-blocked-actions">
-                <button
-                  type="button"
-                  class="btn"
-                  ref={actionBtn}
-                  aria-disabled={state().status === 'loading'}
-                  aria-busy={state().status === 'loading'}
-                  onPointerEnter={warmUp}
-                  onFocus={warmUp}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (state().status !== 'loading') run()
-                  }}
-                >
-                  {l().action}
-                </button>
-                <Show when={status()}>{(t) => <span class="muted">{t()}</span>}</Show>
-              </span>
-            )}
+        <div class="quote-shown">
+          <Show when={!asterQuiet()}>
+            <div class="quote-marker">
+              <span>{modWords().marker}. Read-only.</span>
+            </div>
           </Show>
+          <Quote record={modRec()!} depth={props.depth} noLink />
         </div>
       }
     >
-      {(rec) => (
-        <div class="quote-shown">
-          <div class="quote-marker" role="group" aria-labelledby={`${gid}-m`}>
-            <span id={`${gid}-m`}>{labels()!.marker}</span>
-            <button
-              type="button"
-              class="btn"
-              ref={undoBtn}
-              onClick={(e) => {
-                e.stopPropagation()
-                setState({status: 'idle'})
-                focusAfter(() => actionBtn)
-              }}
-            >
-              {labels()!.undo}
-            </button>
-          </div>
-          <Quote record={rec()} depth={props.depth} noLink />
-        </div>
-      )}
+      <div class="quote quote-missing quote-blocked">
+        <span>Blocked</span>
+      </div>
     </Show>
   )
 }
