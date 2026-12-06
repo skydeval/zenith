@@ -141,7 +141,9 @@ function keepInside(list: HTMLElement) {
     const room = Math.max(above, below)
     if (r.height > room) {
       list.style.maxHeight = `${Math.max(120, Math.floor(room))}px`
+      /* Up and down only: a long item wraps rather than the list scrolling sideways. */
       list.style.overflowY = 'auto'
+      list.style.overflowX = 'hidden'
     }
   }
 }
