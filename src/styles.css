@@ -2113,6 +2113,10 @@ body.music-dragging .music-grip .menu-btn { cursor: grabbing; }
 .cmp-pic-alt:hover { background: rgb(0 0 0 / 0.88); }
 .cmp-pic-alt.done:hover { background: var(--accent); }
 .cmp-pic-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+/* A GIF attached: as a picture, its GIF tag at the bottom left and the ALT button beside it. */
+.cmp-pic-corner { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.cmp-pic-corner .gif-badge, .cmp-pic-corner .cmp-pic-alt { position: static; }
+.cmp-pic-corner .gif-badge { padding: 4px 7px; border-radius: 7px; }
 .cmp-pic-btn { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.72); color: #fff; cursor: pointer; }
 .cmp-pic-btn .icon { width: 16px; height: 16px; }
 .cmp-pic-btn:hover { background: rgb(0 0 0 / 0.88); }

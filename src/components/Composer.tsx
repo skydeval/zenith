@@ -341,6 +341,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* With autoplay off, the GIF shows still and moves only while pointed at or focused (WCAG 2.2.2). */
   const gifStill = () => settings.disableAutoplay
   const [gifLive, setGifLive] = createSignal(false)
+  /* The GIF's alt text panel, opened from its ALT button as a picture's is. */
+  const [gifAltOpen, setGifAltOpen] = createSignal(false)
   /* A GIF's own description, used when no alt text is written. */
   /* Pictures as a carousel (swiped through) rather than a grid; more than a grid holds always are. */
   const [carousel, setCarousel] = createSignal(false)
@@ -1504,69 +1506,122 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   </Show>
                 </Show>
                 <Show when={gif()}>
-                  {(g) => (
-                    <div
-                      class="gif-card"
-                      onFocusIn={() => setGifLive(true)}
-                      onFocusOut={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setGifLive(false)}
-                    >
-                      <div class="cmp-thumb gif-card-pic" onPointerEnter={() => setGifLive(true)} onPointerLeave={() => setGifLive(false)}>
-                        <img
-                          src={gifPreviewUrl(gifStill() && !gifLive() ? (g().gif.media_formats.preview?.url ?? g().gif.media_formats.tinygif.url) : g().gif.media_formats.tinygif.url)}
-                          alt=""
-                          style={{'aspect-ratio': `${g().gif.media_formats.tinygif.dims[0]} / ${g().gif.media_formats.tinygif.dims[1]}`}}
-                        />
-                        <span class="gif-badge" aria-hidden="true">
-                          GIF
-                        </span>
-                        <button
-                          type="button"
-                          class="cmp-thumb-x"
-                          aria-label="Remove GIF"
-                          onClick={() => {
-                            focusAfter([`#${uid}-add-gif`, field])
-                            setGif(undefined)
-                          }}
-                        >
-                          <CloseIcon />
-                        </button>
-                      </div>
-                      <div class="gif-card-alt">
-                        <div class="gif-card-alt-head">
-                          <span class="alt-tag" aria-hidden="true">
-                            ALT
-                          </span>
-                          <label for={`${uid}-alt-gif`}>Description</label>
-                          <span class="ep-count" classList={{over: g().alt.length > 2000}}>
-                            {g().alt.length}/2000
-                          </span>
-                        </div>
-                        <textarea
-                          id={`${uid}-alt-gif`}
-                          class="gif-card-input"
-                          rows={3}
-                          maxLength={2000}
-                          value={g().alt}
-                          placeholder="Describe the GIF for people who can’t see it"
-                          aria-describedby={`${uid}-alt-gif-hint`}
-                          onInput={(e) => {
-                            const alt = e.currentTarget.value
-                            setGif((cur) => (cur ? {...cur, alt} : cur))
-                          }}
-                        />
-                        <p id={`${uid}-alt-gif-hint`} class="gif-card-hint">
-                          <Show when={suggestedAlt(g().gif) && g().alt === suggestedAlt(g().gif)} fallback="In your own words is best.">
-                            Filled in from the GIF’s own description. Post it as it is, or put it in your own words.
-                          </Show>
-                        </p>
-                        <Show when={suggestedAlt(g().gif) && g().alt !== suggestedAlt(g().gif)}>
-                          <button type="button" class="linklike gif-card-reset" onClick={() => setGif((cur) => (cur ? {...cur, alt: suggestedAlt(cur.gif)} : cur))}>
-                            Use the suggested description
-                          </button>
+                  {(g) => {
+                    /* Laid out as a picture is: large and moving, its GIF tag and an ALT button that opens the same alt text panel. */
+                    const hasAlt = () => !!g().alt.trim()
+                    const dims = () => g().gif.media_formats.gif.dims
+                    const closeAlt = () => {
+                      setGifAltOpen(false)
+                      document.getElementById(`${uid}-alt-btn-gif`)?.focus()
+                    }
+                    return (
+                      <>
+                        <ul class="cmp-pics" data-count="1" aria-label="Attached GIF" onFocusIn={() => setGifLive(true)} onFocusOut={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setGifLive(false)}>
+                          <li class="cmp-pic cmp-pic-gif" classList={{editing: gifAltOpen()}} style={{'aspect-ratio': `${dims()[0]} / ${dims()[1]}`}} onPointerEnter={() => setGifLive(true)} onPointerLeave={() => setGifLive(false)}>
+                            <img src={gifPreviewUrl(gifStill() && !gifLive() ? (g().gif.media_formats.preview?.url ?? g().gif.media_formats.tinygif.url) : g().gif.media_formats.gif.url)} alt="" draggable={false} />
+                            {/* At the bottom left, where it's looked for: the GIF tag, then the ALT button beside it. */}
+                            <div class="cmp-pic-corner">
+                            <span class="gif-badge cmp-pic-gif-badge" aria-hidden="true">
+                              GIF
+                            </span>
+                            <button
+                              type="button"
+                              class="cmp-pic-alt"
+                              classList={{done: hasAlt()}}
+                              id={`${uid}-alt-btn-gif`}
+                              aria-expanded={gifAltOpen()}
+                              aria-controls={`${uid}-alt-panel-gif`}
+                              aria-label={hasAlt() ? 'Edit alt text for the GIF' : 'Add alt text to the GIF'}
+                              onClick={() => setGifAltOpen((v) => !v)}
+                            >
+                              <Show when={hasAlt()} fallback={<><PlusIcon /> ALT</>}>
+                                ALT <span aria-hidden="true">✓</span>
+                              </Show>
+                            </button>
+                            </div>
+                            <div class="cmp-pic-tools">
+                              <button
+                                type="button"
+                                class="cmp-pic-btn"
+                                aria-label="Remove GIF"
+                                title="Remove"
+                                onClick={() => {
+                                  focusAfter([`#${uid}-add-gif`, field])
+                                  setGifAltOpen(false)
+                                  setGif(undefined)
+                                }}
+                              >
+                                <CloseIcon />
+                              </button>
+                            </div>
+                          </li>
+                        </ul>
+                        <Show when={gifAltOpen()}>
+                          <div
+                            id={`${uid}-alt-panel-gif`}
+                            class="cmp-alt-panel"
+                            role="group"
+                            aria-label="Alt text for the GIF"
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                closeAlt()
+                              }
+                            }}
+                          >
+                            <img class="cmp-alt-thumb" src={gifPreviewUrl(g().gif.media_formats.tinygif.url)} alt="" />
+                            <div class="cmp-alt-main">
+                              <div class="cmp-alt-head">
+                                <label for={`${uid}-alt-gif`}>Alt text for the GIF</label>
+                                <span id={`${uid}-alt-gif-count`} class="ep-count" classList={{over: g().alt.length > MAX_ALT}}>
+                                  {g().alt.length}/{MAX_ALT}
+                                  <span class="sr"> characters</span>
+                                </span>
+                              </div>
+                              <textarea
+                                id={`${uid}-alt-gif`}
+                                ref={(el) => requestAnimationFrame(() => el.focus())}
+                                class="cmp-alt-input"
+                                rows={3}
+                                maxLength={MAX_ALT}
+                                value={g().alt}
+                                placeholder="Describe the GIF for people who can’t see it"
+                                aria-describedby={`${uid}-alt-gif-count ${uid}-alt-gif-hint`}
+                                onInput={(e) => {
+                                  const alt = e.currentTarget.value
+                                  setGif((cur) => (cur ? {...cur, alt} : cur))
+                                }}
+                              />
+                              <p id={`${uid}-alt-gif-hint`} class="gif-card-hint">
+                                <Show when={suggestedAlt(g().gif) && g().alt === suggestedAlt(g().gif)} fallback="In your own words is best.">
+                                  Filled in from the GIF’s own description. Post it as it is, or put it in your own words.
+                                </Show>
+                              </p>
+                              <div class="cmp-alt-foot">
+                                <Show when={suggestedAlt(g().gif) && g().alt !== suggestedAlt(g().gif)}>
+                                  <button type="button" class="linklike gif-card-reset" onClick={() => setGif((cur) => (cur ? {...cur, alt: suggestedAlt(cur.gif)} : cur))}>
+                                    Use the suggested description
+                                  </button>
+                                </Show>
+                                <button type="button" class="btn primary" onClick={closeAlt}>
+                                  Done
+                                </button>
+                              </div>
+                            </div>
+                          </div>
                         </Show>
-                      </div>
-                    </div>
-                  )}
+                        <Show when={!gifAltOpen() && !hasAlt()}>
+                          <p class="cmp-alt-note">
+                            <span class="cmp-alt-note-i" aria-hidden="true">
+                              i
+                            </span>
+                            Alt text describes the GIF for blind and low-vision people, and gives everyone context.
+                          </p>
+                        </Show>
+                      </>
+                    )
+                  }}
                 </Show>
                 <Show when={video()}>
                   {(v) => (
