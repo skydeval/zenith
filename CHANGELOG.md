@@ -15,13 +15,6 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Fixed
 
-- A profile's hover card opens almost at once, and at once for someone you
-  looked at a moment ago.
-- Every post in a thread you're writing gets its own link card. A card
-  stays until you remove it with its ✕, even if the link is taken out of
-  the text.
-- Removing a post from a thread you're writing asks first, when it has
-  something in it.
 - Links written without `https://` (like `www.example.com`) get their card
   too.
 - A reply you just sent replaces its stand-in as soon as the thread has it.
@@ -30,6 +23,18 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   found.
 - The ALT badge on an attached picture or GIF stays plain once it has a
   description.
+
+## [0.3.2] - 2026-12-06
+
+### Fixed
+
+- A profile's hover card opens almost at once, and at once for someone you
+  looked at a moment ago.
+- Every post in a thread you're writing gets its own link card. A card
+  stays until you remove it with its ✕, even if the link is taken out of
+  the text.
+- Removing a post from a thread you're writing asks first, when it has
+  something in it.
 
 ## [0.3.0] - 2026-12-06
 
