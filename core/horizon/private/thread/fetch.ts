@@ -657,7 +657,12 @@ export async function fetchPrivateThreadV2(
       retryAfterMs: named ? retryAfterMs(error) : undefined,
     }
   }
-  raw ??= fromPending(anchorUri)
+  /* Prism doesn't have it yet: the version written here (a post just sent). */
+  let fromHere = false
+  if (!raw) {
+    raw = fromPending(anchorUri)
+    fromHere = !!raw
+  }
   if (!raw) {
     clearReplyContinuation(anchor)
     return missedAnchor(
@@ -694,6 +699,8 @@ export async function fetchPrivateThreadV2(
   const topmost = raw.parents[0] ?? raw.anchor.input
   const topRefs = readReplyRefs(topmost.view.record)
   let above: ThreadItem | undefined
+  /** The posts above it, read from prism, for a post just written here (its parent and theirs). */
+  let aboveServed: ThreadItem[] | undefined
   /** The public parent as Bluesky's AppView serves it, when read. */
   let stockParent: app.bsky.feed.defs.PostView | undefined
   const aboveDepth = -(chain.length + 1)
@@ -704,7 +711,20 @@ export async function fetchPrivateThreadV2(
   } else if (topRefs) {
     const parentUri = topRefs.parent.uri
     if (isPrivatePostUri(parentUri)) {
-      above = cutOffParent(parentUri, aboveDepth, clients.did, answer, context)
+      /*
+       * A post just written here that prism hasn't taken in yet: the post it
+       * answers is prism's to serve as ever (another author's included), so
+       * it's read from prism now, with the posts above it, rather than cut
+       * off until the new post arrives.
+       */
+      if (fromHere) {
+        const upper = await fetchPrivateThreadV2(parentUri, {below: 0, sort}).catch(() => undefined)
+        const items = upper?.thread.filter(i => i.depth <= 0)
+        if (items?.length && items.some(i => i.depth === 0 && i.value.$type === 'app.bsky.unspecced.defs#threadItemPost')) {
+          aboveServed = items.map(i => ({...i, depth: i.depth + aboveDepth}))
+        }
+      }
+      if (!aboveServed) above = cutOffParent(parentUri, aboveDepth, clients.did, answer, context)
     } else {
       const found = (
         await fetchPublicPosts(clients.appviewClient, [parentUri])
@@ -761,7 +781,8 @@ export async function fetchPrivateThreadV2(
     chainReachesRoot && post.author.did === rootAuthor
 
   const thread: ThreadItem[] = []
-  if (above) thread.push(above)
+  if (aboveServed) thread.push(...aboveServed)
+  else if (above) thread.push(above)
   let opSoFar = true
   chain.forEach((post, i) => {
     opSoFar = opSoFar && byOp(post)
