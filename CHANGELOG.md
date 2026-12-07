@@ -5,6 +5,18 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2] - 2026-12-06
+
+### Fixed
+
+- A profile's hover card opens almost at once, and at once for someone you
+  looked at a moment ago.
+- Every post in a thread you're writing gets its own link card. A card
+  stays until you remove it with its ✕, even if the link is taken out of
+  the text.
+- Removing a post from a thread you're writing asks first, when it has
+  something in it.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added

@@ -432,6 +432,15 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* The thread's other posts, its first post's id (keys its content warning), and the choices beyond text. */
   const [firstId, setFirstId] = createSignal(nanoid())
   const [more, setMore] = createSignal<DraftPost[]>([])
+  /* A later post being removed, waiting for Remove or Cancel. */
+  const [removeAsk, setRemoveAsk] = createSignal<{id: string; n: number}>()
+  /* Take a later post out of the thread; focus goes to the post before it. */
+  const removeMore = (id: string) => {
+    const at = more().findIndex((x) => x.id === id)
+    const before = at > 0 ? more()[at - 1] : undefined
+    focusAfter([before ? document.getElementById(`compose-more-${before.id}`) : field])
+    setMore((all) => all.filter((x) => x.id !== id))
+  }
   const [spoilered, setSpoilered] = createSignal(new Set<string>(), {equals: false})
   const [cw, setCw] = createSignal<string>()
   const [labels, setLabels] = createSignal<string[]>([])
@@ -694,6 +703,99 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const dismissLink = (url: string) => {
     setAttachedLink(undefined)
     setDismissedLinks((s) => new Set([...s, url]))
+  }
+
+  /*
+   * A later post in the thread gets its own link card the same way: the
+   * first link in it (pasted, or followed by a space), read, shown with its
+   * ✕ and sent with that post. A post with pictures has none.
+   */
+  function MoreLinkCard(props: {post: DraftPost; onLink: (url: string | undefined) => void; onDismiss: (url: string) => void}) {
+    /* What it shows and what's been removed live on the post itself, so a redraw of this part never loses them. */
+    const [seen, setSeen] = createSignal<{text: string; pasted: boolean}>({text: props.post.text, pasted: Date.now() - pastedAt < 2000})
+    let timer: ReturnType<typeof setTimeout> | undefined
+    createEffect(
+      on(
+        () => props.post.text,
+        (value) => {
+          if (timer) clearTimeout(timer)
+          timer = setTimeout(() => setSeen({text: value, pasted: Date.now() - pastedAt < 2000}), 300)
+        },
+        {defer: true},
+      ),
+    )
+    onCleanup(() => timer && clearTimeout(timer))
+    const url = createMemo(() => {
+      if (props.post.images.length || props.post.gif || props.post.video || isHid()) return undefined
+      const h = props.post.link
+      if (h) return h
+      const u = firstLink(seen().text, seen().pasted)
+      return u && !props.post.noCards?.includes(u) ? u : undefined
+    })
+    const [card] = createResource(url, (u) =>
+      fetchResolveLinkQuery(bridge.clients.queryClient as never, {appviewClient: bridge.clients.appviewClient, chatClient: bridge.chatClient}, u).catch(() => undefined),
+    )
+    const preview = (): {url: string; title: string; description?: string; thumb?: string; post?: NonNullable<Target['quote']>} | undefined => {
+      const u = url()
+      if (!u || card.state !== 'ready') return undefined
+      const r = card()
+      if (!r) return undefined
+      if (r.type === 'external') return {url: u, title: r.title || u, description: r.description, thumb: r.thumb?.source.path}
+      if (r.type === 'record') {
+        const v = r.view as {author?: {handle?: string}; displayName?: string; name?: string; record?: {text?: string; name?: string}}
+        if (r.kind === 'post') return {url: u, title: `Quote of a post by @${v.author?.handle ?? ''}`, description: v.record?.text ?? '', post: r.view as NonNullable<Target['quote']>}
+        return {url: u, title: v.displayName ?? v.name ?? v.record?.name ?? u, description: ''}
+      }
+      return undefined
+    }
+    /* A card read and shown is attached to the post: it stays, with or without the link in the text, until its ✕. */
+    createEffect(() => {
+      const p = preview()
+      if (p && untrack(() => props.post.link) !== p.url) props.onLink(p.url)
+    })
+    return (
+      <>
+        <Show when={url() && card.loading}>
+          <p class="muted cmp-link-reading">Reading the link…</p>
+        </Show>
+        <Show when={preview()}>
+          {(lp) => (
+            <div class="cmp-link-card" classList={{'cmp-link-quote': !!lp().post}} role="group" aria-label={lp().post ? 'Quoted post' : 'Link card'}>
+              <Show
+                when={lp().post}
+                fallback={
+                  <div class="external">
+                    <Show when={lp().thumb}>
+                      <img src={lp().thumb} alt="" />
+                    </Show>
+                    <span class="external-body">
+                      <span class="external-host">{linkHost(lp().url)}</span>
+                      <span class="external-title">{lp().title}</span>
+                      <Show when={lp().description}>
+                        <span class="external-desc">{lp().description}</span>
+                      </Show>
+                    </span>
+                  </div>
+                }
+              >
+                {(post) => <ComposeQuote post={post()} />}
+              </Show>
+              <button
+                type="button"
+                class="cmp-thumb-x"
+                aria-label={lp().post ? 'Remove quote' : 'Remove link card'}
+                onClick={() => {
+                  focusAfter([document.getElementById(`compose-more-${props.post.id}`)])
+                  props.onDismiss(lp().url)
+                }}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+          )}
+        </Show>
+      </>
+    )
   }
 
   /* Who can see a Hidden post: Only me, Followers (with v0.4.2's permissions), and your own groups. */
@@ -1731,7 +1833,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   <span class="cmp-avatar cmp-avatar-small">
                     <Show when={me()}>{(m) => <Avatar profile={m()} size={32} noCard />}</Show>
                   </span>
-                  <div class="cmp-post-body">
+                  <div class="cmp-post-body" onPaste={notePaste}>
                     <label for={`compose-more-${p().id}`} class="sr">
                       Post {i + 2}
                     </label>
@@ -1746,6 +1848,11 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                       placeholder="Add another post"
                       onInput={(v) => setMore((all) => all.map((x) => (x.id === p().id ? {...x, text: v} : x)))}
                     />
+                    <MoreLinkCard
+                      post={p()}
+                      onLink={(link) => setMore((all) => all.map((x) => (x.id === p().id && x.link !== link ? {...x, link} : x)))}
+                      onDismiss={(link) => setMore((all) => all.map((x) => (x.id === p().id ? {...x, link: undefined, noCards: [...(x.noCards ?? []), link]} : x)))}
+                    />
                     <div class="cmp-more-foot">
                       <span id={`compose-more-${p().id}-count`} class="chars" classList={{over: MAX_GRAPHEMES - graphemes(p().text) < 0}}>
                         {MAX_GRAPHEMES - graphemes(p().text)}
@@ -1755,11 +1862,10 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                         type="button"
                         class="cmp-link"
                         onClick={() => {
-                          /* Focus goes to the post before it in the thread. */
-                          const at = more().findIndex((x) => x.id === p().id)
-                          const before = at > 0 ? more()[at - 1] : undefined
-                          focusAfter([before ? document.getElementById(`compose-more-${before.id}`) : field])
-                          setMore((all) => all.filter((x) => x.id !== p().id))
+                          /* An empty post goes at once; one with anything in it asks first. */
+                          const post = p()
+                          if (post.text.trim() || post.images.length || post.gif || post.video) setRemoveAsk({id: post.id, n: i + 2})
+                          else removeMore(post.id)
                         }}
                       >
                         Remove post {i + 2}
@@ -1983,6 +2089,28 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             </Show>
             <Show when={draftsOpen()}>
               <DraftsDialog onOpen={openDraft} onClose={() => setDraftsOpen(false)} />
+            </Show>
+            <Show when={removeAsk()}>
+              {(r) => (
+                <Dialog open onClose={() => setRemoveAsk(undefined)} title={`Remove post ${r().n}?`} description="What you wrote in it will be lost.">
+                  <div class="dialog-actions">
+                    <button type="button" class="btn" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => setRemoveAsk(undefined)}>
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      class="btn danger"
+                      onClick={() => {
+                        const id = r().id
+                        setRemoveAsk(undefined)
+                        removeMore(id)
+                      }}
+                    >
+                      Remove post {r().n}
+                    </button>
+                  </div>
+                </Dialog>
+              )}
             </Show>
             <Show when={askSave()}>
               <Dialog

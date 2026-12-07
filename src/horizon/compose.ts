@@ -160,7 +160,7 @@ const interaction = () => accountPrefs()?.postInteractionSettings as {threadgate
 
 /** One post of a thread being composed. `id` keys its content warning in the core compose store. */
 /** A post of the thread; a GIF (from the GIF picker, with its alt text) takes the place of images. */
-export type DraftPost = {id: string; text: string; images: ComposeImage[]; carousel?: boolean; labels?: string[]; gif?: {gif: unknown; alt: string}; video?: unknown}
+export type DraftPost = {id: string; text: string; images: ComposeImage[]; carousel?: boolean; labels?: string[]; gif?: {gif: unknown; alt: string}; video?: unknown; /** Its link card: the link it's made from. */ link?: string; /** Links whose card was removed with its ✕ (they stay away). */ noCards?: string[]}
 
 /** What the composer chose beyond the first post's text and images. */
 export type ComposeExtra = {
@@ -208,7 +208,7 @@ export function buildThread(text: string, quote: PostView | undefined, images: C
   const first: DraftPost = {id: extra.firstId ?? nanoid(), text, images, carousel: extra.firstCarousel, labels: extra.firstLabels, gif: extra.firstGif, video: extra.firstVideo}
   const quotesOff = extra.quotes === undefined ? undefined : !extra.quotes
   return {
-    posts: [post(first, true, extra.firstLink), ...(extra.more ?? []).map((p) => post(p, false))],
+    posts: [post(first, true, extra.firstLink), ...(extra.more ?? []).map((p) => post(p, false, p.link))],
     /* The composer's choice, else the account's interaction defaults. */
     postgate: createPostgateRecord({
       post: '',

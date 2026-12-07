@@ -17,3 +17,16 @@ describe('picture layout', () => {
     expect(media(10, false)).toBe('gallery')
   })
 })
+
+describe('link cards in a thread', () => {
+  it('sends each post its own link card', () => {
+    const t = buildThread('first', undefined, [], {
+      firstLink: 'https://example.com/a',
+      more: [
+        {id: 'b', text: 'second https://example.com/b', images: [], link: 'https://example.com/b'},
+        {id: 'c', text: 'third', images: []},
+      ],
+    })
+    expect(t.posts.map((p) => (p.embed.link as {uri?: string} | undefined)?.uri)).toEqual(['https://example.com/a', 'https://example.com/b', undefined])
+  })
+})

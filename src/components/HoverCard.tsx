@@ -1,5 +1,5 @@
 import {A} from '@solidjs/router'
-import {createEffect, createResource, createSignal, type JSX, onCleanup, Show, Suspense} from 'solid-js'
+import {createEffect, createSignal, type JSX, onCleanup, Show, Suspense} from 'solid-js'
 import {Portal} from 'solid-js/web'
 
 import {blockWalled, blocksYou, muteNote, youBlock} from '../lib/moderation'
@@ -14,14 +14,36 @@ import {NameBadges} from './NameBadges'
 import {ProfileIdentity} from './ProfileIdentity'
 
 /*
- * A profile preview when the pointer rests on a name or avatar:
- * it opens after 500 ms and closes 150 ms
- * after the pointer leaves both the trigger and the card, and at once on
- * scroll. Pointer only: keyboard and screen reader users go
- * to the profile itself.
+ * A profile preview when the pointer rests on a name or avatar. The profile
+ * is read the moment the pointer arrives (and kept a couple of minutes, so
+ * the same person opens at once next time); the card opens 150 ms later
+ * with it already there, or as soon as it arrives, waiting at most a moment
+ * more before showing Loading. It closes 150 ms after the pointer leaves
+ * both the trigger and the card, and at once on scroll. Pointer only:
+ * keyboard and screen reader users go to the profile itself.
  */
-const SHOW_DELAY = 500
+const SHOW_DELAY = 150
 const HIDE_DELAY = 150
+/* How long the card waits for the profile before opening on Loading instead. */
+const WAIT_FOR_DATA = 350
+const KEEP_MS = 120_000
+
+const read = new Map<string, {at: number; p: Promise<ProfileDetailed>; done?: ProfileDetailed}>()
+function readProfile(api: {profile: (a: string) => Promise<unknown>}, actor: string) {
+  const now = Date.now()
+  for (const [k, v] of read) if (now - v.at > KEEP_MS) read.delete(k)
+  let e = read.get(actor)
+  if (!e) {
+    const entry: {at: number; p: Promise<ProfileDetailed>; done?: ProfileDetailed} = {at: now, p: api.profile(actor) as Promise<ProfileDetailed>}
+    entry.p.then(
+      (pr) => (entry.done = pr),
+      () => read.get(actor) === entry && read.delete(actor),
+    )
+    read.set(actor, entry)
+    e = entry
+  }
+  return e
+}
 
 export function HoverCard(props: {actor: string; class?: string; children: JSX.Element}) {
   const {api, bridge} = useApp()
@@ -30,24 +52,55 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
   const [pos, setPos] = createSignal<{x: number; y?: number; bottom?: number}>({x: 0, y: 0})
   let timer: number | undefined
   let trigger: HTMLSpanElement | undefined
-  const [profile] = createResource(
-    () => (open() ? props.actor : undefined),
-    (a) => api.profile(a) as Promise<ProfileDetailed>,
-  )
+  const [shown, setShown] = createSignal<ProfileDetailed>()
+  const [failed, setFailed] = createSignal(false)
+  /* Each hover's own turn: an answer for an earlier one is ignored. */
+  let turn = 0
   const clear = () => window.clearTimeout(timer)
+  const place = () => {
+    const r = trigger?.getBoundingClientRect()
+    if (r) {
+      const x = Math.max(8, Math.min(r.left, window.innerWidth - 388))
+      setPos(r.bottom > window.innerHeight * 0.55 ? {x, bottom: window.innerHeight - r.top + 6} : {x, y: r.bottom + 6})
+    }
+  }
   const show = () => {
     clear()
-    timer = window.setTimeout(() => {
-      const r = trigger?.getBoundingClientRect()
-      if (r) {
-        const x = Math.max(8, Math.min(r.left, window.innerWidth - 388))
-        setPos(r.bottom > window.innerHeight * 0.55 ? {x, bottom: window.innerHeight - r.top + 6} : {x, y: r.bottom + 6})
-      }
+    const mine = ++turn
+    const entry = readProfile(api, props.actor)
+    setFailed(false)
+    if (entry.done) setShown(entry.done)
+    let ready = !!entry.done
+    let waited = false
+    const openNow = () => {
+      if (mine !== turn || open()) return
+      place()
       setOpen(true)
+    }
+    entry.p.then(
+      (pr) => {
+        if (mine !== turn) return
+        setShown(pr)
+        ready = true
+        if (waited) openNow()
+      },
+      () => {
+        if (mine !== turn) return
+        setFailed(true)
+        ready = true
+        if (waited) openNow()
+      },
+    )
+    timer = window.setTimeout(() => {
+      waited = true
+      if (ready) return openNow()
+      /* Not here yet: a moment more, then the card opens on Loading. */
+      timer = window.setTimeout(openNow, WAIT_FOR_DATA)
     }, SHOW_DELAY)
   }
   const hide = () => {
     clear()
+    turn++
     timer = window.setTimeout(() => setOpen(false), HIDE_DELAY)
   }
   const onScroll = () => {
@@ -71,7 +124,7 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
     document.addEventListener('keydown', onKey, true)
     onCleanup(() => document.removeEventListener('keydown', onKey, true))
   })
-  const p = () => (profile.error ? undefined : profile())
+  const p = () => (failed() ? undefined : shown())
   return (
     <span ref={trigger} class={`hover-trigger ${props.class ?? ''}`} onPointerEnter={(e) => e.pointerType === 'mouse' && show()} onPointerLeave={hide}>
       {props.children}
@@ -80,7 +133,7 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
           {/* Its own loading boundary: the profile read must not send the column it's in back to Loading. */}
           <Suspense>
           <div class="hover-card" style={{left: `${pos().x}px`, ...(pos().bottom !== undefined ? {bottom: `${pos().bottom}px`} : {top: `${pos().y}px`})}} onPointerEnter={clear} onPointerLeave={hide} aria-hidden="true">
-            <Show when={p()} fallback={<p class="muted">{profile.error ? 'Couldn’t load this profile.' : 'Loading…'}</p>}>
+            <Show when={p()} fallback={<p class="muted">{failed() ? 'Couldn’t load this profile.' : 'Loading…'}</p>}>
               {(pr) => (
                 <>
                   {/* Follow (Subscribe, for a labeler) on a row of its own in the top-right corner, so it never squeezes the name, handle or pronouns. */}
