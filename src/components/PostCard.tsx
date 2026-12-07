@@ -4,7 +4,7 @@ import {createEffect, createMemo, createSignal, For, mergeProps, Show, useContex
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {shownReplyRules} from '#/horizon/umbrae/gates'
 import {isShownAcrossBlock} from '#/horizon/thread-lens/public-views'
-import {asterQuiet} from '../state/reveal-mode'
+import {asterQuiet, prewarmRevealThread} from '../state/reveal-mode'
 
 import {moderatePostView, moderateProfileView, umbraeWalled} from '../lib/moderation'
 import type {AllowSetting} from '../lib/settings-edits'
@@ -235,7 +235,10 @@ export function PostCard(rawProps: {
 
   /* Its thread is read ahead: on hover, focus or press, and steadily once the post has sat in view a moment (kryphocron ones too). */
   const warm = () => {
-    if (variant() !== 'focus') prewarmThread(bridge, props.post.uri)
+    if (variant() === 'focus') return
+    prewarmThread(bridge, props.post.uri)
+    /* Blocks ignored (Reveal): the unblocked read too, which is what the thread will show. */
+    prewarmRevealThread(props.post.uri)
   }
   const watchInView = (el: HTMLElement) => {
     if (variant() === 'focus') return

@@ -158,6 +158,8 @@ async function readUnblocked(c: Clients, uri: string, shape: Shape): Promise<Unb
 const EARLY_MS = 5 * 60_000
 const early = new Map<string, {at: number; answer: Promise<Unblocked>; used?: boolean}>()
 const shapes = new Map<string, Shape>()
+/* The last shape the lens asked for (any thread): a thread never read yet is read ahead in it. */
+let lastShape: Shape | undefined
 const starting = new Set<string>()
 const earlyId = (uri: string, shape: Shape) => `${uri}|${shape.depth ?? ''}|${shape.parentHeight ?? ''}`
 
@@ -167,15 +169,19 @@ const holdsReveal = () => {
   return canReveal() || !!asterLabels()
 }
 
-/** Make the unblocked read of the thread at `uri` now, ready for a switch flipped on (holders only, switch off). */
-export function prefetchUnblocked(uri: string): void {
+/**
+ * Make the unblocked read of the thread at `uri` now: ready for a switch
+ * flipped on (holders, switch off), or, with `forOpen`, for a thread about
+ * to be opened while blocks are ignored (a post pressed or hovered).
+ */
+export function prefetchUnblocked(uri: string, {forOpen = false}: {forOpen?: boolean} = {}): void {
   const c = clients?.()
-  if (!c || ignoringBlocks() || !holdsReveal() || starting.has(uri)) return
+  if (!c || ignoringBlocks() !== forOpen || !holdsReveal() || starting.has(uri)) return
   /* Two asks at once (the first read and its swap-in) make one prefetch. */
   starting.add(uri)
   void anchorKey(uri).finally(() => starting.delete(uri)).then((k) => {
     if (!k) return
-    const shape = shapes.get(k) ?? {depth: 10}
+    const shape = shapes.get(k) ?? lastShape ?? {depth: 10}
     const id = earlyId(k, shape)
     const now = Date.now()
     for (const [i, e] of early) if (now - e.at > EARLY_MS) early.delete(i)
@@ -185,7 +191,7 @@ export function prefetchUnblocked(uri: string): void {
      * refresh), used for its whole life (the lens then holds the unblocked
      * thread itself, and flipping back and forth needs nothing new).
      */
-    if (held && now - held.at < (held.used ? EARLY_MS : 60_000)) return
+    if (held && now - held.at < (held.used && !forOpen ? EARLY_MS : 60_000)) return
     const answer = readUnblocked(c, k, shape)
     /* The lens checks every post against the public view too: those are fetched ahead and held as long. */
     answer.then(
@@ -200,6 +206,11 @@ export function prefetchUnblocked(uri: string): void {
     )
     early.set(id, {at: now, answer})
   }, () => {})
+}
+
+/** A post pressed or hovered while blocks are ignored: its unblocked thread is read now, so it opens at once. */
+export function prewarmRevealThread(uri: string): void {
+  if (/^at:\/\/[^/]+\/app\.bsky\.feed\.post\//.test(uri)) prefetchUnblocked(uri, {forOpen: true})
 }
 
 /** Start following the switch for the signed-in account. */
@@ -220,10 +231,12 @@ export function startRevealMode(read_: () => Clients | undefined): () => void {
       if (!ignoringBlocks()) {
         if (!holdsReveal()) return undefined
         /* The usual read's shape, so a prefetch asks exactly what a flip will. */
+        lastShape = {depth: body.depth, parentHeight: body.parentHeight}
         void anchorKey(body.anchor).then((k) => k && shapes.set(k, {depth: body.depth, parentHeight: body.parentHeight}))
         return undefined
       }
       const shape = {depth: body.depth, parentHeight: body.parentHeight}
+      lastShape = shape
       return anchorKey(body.anchor).then((k) => {
         if (!k) throw new Error('not a post')
         const id = earlyId(k, shape)
