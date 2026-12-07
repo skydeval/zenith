@@ -5,6 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.5] - 2026-12-07
+
+### Fixed
+
+- After you reply to a kryphocron post, the post you answered shows above
+  your reply straight away, instead of reading as deleted for a moment.
+- With Reveal (Moderation) on, a post hidden by a block between two other
+  people in a thread shows too.
+
 ## [0.3.4] - 2026-12-07
 
 ### Fixed
