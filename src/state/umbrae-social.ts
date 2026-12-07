@@ -88,7 +88,8 @@ function keyed<T>(staleMs: number, read: (c: Clients, key: string) => Promise<T>
     /** The value; read when it's missing or stale and `enabled`. */
     get(key: string, enabled: boolean): T | undefined {
       const s = slot(key)
-      if (enabled && !s.reading && Date.now() - s.at > staleMs) void refresh(key)
+      /* Never read yet (at 0) counts as stale even for a store kept for good. */
+      if (enabled && !s.reading && (s.at === 0 || Date.now() - s.at > staleMs)) void refresh(key)
       return s.value()
     },
     set(key: string, v: T) {
