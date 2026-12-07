@@ -462,6 +462,24 @@ button.ep-icon-btn[aria-disabled="true"]:hover { background: none; }
 .ep-img-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 4px var(--accent); }
 .ep-img-btn svg { width: 18px; height: 18px; }
 .ep-avatar-btns .ep-img-btn svg { width: 15px; height: 15px; }
+.ep-stage { cursor: pointer; touch-action: pan-y; }
+.ep-stage.ep-framing { cursor: grab; touch-action: none; }
+.ep-stage.ep-moving { cursor: grabbing; }
+.ep-stage img { user-select: none; -webkit-user-drag: none; }
+.ep-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ep-stage.ep-drop { outline: 2px dashed var(--accent); outline-offset: -4px; }
+.ep-stage-hint { position: absolute; left: 10px; top: 10px; padding: 3px 9px; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: calc(0.75rem * var(--fs)); pointer-events: none; transition: opacity 0.2s; }
+.ep-avatar .ep-stage-hint { display: none; }
+.ep-moving .ep-stage-hint { opacity: 0; }
+.ep-stage-drop { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 6px; background: color-mix(in srgb, var(--accent) 45%, rgb(0 0 0 / 0.5)); color: #fff; font-weight: 600; font-size: calc(0.8125rem * var(--fs)); border-radius: inherit; pointer-events: none; }
+.ep-avatar .ep-stage-drop { font-size: calc(0.6875rem * var(--fs)); }
+.ep-live { padding: 0 16px 6px; overflow-wrap: anywhere; }
+.ep-live-name { font-size: calc(1.25rem * var(--fs)); font-weight: 700; line-height: 1.2; }
+.ep-live-name.empty { color: var(--muted); }
+.ep-live-sub { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
+.ep-live-pronouns, .ep-live-note { padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; }
+.ep-live-bio { margin: 6px 0 0; white-space: pre-wrap; font-size: calc(0.9375rem * var(--fs)); }
+@media (prefers-reduced-motion: reduce) { .ep-stage-hint { transition: none; } }
 .ep-frame { margin: 6px 12px 0; padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 4px; }
 .ep-frame legend { font-weight: 600; padding: 0 4px; font-size: calc(0.8125rem * var(--fs)); }
 .ep-slider { display: grid; grid-template-columns: 9.5em 1fr 3.5em; align-items: center; gap: 8px; font-size: calc(0.8125rem * var(--fs)); }

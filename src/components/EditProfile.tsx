@@ -1,5 +1,5 @@
 import {type BeforeLeaveEventArgs, useBeforeLeave} from '@solidjs/router'
-import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show} from 'solid-js'
+import {createMemo, createResource, createSignal, createUniqueId, For, type JSX, onCleanup, onMount, Show} from 'solid-js'
 
 import {
   ACCOUNT_PRONOUN_LIMITS,
@@ -23,6 +23,7 @@ import {focusAfter} from '../lib/focus'
 import {useScrollRoot} from '../state/scroll-root'
 import {Avatar} from './Avatar'
 import {CameraIcon, CloseIcon, TrashIcon} from './Icons'
+import {FrameStage, LiveHead} from './FrameStage'
 import {PluralityEditor} from './PluralityEditor'
 import {UmbraeProfileEditor} from './UmbraeProfileEditor'
 import {umbraeAvailable} from '../horizon/umbrae'
@@ -348,6 +349,29 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
     </span>
   )
 
+  /* The pronouns readers will see once saved: the sets, or Bluesky's own field while there's no record. */
+  const livePronouns = () => {
+    if (!pronounsRead()) return shortField()
+    const sets = setsFromRows(shownRows())
+    if (sets.length) return blueskyPronouns(sets.map((x) => x.forms), shownMode())
+    return pronounsRead()?.kind === 'none' && !showNone() ? shortField() : undefined
+  }
+  /* An image's place in the preview: framed by hand once a new one is picked. */
+  const stage = (slot: Slot, img: JSX.Element) => (
+    <FrameStage
+      slot={slot}
+      class={slot === 'avatar' ? 'ep-avatar' : 'ep-banner'}
+      label={slot === 'avatar' ? 'New profile picture' : 'New banner'}
+      picked={picked()[slot]}
+      onFrame={(frame) => setPicked((all) => (all[slot] ? {...all, [slot]: {...all[slot]!, frame}} : all))}
+      onFile={(f) => void pick(slot, f)}
+      onPick={() => inputs[slot]?.click()}
+    >
+      {img}
+      {imageButtons(slot)}
+    </FrameStage>
+  )
+
   /* Drawn as "70/64"; said as "70 of 64 characters, 6 over" (WCAG 3.3.1). */
   const counter = (n: number, max: number, cid: string) => (
     <span id={cid} class="ep-count" classList={{over: n > max}}>
@@ -450,7 +474,7 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
       </Show>
       <Show when={umbraeAvailable() && (tab() === 'umbrae' || umbraeOpened())}>
         <div id={`${id}-panel-umbrae`} role="tabpanel" aria-labelledby={`${id}-tab-umbrae`} hidden={tab() !== 'umbrae'} ref={() => setUmbraeOpened(true)}>
-          <UmbraeProfileEditor onSaved={props.onSaved} />
+          <UmbraeProfileEditor onSaved={props.onSaved} handle={props.profile.handle} />
         </div>
       </Show>
       {/* Kept while the Plurality tab shows, so nothing typed here is lost. */}
@@ -472,17 +496,20 @@ export function EditProfile(props: {profile: ProfileDetailed; start?: 'profile' 
 
       {/* The profile's head as it will look. */}
       <div class="ep-preview">
-        <div class="ep-banner">
-          <Show when={previews().banner}>{(src) => <img src={src()} alt="" />}</Show>
-          {imageButtons('banner')}
-        </div>
-        <div class="ep-avatar">
+        {stage('banner', <Show when={previews().banner}>{(src) => <img src={src()} alt="" draggable={false} />}</Show>)}
+        {stage(
+          'avatar',
           <Show when={previews().avatar} fallback={<Avatar profile={{...props.profile, avatar: undefined}} size={88} noCard />}>
-            {(src) => <img src={src()} alt="" />}
-          </Show>
-          {imageButtons('avatar')}
-        </div>
+            {(src) => <img src={src()} alt="" draggable={false} />}
+          </Show>,
+        )}
       </div>
+      <LiveHead
+        name={name()}
+        handle={props.profile.handle}
+        pronouns={livePronouns()}
+        bio={bio()}
+      />
       <Show when={picked().banner}>{(p) => <FrameControls slot="banner" frame={p().frame} onFrame={(frame) => setPicked((all) => ({...all, banner: {...p(), frame}}))} />}</Show>
       <Show when={picked().avatar}>{(p) => <FrameControls slot="avatar" frame={p().frame} onFrame={(frame) => setPicked((all) => ({...all, avatar: {...p(), frame}}))} />}</Show>
 

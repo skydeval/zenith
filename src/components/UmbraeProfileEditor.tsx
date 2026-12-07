@@ -35,6 +35,7 @@ import {
   uploadHiddenProfileImage,
 } from '../state/umbrae-social'
 import {FrameControls} from './EditProfile'
+import {FrameStage, LiveHead} from './FrameStage'
 import {CameraIcon, TrashIcon} from './Icons'
 import {ProfileLinksEditor} from './ProfileLinksEditor'
 import {PronounSets} from './PronounSets'
@@ -67,7 +68,7 @@ type FieldKey = (typeof FIELDS)[number]['key']
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
-export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
+export function UmbraeProfileEditor(props: {onSaved?: () => void; handle?: string}) {
   const id = createUniqueId()
   const me = () => getCurrentClients()?.did
   void readOwnProfile()
@@ -304,6 +305,22 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
     </span>
   )
 
+  /* An image's place in the preview: framed by hand once a new one is picked. */
+  const stage = (slot: Slot) => (
+    <FrameStage
+      slot={slot}
+      class={slot === 'avatar' ? 'ep-avatar' : 'ep-banner'}
+      label={slot === 'avatar' ? 'New Umbrae profile picture' : 'New Umbrae banner'}
+      picked={picked()[slot]}
+      onFrame={(frame) => setPicked((all) => (all[slot] ? {...all, [slot]: {...all[slot]!, frame}} : all))}
+      onFile={(f) => void pick(slot, f)}
+      onPick={() => inputs[slot]?.click()}
+    >
+      <Show when={preview(slot)}>{(src) => <img src={src()} alt="" draggable={false} />}</Show>
+      {imageButtons(slot)}
+    </FrameStage>
+  )
+
   return (
     <Show
       when={umbraeAccountsNow() !== false}
@@ -336,17 +353,16 @@ export function UmbraeProfileEditor(props: {onSaved?: () => void}) {
 
         <Show when={record() !== undefined && enabled()}>
           <div class="ep-preview">
-            <div class="ep-banner">
-              <Show when={preview('banner')}>{(src) => <img src={src()} alt="" />}</Show>
-              {imageButtons('banner')}
-            </div>
-            <div class="ep-avatar">
-              <Show when={preview('avatar')}>
-                {(src) => <img src={src()} alt="" />}
-              </Show>
-              {imageButtons('avatar')}
-            </div>
+            {stage('banner')}
+            {stage('avatar')}
           </div>
+          <LiveHead
+            name={value('displayName')}
+            handle={props.handle}
+            pronouns={setsFromRows(shownRows()).length ? blueskyPronouns(setsFromRows(shownRows()).map((x) => x.forms), shownMode()) : undefined}
+            bio={value('description')}
+            note="Umbrae"
+          />
           <Show when={picked().banner}>{(b) => <FrameControls slot="banner" frame={b().frame} onFrame={(frame) => setPicked((all) => ({...all, banner: {...all.banner!, frame}}))} />}</Show>
           <Show when={picked().avatar}>{(a) => <FrameControls slot="avatar" frame={a().frame} onFrame={(frame) => setPicked((all) => ({...all, avatar: {...all.avatar!, frame}}))} />}</Show>
 
