@@ -5,6 +5,16 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.4] - 2026-12-07
+
+### Fixed
+
+- On a phone, tapping someone in the search suggestions opens them, not
+  whoever was listed underneath.
+- On a phone, going to Search, Chats or your profile from another tab
+  shows that page itself, not something left open on it earlier, so Back
+  goes where you came from.
+
 ## [0.3.3] - 2026-12-06
 
 ### Added
