@@ -124,18 +124,24 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
     return m ? `/${kind}/${m[1]}/${m[2]}` : undefined
   }
 
+  /* Search, Chats or your profile from elsewhere: on their own page, nothing left open on top. */
+  const toTab = (t: Exclude<PhoneTab, 'home'>) => {
+    if (phoneTab() !== t) resetPhonePage(TAB_BOX[t])
+    goToTab(t)
+  }
+
   /* Anything the app opens, the phone's way. */
   const open = (c: BoxContent, sel?: string) => {
     setDrawerOpen(false)
     switch (c.kind) {
       case 'search':
-        goToTab('search')
+        toTab('search')
         if (sel) focusIn(TAB_BOX.search, sel)
         return
       case 'notifications':
         return goToTab('notifications')
       case 'messages':
-        return goToTab('messages')
+        return toTab('messages')
       case 'following':
       case 'feed':
       case 'list': {
@@ -154,9 +160,9 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
         const path = c.path
         const bare = path.split('?')[0]
         if (bare === '/notifications') return goToTab('notifications')
-        if (bare === '/messages') return goToTab('messages')
-        if (bare === '/search' && !path.includes('?')) return goToTab('search')
-        if (!guest && bare === profilePath(handle())) return goToTab('profile')
+        if (bare === '/messages') return toTab('messages')
+        if (bare === '/search' && !path.includes('?')) return toTab('search')
+        if (!guest && bare === profilePath(handle())) return toTab('profile')
         return pushRoute(path)
       }
       default:
@@ -185,6 +191,12 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
       if (following && !(phoneTab() === 'home' && phoneFeed() === following.id)) return showHomeFeed(following.id)
     }
     if (phoneTab() === t) return phonePageToTop(currentBox())
+    /*
+     * Search, Chats and your profile open on their own page, never on
+     * something left open on top of them earlier (Back from that would
+     * undo the tab change instead of closing it). Home keeps its place.
+     */
+    if (t !== 'home') return toTab(t)
     goToTab(t)
   }
 

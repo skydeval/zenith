@@ -240,8 +240,14 @@ export function Search(props: {inColumn?: boolean}) {
                       tabIndex={-1}
                       onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => setActive(i())}
-                      /* Closed just after the click, which the column may catch first. */
-                      onPointerUp={() => setTimeout(() => setOpen(false), 0)}
+                      /*
+                       * Closed just after the click, which the column may catch first. On a
+                       * touch screen the click comes after the pointer's up, so it closes on
+                       * the click itself: closing earlier lets the tap land on what's under
+                       * the list.
+                       */
+                      onPointerUp={(e) => e.pointerType === 'mouse' && setTimeout(() => setOpen(false), 0)}
+                      onClick={() => setTimeout(() => setOpen(false), 0)}
                     >
                       <Avatar profile={p} size={32} noCard />
                       <span class="typeahead-names">
