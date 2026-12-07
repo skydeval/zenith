@@ -5,7 +5,13 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.2] - 2026-12-06
+## [0.3.3] - 2026-12-06
+
+### Added
+
+- Links to IMDb titles and people get a card: the poster or photo, the
+  name and year, what it is and who's in it. Zenith Social shows the poster
+  upright, like a DVD case.
 
 ### Fixed
 
@@ -16,6 +22,14 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   the text.
 - Removing a post from a thread you're writing asks first, when it has
   something in it.
+- Links written without `https://` (like `www.example.com`) get their card
+  too.
+- A reply you just sent replaces its stand-in as soon as the thread has it.
+- In chat, people whose accounts are blocked, deactivated or deleted show
+  their name again instead of `missing.invalid`, wherever it can still be
+  found.
+- The ALT badge on an attached picture or GIF stays plain once it has a
+  description.
 
 ## [0.3.0] - 2026-12-06
 

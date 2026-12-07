@@ -1,3 +1,4 @@
+import {recovered} from '../state/missing-profiles'
 import {A, useNavigate, useParams, useSearchParams} from '@solidjs/router'
 import {settled} from '../lib/resource'
 import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
@@ -226,7 +227,10 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
           <ul class="people" aria-label={tab() === 'request' ? 'Chat requests' : 'Conversations'}>
             <For each={list()}>
               {(c) => {
-                const other = () => c.members.find((m) => m.did !== me) ?? c.members[0]
+                const other = () => {
+                  const o = c.members.find((m) => m.did !== me) ?? c.members[0]
+                  return o && recovered(o)
+                }
                 const last = () => c.lastMessage as Message | undefined
                 const mineLast = () => last()?.sender?.did === me && !/#(deleted|system)MessageView$/.test(last()?.$type ?? '')
                 return (
@@ -310,7 +314,10 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
           <ul class="member-list" aria-labelledby="found-groups" aria-live="polite">
             <For each={foundGroups()}>
               {(c) => {
-                const face = () => c.members.find((m) => m.did !== me) ?? c.members[0]
+                const face = () => {
+                  const f = c.members.find((m) => m.did !== me) ?? c.members[0]
+                  return f && recovered(f)
+                }
                 return (
                   <li class="member">
                     <Show when={face()}>{(f) => <Avatar profile={f()} size={28} />}</Show>
@@ -417,9 +424,9 @@ function GroupDialog(props: {convoId: string; name: string; onClose: () => void;
           <For each={members.error ? [] : (members() ?? [])}>
             {(m) => (
               <li class="member">
-                <Avatar profile={m} size={24} />
+                <Avatar profile={recovered(m)} size={24} />
                 <span class="member-name">
-                  {displayName(m)} <span class="muted">@{m.handle}</span>
+                  {displayName(recovered(m))} <span class="muted">@{recovered(m).handle}</span>
                 </span>
                 <Show when={m.did !== me}>
                   <button
@@ -599,7 +606,10 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
   onCleanup(() => clearInterval(poll))
 
   const title = () => (convo() ? convoTitle(convo()!, me) : 'Chat')
-  const other = createMemo(() => convo()?.members.find((m) => m.did !== me))
+  const other = createMemo(() => {
+    const o = convo()?.members.find((m) => m.did !== me)
+    return o && recovered(o)
+  })
   const isRequest = () => convo()?.status === 'request'
 
   const send = async (e: Event) => {
@@ -644,7 +654,10 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
     }
     return [...out.entries()]
   }
-  const sender = (did: string) => convo()?.members.find((m) => m.did === did)
+  const sender = (did: string) => {
+    const s = convo()?.members.find((m) => m.did === did)
+    return s && recovered(s)
+  }
   const nameOf = (did: string) => (did === me ? 'You' : sender(did) ? displayName(sender(did)!) : 'Someone')
   const [groupOpen, setGroupOpen] = createSignal(false)
   /* The full emoji picker, open for reacting to one message. */

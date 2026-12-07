@@ -1,5 +1,6 @@
 import {createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, Show} from 'solid-js'
 
+import {imdbIdOf} from '#/horizon/link-cards/imdb'
 import {embedPlayerSources, exemptExternalEmbedSources, externalEmbedLabels, getPlayerAspect, parseEmbedPlayerFromUrl} from '#/lib/strings/embed-player'
 
 import {safeHref, shortUrl} from '../lib/richtext'
@@ -73,7 +74,7 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
   const card = (
     <Show when={safeHref(props.external.uri)}>
       {(href) => (
-        <a class="external" href={href()} target="_blank" rel="noopener noreferrer nofollow" onClick={(ev) => ev.stopPropagation()}>
+        <a class="external" classList={{poster: !!imdbIdOf(props.external.uri)}} href={href()} target="_blank" rel="noopener noreferrer nofollow" onClick={(ev) => ev.stopPropagation()}>
           <Show when={props.external.thumb && !props.blurMedia && !params()}>
             <img src={props.external.thumb} alt="" loading="lazy" />
           </Show>

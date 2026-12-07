@@ -6,8 +6,28 @@ import {defineConfig, type Plugin} from 'vite'
 import solid from 'vite-plugin-solid'
 
 import {fullScope} from './src/lib/oauth-scope'
+import {fetchImdbCard} from './core/horizon/link-cards/imdb'
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
+
+/* The dev server answers /imdb/<id> as the site's own function does (functions/imdb/[id].ts). */
+function imdbOnDev(): Plugin {
+  return {
+    name: 'imdb-on-dev',
+    configureServer(server) {
+      server.middlewares.use('/imdb/', (req, res) => {
+        const id = (req.url ?? '').replace(/^\//, '').split(/[?#]/)[0]!.toLowerCase()
+        void fetchImdbCard(id)
+          .catch(() => undefined)
+          .then((card) => {
+            res.statusCode = card ? 200 : 404
+            res.setHeader('content-type', 'application/json')
+            res.end(JSON.stringify(card ?? {error: 'NotFound'}))
+          })
+      })
+    },
+  }
+}
 
 /*
  * The shared modules in core/ are reached through the `#/` alias. A few
@@ -98,7 +118,7 @@ export default defineConfig(({mode}) => {
   const dev = mode === 'development'
   const umbrae = dev || process.env.HORIZON_UMBRAE === '1'
   return {
-    plugins: [sharedSwaps(), solid(), oauthScopeFile(umbrae)],
+    plugins: [sharedSwaps(), solid(), oauthScopeFile(umbrae), imdbOnDev()],
     resolve: {
       alias: [
         /* The app generates its own lexicons; exact match before the general `#/`. */

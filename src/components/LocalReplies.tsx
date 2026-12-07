@@ -25,7 +25,11 @@ function useStandIn(author?: string) {
   const [me] = createResource(() => {
     let p = profiles.get(did)
     if (!p) {
-      p = api.profile(did).catch(() => ({did, handle: did === bridge.clients.did ? (bridge.clients.handle ?? handleOf(did) ?? '') : (handleOf(did) ?? '')}) as ProfileBasic)
+      /* A failed read isn't kept: the next stand-in asks again. */
+      p = api.profile(did).catch(() => {
+        profiles.delete(did)
+        return {did, handle: did === bridge.clients.did ? (bridge.clients.handle ?? handleOf(did) ?? '') : (handleOf(did) ?? '')} as ProfileBasic
+      })
       profiles.set(did, p)
     }
     return p

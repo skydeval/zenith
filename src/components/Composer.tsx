@@ -56,6 +56,8 @@ import {Avatar} from './Avatar'
 import {fronterChoice, frontAfterPost, holdPostingSession, postingState, toggleMember} from '../horizon/posting-as'
 import {AuthorPronouns, FronterNames, fronterLabel, memberImageUrl, usePostFronters} from './PostIdentity'
 import {RichText} from './RichText'
+import {firstLink} from '../lib/first-link'
+import {imdbIdOf} from '#/horizon/link-cards/imdb'
 import {formatSets} from '#/horizon/identity/format'
 import {ComposeField, insertAtCaret} from './ComposeField'
 import {focusAfter, neighbourOf} from '../lib/focus'
@@ -93,22 +95,6 @@ const MORE_LANGUAGES = '__more'
 const NO_TELEMETRY = new Proxy({}, {get: () => () => {}})
 const VIDEO_TYPES = 'video/mp4,video/mpeg,video/webm,video/quicktime'
 const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif'
-
-/**
- * The first finished web link in `text`, without the punctuation that usually
- * ends a sentence after it. A link is finished once something follows it (a
- * space or a new line), or when it was pasted whole (`pasted`); a link still
- * being typed at the end of the text isn't, so a pause halfway through one
- * never reads half an address.
- */
-export function firstLink(text: string, pasted = false): string | undefined {
-  const m = /\bhttps?:\/\/[^\s<>"]+/i.exec(text)
-  if (!m) return undefined
-  const finished = m.index + m[0].length < text.length || pasted
-  if (!finished) return undefined
-  const url = m[0].replace(/[.,;:!?'")\]}]+$/, '')
-  return url.length > 'https://'.length ? url : undefined
-}
 
 /** A link's site, as a link card names it. */
 function linkHost(url: string): string {
@@ -764,7 +750,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               <Show
                 when={lp().post}
                 fallback={
-                  <div class="external">
+                  <div class="external" classList={{poster: !!imdbIdOf(lp().url)}}>
                     <Show when={lp().thumb}>
                       <img src={lp().thumb} alt="" />
                     </Show>
@@ -1777,7 +1763,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                       <Show
                         when={lp().post}
                         fallback={
-                          <div class="external">
+                          <div class="external" classList={{poster: !!imdbIdOf(lp().url)}}>
                             <Show when={lp().thumb}>
                               <img src={lp().thumb} alt="" />
                             </Show>

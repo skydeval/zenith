@@ -4,6 +4,7 @@ import {createRoot, createSignal} from 'solid-js'
 import {chat} from '../lexicons'
 import type {Facet, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
+import {recovered} from '../state/missing-profiles'
 
 /*
  * Chat, through the chat service (the bridge's chat
@@ -158,7 +159,7 @@ export function refreshChatUnread(bridge: Bridge) {
 export function convoTitle(c: Convo, me: string) {
   if (c.kind?.$type === 'chat.bsky.convo.defs#groupConvo' && c.kind.name) return c.kind.name
   const others = c.members.filter((m) => m.did !== me)
-  return others.map((m) => m.displayName?.trim() || m.handle).join(', ') || 'Just you'
+  return others.map((m) => recovered(m)).map((m) => m.displayName?.trim() || m.handle).join(', ') || 'Just you'
 }
 
 /* Group chats: make one, rename it, and add or remove members. */

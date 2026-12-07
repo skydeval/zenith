@@ -31,6 +31,13 @@ declare module '#/features/followingV2/home/api/following' {
   }
 }
 
+declare module '#/horizon/link-cards/imdb' {
+  export type ImdbCard = {title: string; description: string; image?: string}
+  export function imdbIdOf(url: string): string | undefined
+  export function imdbCardOf(id: string, answer: unknown): ImdbCard | undefined
+  export function fetchImdbCard(id: string, fetcher?: typeof fetch): Promise<ImdbCard | undefined>
+}
+
 declare module '#/horizon/umbrae/pds' {
   import type {Client} from '@atproto/lex'
   export class UmbraePdsError extends Error {

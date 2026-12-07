@@ -316,14 +316,24 @@ export function Thread(props: {uri?: string}) {
       {defer: true},
     ),
   )
-  /* A reply was just sent: read the thread again now, and again shortly, while the server catches up. */
+  /*
+   * A reply was just sent: read the thread again now, and again shortly,
+   * while the server catches up. Each of these is a real read (a lens thread
+   * too, not its held answer), and they stop once every reply sent into this
+   * thread is in it; one still missing is asked for every 5 s, for up to two
+   * minutes, so its stand-in never stays.
+   */
   const soon: ReturnType<typeof setTimeout>[] = []
+  const sentStillMissing = () =>
+    composer.local.some((r) => !!r.uri && items().some((i) => i.uri === r.parentUri) && !found(r.uri))
   createEffect(
     on(
       composer.sent,
       () => {
         void refresh()
-        soon.push(...READ_AGAIN_AFTER_SEND_MS.map((ms, i) => setTimeout(() => void refresh(i === 0), ms)))
+        const steps = [...READ_AGAIN_AFTER_SEND_MS]
+        for (let ms = (steps[steps.length - 1] ?? 0) + 5000; ms <= 120_000; ms += 5000) steps.push(ms)
+        soon.push(...steps.map((ms) => setTimeout(() => sentStillMissing() && void refresh(true), ms)))
       },
       {defer: true},
     ),

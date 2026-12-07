@@ -1,4 +1,5 @@
 import {LINK_META_PROXY} from '#/lib/constants'
+import {imdbIdOf} from '#/horizon/link-cards/imdb'
 import {getGiphyMetaUri} from '#/lib/strings/embed-player'
 import {parseStarterPackUri} from '#/lib/strings/starter-pack'
 import {type app} from '#/lexicons'
@@ -95,6 +96,20 @@ export async function getLinkMeta(
   }
   if (likelyType === LikelyType.Image) {
     return meta
+  }
+
+  // HORIZON: IMDb refuses the card reader; its titles and people come from Zenith Social's own /imdb reader
+  const imdbId = imdbIdOf(url)
+  if (imdbId) {
+    try {
+      const res = await fetch(`/imdb/${imdbId}`)
+      if (res.ok) {
+        const card = (await res.json()) as {title?: string; description?: string; image?: string}
+        if (card.title) return {...meta, title: card.title, description: card.description, image: card.image}
+      }
+    } catch {
+      // the usual reader below
+    }
   }
 
   const controller = new AbortController()
