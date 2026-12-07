@@ -39,9 +39,11 @@ function isPost(item: V2Item): item is V2Item & {value: {post: PostView}} {
   return item.value.$type.endsWith('#threadItemPost') && !!item.value.post
 }
 
-function Unavailable(props: {item: V2Item}) {
+function Unavailable(props: {item: V2Item; waiting?: boolean}) {
   const text = () => {
     const t = props.item.value.$type
+    /* Above a post you just wrote: the server hasn't caught up with it yet, so it's still coming, not gone. */
+    if (props.waiting && t.endsWith('#threadItemNotFound')) return 'Loading the post this answers…'
     if (t.endsWith('#threadItemBlocked')) return 'Post from an account you blocked or that blocked you.'
     if (t.endsWith('#threadItemNoUnauthenticated')) return 'This post is only shown to signed-in readers.'
     return 'This post was deleted or is not available to you.'
@@ -105,14 +107,13 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
     onCleanup(() => clearTimeout(again))
   })
   /*
-   * Your own Umbrae post, just sent: prism may not have it for a moment.
+   * Your own Umbrae or kryphocron post, just sent: prism may not have it (or the post it answers) for a moment.
    * Until two minutes after it was written it reads as Loading, and is
    * asked for again every 1.5 s, never "deleted".
    */
   /* Which post this is: from its address (a column), or its link. */
   const which = () => (props.uri ? authorAndKey(props.uri) : {author: decodeURIComponent(params.actor), rkey: decodeURIComponent(params.rkey)})
   const freshOwn = () => {
-    if (!props.hidden) return false
     const {author, rkey} = which()
     if (!author || !rkey) return false
     /* Sent from this device just now, from any of your accounts. */
@@ -167,6 +168,13 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
       if (!located()) void refetchLinked()
       else void refetchThread()
     }, 1500)
+    onCleanup(() => clearInterval(again))
+  })
+  /* A post just written whose parent the server doesn't have yet: read again every 1.5 s until it does. */
+  const parentMissing = () => freshOwn() && items().some((i) => i.depth < 0 && i.value.$type.endsWith('#threadItemNotFound'))
+  createEffect(() => {
+    if (!parentMissing()) return
+    const again = setInterval(() => void refresh(), 1500)
     onCleanup(() => clearInterval(again))
   })
   const timer = setInterval(() => void refresh(), REFRESH_MS)
@@ -321,7 +329,7 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
                   classList={{'v2-reply': item().depth > 0}}
                   style={item().depth > 1 ? {'--indent': String(Math.min(item().depth - 1, MAX_INDENT))} : undefined}
                 >
-                  <Show when={isPost(item())} fallback={<Unavailable item={item()} />}>
+                  <Show when={isPost(item())} fallback={<Unavailable item={item()} waiting={item().depth < 0 && freshOwn()} />}>
                     <Show
                       when={item().depth === 0}
                       fallback={
