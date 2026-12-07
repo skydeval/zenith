@@ -5,6 +5,25 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.7] - 2026-12-07
+
+### Added
+
+- Edit profile, for your profile and your Umbrae profile: frame a new
+  banner or picture right where it shows, by dragging it, scrolling or
+  pinching to zoom, or with the arrow keys and + and -. Drop an image file
+  on either to use it, or press the empty space to choose one. Your name,
+  pronouns and bio show under them as they'll look, as you type.
+
+### Fixed
+
+- Your Umbrae profile's picture and banner show again when you open Edit
+  profile later. They were saved, but weren't shown.
+- With Reveal (Moderation) on, posts by others that a blocked account
+  reposted can be liked, reposted and replied to as usual.
+- Labels shown as colour alone keep their size when they wrap onto a
+  second line, and screen readers say what they are.
+
 ## [0.3.6] - 2026-12-07
 
 ### Fixed

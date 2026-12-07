@@ -840,9 +840,9 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 @keyframes umbrae-live { 50% { opacity: 0.35; } }
 .umbrae-status-editor h3 { margin: 16px 0 4px; }
 .umbrae-status-editor .input { width: 100%; margin-bottom: 8px; }
-/* Labels in their labeler's colour: outline, soft tint, or filled (text picked to read). */
 /* A label whose name is blank (a colour-only label) keeps a pill's height and width on a row of its own. */
 .label-pill { min-height: calc(0.8125rem * var(--fs) * 1.45 + 4px); min-width: calc(1.45em + 4px); }
+/* Labels in their labeler's colour: outline, soft tint, or filled (text picked to read). */
 .label-pill.label-outline { border-color: var(--lc); color: var(--lc-text, color-mix(in srgb, var(--lc) 70%, var(--fg))); }
 .label-pill.label-soft { border-color: color-mix(in srgb, var(--lc) 45%, transparent); background: color-mix(in srgb, var(--lc) 16%, transparent); color: var(--lc-text, color-mix(in srgb, var(--lc) 55%, var(--fg))); }
 .label-pill.label-solid { border-color: var(--lc); background: var(--lc); color: var(--lc-ink); }
