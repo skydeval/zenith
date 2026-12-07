@@ -123,30 +123,14 @@ async function anchorKey(anchor: string): Promise<string | undefined> {
   return `at://${await didOf(m[1]!)}/app.bsky.feed.post/${m[2]}`
 }
 
-/* Placeholders a block left in a revealed thread (a block between other people included). */
-const BLOCK_GAPS = new Set(['blocked', 'blocked-by-you', 'blocking-you', 'block-state-unknown'])
-
+/*
+ * The reveal read leaves no block out, between any accounts. A long thread
+ * comes back with "more replies" marks; those are read by asking again
+ * from that post (the source below answers those asks too).
+ */
 async function readUnblocked(c: Clients, uri: string, shape: Shape): Promise<Unblocked> {
   const t = await revealThread(c.pdsClient, uri, shape.depth ?? 6, shape.parentHeight ?? 80)
-  const nodes = [...(t.nodes ?? [])]
-  /*
-   * Any post still held back by a block is asked for on its own (a few at
-   * most), and shown in its place when it comes: the thread reads as though
-   * there were no blocks at all.
-   */
-  const gaps = nodes.map((n, i) => ({n, i})).filter(({n}) => typeof n.gap === 'string' && BLOCK_GAPS.has(n.gap) && typeof n.uri === 'string').slice(0, 10)
-  await Promise.all(
-    gaps.map(async ({n, i}) => {
-      try {
-        const one = await revealThread(c.pdsClient, n.uri!, 0, 0)
-        const found = (one.nodes ?? []).find((x) => x.uri === n.uri && x.post)
-        if (found) nodes[i] = {...found, parentUri: (n as {parentUri?: string}).parentUri ?? (found as {parentUri?: string}).parentUri}
-      } catch {
-        /* Left as it was. */
-      }
-    }),
-  )
-  return {anchor: t.anchor ?? uri, nodes, bridging: 'full' as const}
+  return {anchor: t.anchor ?? uri, nodes: [...(t.nodes ?? [])], bridging: 'full' as const}
 }
 
 /*
