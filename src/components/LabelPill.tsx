@@ -35,6 +35,8 @@ export function inkFor(hex: string) {
 export function LabelPill(props: {name: string; src?: string; desc?: string; account?: boolean; exp?: string; val?: string; uri?: string; subject?: string; as?: 'li' | 'span'; preview?: LabelStyle; plain?: boolean}) {
   const style = () => props.preview ?? (props.src ? settings.labelStyles[props.src] : undefined)
   const cls = () => `pill label-pill${style() ? ` label-${style()!.look}` : ''}`
+  /* A label with a blank name (shown as colour only) is still named for screen readers and on hover. */
+  const blankName = () => (props.name.trim() ? undefined : props.val || 'Label')
   const body = () =>
     props.src && !props.preview && !props.plain ? (
       <button
@@ -42,6 +44,8 @@ export function LabelPill(props: {name: string; src?: string; desc?: string; acc
         class={`${cls()} label-btn`}
         style={labelLookStyle(style())}
         aria-haspopup="dialog"
+        aria-label={blankName()}
+        title={blankName()}
         onPointerEnter={() => warmLabeler(props.subject === props.src ? undefined : props.src)}
         onFocus={() => warmLabeler(props.subject === props.src ? undefined : props.src)}
         onClick={(e) => {
@@ -53,7 +57,7 @@ export function LabelPill(props: {name: string; src?: string; desc?: string; acc
         {props.name}
       </button>
     ) : (
-      <span class={cls()} style={labelLookStyle(style())}>
+      <span class={cls()} style={labelLookStyle(style())} aria-label={blankName()} title={blankName()} role={blankName() ? 'img' : undefined}>
         {props.name}
       </span>
     )
