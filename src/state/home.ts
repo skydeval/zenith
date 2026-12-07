@@ -81,15 +81,21 @@ export function revealProfileFeed(pdsClient: Parameters<typeof revealAuthorFeed>
   return cachedFeed(`reveal|${did}|${filter}`, () =>
     createFeed(async (cursor) => {
       const page = await revealAuthorFeed(pdsClient, did, cursor, filter)
-      noteAcrossBlock(page.feed)
+      noteAcrossBlock(page.feed, did)
       return {feed: page.feed as never, cursor: page.cursor}
     }),
   )
 }
 
-/* Every post a revealed tab shows is read-only, as in a revealed thread. */
-function noteAcrossBlock(items: unknown[]) {
-  for (const it of items as {post?: {uri?: string}}[]) if (it.post?.uri) noteShownAcrossBlock(it.post.uri)
+/*
+ * The revealed account's own posts in its tabs are read-only, as in a
+ * revealed thread. Posts by others that it reposted are not: the block is
+ * with the account, not with them.
+ */
+function noteAcrossBlock(items: unknown[], did: string) {
+  for (const it of items as {post?: {uri?: string; author?: {did?: string}}}[]) {
+    if (it.post?.uri && it.post.author?.did === did) noteShownAcrossBlock(it.post.uri)
+  }
 }
 
 /** A revealed profile's Kryphocron tab: its kryphocron posts as you'd see them without the block. Needs the reader's own kryphocron access. */
@@ -100,7 +106,7 @@ export function revealKryphocronFeed(bridge: Bridge, did: string) {
       if (!source) return {feed: []}
       const page = await revealPrivateAuthorFeed(bridge.clients.pdsClient, did, cursor)
       const feed = (await toFeedViewPosts(page.feed.map((view) => ({view})), source)) as FeedItem[]
-      noteAcrossBlock(feed)
+      noteAcrossBlock(feed, did)
       return {feed, cursor: page.cursor}
     }),
   )
