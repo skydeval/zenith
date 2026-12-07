@@ -5,6 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.6] - 2026-12-07
+
+### Fixed
+
+- On a phone, Home always takes you to the Following feed itself, even
+  with something open on it. Back still steps back the way you came.
+- With Reveal (Moderation) on, a thread is read as soon as you press or
+  hover its post, so it opens at once.
+
 ## [0.3.5] - 2026-12-07
 
 ### Fixed
