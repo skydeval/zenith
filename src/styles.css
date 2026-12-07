@@ -1665,6 +1665,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cmp-avatar-small { justify-self: center; }
 .cmp-more { grid-template-columns: 40px 1fr; padding-top: 10px; border-top: 1px dashed var(--line); }
 .cmp-post-body { display: grid; gap: 10px; min-width: 0; }
+/* In a thread being written, the post the toolbar works on: its picture ringed in the accent. */
+.cmp-post.cmp-active > :first-child .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+@media (forced-colors: active) { .cmp-post.cmp-active > :first-child .avatar { outline: 2px solid Highlight; outline-offset: 2px; } }
 .cmp-more-foot { display: flex; align-items: center; justify-content: space-between; }
 
 /* The text box: the real one, with its text drawn again behind it in colour. */

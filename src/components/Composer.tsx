@@ -79,6 +79,7 @@ import {dragScroll} from '../lib/drag-scroll'
 import {deleteDraft, type DraftSummary, restoreDraftVisibility, saveDraft} from '../horizon/drafts'
 import type {Gif} from '../horizon/gifs'
 import {gifPreviewUrl} from '../horizon/gifs'
+import {CharRing, ComposeMoreMedia} from './ComposeMoreMedia'
 import {createVideoState, processVideo, type VideoState, videoReducer} from '#/view/com/composer/state/video'
 import {getVideoMetadata} from '#/view/com/composer/videos/metadata'
 import {i18n} from '../../shims/lingui-core'
@@ -421,7 +422,11 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* A later post being removed, waiting for Remove or Cancel. */
   const [removeAsk, setRemoveAsk] = createSignal<{id: string; n: number}>()
   /* Take a later post out of the thread; focus goes to the post before it. */
+  /* The post the cursor was last in (undefined: the first): the toolbar's pictures, GIF, emoji and styles go there. */
+  const [activePost, setActivePost] = createSignal<string>()
+  const activeMore = () => (activePost() ? more().find((x) => x.id === activePost()) : undefined)
   const removeMore = (id: string) => {
+    if (activePost() === id) setActivePost(undefined)
     const at = more().findIndex((x) => x.id === id)
     const before = at > 0 ? more()[at - 1] : undefined
     focusAfter([before ? document.getElementById(`compose-more-${before.id}`) : field])
@@ -455,6 +460,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     return q ? who : `${who}, quotes off`
   }
   let activeField: HTMLTextAreaElement | undefined
+  /* The post a GIF being picked goes into (undefined: the first). */
+  let gifTarget: string | undefined
   /* Accessibility setting: "Require alt text before posting". */
   const missingAlt = () =>
     settings.requireAltText && (images().some((i) => !i.alt.trim()) || (!!gif() && !gif()!.alt.trim()) || (!!video() && !video()!.altText.trim()))
@@ -468,7 +475,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     ),
   )
   const missingAltAll = () => missingAlt() || (settings.requireAltText && more().some((p) => p.images.some((i) => !i.alt.trim())))
-  const moreOk = () => more().every((p) => (p.text.trim() || p.images.length) && MAX_GRAPHEMES - graphemes(p.text) >= 0)
+  const moreOk = () => more().every((p) => (p.text.trim() || p.images.length || p.gif) && MAX_GRAPHEMES - graphemes(p.text) >= 0)
   const canSend = () =>
     (!!text().trim() || images().length > 0 || !!gif() || videoDone()) && !videoBusy() && video()?.status !== 'error' && left() >= 0 && !missingAltAll() && moreOk()
   /* Why it can't be posted yet, said when Post is pressed (WCAG 3.3.1): the button stays focusable. */
@@ -478,7 +485,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     if (video()?.status === 'error') return 'The video couldn’t be added. Remove it to post.'
     if (left() < 0) return `This post is ${-left()} ${-left() === 1 ? 'character' : 'characters'} over the limit.`
     if (missingAltAll()) return 'Add alt text to every image to post.'
-    const bad = more().findIndex((p) => !(p.text.trim() || p.images.length) || MAX_GRAPHEMES - graphemes(p.text) < 0)
+    const bad = more().findIndex((p) => !(p.text.trim() || p.images.length || p.gif) || MAX_GRAPHEMES - graphemes(p.text) < 0)
     if (bad >= 0) {
       const p = more()[bad]!
       return p.text.trim() || p.images.length ? `Post ${bad + 2} of the thread is over the limit.` : `Post ${bad + 2} of the thread is empty. Write something or remove it.`
@@ -571,6 +578,28 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     const dt = new DataTransfer()
     files.forEach((f) => dt.items.add(f))
     void addFiles(dt.files)
+  }
+  /* Pictures for a later post: up to the same number, never beside its GIF; a video goes in the first post. */
+  const addFilesToMore = async (id: string, files: File[]) => {
+    const p = more().find((x) => x.id === id)
+    if (!p) return
+    if (files.some((f) => f.type.startsWith('video/'))) return setError('A video can go in the first post of a thread.')
+    if (p.gif) return setError('A post can have images, a GIF or a video, not more than one of those.')
+    const all = files.filter((f) => f.type.startsWith('image/'))
+    const room = MAX_IMAGES - p.images.length
+    try {
+      const read = await Promise.all(all.slice(0, room).map(imageFromFile))
+      setMore((ps) => ps.map((x) => (x.id === id ? {...x, images: [...x.images, ...read]} : x)))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+    if (all.length > room) setError(`Posts can have up to ${MAX_IMAGES} images.`)
+  }
+  /* The toolbar's picture button, pasting and dropping: into the post being written. */
+  const takeFilesForActive = (files: File[]) => {
+    const p = activeMore()
+    if (p) void addFilesToMore(p.id, files)
+    else takeFiles(files)
   }
   const removeImage = (id: string) => {
     const gone = images().find((i) => i.source.id === id)
@@ -1116,7 +1145,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
    * hasn't changed since closes without asking.
    */
   const [confirmClose, setConfirmClose] = createSignal(false)
-  const hasContent = () => !!text().trim() || images().length > 0 || !!gif() || !!video() || more().some((p) => p.text.trim() || p.images.length)
+  const hasContent = () => !!text().trim() || images().length > 0 || !!gif() || !!video() || more().some((p) => p.text.trim() || p.images.length || p.gif)
   const dirty = () => !draftId() || snapshot() !== JSON.stringify(draftPosts())
   const cancel = () => {
     if (hasContent() && dirty()) return setConfirmClose(true)
@@ -1208,8 +1237,23 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
 
   const t = target
   /* The ring around the count fills as the post does; it turns red past the limit. */
-  const ring = () => Math.max(0, Math.min(1, 1 - left() / MAX_GRAPHEMES))
   const onlyMedia = () => !images().length && !gif() && !video()
+  /* What the post being written holds, for the toolbar. */
+  const activeImages = () => activeMore()?.images ?? images()
+  const activeOnlyMedia = () => {
+    const p = activeMore()
+    return p ? !p.images.length && !p.gif : onlyMedia()
+  }
+  const canAddPictures = () => {
+    const p = activeMore()
+    return p ? p.images.length < MAX_IMAGES && !p.gif : images().length < MAX_IMAGES && !gif() && !video()
+  }
+  /* Which post the toolbar works on, said with it and shown on the post. */
+  const activeN = () => {
+    const at = more().findIndex((x) => x.id === activePost())
+    return at < 0 ? 1 : at + 2
+  }
+  const activeFieldEl = () => (activePost() ? (document.getElementById(`compose-more-${activePost()}`) as HTMLTextAreaElement | null) : null) ?? field
   return (
           <form
             onSubmit={send}
@@ -1401,7 +1445,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               }}
               
             </Show>
-            <div class="cmp-post">
+            <div class="cmp-post" classList={{'cmp-active': more().length > 0 && !activePost()}}>
               <Show
                 when={postingMembers().length > 0 || systemRows().length > 0 ? me() : undefined}
                 fallback={
@@ -1443,7 +1487,10 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   }}
                   value={text()}
                   onInput={setText}
-                  onFocus={(el) => (activeField = el)}
+                  onFocus={(el) => {
+                    activeField = el
+                    setActivePost(undefined)
+                  }}
                   limit={MAX_GRAPHEMES}
                   placeholder={t().replyTo ? 'Write your reply' : 'What’s up?'}
                   describedBy={error() ? `${uid}-compose-error ${uid}-compose-count` : `${uid}-compose-count`}
@@ -1815,7 +1862,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             </div>
             <Index each={more()}>
               {(p, i) => (
-                <div class="cmp-post cmp-more" role="group" aria-label={`Post ${i + 2} of the thread`}>
+                <div class="cmp-post cmp-more" classList={{'cmp-active': activePost() === p().id}} role="group" aria-label={`Post ${i + 2} of the thread`}>
                   <span class="cmp-avatar cmp-avatar-small">
                     <Show when={me()}>{(m) => <Avatar profile={m()} size={32} noCard />}</Show>
                   </span>
@@ -1829,21 +1876,23 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                       small
                       value={p().text}
                       limit={MAX_GRAPHEMES}
-                      onFocus={(el) => (activeField = el)}
+                      onFocus={(el) => {
+                        activeField = el
+                        setActivePost(p().id)
+                      }}
+                      onFiles={(files) => void addFilesToMore(p().id, files)}
                       describedBy={`compose-more-${p().id}-count`}
                       placeholder="Add another post"
                       onInput={(v) => setMore((all) => all.map((x) => (x.id === p().id ? {...x, text: v} : x)))}
                     />
+                    <ComposeMoreMedia post={p()} n={i + 2} fieldId={`compose-more-${p().id}`} onChange={(f) => setMore((all) => all.map((x) => (x.id === p().id ? f(x) : x)))} />
                     <MoreLinkCard
                       post={p()}
                       onLink={(link) => setMore((all) => all.map((x) => (x.id === p().id && x.link !== link ? {...x, link} : x)))}
                       onDismiss={(link) => setMore((all) => all.map((x) => (x.id === p().id ? {...x, link: undefined, noCards: [...(x.noCards ?? []), link]} : x)))}
                     />
                     <div class="cmp-more-foot">
-                      <span id={`compose-more-${p().id}-count`} class="chars" classList={{over: MAX_GRAPHEMES - graphemes(p().text) < 0}}>
-                        {MAX_GRAPHEMES - graphemes(p().text)}
-                        <span class="sr"> characters left in post {i + 2}</span>
-                      </span>
+                      <CharRing id={`compose-more-${p().id}-count`} left={MAX_GRAPHEMES - graphemes(p().text)} limit={MAX_GRAPHEMES} post={i + 2} />
                       <button
                         type="button"
                         class="cmp-link"
@@ -1903,45 +1952,50 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 id={`${uid}-gifs`}
                 onClose={() => {
                   setPickingGif(false)
-                  field?.focus()
+                  activeFieldEl()?.focus()
                 }}
                 onPick={(g) => {
                   /* The GIF's own description goes in to start with, so it can be posted as it is. */
-                  setGif({gif: g, alt: suggestedAlt(g)})
+                  const into = gifTarget
+                  if (into && more().some((x) => x.id === into)) setMore((all) => all.map((x) => (x.id === into ? {...x, gif: {gif: g, alt: suggestedAlt(g)}} : x)))
+                  else setGif({gif: g, alt: suggestedAlt(g)})
                   setPickingGif(false)
-                  field?.focus()
+                  activeFieldEl()?.focus()
                 }}
               />
             </Show>
             <div class="cmp-bar">
-              <div class="cmp-tools" role="toolbar" aria-label="Add to your post" onKeyDown={toolbarKeys} ref={rovingToolbar}>
+              <div class="cmp-tools" role="toolbar" aria-label={more().length ? `Add to post ${activeN()}` : 'Add to your post'} onKeyDown={toolbarKeys} ref={rovingToolbar}>
                 <div class="tool-group">
-                <Show when={images().length < MAX_IMAGES && !gif() && !video()}>
-                  <label class="tool" title={images().length ? 'Add images' : 'Add images or a video'}>
+                <Show when={canAddPictures()}>
+                  <label class="tool" title={activeImages().length || activeMore() ? `Add images${more().length ? ` to post ${activeN()}` : ''}` : 'Add images or a video'}>
                     <ImageIcon />
                     <input
                       class="sr"
                       type="file"
-                      aria-label={images().length ? 'Add images' : 'Add images or a video'}
-                      accept={images().length ? IMAGE_TYPES : `${IMAGE_TYPES},${VIDEO_TYPES}`}
+                      aria-label={activeImages().length || activeMore() ? `Add images${more().length ? ` to post ${activeN()}` : ''}` : 'Add images or a video'}
+                      accept={activeImages().length || activeMore() ? IMAGE_TYPES : `${IMAGE_TYPES},${VIDEO_TYPES}`}
                       multiple
                       onChange={(e) => {
-                        takeFiles([...(e.currentTarget.files ?? [])])
+                        takeFilesForActive([...(e.currentTarget.files ?? [])])
                         e.currentTarget.value = ''
                       }}
                     />
                   </label>
                 </Show>
-                <Show when={onlyMedia()}>
+                <Show when={activeOnlyMedia()}>
                   <button
                     id={`${uid}-add-gif`}
                     type="button"
                     class="tool tool-text"
-                    aria-label="Add GIF"
-                    title="Add GIF"
+                    aria-label={more().length ? `Add GIF to post ${activeN()}` : 'Add GIF'}
+                    title={more().length ? `Add GIF to post ${activeN()}` : 'Add GIF'}
                     aria-expanded={pickingGif()}
                     aria-controls={pickingGif() ? `${uid}-gifs` : undefined}
-                    onClick={() => setPickingGif(!pickingGif())}
+                    onClick={() => {
+                      gifTarget = activePost()
+                      setPickingGif(!pickingGif())
+                    }}
                   >
                     GIF
                   </button>
@@ -2048,16 +2102,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     setSettings('languages', 'postLanguageHistory', (h) => [v, ...h.filter((x) => x !== v)].slice(0, 6))
                   }}
                 />
-                <span id={`${uid}-compose-count`} class="cmp-count" classList={{over: left() < 0, near: left() >= 0 && left() <= 20}}>
-                  <svg viewBox="0 0 36 36" aria-hidden="true">
-                    <circle cx="18" cy="18" r="15" class="cmp-count-track" />
-                    <circle cx="18" cy="18" r="15" class="cmp-count-fill" style={{'stroke-dasharray': `${ring() * 94.25} 94.25`}} />
-                  </svg>
-                  <span class="cmp-count-n" aria-hidden="true">
-                    <Show when={left() <= 20}>{left()}</Show>
-                  </span>
-                  <span class="sr">{left() < 0 ? `${-left()} characters over the limit` : `${left()} characters left`}</span>
-                </span>
+                <CharRing id={`${uid}-compose-count`} left={left()} limit={MAX_GRAPHEMES} post={more().length ? 1 : undefined} />
                 <button type="submit" class="btn primary cmp-post-btn" aria-disabled={!canSend()}>
                   {t().replyTo ? 'Reply' : 'Post'}
                 </button>
