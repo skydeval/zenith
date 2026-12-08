@@ -1,5 +1,5 @@
 import {A, useNavigate} from '@solidjs/router'
-import {createEffect, createMemo, createSignal, For, mergeProps, Show, useContext, onCleanup} from 'solid-js'
+import {createEffect, createMemo, createSignal, For, mergeProps, Show, useContext, onCleanup, onMount} from 'solid-js'
 
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {shownReplyRules} from '#/horizon/umbrae/gates'
@@ -12,6 +12,7 @@ import {whoCanReplyText} from '../lib/who-can-reply'
 import {umbraeAvailable} from '../horizon/umbrae'
 import {displayName, isHidden, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
+import {fitActions} from '../lib/fit-actions'
 import {useApp} from '../state/api-context'
 import {ViewCount} from './ViewCount'
 import {isOn, showMessage, shownCount, toggle} from '../state/interactions'
@@ -498,7 +499,7 @@ export function PostCard(rawProps: {
             <Show
               when={pending()}
               fallback={
-              <div class="post-actions" role="group" aria-label="Post actions" inert={props.inactive ? true : undefined}>
+              <div class="post-actions" role="group" aria-label="Post actions" inert={props.inactive ? true : undefined} ref={(el) => onMount(() => onCleanup(fitActions(el)))}>
                 <button
                   type="button"
                   class="act reply"

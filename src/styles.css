@@ -1613,6 +1613,21 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* Only the icon takes the colour once you've liked, reposted or quoted; the number stays plain, as the link to who did. */
 .act.quote-btn.quoted { color: var(--quote); }
 .post-actions .menu-btn:hover { border-color: transparent; background: none; color: var(--fg); }
+/*
+ * Kept on one line (lib/fit-actions): when the counts don't fit, their numbers step down a size at a
+ * time while the places to tap stay the same; only the last step narrows those a little. Wrapping only
+ * when even that can't fit.
+ */
+.post-actions[data-fit]:not([data-fit="wrap"]), .tree-view .thread-reply.tree .post-actions[data-fit]:not([data-fit="wrap"]) { flex-wrap: nowrap; }
+.post-actions[data-fit="1"] :is(.act-count, .act.reply > span:not(.sr)) { font-size: calc(0.8125rem * var(--fs)); }
+.post-actions[data-fit="2"] :is(.act-count, .act.reply > span:not(.sr)) { font-size: calc(0.75rem * var(--fs)); }
+.post-actions[data-fit="2"] { gap: 2px; }
+.post-actions[data-fit="3"] :is(.act-count, .act.reply > span:not(.sr)) { font-size: calc(0.6875rem * var(--fs)); }
+.post-actions[data-fit="3"] { gap: 0; }
+.post-actions[data-fit="3"] .act { padding-left: 4px; }
+.post-actions[data-fit="3"] .act:not(:has(+ .act-count)) { padding-right: 4px; }
+.post-actions[data-fit="3"] .act-count { padding-left: 2px; padding-right: 3px; }
+.post-actions[data-fit="3"] .menu-btn { padding-left: 4px; padding-right: 4px; }
 .post-focus .act { min-width: 0; }
 
 /*
