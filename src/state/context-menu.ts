@@ -34,7 +34,9 @@ if (typeof document !== 'undefined') {
  * double-tap or press-and-drag to select text sends its menu as if from a
  * mouse, so the press itself is what counts.
  */
-const byTouch = (e: MouseEvent) => (e as PointerEvent).pointerType === 'touch' || lastPointer === 'touch'
+const byTouch = (e: MouseEvent) => (e as PointerEvent).pointerType === 'touch' || lastPointer === 'touch' || touchOnly()
+/* A device with no mouse or trackpad at all (a phone): its text boxes are always the phone's own. */
+const touchOnly = () => typeof matchMedia === 'function' && !matchMedia('(any-pointer: fine)').matches
 
 /** Whether the browser's own menu should show for this right-click. */
 export function leaveToBrowser(e: MouseEvent): boolean {
