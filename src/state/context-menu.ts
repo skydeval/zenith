@@ -29,10 +29,12 @@ let lastPointer = ''
 if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType), {capture: true, passive: true})
 }
-const byTouch = (e: MouseEvent) => {
-  const kind = (e as PointerEvent).pointerType
-  return (typeof kind === 'string' && kind !== '' ? kind : lastPointer) === 'touch'
-}
+/*
+ * By touch: the menu says so, or the last press was a finger. A phone's
+ * double-tap or press-and-drag to select text sends its menu as if from a
+ * mouse, so the press itself is what counts.
+ */
+const byTouch = (e: MouseEvent) => (e as PointerEvent).pointerType === 'touch' || lastPointer === 'touch'
 
 /** Whether the browser's own menu should show for this right-click. */
 export function leaveToBrowser(e: MouseEvent): boolean {
