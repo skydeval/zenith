@@ -5,6 +5,20 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.12] - 2026-12-08
+
+### Changed
+
+- A post's actions stay on one line. When big counts or a narrow column
+  leave no room, the numbers get a little smaller; if that's still not
+  enough, Save and then Share move into the post's ⋯ menu.
+- On a phone, Share is in the post's ⋯ menu.
+- The opened post's text is the same size as every other post's.
+
+### Fixed
+
+- On a hidden post, Show sits beside Unhide post.
+
 ## [0.3.11] - 2026-12-08
 
 ### Added
