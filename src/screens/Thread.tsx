@@ -20,7 +20,7 @@ import {noteHiddenReplies} from '../state/gates'
 import {shareList} from '../lib/keep-same'
 import {tidTime} from '../lib/tid'
 import {type TreeRails, treeRails} from '../lib/thread-tree'
-import {composer, localRepliesTo, localReplyUris, READ_AGAIN_AFTER_SEND_MS} from '../state/reply'
+import {composer, localRepliesTo, READ_AGAIN_AFTER_SEND_MS} from '../state/reply'
 import {forgetThread, lateBranches, threadsReread, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 import {LayerSettled, useScrollRoot} from '../state/scroll-root'
@@ -377,12 +377,19 @@ export function Thread(props: {uri?: string}) {
     onCleanup(() => clearInterval(timer))
   })
   const parents = () => items().filter((i) => i.depth < 0)
-  /* Replies you sent here show under the post, joined to it, so they're left out below. */
+  /*
+   * Replies you sent to the main post show under it, joined to it (LocalReplies), so they're left out below.
+   * Only those: one sent further down the thread (and every later post of a thread you sent) stays in its place.
+   */
+  const shownUnderMain = () => {
+    const a = anchor()
+    return new Set(a && isPost(a) ? localRepliesTo(a.value.post.uri).flatMap((r) => (r.uri ? [r.uri] : [])) : [])
+  }
   /* While the column slides this thread in, the posts around the main one wait (they'd interrupt the slide). */
   const settled = useContext(LayerSettled)
   /* Your replies (and the branches holding them) first, so yours is easy to find again. */
   const replies = () => {
-    const mine = localReplyUris()
+    const mine = shownUnderMain()
     return yourRepliesFirst(
       items().filter((i) => i.depth > 0 && !mine.has(i.uri)),
       bridge.clients.did,
@@ -549,7 +556,7 @@ export function Thread(props: {uri?: string}) {
                   <Show when={others()?.length}>
                     <h2 class="sr" id={othersTitleId} ref={othersTitle}>Other replies</h2>
                     <ol class="replies other-replies" aria-labelledby={othersTitleId} classList={{'tree-view': tree()}}>
-                      <For each={others()?.filter((r) => !localReplyUris().has(r.uri))}>{(r) => <Reply item={r} tree={tree()} note={otherNote(r)} parentHandle={handleOf()} />}</For>
+                      <For each={others()?.filter((r) => !shownUnderMain().has(r.uri))}>{(r) => <Reply item={r} tree={tree()} note={otherNote(r)} parentHandle={handleOf()} />}</For>
                     </ol>
                   </Show>
                 </>

@@ -107,20 +107,21 @@ export function PostCard(rawProps: {
   feedContext?: string
   reqId?: string
 }) {
+  const {api, bridge} = useApp()
   /* An edit made here shows at once, on every copy, until the AppView's own copy has it (state/post-edits). */
   const props = mergeProps(rawProps, {
     get post() {
       return withEdit(rawProps.post)
     },
-    /* Shown across a block by Reveal (moderation): read-only, like any revealed post. */
+    /* Shown across a block by Reveal (moderation): read-only, like any revealed post. Never your own: no block lies between you and yourself. */
     get lookOnly() {
-      return rawProps.lookOnly ?? (isShownAcrossBlock(rawProps.post.uri) ? (asterQuiet() ? QUIET_LOOK_ONLY : REVEALED_LOOK_ONLY) : undefined)
+      const yours = rawProps.post.author.did === bridge.clients.did
+      return rawProps.lookOnly ?? (!yours && isShownAcrossBlock(rawProps.post.uri) ? (asterQuiet() ? QUIET_LOOK_ONLY : REVEALED_LOOK_ONLY) : undefined)
     },
   })
   const [history, setHistory] = createSignal(false)
   const [editing, setEditing] = createSignal(false)
   const editedAt = () => (props.post as {editedAt?: string}).editedAt
-  const {api, bridge} = useApp()
   const navigate = useNavigate()
   const openPost = usePostOpener()
   /* This copy joins the shared newest copy of the post, so every column shows the same counts. */

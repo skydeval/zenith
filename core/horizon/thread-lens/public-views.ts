@@ -140,7 +140,12 @@ export function isShownAcrossBlock(uri: string): boolean {
 /** The view without the reader's block state on its author (for ignore blocks). */
 function unblocked(view: PostView, dropped = false): PostView {
   const viewer = view.author.viewer
+  /*
+   * A post the AppView left out is taken as hidden by a block, but it may only be too new for the AppView yet:
+   * so the mark is dropped again once the AppView serves the post with no block on it.
+   */
   if (dropped || viewer?.blocking || viewer?.blockingByList || viewer?.blockedBy) shownAcrossBlock.add(view.uri)
+  else shownAcrossBlock.delete(view.uri)
   if (!viewer) return view
   const {blocking: _b, blockingByList: _l, blockedBy: _by, ...rest} = viewer
   return {...view, author: {...view.author, viewer: rest}} as PostView
