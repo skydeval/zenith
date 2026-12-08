@@ -19,7 +19,7 @@ import type {ProfileBasic, ProfileDetailed} from '../types'
 import {suggestActors} from '../lib/handle-query'
 import {parsePostRef} from '../lib/post-ref'
 import {accountLabel} from '../state/handles'
-import {displayName, profilePath} from '../lib/paths'
+import {displayName, postPath, postUri, profilePath} from '../lib/paths'
 import {createFeed} from '../state/feed'
 import {setScreenTitle} from '../state/titles'
 
@@ -172,11 +172,34 @@ export function Search(props: {inColumn?: boolean}) {
     }
   }
   /* A post named by its author and record key (handle/rkey, an at:// address or a post link): offered as a link, and Enter opens it. */
-  const typedPost = createMemo(() => parsePostRef(draft()))
+  const av = bridge.clients.appviewClient
+  const typedPost = createMemo(() => parsePostRef(draft()), undefined, {equals: (a, b) => a?.actor === b?.actor && a?.rkey === b?.rkey})
   let postLink: HTMLAnchorElement | undefined
+  /*
+   * Where it is: the account looked up first (a handle to its DID), then its
+   * public post; failing that, for a kryphocron member, its kryphocron post
+   * (that page shows it only if you may see it).
+   */
+  const [postAt] = createResource(typedPost, async (r) => {
+    const did = r.actor.startsWith('did:')
+      ? r.actor
+      : ((await av.call(app.bsky.actor.getProfile, {actor: r.actor} as never).catch(() => undefined)) as {did?: string} | undefined)?.did
+    if (!did) return {missing: 'No account has that handle.'}
+    const uri = postUri(did, r.rkey)
+    const found = ((await av.call(app.bsky.feed.getPosts, {uris: [uri]} as never).catch(() => undefined)) as {posts?: unknown[]} | undefined)?.posts?.length
+    if (found || !bridge.source()) return {href: postPath(uri), did}
+    return {href: postPath(postUri(did, r.rkey, true)), did}
+  })
+  /* Enter pressed while it's still being looked up: opened once it's found. */
+  const [openWhenFound, setOpenWhenFound] = createSignal(false)
+  createEffect(() => {
+    const at = postAt.latest
+    if (!openWhenFound() || postAt.loading || !at) return
+    setOpenWhenFound(false)
+    if ('href' in at) queueMicrotask(() => postLink?.click())
+  })
   const q = () => (params.q ?? '').trim()
   const tabs = (): Tab[] => (bridge.source() ? ['top', 'latest', 'people', 'feeds', 'kryphocron'] : ['top', 'latest', 'people', 'feeds'])
-  const av = bridge.clients.appviewClient
   const tab = (): Tab => (params.tab && tabs().includes(params.tab) ? params.tab : 'top')
 
   onMount(() => {
@@ -207,7 +230,11 @@ export function Search(props: {inColumn?: boolean}) {
         onSubmit={(e) => {
           e.preventDefault()
           setOpen(false)
-          if (typedPost() && postLink) return postLink.click()
+          if (typedPost()) {
+            if (postLink && !postAt.loading) postLink.click()
+            else setOpenWhenFound(true)
+            return
+          }
           setParams({q: draft().trim() || undefined})
         }}
       >
@@ -272,9 +299,20 @@ export function Search(props: {inColumn?: boolean}) {
         </button>
         <Show when={typedPost()}>
           {(r) => (
-            <A ref={postLink} class="search-post-ref" href={`${profilePath(r().actor)}/post/${encodeURIComponent(r().rkey)}`}>
-              Go to post {r().rkey} by {r().actor.startsWith('did:') ? accountLabel(r().actor) : `@${r().actor}`}
-            </A>
+            <Show
+              when={!postAt.loading && postAt.latest && 'href' in postAt.latest ? (postAt.latest as {href: string}) : undefined}
+              fallback={
+                <p class="search-post-ref muted" role="status">
+                  {postAt.loading ? 'Looking up the post…' : ((postAt.latest as {missing?: string} | undefined)?.missing ?? 'That post couldn’t be looked up.')}
+                </p>
+              }
+            >
+              {(at) => (
+                <A ref={postLink} class="search-post-ref" href={at().href}>
+                  Go to post {r().rkey} by {r().actor.startsWith('did:') ? accountLabel(r().actor) : `@${r().actor}`}
+                </A>
+              )}
+            </Show>
           )}
         </Show>
       </form>
