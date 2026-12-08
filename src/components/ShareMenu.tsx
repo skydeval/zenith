@@ -28,6 +28,35 @@ import {Menu, type MenuItem} from './Menu'
  * author keeps from signed-out readers can't be embedded.
  */
 export function ShareMenu(props: {post: PostView}) {
+  const share = useShare(() => props.post)
+  return (
+    <>
+      <Menu
+        label="Share"
+        items={share.items()}
+        class="share-menu"
+        button={
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4v11M7 9l5-5 5 5M5 14v5h14v-5" />
+          </svg>
+        }
+      />
+      {share.dialogs()}
+    </>
+  )
+}
+
+/**
+ * A post's share choices and the dialogs they open, for the share menu or
+ * another menu that carries them (the ⋯ menu on a phone). `dialogs()` goes
+ * in the page wherever the choices are offered.
+ */
+export function useShare(post: () => PostView) {
+  const props = {
+    get post() {
+      return post()
+    },
+  }
   const {bridge} = useApp()
   /* Your own posts can always be shared as an image: kryphocron ones, and with your account private or kept from signed-out readers. */
   const mine = () => props.post.author.did === bridge.clients.did
@@ -44,18 +73,8 @@ export function ShareMenu(props: {post: PostView}) {
     {label: 'Embed post', hidden: hidesBlueskyShare(props.post.uri) || signedInOnly(), onSelect: () => setEmbedding(true)},
     {label: 'Share as image', hidden: !mine() && (hidesBlueskyShare(props.post.uri) || signedInOnly()), onSelect: () => setAsImage(true)},
   ]
-  return (
+  const dialogs = () => (
     <>
-      <Menu
-        label="Share"
-        items={items()}
-        class="share-menu"
-        button={
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 4v11M7 9l5-5 5 5M5 14v5h14v-5" />
-          </svg>
-        }
-      />
       <Show when={chatting()}>
         <SendViaChat post={props.post} onClose={() => setChatting(false)} />
       </Show>
@@ -67,6 +86,7 @@ export function ShareMenu(props: {post: PostView}) {
       </Show>
     </>
   )
+  return {items, dialogs}
 }
 
 /** Send via chat: pick a recent chat or anyone who takes your messages. */

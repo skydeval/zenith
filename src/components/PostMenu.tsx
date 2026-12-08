@@ -52,7 +52,8 @@ import {canActAsOthers} from '../state/system-accounts-store'
  * layout: open the post, its author or anyone it mentions in a new column,
  * right after the one it's in.
  */
-export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContext?: string; reqId?: string; repostUri?: string; repostedBy?: {did: string; handle: string; displayName?: string}}) {
+/** `extra`: choices moved here from the post's own buttons when its row has no room for them (Save, Share), first in the menu. */
+export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContext?: string; reqId?: string; repostUri?: string; repostedBy?: {did: string; handle: string; displayName?: string}; extra?: () => MenuItem[]}) {
   const {bridge} = useApp()
   const c = bridge.clients
   const navigate = useNavigate()
@@ -171,7 +172,12 @@ export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContex
 
   /* Act as: this account's system accounts like or repost it as themselves (the shared code's, at the top). */
   const actAs = () => canActAsOthers(c.did) && !isHiddenPost()
+  const extra = (): MenuItem[] => {
+    const e = props.extra?.() ?? []
+    return e.length ? [...e, 'divider'] : []
+  }
   const items = (): MenuItem[] => [
+    ...extra(),
     ...columnItems(),
     {needsAccount: true, label: 'Like as…', hidden: !actAs(), onSelect: () => openActAs({kind: 'like', post: {uri: p().uri, cid: p().cid}})},
     {needsAccount: true, label: 'Repost as…', hidden: !actAs(), onSelect: () => openActAs({kind: 'repost', post: {uri: p().uri, cid: p().cid}})},

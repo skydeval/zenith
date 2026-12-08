@@ -12,7 +12,7 @@ import {whoCanReplyText} from '../lib/who-can-reply'
 import {umbraeAvailable} from '../horizon/umbrae'
 import {displayName, isHidden, isKryphocron, postPath, profilePath} from '../lib/paths'
 import {ago, count, fullDate, now} from '../lib/time'
-import {fitActions} from '../lib/fit-actions'
+import {fitActions, type Tucked} from '../lib/fit-actions'
 import {useApp} from '../state/api-context'
 import {ViewCount} from './ViewCount'
 import {isOn, showMessage, shownCount, toggle} from '../state/interactions'
@@ -38,7 +38,9 @@ import {HoverCard} from './HoverCard'
 import {joinedDate, JoinedPill} from './JoinedPill'
 import {NameBadges} from './NameBadges'
 import {PostMenu} from './PostMenu'
-import {ShareMenu} from './ShareMenu'
+import {ShareMenu, useShare} from './ShareMenu'
+import {phone} from '../lib/phone'
+import type {MenuItem} from './Menu'
 import {PendingStatus, usePendingStatus} from './Unsent'
 import {AuthorPronouns, FronterNames, fronterAvatar, fronterLabel, usePostFronters} from './PostIdentity'
 import {RichText} from './RichText'
@@ -165,6 +167,17 @@ export function PostCard(rawProps: {
   }
   /* A hidden post's (Umbrae) likes, reposts and quotes are counted, but prism doesn't list who: no list to open. */
   const listsWho = () => !isHidden(props.post.uri)
+  /* Buttons the action row had no room for, offered in the ⋯ menu instead (lib/fit-actions). On a phone Share is always there. */
+  const [tucked, setTucked] = createSignal<Tucked>('')
+  const canSave = () => !isHidden(props.post.uri) || umbraeAvailable()
+  const canShare = () => !isHidden(props.post.uri)
+  const shareInMenu = () => canShare() && (phone() || tucked().includes('share'))
+  const share = useShare(() => props.post)
+  const menuExtra = (): MenuItem[] => [
+    ...(canSave() && tucked().includes('save') ? [{label: isSaved(props.post) ? 'Remove from saved' : 'Save post', onSelect: () => toggleSaved(bridge, props.post)}] : []),
+    /* Copy link to post is in the ⋯ menu already. */
+    ...(shareInMenu() ? [{section: 'Share'} as MenuItem, ...share.items().filter((i) => !(typeof i === 'object' && 'label' in i && i.label === 'Copy link to post'))] : []),
+  ]
   const holdFor = (of: Engagement) => ({
     onPointerDown: (e: PointerEvent) => {
       if (e.pointerType !== 'touch' || !listsWho()) return
@@ -499,7 +512,7 @@ export function PostCard(rawProps: {
             <Show
               when={pending()}
               fallback={
-              <div class="post-actions" role="group" aria-label="Post actions" inert={props.inactive ? true : undefined} ref={(el) => onMount(() => onCleanup(fitActions(el)))}>
+              <div class="post-actions" role="group" aria-label="Post actions" inert={props.inactive ? true : undefined} ref={(el) => onMount(() => onCleanup(fitActions(el, setTucked)))}>
                 <button
                   type="button"
                   class="act reply"
@@ -613,7 +626,7 @@ export function PostCard(rawProps: {
                   </A>
                 </Show>
                 {/* An Umbrae post is saved in your Only me group (never Bluesky's bookmarks), and never shared (design §7.5). */}
-                <Show when={!isHidden(props.post.uri) || umbraeAvailable()}>
+                <Show when={canSave()}>
                   <button
                     type="button"
                     class="act save"
@@ -624,10 +637,12 @@ export function PostCard(rawProps: {
                     <span class="sr">Save post</span>
                   </button>
                 </Show>
-                <Show when={!isHidden(props.post.uri)}>
+                <Show when={canShare() && !phone()}>
                   <ShareMenu post={props.post} />
                 </Show>
-                <PostMenu post={props.post} onEdit={() => setEditing(true)} feedContext={props.feedContext} reqId={props.reqId} repostUri={props.repostUri} repostedBy={props.repostedBy} />
+                <PostMenu post={props.post} onEdit={() => setEditing(true)} feedContext={props.feedContext} reqId={props.reqId} repostUri={props.repostUri} repostedBy={props.repostedBy} extra={menuExtra} />
+                {/* Share's dialogs, for its choices in the ⋯ menu. */}
+                <Show when={shareInMenu()}>{share.dialogs()}</Show>
               </div>
               }
             >
