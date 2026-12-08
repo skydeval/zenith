@@ -103,14 +103,21 @@ function visibleBox(el: Element) {
   for (let p = el.parentElement?.parentElement; p && p !== document.body; p = p.parentElement) {
     const s = getComputedStyle(p)
     if (s.overflowX === 'visible' && s.overflowY === 'visible') continue
+    /* What it shows: inside its borders and scroll bars, which cover anything drawn under them. */
     const r = p.getBoundingClientRect()
-    if (s.overflowX !== 'visible') (b.left = Math.max(b.left, r.left), (b.right = Math.min(b.right, r.right)))
-    if (s.overflowY !== 'visible') (b.top = Math.max(b.top, r.top), (b.bottom = Math.min(b.bottom, r.bottom)))
+    const left = r.left + p.clientLeft
+    const top = r.top + p.clientTop
+    const right = p.clientWidth ? left + p.clientWidth : r.right
+    const bottom = p.clientHeight ? top + p.clientHeight : r.bottom
+    if (s.overflowX !== 'visible') (b.left = Math.max(b.left, left), (b.right = Math.min(b.right, right)))
+    if (s.overflowY !== 'visible') (b.top = Math.max(b.top, top), (b.bottom = Math.min(b.bottom, bottom)))
   }
   return b
 }
 
 function keepInside(list: HTMLElement) {
+  /* Measured afresh each time (its items can change its width once it's open). */
+  for (const k of ['left', 'right', 'top', 'bottom', 'transform', 'maxHeight', 'overflowX', 'overflowY'] as const) list.style[k] = ''
   const box = visibleBox(list)
   const button = list.parentElement?.getBoundingClientRect()
   let r = list.getBoundingClientRect()
@@ -179,7 +186,19 @@ export function MenuList(props: {
   const [pos, setPos] = createSignal(props.at)
   onMount(() => {
     /* Dropped below its button: kept across inside whatever clips it (a column, a chat); up only at the bottom of the window. */
-    if (!props.at && list) keepInside(list)
+    if (!props.at && list) {
+      keepInside(list)
+      /* Its items settle after it opens (a name read, a choice shown): placed again when its width changes. */
+      const el = list
+      let width = el.offsetWidth
+      const watch = new ResizeObserver(() => {
+        if (el.offsetWidth === width) return
+        width = el.offsetWidth
+        keepInside(el)
+      })
+      watch.observe(el)
+      onCleanup(() => watch.disconnect())
+    }
     if (props.at && list) {
       const r = list.getBoundingClientRect()
       setPos({x: Math.max(4, Math.min(props.at.x, innerWidth - r.width - 4)), y: Math.max(4, Math.min(props.at.y, innerHeight - r.height - 4))})
