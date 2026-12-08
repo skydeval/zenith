@@ -1405,6 +1405,8 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 /* While sliding: drawn on its own layer, with a soft edge over the one beneath. */
 .col-layer.sliding { will-change: transform, opacity; contain: paint; box-shadow: -10px 0 24px rgb(0 0 0 / 0.12); }
 .empty-col { background: color-mix(in srgb, var(--surface) 30%, transparent); border-color: transparent; }
+/* The resize edge gets its own strip, so it never sits on the column's scroll bar. */
+.column:has(> .resizer) > .col-body { margin-right: 8px; }
 /* A column's right edge: drag (or focus and use the arrow keys) to resize. */
 .resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; z-index: 2; }
 .resizer:hover, .resizer:focus-visible, html.resizing .resizer:active { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
