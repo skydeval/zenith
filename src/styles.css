@@ -1504,6 +1504,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 
 /* A right-click menu, where the pointer was. */
 .menu-list.at-point { position: fixed; right: auto; z-index: 1000; }
+/* A right-click menu's portal wrapper: out of the layout of whatever it's put in (the image viewer centres its picture). */
+.menu-portal { position: fixed; top: 0; left: 0; width: 0; height: 0; }
 
 /* The Feeds bar's Locked box and gear sit beside its title, outside the drawer's toggle. */
 .menu-drawer-actions-row { flex: none; display: flex; align-items: center; gap: 2px; min-height: 31px; }

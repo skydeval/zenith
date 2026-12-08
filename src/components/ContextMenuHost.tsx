@@ -87,8 +87,11 @@ export function ContextMenuHost() {
   return (
     <Show when={menu()} keyed>
       {(m) => (
-        /* Inside an open modal (the image viewer) the menu has to be in it to show and take clicks. */
-        <Portal mount={m.from.closest('dialog[open]') ?? document.body}>
+        /*
+         * Inside an open modal (the image viewer) the menu has to be in it to show and take clicks.
+         * The portal's own wrapper is kept out of the layout, so nothing in the modal moves to make room for it.
+         */
+        <Portal mount={m.from.closest('dialog[open]') ?? document.body} ref={(el: HTMLDivElement) => el.classList.add('menu-portal')}>
         <MenuList
           label={m.label}
           items={m.items}
