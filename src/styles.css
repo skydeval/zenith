@@ -966,7 +966,6 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .post-text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* A post's place in its author's thread (1/4): a small grey tag after the text. */
 .post-number { margin: 4px 0 0; display: inline-block; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 10%, var(--bg)); color: var(--muted); font-size: calc(0.8125rem * var(--fs)); font-weight: 600; font-variant-numeric: tabular-nums; }
-.post-focus .post-text { font-size: calc(1.0625rem * var(--fs)); }
 .post-fulltime { margin: 10px 0 0; color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
 .post-fulltime .view-count { margin-left: 10px; color: inherit; font-size: inherit; text-decoration: none; }
 .post-fulltime .view-count:hover { text-decoration: underline; }
