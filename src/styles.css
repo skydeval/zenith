@@ -176,6 +176,8 @@ main:focus { outline: none; }
 .act.save { min-width: 0; margin-left: auto; }
 .post-who { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; font-size: calc(0.875rem * var(--fs)); }
 
+.search-form:has(.search-post-ref) { flex-wrap: wrap; }
+.search-post-ref { flex-basis: 100%; font-size: calc(0.875rem * var(--fs)); overflow-wrap: anywhere; }
 .search-form { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .search-form input { flex: 1; min-width: 0; font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
 .search-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

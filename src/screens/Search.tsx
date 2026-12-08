@@ -17,6 +17,8 @@ import {showError} from '../state/interactions'
 import {addSavedFeed, feedPath, writeSavedFeeds} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
 import {suggestActors} from '../lib/handle-query'
+import {parsePostRef} from '../lib/post-ref'
+import {accountLabel} from '../state/handles'
 import {displayName, profilePath} from '../lib/paths'
 import {createFeed} from '../state/feed'
 import {setScreenTitle} from '../state/titles'
@@ -169,6 +171,9 @@ export function Search(props: {inColumn?: boolean}) {
       pick(active())
     }
   }
+  /* A post named by its author and record key (handle/rkey, an at:// address or a post link): offered as a link, and Enter opens it. */
+  const typedPost = createMemo(() => parsePostRef(draft()))
+  let postLink: HTMLAnchorElement | undefined
   const q = () => (params.q ?? '').trim()
   const tabs = (): Tab[] => (bridge.source() ? ['top', 'latest', 'people', 'feeds', 'kryphocron'] : ['top', 'latest', 'people', 'feeds'])
   const av = bridge.clients.appviewClient
@@ -202,6 +207,7 @@ export function Search(props: {inColumn?: boolean}) {
         onSubmit={(e) => {
           e.preventDefault()
           setOpen(false)
+          if (typedPost() && postLink) return postLink.click()
           setParams({q: draft().trim() || undefined})
         }}
       >
@@ -262,8 +268,15 @@ export function Search(props: {inColumn?: boolean}) {
           </Show>
         </div>
         <button type="submit" class="btn primary">
-          Search
+          {typedPost() ? 'Open' : 'Search'}
         </button>
+        <Show when={typedPost()}>
+          {(r) => (
+            <A ref={postLink} class="search-post-ref" href={`${profilePath(r().actor)}/post/${encodeURIComponent(r().rkey)}`}>
+              Go to post {r().rkey} by {r().actor.startsWith('did:') ? accountLabel(r().actor) : `@${r().actor}`}
+            </A>
+          )}
+        </Show>
       </form>
       <Show when={q()}>
         <nav class="feed-tabs" aria-label="Result kinds">
