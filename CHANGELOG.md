@@ -5,6 +5,24 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.11] - 2026-12-08
+
+### Added
+
+- A label on your own account or one of your own posts can be appealed
+  from its details: say why you think it was applied in error, and the
+  appeal goes to the labeler that gave it.
+
+### Fixed
+
+- After you reply with a thread of several posts, every one of them shows
+  in its place in the thread, not only the last.
+- Menus opened from a post stay inside the column, clear of its scroll
+  bar.
+- Right-clicking a picture in the image viewer no longer moves it.
+- For moderators using Reveal (Moderation): your own posts, and posts too
+  new to have been read yet, are no longer read-only.
+
 ## [0.3.10] - 2026-12-08
 
 ### Changed
