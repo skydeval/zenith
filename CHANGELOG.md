@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.10] - 2026-12-08
+
+### Changed
+
+- Hashtags in posts are the same size as the text around them, with a
+  squarer highlight and no underline until you hover. A hashtag that
+  doesn't fit at the end of a line moves to the next line whole.
+
 ## [0.3.9] - 2026-12-07
 
 ### Fixed
