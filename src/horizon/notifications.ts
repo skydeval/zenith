@@ -144,7 +144,7 @@ export async function fetchNotificationsPage(
     if (!source) return {notifications: [], requestedAt}
     const tab = filter === 'replies' || filter === 'activity' ? filter : 'all'
     const page = (await fetchPrivateNotificationsPage({source, tab, cursor, viewerDid, requestedAt})) as unknown as NotificationsPage
-    /* Likes: the All list's likes (prism has no likes tab of its own). */
+    /* Likes: the All list's likes (the kryphocron list has no likes tab of its own). */
     return filter === 'likes' ? {...page, notifications: page.notifications.filter((n) => LIKE_TYPES.has(n.type))} : page
   }
   const page = await fetchFallbackPage({

@@ -5,6 +5,23 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.8] - 2026-12-07
+
+### Added
+
+- Notifications has a Likes pill, in Public and Kryphocron.
+- Search opens a post by its author and record key: type `handle/rkey`
+  (or `@handle rkey`), an `at://` address or a post link, and press
+  Enter.
+- Every post in a thread you're writing can have its own pictures or GIF,
+  each with its alt text.
+
+### Fixed
+
+- In a thread you're writing, the toolbar works on the post you're in:
+  pictures, GIFs, emoji, spoilers and text styles go there, not into the
+  first post. Every post shows its own character ring.
+
 ## [0.3.7] - 2026-12-07
 
 ### Added
