@@ -172,7 +172,7 @@ export function PostCard(rawProps: {
   const [tucked, setTucked] = createSignal<Tucked>('')
   const canSave = () => !isHidden(props.post.uri) || umbraeAvailable()
   const canShare = () => !isHidden(props.post.uri)
-  /* On a phone in a host's web view, Share opens the share sheet (which has Save too, so Save leaves the row). */
+  /* On a phone in a host's web view, Share opens the share sheet (which has Save too; Save stays in the row as well). */
   const sheet = () => phone() && inApp()
   const shareInMenu = () => canShare() && ((phone() && !sheet()) || tucked().includes('share'))
   const share = useShare(() => props.post)
@@ -629,7 +629,7 @@ export function PostCard(rawProps: {
                   </A>
                 </Show>
                 {/* An Umbrae post is saved in your Only me group (never Bluesky's bookmarks), and never shared (design §7.5). */}
-                <Show when={canSave() && !(sheet() && canShare())}>
+                <Show when={canSave()}>
                   <button
                     type="button"
                     class="act save"
