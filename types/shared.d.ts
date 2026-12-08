@@ -437,6 +437,7 @@ declare module '#/horizon/notifications/grouped-fallback' {
     requestedAt: number
     listCursor: string | undefined
     before?: number
+    reasons?: string[]
   }): Promise<unknown>
 }
 

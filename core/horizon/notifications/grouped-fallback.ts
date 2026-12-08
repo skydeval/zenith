@@ -264,7 +264,13 @@ export async function fetchFallbackPage({
   requestedAt,
   listCursor,
   before,
+  reasons: onlyReasons,
 }: GroupedPageArgs & {
+  /**
+   * The reasons to ask for in place of the feed's own (a narrower list
+   * within it, such as likes alone).
+   */
+  reasons?: string[]
   /**
    * The `listNotifications` cursor to read from; undefined for the top.
    */
@@ -275,7 +281,7 @@ export async function fetchFallbackPage({
    */
   before?: number
 }): Promise<LoadedGroupedNotificationsPage> {
-  const reasons = FEED_REASONS[feed]
+  const reasons = onlyReasons ?? FEED_REASONS[feed]
   let data = await listPage(client, listCursor, reasons)
   let notifications = data.notifications
   if (before !== undefined) {
@@ -299,7 +305,11 @@ export async function fetchFallbackPage({
 
   const page = await buildGroupedPage({
     client,
-    notifications: notifications.filter(n => isInGroupedFeed(feed, n)),
+    notifications: notifications.filter(
+      n =>
+        isInGroupedFeed(feed, n) &&
+        (!onlyReasons || onlyReasons.includes(n.reason)),
+    ),
     readPosts: publicPostReader(client),
     cursor: data.cursor,
     seenAt: data.seenAt,

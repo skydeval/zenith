@@ -71,23 +71,28 @@ export type NotificationsPage = {notifications: NotificationView[]; cursor?: str
 export type NotificationsMode = 'public' | 'kryphocron' | 'hidden'
 
 /** The pills: the public grouped feeds, and the kryphocron view's tabs. */
-export type PublicFilter = 'all' | 'people-i-follow' | 'conversations' | 'followers' | 'activity'
-export type KryphocronFilter = 'all' | 'replies' | 'activity'
+export type PublicFilter = 'all' | 'people-i-follow' | 'conversations' | 'likes' | 'followers' | 'activity'
+export type KryphocronFilter = 'all' | 'replies' | 'likes' | 'activity'
 export type NotificationsFilter = PublicFilter | KryphocronFilter
 
 export const PUBLIC_FILTERS: Array<{key: PublicFilter; label: string}> = [
   {key: 'all', label: 'All'},
   {key: 'people-i-follow', label: 'People I follow'},
   {key: 'conversations', label: 'Replies'},
+  {key: 'likes', label: 'Likes'},
   {key: 'followers', label: 'Follows'},
   {key: 'activity', label: 'Post alerts'},
 ]
 
-/** All and Replies, and Activity while prism lists activity subscriptions. */
+const LIKE_REASONS = ['like', 'like-via-repost']
+const LIKE_TYPES = new Set(['like', 'likeViaRepost', 'multiPostLike', 'multiPostLikeViaRepost'])
+
+/** All, Replies and Likes, and Activity while prism lists activity subscriptions. */
 export function kryphocronFilters(activity: boolean): Array<{key: KryphocronFilter; label: string}> {
   const tabs: Array<{key: KryphocronFilter; label: string}> = [
     {key: 'all', label: 'All'},
     {key: 'replies', label: 'Replies'},
+    {key: 'likes', label: 'Likes'},
   ]
   if (activity) tabs.push({key: 'activity', label: 'Activity'})
   return tabs
@@ -138,12 +143,15 @@ export async function fetchNotificationsPage(
     const source = bridge.source()
     if (!source) return {notifications: [], requestedAt}
     const tab = filter === 'replies' || filter === 'activity' ? filter : 'all'
-    const page = await fetchPrivateNotificationsPage({source, tab, cursor, viewerDid, requestedAt})
-    return page as unknown as NotificationsPage
+    const page = (await fetchPrivateNotificationsPage({source, tab, cursor, viewerDid, requestedAt})) as unknown as NotificationsPage
+    /* Likes: the All list's likes (prism has no likes tab of its own). */
+    return filter === 'likes' ? {...page, notifications: page.notifications.filter((n) => LIKE_TYPES.has(n.type))} : page
   }
   const page = await fetchFallbackPage({
     client: bridge.clients.appviewClient,
-    feed: (PUBLIC_FILTERS.some((f) => f.key === filter) ? filter : 'all') as PublicFilter,
+    /* Likes are All, asked for by their reasons alone. */
+    feed: (filter === 'likes' || !PUBLIC_FILTERS.some((f) => f.key === filter) ? 'all' : filter) as Exclude<PublicFilter, 'likes'>,
+    ...(filter === 'likes' ? {reasons: LIKE_REASONS} : {}),
     viewerDid,
     requestedAt,
     cursor,
