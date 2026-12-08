@@ -5,6 +5,16 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.9] - 2026-12-07
+
+### Fixed
+
+- A column's scroll bar and the edge you drag to resize it no longer
+  overlap: the edge has its own strip beside the scroll bar.
+- In Chrome, Edge and Safari, the scroll bars in columns and the menu stay
+  full width and can be grabbed where they're drawn, even on systems whose
+  own scroll bars are thin overlays.
+
 ## [0.3.8] - 2026-12-07
 
 ### Added
