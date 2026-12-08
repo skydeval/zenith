@@ -1412,7 +1412,25 @@ a.tag { color: var(--accent2-text, var(--accent)); }
 .resizer:hover, .resizer:focus-visible, html.resizing .resizer:active { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 html.resizing, html.resizing * { cursor: col-resize !important; user-select: none; }
 /* Scrollbars: full width, a solid thumb on a clear track, so the backdrop shows through. */
-.deck, .col-layer, .menu-col { scrollbar-color: color-mix(in srgb, var(--accent2, var(--fg)) 50%, transparent) transparent; }
+/*
+ * Firefox takes the colour alone. Chrome, Edge and Safari draw them from
+ * these parts instead: given a width, they stay full size and grabbable
+ * where they're drawn, even where the system's own scroll bars are thin
+ * overlays that only widen on hover (macOS, some Linux desktops).
+ */
+@supports (-moz-appearance: none) {
+  .deck, .col-layer, .menu-col { scrollbar-color: color-mix(in srgb, var(--accent2, var(--fg)) 50%, transparent) transparent; }
+}
+.deck::-webkit-scrollbar, .col-layer::-webkit-scrollbar, .menu-col::-webkit-scrollbar { width: 14px; height: 14px; background: transparent; }
+.deck::-webkit-scrollbar-track, .col-layer::-webkit-scrollbar-track, .menu-col::-webkit-scrollbar-track { background: transparent; }
+.deck::-webkit-scrollbar-thumb, .col-layer::-webkit-scrollbar-thumb, .menu-col::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--accent2, var(--fg)) 50%, transparent); background-clip: padding-box; border: 3px solid transparent; border-radius: 999px; min-height: 40px;
+}
+.deck::-webkit-scrollbar-thumb:hover, .col-layer::-webkit-scrollbar-thumb:hover, .menu-col::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--accent2, var(--fg)) 70%, transparent); }
+.deck::-webkit-scrollbar-corner, .col-layer::-webkit-scrollbar-corner, .menu-col::-webkit-scrollbar-corner { background: transparent; }
+@media (forced-colors: active) {
+  .deck::-webkit-scrollbar-thumb, .col-layer::-webkit-scrollbar-thumb, .menu-col::-webkit-scrollbar-thumb { background: CanvasText; }
+}
 .drag-ghost {
   position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; max-width: 260px; padding: 6px 12px; border-radius: 8px;
   background: var(--accent); color: var(--accent-ink); font-weight: 600; box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
