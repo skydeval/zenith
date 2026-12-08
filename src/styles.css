@@ -965,7 +965,10 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .post-fulltime .view-count b { color: var(--fg); }
 .post-fulltime .view-count[aria-expanded="true"] { color: var(--accent); }
 .view-count-about:not([hidden]) { display: block; margin-top: 4px; }
-a.tag { color: var(--accent2-text, var(--accent)); }
+/* Hashtags in post text: the text's own size, a softly squared highlight, no underline until hovered.
+   (.tag is also the composer's tag chip, so undo its pill shape and smaller font here.) */
+a.tag { display: inline; padding: 0 3px; border-radius: 4px; font-size: inherit; color: var(--accent2-text, var(--accent)); text-decoration: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+a.tag:hover { text-decoration: underline; }
 
 .post-counts { list-style: none; display: flex; gap: 28px; margin: 8px 0 0; padding: 0; color: var(--muted); font-size: calc(0.8125rem * var(--fs)); font-variant-numeric: tabular-nums; }
 .post-counts li { display: inline-flex; align-items: center; gap: 6px; min-width: 48px; }
