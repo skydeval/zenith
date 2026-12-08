@@ -944,7 +944,10 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .post:hover { background: color-mix(in srgb, var(--fg) 2.5%, transparent); }
 .post-focus { cursor: default; }
 .post-focus:hover { background: transparent; }
-.post-hidden { cursor: default; color: var(--muted); display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: calc(0.875rem * var(--fs)); }
+.post-hidden { cursor: default; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; font-size: calc(0.875rem * var(--fs)); }
+/* A cover with Show and Unhide post: the reason on the left, the two buttons together on the right. */
+.post-hidden > span + .btn { margin-left: auto; }
+.post-hidden > .btn + .btn { margin-left: -4px; }
 .post-context { display: flex; align-items: center; gap: 6px; margin: 0 0 6px 28px; font-size: calc(0.8125rem * var(--fs)); color: var(--muted); }
 .post-context a { color: inherit; font-weight: 600; }
 .post-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
