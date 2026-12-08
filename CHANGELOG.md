@@ -5,6 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.14] - 2026-12-08
+
+### Fixed
+
+- On a phone, selecting text in a text box by double-tapping a word or
+  pressing and dragging keeps the selection and the keyboard. Text boxes on
+  a phone are the phone's own: its cut, copy and paste bar, never
+  Zenith Social's style menu (that's the Aa button).
+
 ## [0.3.12] - 2026-12-08
 
 ### Changed
