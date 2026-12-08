@@ -40,6 +40,7 @@ import {NameBadges} from './NameBadges'
 import {PostMenu} from './PostMenu'
 import {ShareMenu, useShare} from './ShareMenu'
 import {phone} from '../lib/phone'
+import {inApp} from '../lib/app-links'
 import type {MenuItem} from './Menu'
 import {PendingStatus, usePendingStatus} from './Unsent'
 import {AuthorPronouns, FronterNames, fronterAvatar, fronterLabel, usePostFronters} from './PostIdentity'
@@ -171,7 +172,9 @@ export function PostCard(rawProps: {
   const [tucked, setTucked] = createSignal<Tucked>('')
   const canSave = () => !isHidden(props.post.uri) || umbraeAvailable()
   const canShare = () => !isHidden(props.post.uri)
-  const shareInMenu = () => canShare() && (phone() || tucked().includes('share'))
+  /* On a phone in a host's web view, Share opens the share sheet (which has Save too, so Save leaves the row). */
+  const sheet = () => phone() && inApp()
+  const shareInMenu = () => canShare() && ((phone() && !sheet()) || tucked().includes('share'))
   const share = useShare(() => props.post)
   const menuExtra = (): MenuItem[] => [
     ...(canSave() && tucked().includes('save') ? [{label: isSaved(props.post) ? 'Remove from saved' : 'Save post', onSelect: () => toggleSaved(bridge, props.post)}] : []),
@@ -626,7 +629,7 @@ export function PostCard(rawProps: {
                   </A>
                 </Show>
                 {/* An Umbrae post is saved in your Only me group (never Bluesky's bookmarks), and never shared (design §7.5). */}
-                <Show when={canSave()}>
+                <Show when={canSave() && !(sheet() && canShare())}>
                   <button
                     type="button"
                     class="act save"
@@ -640,9 +643,18 @@ export function PostCard(rawProps: {
                 <Show when={canShare() && !phone()}>
                   <ShareMenu post={props.post} />
                 </Show>
+                <Show when={canShare() && sheet()}>
+                  <div class="menu share-menu">
+                    <button type="button" class="btn menu-btn" aria-haspopup="dialog" aria-label="Share" onClick={() => share.openSheet()}>
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 4v11M7 9l5-5 5 5M5 14v5h14v-5" />
+                      </svg>
+                    </button>
+                  </div>
+                </Show>
                 <PostMenu post={props.post} onEdit={() => setEditing(true)} feedContext={props.feedContext} reqId={props.reqId} repostUri={props.repostUri} repostedBy={props.repostedBy} extra={menuExtra} />
-                {/* Share's dialogs, for its choices in the ⋯ menu. */}
-                <Show when={shareInMenu()}>{share.dialogs()}</Show>
+                {/* Share's dialogs and sheet, for its choices in the ⋯ menu or the sheet. */}
+                {share.dialogs()}
               </div>
               }
             >

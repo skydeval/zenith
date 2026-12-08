@@ -1647,6 +1647,24 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .dialog.wide { width: min(560px, calc(100vw - 32px)); }
 .dialog.wide .dialog-body { padding: 22px; gap: 14px; }
 .dialog.wide .dialog-body h2 { font-family: var(--display); font-size: calc(1.375rem * var(--fs)); }
+/* A sheet: rises from the bottom of the screen, full width, its rows scrolling sideways (the share sheet). */
+.dialog.sheet { width: 100vw; max-width: none; margin: auto 0 0; border-radius: 18px 18px 0 0; border-bottom: 0; max-height: 85dvh; padding-bottom: var(--inset-bottom, 0px); }
+.dialog.sheet .dialog-body { gap: 14px; }
+.share-sheet-search input { width: 100%; box-sizing: border-box; }
+.share-sheet-people, .share-sheet-apps, .share-sheet-actions { list-style: none; margin: 0; padding: 0 0 4px; display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; }
+.share-sheet-people { min-height: 92px; }
+.share-sheet-people > .muted { align-self: center; }
+.share-sheet-person, .share-sheet-app { display: grid; justify-items: center; align-content: start; gap: 6px; width: 76px; min-height: 76px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: var(--fg); font: inherit; font-size: calc(0.75rem * var(--fs)); cursor: pointer; }
+.share-sheet-person > span:last-child, .share-sheet-app > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-sheet-person:hover, .share-sheet-app:hover, .share-sheet-person:focus-visible, .share-sheet-app:focus-visible { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.share-sheet-app img, .share-sheet-app-blank { width: 48px; height: 48px; border-radius: 12px; }
+.share-sheet-app-blank { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.share-sheet-round { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.share-sheet-round .icon { width: 22px; height: 22px; }
+.share-sheet-round.on { color: var(--accent); }
+.share-sheet-round.on .icon { fill: currentColor; }
+.share-sheet-more { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.share-sheet-more .btn { width: 100%; justify-content: flex-start; }
 .fb-form { display: grid; gap: 18px; }
 .fb-label { padding: 0; margin: 0 0 8px; font-weight: 600; font-size: calc(0.9375rem * var(--fs)); }
 .fb-kinds { border: 0; margin: 0; padding: 0; min-width: 0; }

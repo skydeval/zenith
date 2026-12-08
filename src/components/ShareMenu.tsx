@@ -20,6 +20,9 @@ import type {EmbeddedRecord, PostView, ProfileBasic} from '../types'
 import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
 import {Menu, type MenuItem} from './Menu'
+import {BookmarkIcon} from './Icons'
+import {isSaved, toggleSaved} from '../state/saved'
+import {canChoose, listsShareTargets, shareTargets, shareTo, shareWithChooser, type ShareTarget} from '../lib/share-targets'
 
 /*
  * A post's share menu: copy the link, copy
@@ -63,6 +66,7 @@ export function useShare(post: () => PostView) {
   const [chatting, setChatting] = createSignal(false)
   const [embedding, setEmbedding] = createSignal(false)
   const [asImage, setAsImage] = createSignal(false)
+  const [sheet, setSheet] = createSignal(false)
   const path = () => postPath(props.post.uri)
   const signedInOnly = () => !!props.post.author.labels?.some((l) => l.val === '!no-unauthenticated')
   const copy = (text: string) => void navigator.clipboard?.writeText(text).then(() => showMessage('Copied to clipboard'))
@@ -75,6 +79,13 @@ export function useShare(post: () => PostView) {
   ]
   const dialogs = () => (
     <>
+      <Show when={sheet()}>
+        <ShareSheet
+          post={props.post}
+          onClose={() => setSheet(false)}
+          more={items().filter((i): i is Extract<MenuItem, {label: string}> => typeof i === 'object' && 'label' in i && !i.hidden && i.label !== 'Copy link to post' && i.label !== 'Send via chat')}
+        />
+      </Show>
       <Show when={chatting()}>
         <SendViaChat post={props.post} onClose={() => setChatting(false)} />
       </Show>
@@ -86,7 +97,178 @@ export function useShare(post: () => PostView) {
       </Show>
     </>
   )
-  return {items, dialogs}
+  return {items, dialogs, openSheet: () => setSheet(true)}
+}
+
+/*
+ * The share sheet (a phone, in a host's web view): send the post to someone in a
+ * chat, straight to one of the phone's apps (most used first), copy its
+ * link, save it, or open the phone's own share sheet; More has the rest
+ * (its bsky.app link, embedding, as an image).
+ */
+function ShareSheet(props: {post: PostView; onClose: () => void; more: Array<Extract<MenuItem, {label: string}>>}) {
+  const {bridge} = useApp()
+  const navigate = useNavigate()
+  const me = bridge.clients.did
+  const link = () => readableLink(toShareUrl(postPath(props.post.uri)))
+  const chats = () => !hidesBlueskyShare(props.post.uri)
+  const [q, setQ] = createSignal('')
+  const [busy, setBusy] = createSignal(false)
+  const [showMore, setShowMore] = createSignal(false)
+  /* Plain signals, not resources: a resource read while loading would suspend the column behind the sheet. */
+  const [recent, setRecent] = createSignal<Awaited<ReturnType<typeof listConvos>>['convos']>()
+  const [people, setPeople] = createSignal<ProfileBasic[]>([])
+  const [apps, setApps] = createSignal<ShareTarget[]>([])
+  if (chats()) void listConvos(bridge, 'accepted').then((r) => setRecent(r.convos), () => setRecent([]))
+  void shareTargets().then(setApps)
+  let asked = 0
+  createEffect(() => {
+    const text = q().trim()
+    const mine = ++asked
+    if (!text) return setPeople([])
+    void searchPeople(bridge, text).then((r) => mine === asked && setPeople(r.items), () => {})
+  })
+  const open = (convoId: string) => {
+    props.onClose()
+    navigate(`/messages/${encodeURIComponent(convoId)}?embed=${encodeURIComponent(props.post.uri)}`)
+  }
+  const openWith = async (did: string) => {
+    setBusy(true)
+    try {
+      open((await convoWith(bridge, did)).id)
+    } catch {
+      setBusy(false)
+      showError('You can’t message this account.')
+    }
+  }
+  const toApp = (a: ShareTarget) => {
+    props.onClose()
+    void shareTo(a.id, link()).catch(() => showError(`Couldn’t share to ${a.label}`))
+  }
+  const copyLink = () => {
+    props.onClose()
+    void navigator.clipboard?.writeText(link()).then(() => showMessage('Copied to clipboard'))
+  }
+  const chooser = () => {
+    props.onClose()
+    void shareWithChooser(link()).catch(() => showError('Couldn’t share'))
+  }
+  const saved = () => isSaved(props.post)
+  return (
+    <Dialog open onClose={props.onClose} title="Share post" sheet closeX>
+      <Show when={chats()}>
+        <label class="field share-sheet-search">
+          <span class="sr">Search for someone to send this post to</span>
+          <input type="search" placeholder="Search chats" value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+        </label>
+        <ul class="share-sheet-people" aria-label={q().trim() ? 'People' : 'Recent chats'}>
+          <Show
+            when={q().trim()}
+            fallback={
+              <For each={recent() ?? []} fallback={<li class="muted">{recent() ? 'No chats yet.' : 'Loading…'}</li>}>
+                {(c) => {
+                  const other = c.members.find((m) => m.did !== me)
+                  return (
+                    <li>
+                      <button type="button" class="share-sheet-person" disabled={busy()} onClick={() => open(c.id)}>
+                        <Show when={other}>{(o) => <Avatar profile={o()} size={56} />}</Show>
+                        <span>{convoTitle(c, me)}</span>
+                      </button>
+                    </li>
+                  )
+                }}
+              </For>
+            }
+          >
+            <For each={people()} fallback={<li class="muted">No one found.</li>}>
+              {(p) => (
+                <li>
+                  <button type="button" class="share-sheet-person" disabled={busy()} onClick={() => void openWith(p.did)}>
+                    <Avatar profile={p} size={56} />
+                    <span>{displayName(p)}</span>
+                  </button>
+                </li>
+              )}
+            </For>
+          </Show>
+        </ul>
+      </Show>
+      <Show when={listsShareTargets() && apps().length}>
+        <ul class="share-sheet-apps" aria-label="Share to an app">
+          <For each={apps()}>
+            {(a) => (
+              <li>
+                <button type="button" class="share-sheet-app" onClick={() => toApp(a)}>
+                  <Show when={a.icon} fallback={<span class="share-sheet-app-blank" aria-hidden="true" />}>
+                    {(src) => <img src={src()} alt="" width="48" height="48" />}
+                  </Show>
+                  <span>{a.label}</span>
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+      <ul class="share-sheet-actions" aria-label="More ways to share">
+        <li>
+          <button type="button" class="share-sheet-app" onClick={copyLink}>
+            <span class="share-sheet-round" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
+            </span>
+            <span>Copy link</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="share-sheet-app" aria-pressed={saved()} onClick={() => toggleSaved(bridge, props.post)}>
+            <span class="share-sheet-round" classList={{on: saved()}} aria-hidden="true">
+              <BookmarkIcon />
+            </span>
+            <span>{saved() ? 'Saved' : 'Save'}</span>
+          </button>
+        </li>
+        <Show when={canChoose()}>
+          <li>
+            <button type="button" class="share-sheet-app" onClick={chooser}>
+              <span class="share-sheet-round" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M12 4v11M7 9l5-5 5 5M5 14v5h14v-5" /></svg>
+              </span>
+              <span>Other apps</span>
+            </button>
+          </li>
+        </Show>
+        <Show when={props.more.length}>
+          <li>
+            <button type="button" class="share-sheet-app" aria-expanded={showMore()} aria-controls="share-sheet-more" onClick={() => setShowMore((v) => !v)}>
+              <span class="share-sheet-round" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="18" cy="12" r="1.5" /></svg>
+              </span>
+              <span>More</span>
+            </button>
+          </li>
+        </Show>
+      </ul>
+      <Show when={showMore()}>
+        <ul id="share-sheet-more" class="share-sheet-more">
+          <For each={props.more}>
+            {(i) => (
+              <li>
+                <button
+                  type="button"
+                  class="btn"
+                  onClick={() => {
+                    props.onClose()
+                    i.onSelect()
+                  }}
+                >
+                  {i.label}
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </Dialog>
+  )
 }
 
 /** Send via chat: pick a recent chat or anyone who takes your messages. */

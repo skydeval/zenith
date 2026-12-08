@@ -9,6 +9,7 @@ import {CloseIcon} from './Icons'
 /**
  * `wide`: room for a form (the feedback form). `closeX`: a × in the top
  * corner in place of a Close button. `footer`: a band along the bottom.
+ * `sheet`: rises from the bottom of the screen, full width (a phone's share sheet).
  */
 export function Dialog(props: {
   open: boolean
@@ -19,6 +20,7 @@ export function Dialog(props: {
   wide?: boolean
   closeX?: boolean
   footer?: JSX.Element
+  sheet?: boolean
 }) {
   let el: HTMLDialogElement | undefined
   const titleId = createUniqueId()
@@ -55,7 +57,7 @@ export function Dialog(props: {
     <dialog
       ref={el}
       class="dialog"
-      classList={{wide: !!props.wide}}
+      classList={{wide: !!props.wide, sheet: !!props.sheet}}
       aria-labelledby={titleId}
       aria-describedby={props.description ? descId : undefined}
       onClose={() => {
