@@ -80,6 +80,7 @@ declare module '#/horizon/routing/current-clients' {
   export function publishCurrentClients(next: CurrentClients): void
   export function clearCurrentClients(published?: CurrentClients): void
   export function getCurrentClients(): CurrentClients | undefined
+  export function subscribeCurrentClients(listener: () => void): () => void
   export function getCurrentPdsClient(): Client | undefined
   export function getCurrentDid(): string | undefined
 }
@@ -1001,6 +1002,7 @@ declare module '#/horizon/lexicons' {
 declare module '#/horizon/push/config' {
   import type {Service} from '@atproto/lex'
   export const HORIZON_PUSH_SERVICE: Service
+  export const HORIZON_PUSH_DID: string
 }
 
 declare module '#/horizon/private/activity-subscriptions/api' {

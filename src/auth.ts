@@ -321,6 +321,10 @@ export async function signUp(server = 'https://bsky.social'): Promise<never> {
 /** Sign this account out; another signed-in account, if any, opens next. */
 export async function signOut(session: OAuthSession) {
   const did = session.sub
+  /* Where the page runs in a host with push: this phone stops getting the account's notifications. */
+  const {getCurrentClients} = await import('#/horizon/routing/current-clients')
+  const clients = getCurrentClients()
+  if (clients?.did === did) await (await import('./lib/app-push')).stopAppPush(clients)
   await session.signOut()
   const rest = knownAccounts().filter((a) => a.did !== did)
   saveAccounts(rest)

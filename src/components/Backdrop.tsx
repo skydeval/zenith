@@ -12,6 +12,7 @@ import {theme} from '../state/theme'
 import {appearance} from '../state/appearance'
 import {followThemeInSystemBars} from '../lib/system-bars'
 import {startAppLinks} from '../lib/app-links'
+import {startAppPush} from '../lib/app-push'
 
 /*
  * The backdrop as one fixed layer behind the page, painted with the core
@@ -41,6 +42,7 @@ function useViewport() {
 export function Backdrop() {
   followThemeInSystemBars()
   startAppLinks()
+  startAppPush()
   const frame = useViewport()
   const [tick, setTick] = createSignal(0)
   const timer = setInterval(() => setTick((n) => n + 1), RESOLVE_EVERY_MS)
