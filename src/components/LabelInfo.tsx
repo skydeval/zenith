@@ -14,6 +14,10 @@ import {umbraeAvailable} from '../horizon/umbrae'
 import {exempt, subjectAccountOf} from '../state/umbrae-exemptions'
 import {showError, showMessage} from '../state/interactions'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
+import {createDirectReport, DirectReportError} from '#/horizon/member-labelers/reports'
+import {hiddenReportRef} from '#/horizon/umbrae/report'
+import {com} from '../lexicons'
+import {isHidden} from '../lib/paths'
 
 /*
  * What a label means and who gave it: the label's
@@ -22,7 +26,7 @@ import {getCurrentClients} from '#/horizon/routing/current-clients'
  * profile) or "applied by the author" for a label an account gave itself.
  * One box for the whole app.
  */
-export type LabelInfoSubject = {name: string; src: string; desc?: string; account?: boolean; exp?: string; subject?: string; val?: string; uri?: string}
+export type LabelInfoSubject = {name: string; src: string; desc?: string; account?: boolean; exp?: string; subject?: string; val?: string; uri?: string; cid?: string}
 
 const [shown, setShown] = createSignal<LabelInfoSubject>()
 
@@ -115,11 +119,125 @@ export function LabelInfoHost() {
                 <span>This label was applied to the entire user account and will appear on all posts.</span>
               </p>
             </Show>
+            <LabelAppeal label={l()} sourceName={source() ? `@${source()}` : 'this labeler'} onDone={close} />
             <LabelExemptionButtons label={l()} sourceName={source() ? `@${source()}` : 'this labeler'} onDone={close} />
           </>
         )}
       </Show>
     </Dialog>
+  )
+}
+
+/* The standard report call's limit for its reason (com.atproto.moderation.createReport: 2,000 graphemes). */
+const MAX_APPEAL = 2000
+const APPEAL_REASON = 'com.atproto.moderation.defs#reasonAppeal'
+
+/**
+ * Appeal a label on your own account or one of your own posts: a report to
+ * the labeler that gave it, with the appeal reason and why you think it was
+ * applied in error. Not for a label you gave yourself.
+ */
+function LabelAppeal(props: {label: LabelInfoSubject; sourceName: string; onDone: () => void}) {
+  const {bridge} = useApp()
+  const [open, setOpen] = createSignal(false)
+  const [text, setText] = createSignal('')
+  const [busy, setBusy] = createSignal(false)
+  const [error, setError] = createSignal<string>()
+  const me = () => getCurrentClients()?.did ?? bridge.clients.did
+  const offered = () => {
+    const l = props.label
+    const uri = l.uri ?? ''
+    const owner = uri.startsWith('did:') ? uri : (/^at:\/\/(did:[^/]+)/.exec(uri)?.[1] ?? l.subject)
+    return !!me() && !!uri && owner === me() && l.subject === me() && l.src !== me()
+  }
+  /* The account, or the record with its version; undefined when the record's version isn't known. */
+  const subject = () => {
+    const uri = props.label.uri ?? ''
+    if (uri.startsWith('did:')) return {$type: 'com.atproto.admin.defs#repoRef', did: uri}
+    return props.label.cid ? {$type: 'com.atproto.repo.strongRef', uri, cid: props.label.cid} : undefined
+  }
+  let field: HTMLTextAreaElement | undefined
+  const start = () => {
+    setOpen(true)
+    queueMicrotask(() => field?.focus())
+  }
+  const send = async (e: Event) => {
+    e.preventDefault()
+    if (busy()) return
+    const l = props.label
+    const subj = subject()
+    const reason = text().trim()
+    if (!subj) return setError('This label couldn’t be appealed from here. Reload and try again.')
+    if (!reason) return setError('Please say why you think this label was applied in error.')
+    setError(undefined)
+    setBusy(true)
+    try {
+      const c = bridge.clients
+      const uri = l.uri ?? ''
+      if (isHidden(uri) && l.cid) {
+        /* An Umbrae post goes straight to the labeler, never through your PDS. */
+        await createDirectReport(c.pdsClient, {labeler: l.src, subject: hiddenReportRef(uri, l.cid) as never, reasonType: APPEAL_REASON, reason})
+      } else if (isMemberLabelerId(l.src)) {
+        await createDirectReport(c.pdsClient, {labeler: l.src, subject: subj as never, reasonType: APPEAL_REASON, reason})
+      } else if (import.meta.env.DEV) {
+        console.info('Appealing a label (dry run)', {labeler: l.src, reasonType: APPEAL_REASON, reason, subject: subj})
+      } else {
+        await c.appviewClient.call(com.atproto.moderation.createReport, {reasonType: APPEAL_REASON, reason, subject: subj} as never, {
+          service: `${l.src}#atproto_labeler`,
+          validateResponse: false,
+          strictResponseProcessing: false,
+        } as never)
+      }
+      showMessage(`Your appeal was sent${import.meta.env.DEV ? ' (dry run in this development build)' : ''}`)
+      props.onDone()
+    } catch (err) {
+      if (err instanceof DirectReportError) setError(err.retryable ? 'The labeler couldn’t be reached just now. Please try again in a moment.' : 'The labeler couldn’t take this appeal.')
+      else setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Show when={offered()}>
+      <Show
+        when={open()}
+        fallback={
+          <div class="label-appeal-row">
+            <p class="muted">You may appeal this label if you feel it was placed in error.</p>
+            <button type="button" class="btn" onClick={start}>
+              Appeal
+            </button>
+          </div>
+        }
+      >
+        <form class="label-appeal" onSubmit={(e) => void send(e)}>
+          <label for="label-appeal-text">Why do you think {props.sourceName} applied this label in error?</label>
+          <textarea
+            id="label-appeal-text"
+            ref={field}
+            rows={4}
+            maxLength={MAX_APPEAL}
+            value={text()}
+            onInput={(e) => setText(e.currentTarget.value)}
+            aria-invalid={error() ? true : undefined}
+            aria-describedby={error() ? 'label-appeal-error' : undefined}
+          />
+          <Show when={error()}>
+            <p id="label-appeal-error" class="setting-error-inline" role="alert">
+              {error()}
+            </p>
+          </Show>
+          <div class="label-appeal-actions">
+            <button type="button" class="btn" disabled={busy()} onClick={() => (setOpen(false), setError(undefined))}>
+              Cancel
+            </button>
+            <button type="submit" class="btn primary" aria-busy={busy()} disabled={busy()}>
+              {busy() ? 'Sending…' : 'Send appeal'}
+            </button>
+          </div>
+        </form>
+      </Show>
+    </Show>
   )
 }
 

@@ -444,7 +444,7 @@ export function PostCard(rawProps: {
             <Show when={mod().labels.length || joinedDate(props.post.author.createdAt)}>
               <ul class="label-notes" aria-label="Labels">
                 <JoinedPill createdAt={props.post.author.createdAt} />
-                <For each={mod().labels}>{(l) => <LabelPill {...l} subject={props.post.author.did} />}</For>
+                <For each={mod().labels}>{(l) => <LabelPill {...l} cid={l.cid ?? (l.uri === props.post.uri ? props.post.cid : undefined)} subject={props.post.author.did} />}</For>
               </ul>
             </Show>
             {/* Editing it (its menu's Edit post): the composer's field in place of its text, the rest of the post as it is around it. */}

@@ -32,7 +32,7 @@ export function inkFor(hex: string) {
  * itself says so. Notes from your own settings (a muted word) aren't
  * pressable; nor is a settings preview.
  */
-export function LabelPill(props: {name: string; src?: string; desc?: string; account?: boolean; exp?: string; val?: string; uri?: string; subject?: string; as?: 'li' | 'span'; preview?: LabelStyle; plain?: boolean}) {
+export function LabelPill(props: {name: string; src?: string; desc?: string; account?: boolean; exp?: string; val?: string; uri?: string; cid?: string; subject?: string; as?: 'li' | 'span'; preview?: LabelStyle; plain?: boolean}) {
   const style = () => props.preview ?? (props.src ? settings.labelStyles[props.src] : undefined)
   const cls = () => `pill label-pill${style() ? ` label-${style()!.look}` : ''}`
   /* A label with a blank name (shown as colour only) is still named for screen readers and on hover. */
@@ -51,7 +51,7 @@ export function LabelPill(props: {name: string; src?: string; desc?: string; acc
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()
-          openLabelInfo({name: props.name, src: props.src!, desc: props.desc, account: props.account, exp: props.exp, subject: props.subject, val: props.val, uri: props.uri})
+          openLabelInfo({name: props.name, src: props.src!, desc: props.desc, account: props.account, exp: props.exp, subject: props.subject, val: props.val, uri: props.uri, cid: props.cid})
         }}
       >
         {props.name}
