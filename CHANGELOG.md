@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.16] - 2026-12-08
+
+### Changed
+
+- A block between you and a thread's original poster no longer stops you
+  replying to someone else further down that thread. Replying to someone
+  you've blocked, or who has blocked you, still isn't possible.
+
 ## [0.3.14] - 2026-12-08
 
 ### Fixed
