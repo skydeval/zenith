@@ -98,8 +98,9 @@ const unread = createRoot(() => {
 })
 export const chatUnread = unread.count
 
-/* How often the badge looks for new messages while the app is in view. */
+/* How often the badge looks for new messages: often while the app is in view, less while it's in the background. */
 const CHAT_POLL_MS = 15_000
+const CHAT_POLL_HIDDEN_MS = 60_000
 
 /*
  * Unread across your conversations and your message requests (a new
@@ -133,7 +134,14 @@ export function startChatUnreadPolling(bridge: Bridge): () => void {
     }
   }
   void tick()
-  const id = setInterval(() => document.visibilityState === 'visible' && void tick(), CHAT_POLL_MS)
+  /* In a background tab or window too (less often), so a new message counts in the tab's title while you're elsewhere. */
+  let last = Date.now()
+  const id = setInterval(() => {
+    const every = document.visibilityState === 'visible' ? CHAT_POLL_MS : CHAT_POLL_HIDDEN_MS
+    if (Date.now() - last < every - 1000) return
+    last = Date.now()
+    void tick()
+  }, CHAT_POLL_MS)
   const onBack = () => document.visibilityState === 'visible' && void tick()
   document.addEventListener('visibilitychange', onBack)
   window.addEventListener('focus', onBack)

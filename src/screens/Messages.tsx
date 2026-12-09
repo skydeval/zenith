@@ -551,6 +551,28 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
       const el = scroller()
       el.scrollTo({top: el.scrollHeight, behavior: smooth ? scrollBehavior() : 'auto'})
     })
+  /*
+   * Read only while you're looking: an open chat in a window you've left (another
+   * window or app in front) leaves new messages unread, so the badge counts them,
+   * and marks them read when you come back.
+   */
+  let unreadUpTo: string | undefined
+  const looking = () => document.visibilityState === 'visible' && document.hasFocus()
+  const readUpTo = (id: string) => {
+    unreadUpTo = id
+    if (!looking()) return
+    unreadUpTo = undefined
+    void markRead(bridge, convoId(), id).then(() => refreshChatUnread(bridge))
+  }
+  onMount(() => {
+    const onBack = () => unreadUpTo && readUpTo(unreadUpTo)
+    window.addEventListener('focus', onBack)
+    document.addEventListener('visibilitychange', onBack)
+    onCleanup(() => {
+      window.removeEventListener('focus', onBack)
+      document.removeEventListener('visibilitychange', onBack)
+    })
+  })
   const loadLatest = async (first = false) => {
     try {
       const r = await getMessages(bridge, convoId())
@@ -570,7 +592,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
       if (first) setOlder(r.cursor)
       setLoadError(undefined)
       const newest = r.messages[0]
-      if (newest) void markRead(bridge, convoId(), newest.id).then(() => refreshChatUnread(bridge))
+      if (newest) readUpTo(newest.id)
       if (first) toEnd()
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e))

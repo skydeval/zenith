@@ -109,9 +109,9 @@ export function Shell(props: {children?: JSX.Element}) {
       {label: 'Add another account', onSelect: () => setSignInOpen(true)},
     ]
   }
-  /* The tab: the column in use, and unread notifications. */
+  /* The tab: the column in use, and unread notifications and chat messages. */
   createEffect(() => {
-    document.title = tabTitle(tabPage(), unreadCount(), unreadAtLeast())
+    document.title = tabTitle(tabPage(), unreadCount() + chatUnread(), unreadAtLeast())
   })
   const location = useLocation()
   const navigate = useNavigate()
