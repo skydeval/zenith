@@ -6,7 +6,7 @@ import {combineVerdicts, readAppviewRelationships} from '#/horizon/private/api/r
 import {getHiddenPostFacts} from '#/horizon/umbrae/facts'
 import {postCommunity} from '#/horizon/umbrae/read'
 
-import {authorOf, isHidden, isKryphocron, postPath} from '../lib/paths'
+import {isHidden, isKryphocron, postPath} from '../lib/paths'
 import {phone} from '../lib/phone'
 import {UMBRAE_READ_ONLY_TEXT, umbraeAvailable} from '../horizon/umbrae'
 import type {PostView, StrongRef} from '../types'
@@ -83,14 +83,14 @@ export function quoteBlockedReason(post: PostView): string | undefined {
   return undefined
 }
 
-/** The DIDs the block check covers: parent author and thread owner, never the viewer. */
+/*
+ * The DIDs the block check covers: the author of the post you reply to,
+ * never the viewer. A block with the thread's original poster doesn't stop a
+ * reply to someone else further down, as on Bluesky.
+ */
 export function blockPairs(did: string, parent: PostView): string[] {
-  const out = new Set<string>()
   const parentAuthor = parent.author.did
-  const owner = authorOf(rootOf(parent).uri)
-  if (parentAuthor && parentAuthor !== did) out.add(parentAuthor)
-  if (owner && owner !== did) out.add(owner)
-  return [...out]
+  return parentAuthor && parentAuthor !== did ? [parentAuthor] : []
 }
 
 /** Refuses unless the public reply block check is clear. */

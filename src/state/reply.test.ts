@@ -70,10 +70,11 @@ const replyTo = (rootUri: string, rootCid: string) => ({
 })
 
 describe('reply rules', () => {
-  it('checks the parent author and the thread owner, never the viewer', () => {
+  it('checks the parent author only, never the thread owner or the viewer', () => {
     const root = postBy(OWNER, 'root')
     const parent = postBy(ALICE, 'p', {record: {text: 'x', createdAt: '', ...replyTo(root.uri, root.cid)}})
-    expect(blockPairs(ME, parent).sort()).toEqual([ALICE, OWNER].sort())
+    expect(blockPairs(ME, parent)).toEqual([ALICE])
+    expect(blockPairs(ME, root)).toEqual([OWNER])
     expect(blockPairs(ME, postBy(ME, 'mine'))).toEqual([])
   })
 
@@ -83,11 +84,17 @@ describe('reply rules', () => {
     expect(sent).toEqual([])
   })
 
-  it('sends nothing when a list block exists with the thread owner', async () => {
+  it('replies downthread when only the thread owner blocks', async () => {
     const root = postBy(OWNER, 'root')
     const parent = postBy(ALICE, 'p', {record: {text: 'x', createdAt: '', ...replyTo(root.uri, root.cid)}})
-    const {d, sent} = deps(fakeAppview({[ALICE]: {}, [OWNER]: {blockingByList: 'at://list'}}).client)
-    await expect(sendCompose(d, {replyTo: parent}, 'hi')).rejects.toThrow(BLOCKED_TEXT)
+    const {d, sent} = deps(fakeAppview({[ALICE]: {}, [OWNER]: {blockedBy: 'at://x'}}).client)
+    await sendCompose(d, {replyTo: parent}, 'hi')
+    expect(sent).toHaveLength(1)
+  })
+
+  it('sends nothing when a list block exists with the parent author', async () => {
+    const {d, sent} = deps(fakeAppview({[ALICE]: {blockingByList: 'at://list'}}).client)
+    await expect(sendCompose(d, {replyTo: postBy(ALICE, 'a')}, 'hi')).rejects.toThrow(BLOCKED_TEXT)
     expect(sent).toEqual([])
   })
 
