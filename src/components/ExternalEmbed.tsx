@@ -41,6 +41,8 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
     const p = params()
     return !p || (!exemptExternalEmbedSources.has(p.source) && settings.externalEmbeds[p.source] === 'hide')
   }
+  /* The player shows in place of the card's picture; with the player turned off, the card keeps its picture and text. */
+  const playerShown = () => !!params() && !blocked() && !props.blurMedia
   const play = (e: Event) => {
     e.stopPropagation()
     if (allowed()) setPlaying(true)
@@ -75,7 +77,7 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
     <Show when={safeHref(props.external.uri)}>
       {(href) => (
         <a class="external" classList={{poster: !!imdbIdOf(props.external.uri)}} href={href()} target="_blank" rel="noopener noreferrer nofollow" onClick={(ev) => ev.stopPropagation()}>
-          <Show when={props.external.thumb && !props.blurMedia && !params()}>
+          <Show when={props.external.thumb && !props.blurMedia && !playerShown()}>
             <img src={props.external.thumb} alt="" loading="lazy" />
           </Show>
           <span class="external-body">
@@ -83,7 +85,7 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
             <Show when={props.external.title}>
               <span class="external-title">{props.external.title}</span>
             </Show>
-            <Show when={props.external.description && !params()?.hideDetails}>
+            <Show when={props.external.description && !(playerShown() && params()?.hideDetails)}>
               <span class="external-desc">{props.external.description}</span>
             </Show>
             <span class="sr">, opens in a new tab</span>
