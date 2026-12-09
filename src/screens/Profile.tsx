@@ -46,7 +46,9 @@ import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {getServedHiddenLists, type ServedHiddenList} from '#/horizon/umbrae/list-subscriptions'
 import {ProfileSharedLists} from './Community'
 import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, UmbraePinnedPost, useHiddenFace} from '../components/UmbraeProfile'
-import {hiddenListsVersion} from '../state/umbrae-lists'
+import {hiddenListAtView, hiddenListsVersion} from '../state/umbrae-lists'
+import {umbraeBlocks} from '../state/umbrae-blocks'
+import {isDirectBlocks} from '#/horizon/umbrae/lists'
 import {LiveStatus} from '../components/UmbraeStatus'
 import {VouchLine} from '../components/UmbraeVouch'
 import {LabelerLabelSettings} from '../components/LabelerLabelSettings'
@@ -144,14 +146,48 @@ export function Profile(props: {actor?: string}) {
   /* The profile as the AppView gave it (its menu acts on this one). */
   const real = () => (profile.error ? undefined : profile())
   const loaded = () => revealed() ?? real()
-  /* With Reveal (moderation) switched on, a blocked profile opens revealed (Hide still folds it back for this visit). */
+  /* With Reveal (moderation) switched on, a blocked profile opens revealed (Hide still folds it back for this visit), unless you blocked it yourself. */
   const [hiddenHere, setHiddenHere] = createSignal(false)
   createEffect(on(actor, () => setHiddenHere(false), {defer: true}))
   /* Switched off: the profile folds back to its block note at once. */
   createEffect(on(ignoringBlocks, (v) => !v && setRevealed(undefined), {defer: true}))
+  /*
+   * A block you made yourself (from a profile, publicly or in Umbrae), not
+   * through a list: it never opens revealed by itself. It stays obscured, and
+   * Reveal is there to press.
+   */
+  const blockedByYou = (r: ProfileDetailed) => {
+    if (umbraeBlocks(r.did)) return true
+    const v = r.viewer as {blocking?: string; blockingByList?: {uri?: string}} | undefined
+    if (!v?.blocking) return false
+    const list = v.blockingByList?.uri
+    if (!list) return true
+    const hidden = hiddenListAtView(list)
+    return !!hidden && isDirectBlocks(hidden)
+  }
+  /* Blocked here and now: a profile already revealed folds back to its block note. */
+  createEffect(
+    on(
+      () => {
+        const r = real()
+        return !!r && blockedByYou(r)
+      },
+      (now, was) => now && was === false && setRevealed(undefined),
+    ),
+  )
+  /* Unblocked (either way): nothing to reveal any more, so the profile shows as it is. */
+  createEffect(
+    on(
+      () => {
+        const r = real()
+        return !!r && blockWalled(r)
+      },
+      (now, was) => !now && was === true && setRevealed(undefined),
+    ),
+  )
   createEffect(() => {
     const r = real()
-    if (!r || !ignoringBlocks() || revealed() || hiddenHere() || !blockWalled(r)) return
+    if (!r || !ignoringBlocks() || revealed() || hiddenHere() || !blockWalled(r) || blockedByYou(r)) return
     const did = r.did
     void revealProfile(bridge.clients.pdsClient, did).then(
       (rp) => real()?.did === did && !hiddenHere() && revealWith(revealMode() ? 'moderation' : 'aster')({...rp, viewer: undefined}),
