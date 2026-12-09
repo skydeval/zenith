@@ -5,6 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.17] - 2026-12-09
+
+### Fixed
+
+- A link card keeps its picture when that site's player is turned off in
+  External media (a YouTube link showed no thumbnail).
+- A profile's tabs scroll sideways with a mouse: drag them, or use the
+  wheel over them, so every tab can be reached in a narrow column.
+
 ## [0.3.16] - 2026-12-08
 
 ### Changed
