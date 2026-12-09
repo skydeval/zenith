@@ -5,6 +5,23 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.18] - 2026-12-09
+
+### Changed
+
+- Your follows take priority over block and mute lists you subscribe to:
+  a list never blocks or mutes someone you follow. Blocking or muting that
+  person yourself still applies.
+
+### Fixed
+
+- A post written as members of your plural system names them again. The
+  members chosen in the composer were dropped as it closed, so the post went
+  out as the account alone and the front didn't change.
+- Videos loop from the start again; they stopped at the end.
+- A new chat message counts as unread while the chat is open in a window
+  you've left, and the tab's title counts unread chat messages too.
+
 ## [0.3.17] - 2026-12-09
 
 ### Fixed
