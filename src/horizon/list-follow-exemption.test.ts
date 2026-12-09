@@ -76,4 +76,24 @@ describe('a list never blocks or mutes someone you follow', () => {
     expect((body.profiles[0].viewer as {blockingByList?: unknown}).blockingByList).toBeUndefined()
     expect((body.profiles[1].viewer as {blockingByList?: unknown}).blockingByList).toBeDefined()
   })
+  it('lifts a public list’s block or mute the AppView set on someone you follow, keeping a block of one person', () => {
+    const body = {
+      profiles: [
+        {did: 'did:plc:f', handle: 'f.test', viewer: {following: 'at://did:plc:me/app.bsky.graph.follow/2', blocking: 'at://did:plc:owner/app.bsky.graph.list/pubblock', blockingByList: {uri: 'at://did:plc:owner/app.bsky.graph.list/pubblock'}, mutedByList: {uri: 'at://did:plc:owner/app.bsky.graph.list/pubmute'}, muted: true}},
+        {did: 'did:plc:d', handle: 'd.test', viewer: {following: 'at://did:plc:me/app.bsky.graph.follow/3', blocking: 'at://did:plc:me/app.bsky.graph.block/4', blockingByList: {uri: 'at://did:plc:owner/app.bsky.graph.list/pubblock'}}},
+        {did: 'did:plc:s', handle: 's.test', viewer: {blocking: 'at://did:plc:owner/app.bsky.graph.list/pubblock', blockingByList: {uri: 'at://did:plc:owner/app.bsky.graph.list/pubblock'}, mutedByList: {uri: 'at://did:plc:owner/app.bsky.graph.list/pubmute'}, muted: true}},
+      ],
+    }
+    expect(stripExempted(body, [])).toBe(true)
+    const [f, d, s] = body.profiles.map((p) => p.viewer as Record<string, unknown>)
+    expect(f.blocking).toBeUndefined()
+    expect(f.blockingByList).toBeUndefined()
+    expect(f.mutedByList).toBeUndefined()
+    expect(f.muted).toBe(false)
+    // Followed but also blocked directly: the direct block stays.
+    expect(d.blocking).toBe('at://did:plc:me/app.bsky.graph.block/4')
+    // Not followed: the list still applies.
+    expect(s.blockingByList).toBeDefined()
+    expect(s.muted).toBe(true)
+  })
 })

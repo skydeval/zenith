@@ -273,9 +273,6 @@ export function stripExempted(
   followsQuietly: (did: string) => boolean = () => false,
   quietFollows = false,
 ): boolean {
-  if (items.length === 0 && mutes.size === 0 && blocks.size === 0 && !quietFollows) {
-    return false
-  }
   let changed = false
   const seen = new Set<object>()
   const walk = (value: unknown, depth: number) => {
@@ -311,11 +308,13 @@ export function stripExempted(
       // blocks or mutes someone the reader follows (blocks of one person do).
       const following = typeof viewer?.following === 'string'
       if (viewer) noteFollowing(view.did, following)
-      // An Umbrae follow counts as much as a public one, but the AppView
-      // doesn't know it: a public list's block or mute it set is lifted here.
+      // Your follows take priority over every list you block or mute with
+      // (as on Bluesky): a list's block or mute the AppView set is lifted for
+      // anyone you follow, publicly or through Umbrae (which the AppView
+      // never hears of). A block of one person still applies.
       const quietly = !following && followsQuietly(view.did)
       const exempt = following || quietly
-      if (viewer && quietly) {
+      if (viewer && exempt) {
         const blockList = (viewer.blockingByList as {uri?: unknown} | undefined)?.uri
         if (blockList !== undefined) {
           delete viewer.blockingByList
@@ -424,15 +423,21 @@ export function withLabelExemptions(agent: Agent): Agent {
           const blocks = hiddenBlocks(viewer, {listed: true})
           /* Your Umbrae follows: a list never blocks or mutes them, public lists the AppView applied included. */
           const quietFollows = hiddenFollowSubjects(viewer).length > 0
-          if (items.length === 0 && mutes.size === 0 && blocks.size === 0 && !quietFollows) {
-            return response
-          }
           if (!(response.headers.get('content-type') ?? '').includes('json')) {
             return response
           }
+          let text: string
+          try {
+            text = await response.clone().text()
+          } catch {
+            return response
+          }
+          /* With nothing of yours to apply, only a list's block or mute (lifted for your follows) can change an answer. */
+          const nothingOwn = items.length === 0 && mutes.size === 0 && blocks.size === 0 && !quietFollows
+          if (nothingOwn && !text.includes('ByList"')) return response
           let body: unknown
           try {
-            body = await response.clone().json()
+            body = JSON.parse(text)
           } catch {
             return response
           }
