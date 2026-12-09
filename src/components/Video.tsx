@@ -53,7 +53,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   /* The video's place in its post, which stays put while the player floats. */
   let place: HTMLDivElement | undefined
   let hls: HlsLike | undefined
-  let light: {destroy(): void} | undefined
+  let light: {destroy(): void; setLoop(on: boolean): void} | undefined
   const [started, setStarted] = createSignal(false)
   const [error, setError] = createSignal<string>()
 
@@ -114,7 +114,8 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     if (!el || !canPlayHls()) throw new Error('unsupported')
     const video = el
     /* Just its details until it plays (it may be set up before it's on screen), then all of it. */
-    const p = createHlsPlayer(video, {src: props.playlist, subtitles: settings.subtitlesEnabled, preload: video.paused ? 'metadata' : 'auto'})
+    /* Loop goes in as the element has it: the player sets the element's own loop from this, off when left out. */
+    const p = createHlsPlayer(video, {src: props.playlist, subtitles: settings.subtitlesEnabled, preload: video.paused ? 'metadata' : 'auto', loop: video.loop})
     light = p
     video.addEventListener('play', () => light === p && p.setPreload('auto'), {once: true})
     /* Its captions are the element's own tracks: the CC menu reads them as they come. */
@@ -294,7 +295,9 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     loop,
     setLoop: (on) => {
       if (!el) return
-      el.loop = on
+      /* Through the small player when it's playing, so it fetches ahead for the loop too. */
+      if (light) light.setLoop(on)
+      else el.loop = on
       setLoopSig(on)
     },
     captions: {tracks, current: track, choose: chooseTrack},
