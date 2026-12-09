@@ -1079,6 +1079,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     editing = false
     /* A draft that was posted is deleted. */
     const postedDraft = draftId()
+    /*
+     * The editor closes as the send starts; who it's posted from and as
+     * (the account, its members) must outlast it until post() has read
+     * them, or the post goes out as the signed-in account with no one named.
+     */
+    const releasePosting = holdPostingSession(c.did, c.handle, c.queryClient)
     void submitCompose(
       {
         clients: {did: c.did, appviewClient: c.appviewClient},
@@ -1121,6 +1127,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
         if (ok && postedDraft) void deleteDraft(bridge, postedDraft).catch(() => {})
       })
       .finally(() => {
+        releasePosting()
         composer.setSending(false)
         /* Only if no other composer has opened since (it took its own edit). */
         if (wasEditing && opens === atOpen) clearComposerEdit()
