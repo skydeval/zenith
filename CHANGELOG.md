@@ -5,6 +5,20 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.20] - 2026-12-09
+
+### Added
+
+- A pinned post shows a pushpin in its top-right corner.
+
+### Changed
+
+- A profile's picture grows and shrinks with its column, as the banner does.
+
+### Fixed
+
+- A column's menu is no longer covered by the column's own tabs.
+
 ## [0.3.19] - 2026-12-09
 
 ### Changed

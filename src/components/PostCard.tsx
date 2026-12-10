@@ -89,7 +89,7 @@ export function PostCard(rawProps: {
   post: PostView
   variant?: Variant
   repostedBy?: ProfileBasic
-  /** Pinned to its author's profile: marked so above the post. */
+  /** Pinned to its author's profile: marked with a stickpin. */
   pinned?: boolean
   /**
    * Shown to look at only: reply, repost, quote and like are off (greyed,
