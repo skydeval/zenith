@@ -1215,13 +1215,15 @@ a.tag:hover { text-decoration: underline; }
 .replies.nested { margin-left: 28px; border-left: 2px solid var(--thread-line); }
 .replies.nested .post { padding-left: 12px; }
 
-.profile-head { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.profile-head { border-bottom: 1px solid var(--line); padding-bottom: 12px; container-type: inline-size; }
 .banner { width: 100%; aspect-ratio: 3 / 1; object-fit: cover; }
 .profile-bar { position: relative; display: flex; justify-content: flex-end; align-items: flex-start; flex-wrap: wrap; gap: 8px 14px; padding: 10px 16px 0; }
 .profile-bar .profile-actions { margin-left: 0; flex-wrap: wrap; justify-content: flex-end; }
 /* A square with barely rounded corners, ringed in the page colour. */
 .profile-avatar { padding: 1.5px; background: var(--bg); border-radius: calc(8px + 1.5px); line-height: 0; }
 .profile-avatar .avatar, .profile-avatar .avatar-btn { border-radius: 8px; display: grid; }
+/* The picture grows with the column, as the banner does: 72px in a column of the usual width. */
+.profile-avatar .avatar { width: clamp(56px, 15.9cqw, 160px) !important; height: clamp(56px, 15.9cqw, 160px) !important; }
 /* Keyboard focus colours the ring. */
 .profile-avatar:has(:focus-visible) { background: var(--accent); }
 .profile-avatar .avatar-btn:focus-visible { outline: none; }
