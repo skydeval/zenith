@@ -32,6 +32,7 @@ import {showError, showMessage} from '../state/interactions'
 import {inboxUnreadCounts, refreshInboxUnread, seeInbox} from '../state/mod-inbox'
 import {setScreenTitle} from '../state/titles'
 import type {PostView} from '../types'
+import {dragScroll, wheelScroll} from '../lib/drag-scroll'
 
 /*
  * The moderation inbox (Bluesky's, with the operator's moderation service
@@ -220,7 +221,7 @@ function YourReports(props: {kryphocron: boolean}) {
           </For>
         </div>
       </Show>
-      <div class="pills" role="group" aria-label="Show">
+      <div class="pills" role="group" aria-label="Show" onPointerDown={(e) => dragScroll(e, e.currentTarget)} onWheel={(e) => wheelScroll(e, e.currentTarget)}>
         <For each={FILTERS.filter((f) => layer() !== 'umbrae' || f.key !== 'unread')}>
           {(f) => (
             <button type="button" class="pill-btn" classList={{active: filter() === f.key}} aria-pressed={filter() === f.key} onClick={() => setFilter(f.key)}>

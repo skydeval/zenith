@@ -18,7 +18,7 @@ import {memberImageUrl} from '../components/PostIdentity'
 import {formatFronterNames} from '#/horizon/identity/format'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {blockWalled, blocksYou, moderateProfileView, muteNote, youBlock} from '../lib/moderation'
-import {dragScroll} from '../lib/drag-scroll'
+import {dragScroll, wheelScroll} from '../lib/drag-scroll'
 import {FollowButton} from '../components/FollowButton'
 import {LabelPill} from '../components/LabelPill'
 import {ProfileLinkList, ProfileLinks} from '../components/ProfileLinks'
@@ -597,13 +597,7 @@ export function Profile(props: {actor?: string}) {
           role="tablist"
           aria-label="Profile sections"
           onPointerDown={(e) => dragScroll(e, e.currentTarget)}
-          onWheel={(e) => {
-            const el = e.currentTarget
-            if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
-            const before = el.scrollLeft
-            el.scrollLeft += e.deltaY
-            if (el.scrollLeft !== before) e.preventDefault()
-          }}
+          onWheel={(e) => wheelScroll(e, e.currentTarget)}
         >
           <For each={tabs()}>
             {(t, i) => (

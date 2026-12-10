@@ -36,6 +36,7 @@ import {focusAfter} from '../lib/focus'
 import {showError, showMessage} from '../state/interactions'
 import {communityErrorText, join, leave} from '../state/umbrae-communities'
 import {umbraeReadable} from '../horizon/umbrae'
+import {dragScroll, wheelScroll} from '../lib/drag-scroll'
 
 /* How often a shown list checks for new notifications. */
 const CHECK_EVERY_MS = 30_000
@@ -614,7 +615,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
           </For>
         </div>
       </Show>
-      <div class="pills" role="group" aria-label="Show" hidden={filters().length < 2}>
+      <div class="pills" role="group" aria-label="Show" hidden={filters().length < 2} onPointerDown={(e) => dragScroll(e, e.currentTarget)} onWheel={(e) => wheelScroll(e, e.currentTarget)}>
         <For each={filters()}>
           {(f) => (
             <button type="button" class="pill-btn" classList={{active: filter() === f.key}} aria-pressed={filter() === f.key} onClick={() => (filter() === f.key ? void refreshNow() : setFilter(f.key))}>

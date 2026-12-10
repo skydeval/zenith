@@ -1317,7 +1317,11 @@ a.tag:hover { text-decoration: underline; }
 .segmented legend { font-weight: 600; margin-bottom: 4px; width: 100%; }
 .message-shared { display: grid; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
 .message-shared .btn { justify-self: start; }
-.pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px; }
+.pills { display: flex; gap: 6px; padding: 8px 16px; overflow-x: auto; scrollbar-width: none; }
+/* One row: wider than its column, it scrolls sideways (dragged, the wheel, a swipe; a focused filter scrolls into view). */
+.pills > * { flex: none; }
+.pills.dragging { user-select: none; cursor: grabbing; }
+.pills.dragging .pill-btn { cursor: grabbing; }
 .pill-btn { border: 1px solid var(--line); background: none; color: inherit; font: inherit; font-size: calc(0.875rem * var(--fs)); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
 .pill-btn.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .feed-header { display: grid; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }

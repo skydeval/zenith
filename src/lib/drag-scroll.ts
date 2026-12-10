@@ -35,3 +35,11 @@ export function dragScroll(e: PointerEvent, el: HTMLElement) {
   window.addEventListener('pointerup', up)
   window.addEventListener('pointercancel', up)
 }
+
+/** A mouse wheel over a sideways strip scrolls it sideways (only while it can move, so the page scrolls at its ends). */
+export function wheelScroll(e: WheelEvent, el: HTMLElement) {
+  if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
+  const before = el.scrollLeft
+  el.scrollLeft += e.deltaY
+  if (el.scrollLeft !== before) e.preventDefault()
+}
