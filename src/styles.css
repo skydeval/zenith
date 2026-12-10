@@ -1225,7 +1225,7 @@ a.tag:hover { text-decoration: underline; }
 .profile-avatar:has(:focus-visible) { background: var(--accent); }
 .profile-avatar .avatar-btn:focus-visible { outline: none; }
 /* Under a banner the picture sits inside its bottom-left corner. */
-.profile-head:has(.banner) .profile-avatar { position: absolute; left: 16px; bottom: calc(100% + 9px); }
+.profile-head:has(.banner) .profile-avatar { position: absolute; left: 16px; bottom: calc(100% + 16px); }
 .profile-id { display: flex; gap: 14px; align-items: center; flex: 1 1 14em; min-width: 0; }
 .profile-id h1 { font-family: var(--display); font-size: calc(1.3125rem * var(--fs)); margin: 0; overflow-wrap: anywhere; }
 .profile-id .handle { margin: 0; }
