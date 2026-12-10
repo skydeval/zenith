@@ -1533,6 +1533,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 
 /* A right-click menu, where the pointer was. */
 .menu-list.at-point { position: fixed; right: auto; z-index: 1000; }
+/* Shown as a popover (the top layer): undo the browser's centring and colours for one. */
+.menu-list.at-point[popover] { inset: auto; margin: 0; color: var(--fg); width: max-content; height: auto; }
 /* A right-click menu's portal wrapper: out of the layout of whatever it's put in (the image viewer centres its picture). */
 .menu-portal { position: fixed; top: 0; left: 0; width: 0; height: 0; }
 

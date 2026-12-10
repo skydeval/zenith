@@ -212,6 +212,12 @@ export function MenuList(props: {
     }
     if (props.at && list) {
       const el = list
+      /* In the browser's top layer, so nothing on the page (a header, sticky tabs, an embed's picture) can ever cover it. */
+      try {
+        el.showPopover?.()
+      } catch {
+        /* Already shown, or no popovers in this browser: the z-index alone. */
+      }
       place(el)
       /* Its items settle after it opens: placed again when its size changes, so it stays inside the window. */
       let size = `${el.offsetWidth}x${el.offsetHeight}`
@@ -339,6 +345,7 @@ export function MenuList(props: {
       aria-label={props.label}
       class="menu-list"
       classList={{'at-point': !!props.at}}
+      popover={props.at ? 'manual' : undefined}
       style={pos() ? {left: `${pos()!.x}px`, top: `${pos()!.y}px`} : undefined}
       onKeyDown={onKey}
       onContextMenu={(e) => e.preventDefault()}
