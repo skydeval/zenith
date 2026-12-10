@@ -7,6 +7,7 @@ import {accountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
 import {announceDeck} from '../../state/deck'
 import {type Pref, PrefControls} from './Notifications'
+import {saveBlob} from '../../lib/save-blob'
 
 /*
  * Chat settings: who can message you and invite you to
@@ -79,22 +80,18 @@ export function ChatSettings() {
   const exportChat = () => {
     if (exporting() === 'busy') return
     setExporting('busy')
-    void (bridge.chatClient.call(chat.bsky.actor.exportAccountData) as Promise<unknown>).then(
-      (data) => {
-        const url = URL.createObjectURL(new Blob([data as BlobPart], {type: 'application/jsonl'}))
-        const a = document.createElement('a')
-        a.href = url
-        a.download = 'chat.jsonl'
-        a.click()
-        setTimeout(() => URL.revokeObjectURL(url), 10_000)
-        setExporting('done')
-        announceDeck('Chat data saved')
-      },
-      () => {
-        setExporting('failed')
-        announceDeck('Couldn’t save your chat data. Try again.')
-      },
-    )
+    void (bridge.chatClient.call(chat.bsky.actor.exportAccountData) as Promise<unknown>)
+      .then((data) => saveBlob(new Blob([data as BlobPart], {type: 'application/jsonl'}), 'chat.jsonl'))
+      .then(
+        () => {
+          setExporting('done')
+          announceDeck('Chat data saved')
+        },
+        () => {
+          setExporting('failed')
+          announceDeck('Couldn’t save your chat data. Try again.')
+        },
+      )
   }
 
   return (

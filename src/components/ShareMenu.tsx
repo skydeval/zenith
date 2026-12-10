@@ -23,6 +23,7 @@ import {Menu, type MenuItem} from './Menu'
 import {BookmarkIcon} from './Icons'
 import {isSaved, toggleSaved} from '../state/saved'
 import {canChoose, listsShareTargets, shareTargets, shareTo, shareWithChooser, type ShareTarget} from '../lib/share-targets'
+import {hostSaves, saveBlob, shareBlobThroughHost} from '../lib/save-blob'
 
 /*
  * A post's share menu: copy the link, copy
@@ -423,18 +424,12 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
   const file = () => drawn() && new File([drawn()!.blob], name(), {type: 'image/png'})
   const canShare = () => {
     const f = file()
-    return !!f && typeof navigator.share === 'function' && !!navigator.canShare?.({files: [f]})
+    return !!f && (hostSaves() || (typeof navigator.share === 'function' && !!navigator.canShare?.({files: [f]})))
   }
   const save = () => {
-    const u = drawn()?.url
-    if (!u) return
-    const a = document.createElement('a')
-    a.href = u
-    a.download = name()
-    a.style.display = 'none'
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
+    const b = drawn()?.blob
+    if (!b) return
+    void saveBlob(b, name()).catch(() => showError('Couldn’t save the image'))
   }
   const copy = async () => {
     const b = drawn()?.blob
@@ -450,7 +445,7 @@ function ShareAsImage(props: {post: PostView; onClose: () => void}) {
     const f = file()
     if (!f) return
     try {
-      await navigator.share({files: [f]})
+      if (!(await shareBlobThroughHost(f, f.name))) await navigator.share({files: [f]})
     } catch (e) {
       if ((e as Error)?.name !== 'AbortError') showError('Couldn’t share the image')
     }

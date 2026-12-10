@@ -1,6 +1,7 @@
 import {createEffect, createRoot, createSignal, createUniqueId, For, on, onCleanup, onMount, Show} from 'solid-js'
 import {cdnDownloadUrl, savedName} from '../lib/save-image'
 import {pictureBlob} from '../lib/post-image'
+import {followDownload, hostSaves, saveBlob, shareBlobThroughHost} from '../lib/save-blob'
 
 import {provideContextMenu} from '../state/context-menu'
 import {showError, showMessage} from '../state/interactions'
@@ -452,6 +453,7 @@ async function shareImage(src: string) {
   try {
     const blob = await fetchBlob(src)
     const file = new File([blob], fileName(src, blob), {type: blob.type})
+    if (await shareBlobThroughHost(blob, file.name)) return
     if (navigator.canShare?.({files: [file]})) await navigator.share({files: [file]})
     else await navigator.share({url: src})
   } catch (e) {
@@ -465,16 +467,6 @@ function fileName(src: string, blob: Blob) {
   return `${name}.${ext}`
 }
 
-/* Follow a link as a download (named). */
-function follow(href: string, name: string) {
-  const a = document.createElement('a')
-  a.href = href
-  a.download = name
-  a.style.display = 'none'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-}
 
 /**
  * Download the full-size image as a file, never a new tab: Bluesky's
@@ -483,13 +475,13 @@ function follow(href: string, name: string) {
  */
 async function saveImage(src: string) {
   const cdn = cdnDownloadUrl(src)
-  if (cdn) return follow(cdn, savedName(src))
+  /* A host that saves files itself ignores download links: it's handed the picture. */
+  if (cdn && !hostSaves()) return followDownload(cdn, savedName(src))
   try {
     const blob = await fetchBlob(src)
-    const url = URL.createObjectURL(blob)
-    follow(url, fileName(src, blob))
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    await saveBlob(blob, fileName(src, blob))
   } catch {
-    follow(src, 'image')
+    if (hostSaves()) showError('Couldn’t save the image')
+    else followDownload(src, 'image')
   }
 }

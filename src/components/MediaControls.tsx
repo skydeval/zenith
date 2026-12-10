@@ -2,6 +2,7 @@ import {createEffect, createSignal, onCleanup, onMount, Show} from 'solid-js'
 
 import {provideContextMenu} from '../state/context-menu'
 import {showError, showMessage} from '../state/interactions'
+import {saveBlob} from '../lib/save-blob'
 import {openContextMenu} from './ContextMenuHost'
 import {formatTime} from '../lib/media-time'
 import type {MenuItem} from './Menu'
@@ -62,12 +63,7 @@ export async function saveFile(src: string, name: string, type?: string) {
     const blob = await res.blob()
     if (type && blob.type.split(';')[0] !== type) throw new Error(`not ${type}`)
     if (name.endsWith('.*')) name = `${name.slice(0, -2)}.${EXT[blob.type.split(';')[0]!] ?? 'mp4'}`
-    const href = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = href
-    a.download = name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(href), 10_000)
+    await saveBlob(blob, name)
   } catch {
     showError('Couldn’t save that')
   }

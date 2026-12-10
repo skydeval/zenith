@@ -11,6 +11,7 @@ import {formatCode} from '../../lib/settings-edits'
 import {accountPrefs, changeAccountPrefs} from '../../state/account-prefs'
 import {useApp} from '../../state/api-context'
 import {announceDeck} from '../../state/deck'
+import {saveBlob} from '../../lib/save-blob'
 
 /*
  * Account: email (verify, change), password, handle, birthday, export,
@@ -91,11 +92,11 @@ export function AccountSettings() {
 
   const exportRepo = async () => {
     const data = (await pds.call(com.atproto.sync.getRepo, {did: bridge.clients.did as never})) as unknown as Uint8Array
-    saveBytes('repo.car', data, 'application/vnd.ipld.car')
+    await saveBytes('repo.car', data, 'application/vnd.ipld.car')
   }
   const exportChat = async () => {
     const data = (await bridge.chatClient.call(chat.bsky.actor.exportAccountData)) as unknown as Uint8Array
-    saveBytes('chat.jsonl', data, 'application/jsonl')
+    await saveBytes('chat.jsonl', data, 'application/jsonl')
   }
 
   const rows: Array<{label: string; value?: () => string | undefined; action: string; flow: Flow; show?: () => boolean}> = [
@@ -486,10 +487,5 @@ function ExportButton(props: {label: string; run: () => Promise<void>}) {
 }
 
 function saveBytes(name: string, data: Uint8Array, type: string) {
-  const url = URL.createObjectURL(new Blob([data as BlobPart], {type}))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  return saveBlob(new Blob([data as BlobPart], {type}), name)
 }
