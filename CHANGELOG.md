@@ -5,6 +5,13 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.22] - 2026-12-10
+
+### Changed
+
+- The filters in Notifications stay on one line and scroll sideways when the
+  column is too narrow for them, by swiping, dragging or the scroll wheel.
+
 ## [0.3.21] - 2026-12-10
 
 ### Added
