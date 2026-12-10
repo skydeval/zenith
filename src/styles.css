@@ -1211,12 +1211,14 @@ a.tag:hover { text-decoration: underline; }
 .banner { width: 100%; aspect-ratio: 3 / 1; object-fit: cover; }
 .profile-bar { position: relative; display: flex; justify-content: flex-end; align-items: flex-start; flex-wrap: wrap; gap: 8px 14px; padding: 10px 16px 0; }
 .profile-bar .profile-actions { margin-left: 0; flex-wrap: wrap; justify-content: flex-end; }
-/* A squircle: a true superellipse where corner-shape is supported, a rounded square elsewhere. */
-.profile-avatar .avatar, .profile-avatar .avatar-btn { border-radius: 30%; }
-@supports (corner-shape: squircle) { .profile-avatar .avatar, .profile-avatar .avatar-btn { border-radius: 50%; corner-shape: squircle; } }
-.profile-avatar .avatar { box-shadow: 0 0 0 3px var(--bg); }
+/* A squircle (a superellipse, drawn as a mask so every browser shows the same shape), ringed in the page colour. */
+.profile-avatar { --squircle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M100.0 50.0L100.0 65.4L99.9 70.3L99.8 73.8L99.6 76.7L99.3 79.1L99.0 81.3L98.6 83.2L98.2 84.9L97.7 86.5L97.2 87.9L96.6 89.2L95.9 90.4L95.2 91.5L94.4 92.6L93.5 93.5L92.6 94.4L91.5 95.2L90.4 95.9L89.2 96.6L87.9 97.2L86.5 97.7L84.9 98.2L83.2 98.6L81.3 99.0L79.1 99.3L76.7 99.6L73.8 99.8L70.3 99.9L65.4 100.0L50.0 100.0L34.6 100.0L29.7 99.9L26.2 99.8L23.3 99.6L20.9 99.3L18.7 99.0L16.8 98.6L15.1 98.2L13.5 97.7L12.1 97.2L10.8 96.6L9.6 95.9L8.5 95.2L7.4 94.4L6.5 93.5L5.6 92.6L4.8 91.5L4.1 90.4L3.4 89.2L2.8 87.9L2.3 86.5L1.8 84.9L1.4 83.2L1.0 81.3L0.7 79.1L0.4 76.7L0.2 73.8L0.1 70.3L0.0 65.4L0.0 50.0L0.0 34.6L0.1 29.7L0.2 26.2L0.4 23.3L0.7 20.9L1.0 18.7L1.4 16.8L1.8 15.1L2.3 13.5L2.8 12.1L3.4 10.8L4.1 9.6L4.8 8.5L5.6 7.4L6.5 6.5L7.4 5.6L8.5 4.8L9.6 4.1L10.8 3.4L12.1 2.8L13.5 2.3L15.1 1.8L16.8 1.4L18.7 1.0L20.9 0.7L23.3 0.4L26.2 0.2L29.7 0.1L34.6 0.0L50.0 0.0L65.4 0.0L70.3 0.1L73.8 0.2L76.7 0.4L79.1 0.7L81.3 1.0L83.2 1.4L84.9 1.8L86.5 2.3L87.9 2.8L89.2 3.4L90.4 4.1L91.5 4.8L92.6 5.6L93.5 6.5L94.4 7.4L95.2 8.5L95.9 9.6L96.6 10.8L97.2 12.1L97.7 13.5L98.2 15.1L98.6 16.8L99.0 18.7L99.3 20.9L99.6 23.3L99.8 26.2L99.9 29.7L100.0 34.6Z'/%3E%3C/svg%3E"); padding: 3px; background: var(--bg); -webkit-mask: var(--squircle) center / 100% 100% no-repeat; mask: var(--squircle) center / 100% 100% no-repeat; line-height: 0; }
+.profile-avatar .avatar { border-radius: 0; -webkit-mask: var(--squircle) center / 100% 100% no-repeat; mask: var(--squircle) center / 100% 100% no-repeat; }
+/* The mask hides an outline, so keyboard focus colours the ring instead. */
+.profile-avatar:has(:focus-visible) { background: var(--accent); }
+.profile-avatar .avatar-btn:focus-visible { outline: none; }
 /* Under a banner the picture sits inside its bottom-left corner. */
-.profile-head:has(.banner) .profile-avatar { position: absolute; left: 16px; bottom: calc(100% + 12px); }
+.profile-head:has(.banner) .profile-avatar { position: absolute; left: 16px; bottom: calc(100% + 9px); }
 .profile-id { display: flex; gap: 14px; align-items: center; flex: 1 1 14em; min-width: 0; }
 .profile-id h1 { font-family: var(--display); font-size: calc(1.3125rem * var(--fs)); margin: 0; overflow-wrap: anywhere; }
 .profile-id .handle { margin: 0; }
