@@ -445,8 +445,22 @@ export function Profile(props: {actor?: string}) {
                 </button>
               )}
             </Show>
-            {/* The buttons on a row of their own above the name, so a narrow column never squeezes the name, handle or pronouns. */}
+            {/* The picture and the buttons on a row of their own above the name, so a narrow column never squeezes the name, handle or pronouns; the picture rises a little into the banner. */}
             <div class="profile-bar">
+              <div class="profile-avatar">
+                <Show when={!blockWalled(p()) && (fronterImage(p(), 'avatar') ?? p().avatar)} fallback={<Avatar profile={p()} size={72} noCard />}>
+                  {(src) => (
+                    <button
+                      type="button"
+                      class="avatar-btn"
+                      onClick={() => void openImage(p(), 'avatar', src())}
+                    >
+                      <Avatar profile={p()} size={72} noCard image={fronterImage(p(), 'avatar')} />
+                      <span class="sr">Open {displayName(p())}’s profile picture</span>
+                    </button>
+                  )}
+                </Show>
+              </div>
               <div class="profile-actions">
                 <ProfileMenu profile={real() ?? p()} onChanged={() => void refetch()} />
                 <Show when={p().did !== bridge.clients.did && !blockWalled(p()) && !revealed()}>
@@ -464,18 +478,6 @@ export function Profile(props: {actor?: string}) {
               </Show>
             </div>
             <div class="profile-id">
-              <Show when={!blockWalled(p()) && (fronterImage(p(), 'avatar') ?? p().avatar)} fallback={<Avatar profile={p()} size={72} noCard />}>
-                {(src) => (
-                  <button
-                    type="button"
-                    class="avatar-btn"
-                    onClick={() => void openImage(p(), 'avatar', src())}
-                  >
-                    <Avatar profile={p()} size={72} noCard image={fronterImage(p(), 'avatar')} />
-                    <span class="sr">Open {displayName(p())}’s profile picture</span>
-                  </button>
-                )}
-              </Show>
               <div class="profile-names">
                 {/* Across a block: the handle and pronouns only. */}
                 <Show when={blockWalled(p())}>
