@@ -145,8 +145,7 @@ export function UmbraePinnedPost(props: {pin: {uri: string; cid: string}}) {
     <Show when={post()}>
       {(p) => (
         <div class="umbrae-pinned">
-          <p class="umbrae-pinned-label muted">Pinned</p>
-          <PostCard post={p()} />
+          <PostCard post={p()} pinned />
         </div>
       )}
     </Show>

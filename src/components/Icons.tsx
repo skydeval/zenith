@@ -131,7 +131,7 @@ export function SlidersIcon() {
   )
 }
 
-/** A stickpin: a pinned column. */
+/** A stickpin: a pinned column, or a post pinned to its author's profile. */
 export function PinIcon() {
   return (
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">

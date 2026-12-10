@@ -275,6 +275,7 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
                   post={item.post}
                   repostedBy={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? item.reason.by : undefined}
                   repostUri={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? (item.reason as {uri?: string}).uri : undefined}
+                  pinned={item.reason?.$type === 'app.bsky.feed.defs#reasonPin'}
                   replyTo={slice.parent ? undefined : parentAuthor(item)}
                   postNumber={slice.numbers.post}
                   feedContext={(item as {feedContext?: string}).feedContext}

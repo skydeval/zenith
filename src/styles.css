@@ -843,7 +843,6 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .pack-feeds { border: 0; margin: 0; padding: 0; }
 .labeler-labels { display: grid; gap: 12px; }
 .labeler-labels .list-section-title { margin: 0; }
-.umbrae-pinned-label { margin: 0; padding: 8px 16px 0; font-size: 0.85em; font-weight: 600; }
 .check-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 .umbrae-labels-editor { border: 0; margin: 0; }
 .umbrae-labels-editor legend h3 { margin: 0; }
@@ -960,6 +959,8 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 .post-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
 .post-avatar { align-self: start; }
 .post-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; min-width: 0; }
+.post-meta .post-pin { order: 99; margin-left: auto; align-self: center; display: inline-flex; color: var(--muted); }
+.post-pin .icon { width: 20px; height: 20px; fill: currentColor; stroke-width: 2; transform: rotate(35deg); }
 .post-name { color: var(--fg); font-weight: 600; overflow-wrap: anywhere; }
 .handle, .dot, .post-time { color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
 .handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

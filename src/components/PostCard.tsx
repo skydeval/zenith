@@ -33,7 +33,7 @@ import {HiddenBadge, HiddenGroupLabel} from './HiddenLabel'
 import {Avatar} from './Avatar'
 import {LabelPill} from './LabelPill'
 import {Embed} from './Embed'
-import {BookmarkIcon, HeartIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
+import {BookmarkIcon, HeartIcon, PinIcon, QuoteIcon, ReplyIcon, RepostIcon} from './Icons'
 import {HoverCard} from './HoverCard'
 import {joinedDate, JoinedPill} from './JoinedPill'
 import {NameBadges} from './NameBadges'
@@ -89,6 +89,8 @@ export function PostCard(rawProps: {
   post: PostView
   variant?: Variant
   repostedBy?: ProfileBasic
+  /** Pinned to its author's profile: marked so above the post. */
+  pinned?: boolean
   /**
    * Shown to look at only: reply, repost, quote and like are off (greyed,
    * saying why), while their counts still open who did them.
@@ -399,6 +401,13 @@ export function PostCard(rawProps: {
               </Show>
               <Show when={isHidden(props.post.uri)}>
                 <HiddenBadge />
+              </Show>
+              {/* Pinned to its author's profile: a stickpin at the row's far end, named for screen readers. */}
+              <Show when={props.pinned && !props.repostedBy}>
+                <span class="post-pin" title="Pinned">
+                  <PinIcon />
+                  <span class="sr">Pinned.</span>
+                </span>
               </Show>
               <Show when={variant() !== 'focus'}>
                 <span class="dot" aria-hidden="true">
