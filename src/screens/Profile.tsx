@@ -445,21 +445,56 @@ export function Profile(props: {actor?: string}) {
                 </button>
               )}
             </Show>
-            {/* The picture and the buttons on a row of their own above the name, so a narrow column never squeezes the name, handle or pronouns; the picture rises a little into the banner. */}
+            {/* Under a banner the picture sits inside it, so the name starts right below; the buttons share the name's row and wrap under it when the column is narrow. */}
             <div class="profile-bar">
               <div class="profile-avatar">
-                <Show when={!blockWalled(p()) && (fronterImage(p(), 'avatar') ?? p().avatar)} fallback={<Avatar profile={p()} size={72} noCard />}>
+                <Show when={!blockWalled(p()) && (fronterImage(p(), 'avatar') ?? p().avatar)} fallback={<Avatar profile={p()} size={96} noCard />}>
                   {(src) => (
                     <button
                       type="button"
                       class="avatar-btn"
                       onClick={() => void openImage(p(), 'avatar', src())}
                     >
-                      <Avatar profile={p()} size={72} noCard image={fronterImage(p(), 'avatar')} />
+                      <Avatar profile={p()} size={96} noCard image={fronterImage(p(), 'avatar')} />
                       <span class="sr">Open {displayName(p())}’s profile picture</span>
                     </button>
                   )}
                 </Show>
+              </div>
+              <div class="profile-id">
+                <div class="profile-names">
+                  {/* Across a block: the handle and pronouns only. */}
+                  <Show when={blockWalled(p())}>
+                    <h1 id={nameId}>
+                      <bdi>@{p().handle}</bdi>
+                    </h1>
+                    <ProfileIdentity did={p().did} blueskyPronouns={p().pronouns} pronounsOnly />
+                  </Show>
+                  <Show when={!blockWalled(p())}>
+                  <h1 id={nameId}>
+                    <bdi>{shownName(p())}</bdi>
+                    <Show when={headerFronters()}>
+                      <span class="sr"> of {displayName(p())}</span>
+                    </Show>
+                    <NameBadges profile={p()} interactive />
+                  </h1>
+                  <p class="handle">@{p().handle}</p>
+                  {/* Pronouns (and a plural system's badge) under the handle, lined up with it; then "Follows you", as on hover cards. */}
+                  <ProfileIdentity
+                    did={p().did}
+                    blueskyPronouns={p().pronouns}
+                    pronouns={face.pronouns()}
+                    identity={identity}
+                    onChangeFront={own() ? () => setEditing('front') : undefined}
+                    onEditPlurality={own() ? () => setEditing('plurality') : undefined}
+                  />
+                  <Show when={p().viewer?.followedBy}>
+                    <span class="pill profile-follows">Follows you</span>
+                  </Show>
+                  <FollowsYouPrivately did={p().did} blocked={false} />
+                  </Show>
+
+                </div>
               </div>
               <div class="profile-actions">
                 <ProfileMenu profile={real() ?? p()} onChanged={() => void refetch()} />
@@ -471,45 +506,10 @@ export function Profile(props: {actor?: string}) {
                     Edit profile
                   </button>
                 </Show>
-              </div>
-              <Show when={p().did !== bridge.clients.did && !blockWalled(p()) && !revealed()}>
-                <FollowButton profile={p()} />
-                <PrivateAccountTag did={p().did} />
-              </Show>
-            </div>
-            <div class="profile-id">
-              <div class="profile-names">
-                {/* Across a block: the handle and pronouns only. */}
-                <Show when={blockWalled(p())}>
-                  <h1 id={nameId}>
-                    <bdi>@{p().handle}</bdi>
-                  </h1>
-                  <ProfileIdentity did={p().did} blueskyPronouns={p().pronouns} pronounsOnly />
+                <Show when={p().did !== bridge.clients.did && !blockWalled(p()) && !revealed()}>
+                  <FollowButton profile={p()} />
+                  <PrivateAccountTag did={p().did} />
                 </Show>
-                <Show when={!blockWalled(p())}>
-                <h1 id={nameId}>
-                  <bdi>{shownName(p())}</bdi>
-                  <Show when={headerFronters()}>
-                    <span class="sr"> of {displayName(p())}</span>
-                  </Show>
-                  <NameBadges profile={p()} interactive />
-                </h1>
-                <p class="handle">@{p().handle}</p>
-                {/* Pronouns (and a plural system's badge) under the handle, lined up with it; then "Follows you", as on hover cards. */}
-                <ProfileIdentity
-                  did={p().did}
-                  blueskyPronouns={p().pronouns}
-                  pronouns={face.pronouns()}
-                  identity={identity}
-                  onChangeFront={own() ? () => setEditing('front') : undefined}
-                  onEditPlurality={own() ? () => setEditing('plurality') : undefined}
-                />
-                <Show when={p().viewer?.followedBy}>
-                  <span class="pill profile-follows">Follows you</span>
-                </Show>
-                <FollowsYouPrivately did={p().did} blocked={false} />
-                </Show>
-
               </div>
             </div>
             {/* Each direction of a block on its own line, so a block both ways shows both. */}
