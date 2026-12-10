@@ -448,14 +448,14 @@ export function Profile(props: {actor?: string}) {
             {/* Under a banner the picture sits inside it, so the name starts right below; the buttons share the name's row and wrap under it when the column is narrow. */}
             <div class="profile-bar">
               <div class="profile-avatar">
-                <Show when={!blockWalled(p()) && (fronterImage(p(), 'avatar') ?? p().avatar)} fallback={<Avatar profile={p()} size={64} noCard />}>
+                <Show when={!blockWalled(p()) && (fronterImage(p(), 'avatar') ?? p().avatar)} fallback={<Avatar profile={p()} size={72} noCard />}>
                   {(src) => (
                     <button
                       type="button"
                       class="avatar-btn"
                       onClick={() => void openImage(p(), 'avatar', src())}
                     >
-                      <Avatar profile={p()} size={64} noCard image={fronterImage(p(), 'avatar')} />
+                      <Avatar profile={p()} size={72} noCard image={fronterImage(p(), 'avatar')} />
                       <span class="sr">Open {displayName(p())}’s profile picture</span>
                     </button>
                   )}
