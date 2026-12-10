@@ -38,9 +38,17 @@ export function Menu(props: {
   class?: string
   contextOf?: (menu: HTMLElement) => Element | null
   onDragStart?: (e: PointerEvent) => void
+  /** Drawn over the whole page under its button, so nothing in a column (or a neighbouring column) can cover or clip it. */
+  floating?: boolean
 }) {
   const id = createUniqueId()
-  const [open, setOpen] = createSignal<false | 'below' | {x: number; y: number}>(false)
+  const [open, setOpen] = createSignal<false | 'below' | MenuPoint>(false)
+  /* Below the button, its right edge under the button's (up above it when there's no room below). */
+  const openBelow = () => {
+    if (!props.floating || !button) return setOpen('below')
+    const r = button.getBoundingClientRect()
+    setOpen({x: r.right, y: r.bottom + 4, alignRight: true, above: r.top - 4})
+  }
   const [fromEnd, setFromEnd] = createSignal(false)
   let wrap: HTMLDivElement | undefined
   let button: HTMLButtonElement | undefined
@@ -68,14 +76,14 @@ export function Menu(props: {
           /* The press that ended a drag doesn't also open the menu. */
           if (props.onDragStart && consumeDragClick()) return
           setFromEnd(false)
-          open() ? close() : setOpen('below')
+          open() ? close() : openBelow()
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
             /* Up opens at the last item, Down at the first. */
             setFromEnd(e.key === 'ArrowUp')
-            setOpen('below')
+            openBelow()
           }
         }}
       >
@@ -88,7 +96,7 @@ export function Menu(props: {
           ) : (
             /* At the pointer: out of the column, so nothing clips it. */
             <Portal>
-              <MenuList id={id} label={props.label} items={props.items} at={o} onClose={close} keep={button} />
+              <MenuList id={id} label={props.label} items={props.items} at={o} onClose={close} keep={button} fromEnd={fromEnd()} />
             </Portal>
           )
         }
@@ -96,6 +104,9 @@ export function Menu(props: {
     </div>
   )
 }
+
+/** Where a menu opens over the page: the pointer, or (`alignRight`) a button's bottom-right corner, with `above` its top for when there's no room below. */
+export type MenuPoint = {x: number; y: number; alignRight?: boolean; above?: number}
 
 /* The box the list can be seen in: the window, narrowed by every ancestor that clips its overflow. */
 function visibleBox(el: Element) {
@@ -165,7 +176,7 @@ export function MenuList(props: {
   id?: string
   label: string
   items: MenuItem[]
-  at?: {x: number; y: number}
+  at?: MenuPoint
   onClose: (refocus: boolean) => void
   keep?: Element
   /** Opened with Up: focus starts on the last item. */
@@ -200,11 +211,36 @@ export function MenuList(props: {
       onCleanup(() => watch.disconnect())
     }
     if (props.at && list) {
-      const r = list.getBoundingClientRect()
-      setPos({x: Math.max(4, Math.min(props.at.x, innerWidth - r.width - 4)), y: Math.max(4, Math.min(props.at.y, innerHeight - r.height - 4))})
+      const el = list
+      place(el)
+      /* Its items settle after it opens: placed again when its size changes, so it stays inside the window. */
+      let size = `${el.offsetWidth}x${el.offsetHeight}`
+      const watch = new ResizeObserver(() => {
+        const now = `${el.offsetWidth}x${el.offsetHeight}`
+        if (now === size) return
+        size = now
+        place(el)
+      })
+      watch.observe(el)
+      onCleanup(() => watch.disconnect())
     }
     queueMicrotask(() => focusAt(props.fromEnd ? -1 : 0))
   })
+  /* A menu over the page: inside the window, and up above its button when there's no room below it. */
+  function place(list: HTMLElement) {
+    const at = props.at!
+    let r = list.getBoundingClientRect()
+    /* Taller than the window: it scrolls. */
+    if (r.height > innerHeight - 8) {
+      list.style.maxHeight = `${innerHeight - 8}px`
+      list.style.overflowY = 'auto'
+      r = list.getBoundingClientRect()
+    }
+    const x = at.alignRight ? at.x - r.width : at.x
+    /* Under a button with no room below: above it instead. */
+    const y = at.above !== undefined && at.y + r.height > innerHeight - 4 && at.above - r.height >= 4 ? at.above - r.height : at.y
+    setPos({x: Math.max(4, Math.min(x, innerWidth - r.width - 4)), y: Math.max(4, Math.min(y, innerHeight - r.height - 4))})
+  }
   const onDoc = (e: Event) => {
     const t = e.target as Node
     if (list?.contains(t) || props.keep?.contains(t)) return
@@ -212,7 +248,8 @@ export function MenuList(props: {
   }
   document.addEventListener('mousedown', onDoc, true)
   document.addEventListener('contextmenu', onDoc, true)
-  const onScroll = () => props.at && props.onClose(false)
+  /* At a point, it's left behind by a scroll; its own list scrolling (a tall menu) doesn't count. */
+  const onScroll = (e: Event) => props.at && !list?.contains(e.target as Node) && props.onClose(false)
   document.addEventListener('scroll', onScroll, {capture: true, passive: true})
   onCleanup(() => {
     document.removeEventListener('mousedown', onDoc, true)

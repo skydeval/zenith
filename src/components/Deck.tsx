@@ -1174,11 +1174,11 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
           </label>
         </Show>
         <Show when={showsThread()}>
-          <Menu label="Thread options" class="col-menu" button={<SlidersIcon />} items={threadMenu()} />
+          <Menu label="Thread options" class="col-menu" floating button={<SlidersIcon />} items={threadMenu()} />
         </Show>
         {/* Everything the right-click menu has, for keyboards and touch too. */}
         <Show when={!props.phone}>
-        <Menu label={`Options for ${baseName()}`} class="col-menu" items={columnItems()} />
+        <Menu label={`Options for ${baseName()}`} class="col-menu" floating items={columnItems()} />
         </Show>
         {/* Pinned: a stickpin (press to unpin) in place of the move and close buttons. */}
         <Show
