@@ -21,7 +21,7 @@ import {shareList} from '../lib/keep-same'
 import {tidTime} from '../lib/tid'
 import {type TreeRails, treeRails} from '../lib/thread-tree'
 import {composer, localRepliesTo, READ_AGAIN_AFTER_SEND_MS} from '../state/reply'
-import {forgetThread, lateBranches, threadsReread, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
+import {forgetThread, heldLensAnswer, lateBranches, threadsReread, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
 import {LayerSettled, useScrollRoot} from '../state/scroll-root'
 import {setScreenTitle} from '../state/titles'
@@ -173,7 +173,28 @@ export function Thread(props: {uri?: string}) {
   /* A fresh answer against the shown one: every row that didn't change keeps its object, so it isn't drawn again. */
   const keepRows = (prev: ThreadAnswer | undefined, next: ThreadAnswer): ThreadAnswer =>
     prev ? {...next, thread: shareList(prev.thread, next.thread, (i) => i.uri, isPlaceholder)} : next
+  /* When the open came from a held lens answer: when that was read (0 otherwise). */
+  let heldAt = 0
   const [thread, {mutate}] = createResource(key, async () => {
+    heldAt = 0
+    /* The lens already holds this thread: shown at once, with no ordinary read of it as well. */
+    const held = heldLensAnswer(bridge, uri())
+    if (held) {
+      heldAt = held.at
+      return held.answer
+    }
+    /*
+     * The lens is on for it: read through the lens alone (it's as quick, and
+     * falls back to the ordinary read itself when prism can't answer), not
+     * the ordinary thread first and the lens after it.
+     */
+    if (lensWanted(bridge.clients.did, uri())) {
+      const viaLens = await loadLensThread(bridge, uri()).catch(() => undefined)
+      if (viaLens) {
+        heldAt = Date.now()
+        return viaLens
+      }
+    }
     try {
       return await loadThread(bridge, uri())
     } catch (e) {
@@ -248,6 +269,17 @@ export function Thread(props: {uri?: string}) {
     lensOff = false
     lensRead = 0
   }))
+  /* Opened from a held lens answer: it counts as read when it was, and one over a minute old is read again now. */
+  createEffect(
+    on([key, () => !!thread() && !thread.loading] as const, ([, ready]) => {
+      if (!ready || !heldAt || !thread()?.lensKey) return
+      const at = heldAt
+      heldAt = 0
+      lensRead = at
+      watch(thread()!.lensKey)
+      if (Date.now() - at >= LENS_REFRESH_MS) void applyLens(true)
+    }),
+  )
   /*
    * Either Reveal switched on or off: the lens answer for the other way is
    * swapped in where the thread stands (at once when it was read in the last

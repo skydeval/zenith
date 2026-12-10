@@ -178,6 +178,21 @@ export async function readLensThread<T>(
   return selectHeld(qc, key, entry.lens.select) as LensAnswer<T>
 }
 
+/**
+ * The lens answer already held for this thread, read nothing: what a thread
+ * opens with instead of the ordinary read, so one open doesn't ask prism
+ * twice. `at` is when it was read (0 when it never finished).
+ */
+export function heldLensThread<T>(qc: QueryClient, did: string, uri: string, opts: {sort: string; view: string}): {answer: LensAnswer<T>; at: number} | undefined {
+  const id = heldId(did, uri, opts)
+  const h = held.get(id)
+  const base = h?.lens.key
+  if (!h || !h.at || !base) return undefined
+  const key = (id.endsWith('|unblocked') ? [base[0], {...(base[1] as object), unblocked: true}] : base) as typeof base
+  if (qc.getQueryData(key) === undefined) return undefined
+  return {answer: selectHeld(qc, key, h.lens.select) as LensAnswer<T>, at: h.at}
+}
+
 /* The select of each key, to redraw a held answer after a lens step updates it. */
 const selects = new Map<string, <D>(d: D) => D>()
 

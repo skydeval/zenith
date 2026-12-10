@@ -18,7 +18,7 @@ import type {QueryClient, QueryKey} from '@tanstack/query-core'
 import type {LensState} from '#/horizon/thread-lens/adapt'
 
 import {accountPrefs, changeAccountPrefs} from './account-prefs'
-import {lensWanted, readLensThread} from './thread-lens'
+import {heldLensThread, lensWanted, readLensThread} from './thread-lens'
 
 /*
  * Threads: the
@@ -168,6 +168,19 @@ export async function loadLensThread(bridge: Bridge, uri: string, fresh: boolean
       av.call(app.bsky.unspecced.getPostThreadV2, {anchor: uri as never, below: p.below, branchingFactor: p.branchingFactor, sort: p.sort} as never) as never,
     ).then(answer => withHiddenBranches(uri, answer as ThreadAnswer, {deadlineMs: LENS_BRANCHES_MS})) as Promise<ThreadAnswer>
   return readLensThread(qc, did, uri, {sort: p.sort, view: p.view, fresh}, stock)
+}
+
+/**
+ * The lens answer already held for this thread, when the lens is wanted
+ * for it: shown at once in place of the ordinary read (no second read of
+ * prism for the same thread). `at`: when it was read.
+ */
+export function heldLensAnswer(bridge: Bridge, uri: string): {answer: ThreadAnswer; at: number} | undefined {
+  const did = bridge.clients.did
+  const qc = (bridge.clients as {queryClient?: QueryClient}).queryClient
+  if (!qc || !did || !lensWanted(did, uri) || isPrivateSpaceUri(uri)) return undefined
+  const p = threadParams()
+  return heldLensThread<ThreadAnswer>(qc, did, uri, {sort: p.sort, view: p.view})
 }
 
 /** The replies the author hid or you muted, for "Show more replies". */
