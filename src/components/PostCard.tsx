@@ -257,8 +257,11 @@ export function PostCard(rawProps: {
   const warm = () => {
     if (variant() === 'focus') return
     prewarmThread(bridge, props.post.uri)
-    /* Blocks ignored (Reveal): the unblocked read too, which is what the thread will show. */
-    prewarmRevealThread(props.post.uri)
+  }
+  /* Pressed: also, with blocks ignored (Reveal), the unblocked read the thread will show; only on a press, as each one draws on prism. */
+  const warmPressed = () => {
+    warm()
+    if (variant() !== 'focus') prewarmRevealThread(props.post.uri)
   }
   const watchInView = (el: HTMLElement) => {
     if (variant() === 'focus') return
@@ -342,7 +345,7 @@ export function PostCard(rawProps: {
         }}
         onPointerEnter={warm}
         onFocusIn={warm}
-        onPointerDown={warm}
+        onPointerDown={warmPressed}
       >
         <Show when={props.srContext}>
           <span class="sr">{props.srContext}</span>
