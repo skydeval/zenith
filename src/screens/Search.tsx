@@ -18,6 +18,7 @@ import {addSavedFeed, feedPath, writeSavedFeeds} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
 import {suggestActors} from '../lib/handle-query'
 import {parsePostRef} from '../lib/post-ref'
+import {placeOfPostRef} from '../state/post-ref-lookup'
 import {accountLabel} from '../state/handles'
 import {displayName, postPath, postUri, profilePath} from '../lib/paths'
 import {createFeed} from '../state/feed'
@@ -175,21 +176,7 @@ export function Search(props: {inColumn?: boolean}) {
   const av = bridge.clients.appviewClient
   const typedPost = createMemo(() => parsePostRef(draft()), undefined, {equals: (a, b) => a?.actor === b?.actor && a?.rkey === b?.rkey})
   let postLink: HTMLAnchorElement | undefined
-  /*
-   * Where it is: the account looked up first (a handle to its DID), then its
-   * public post; failing that, for a kryphocron member, its kryphocron post
-   * (that page shows it only if you may see it).
-   */
-  const [postAt] = createResource(typedPost, async (r) => {
-    const did = r.actor.startsWith('did:')
-      ? r.actor
-      : ((await av.call(app.bsky.actor.getProfile, {actor: r.actor} as never).catch(() => undefined)) as {did?: string} | undefined)?.did
-    if (!did) return {missing: 'No account has that handle.'}
-    const uri = postUri(did, r.rkey)
-    const found = ((await av.call(app.bsky.feed.getPosts, {uris: [uri]} as never).catch(() => undefined)) as {posts?: unknown[]} | undefined)?.posts?.length
-    if (found || !bridge.source()) return {href: postPath(uri), did}
-    return {href: postPath(postUri(did, r.rkey, true)), did}
-  })
+  const [postAt] = createResource(typedPost, (r) => placeOfPostRef(bridge, r))
   /* Enter pressed while it's still being looked up: opened once it's found. */
   const [openWhenFound, setOpenWhenFound] = createSignal(false)
   createEffect(() => {

@@ -1,17 +1,22 @@
-import {createResource, createSignal, createUniqueId, For, onCleanup, Show} from 'solid-js'
+import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup, Show} from 'solid-js'
 
 import {app} from '../lexicons'
 import {suggestActors} from '../lib/handle-query'
 import {displayName, profilePath} from '../lib/paths'
+import {parsePostRef} from '../lib/post-ref'
+import {showError} from '../state/interactions'
+import {accountLabel} from '../state/handles'
+import {placeOfPostRef} from '../state/post-ref-lookup'
 import {useApp} from '../state/api-context'
 import {openRoute} from '../state/deck'
 import type {ProfileBasic} from '../types'
 import {Avatar} from './Avatar'
-import {SearchIcon} from './Icons'
+import {ArrowRightIcon, SearchIcon} from './Icons'
 
 /*
- * The top bar's search box. As you type, a list drops down: searching for
- * what you typed first, then the accounts that match it (an exact handle
+ * The top bar's search box. As you type, a list drops down: a post named
+ * by its author and record key (handle/rkey, an at:// address or a post
+ * link) first, to go straight to it; searching for what you typed; then the accounts that match it (an exact handle
  * or DID looked up and put first), as Search's own box finds them. Arrow
  * keys move through it, Enter opens the one picked (with none picked, it
  * searches), Escape closes it. Whatever is opened gets a column of its own.
@@ -41,8 +46,17 @@ export function TopSearch() {
   )
   const people = () => (suggestions.error ? [] : (suggestions.latest ?? []))
   const term = () => draft().trim()
-  /* The search option, then the accounts. */
-  const count = () => (term() ? 1 + people().length : 0)
+  /* A post named in the box: looked up as soon as it's typed, so Enter goes straight there. */
+  const typedPost = createMemo(() => parsePostRef(draft()), undefined, {equals: (a, b) => a?.actor === b?.actor && a?.rkey === b?.rkey})
+  const [postAt] = createResource(typedPost, (r) => placeOfPostRef(bridge, r))
+  /* Options: the post (when one's named), the search, then the accounts. */
+  const first = () => (typedPost() ? 1 : 0)
+  const count = () => (term() ? first() + 1 + people().length : 0)
+  const postLabel = () => {
+    const r = typedPost()
+    return r ? `Go to post ${r.rkey} by ${r.actor.startsWith('did:') ? accountLabel(r.actor) : `@${r.actor}`}` : ''
+  }
+  const postNote = () => (postAt.loading ? 'Looking it up…' : postAt.latest && 'missing' in postAt.latest ? postAt.latest.missing : undefined)
   const listShown = () => open() && !!term()
 
   const done = () => {
@@ -63,9 +77,21 @@ export function TopSearch() {
     openRoute(profilePath(p.handle))
     done()
   }
+  /* Picked while it's still being looked up: opened once it's found. */
+  const openPost = async () => {
+    const r = typedPost()
+    if (!r) return
+    const at = postAt.loading || !postAt.latest ? await placeOfPostRef(bridge, r) : postAt.latest
+    if ('missing' in at) return showError(at.missing)
+    openRoute(at.href)
+    done()
+  }
+  /* -1 (nothing picked): the post when one's named, else the search. */
   const pick = (i: number) => {
-    if (i <= 0) return searchFor()
-    const p = people()[i - 1]
+    if (i < 0) return typedPost() ? void openPost() : searchFor()
+    if (i < first()) return void openPost()
+    if (i === first()) return searchFor()
+    const p = people()[i - first() - 1]
     if (p) openPerson(p)
   }
 
@@ -122,17 +148,49 @@ export function TopSearch() {
       />
       <Show when={listShown()}>
         <ul id={listId} role="listbox" aria-label="Search and accounts" class="typeahead-list top-search-list">
+          <Show when={typedPost()}>
+            <li role="presentation">
+              <a
+                href={postAt.latest && 'href' in postAt.latest ? postAt.latest.href : '#'}
+                id={optionId(0)}
+                role="option"
+                aria-selected={active() === 0}
+                aria-describedby={postNote() ? `${listId}-post-note` : undefined}
+                class="typeahead-option top-search-term"
+                classList={{active: active() === 0}}
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActive(0)}
+                onClick={(e) => {
+                  e.preventDefault()
+                  void openPost()
+                }}
+              >
+                <span class="top-search-term-icon" aria-hidden="true">
+                  <ArrowRightIcon />
+                </span>
+                <span class="typeahead-names">
+                  <b>{postLabel()}</b>
+                  <Show when={postNote()}>
+                    <span class="handle" id={`${listId}-post-note`}>
+                      {postNote()}
+                    </span>
+                  </Show>
+                </span>
+              </a>
+            </li>
+          </Show>
           <li role="presentation">
             <a
               href={`/search?q=${encodeURIComponent(term())}`}
-              id={optionId(0)}
+              id={optionId(first())}
               role="option"
-              aria-selected={active() === 0}
+              aria-selected={active() === first()}
               class="typeahead-option top-search-term"
-              classList={{active: active() === 0}}
+              classList={{active: active() === first()}}
               tabIndex={-1}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(0)}
+              onMouseEnter={() => setActive(first())}
               onClick={(e) => {
                 e.preventDefault()
                 searchFor()
@@ -151,14 +209,14 @@ export function TopSearch() {
               <li role="presentation">
                 <a
                   href={profilePath(p.handle)}
-                  id={optionId(i() + 1)}
+                  id={optionId(first() + i() + 1)}
                   role="option"
-                  aria-selected={active() === i() + 1}
+                  aria-selected={active() === first() + i() + 1}
                   class="typeahead-option"
-                  classList={{active: active() === i() + 1}}
+                  classList={{active: active() === first() + i() + 1}}
                   tabIndex={-1}
                   onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setActive(i() + 1)}
+                  onMouseEnter={() => setActive(first() + i() + 1)}
                   onClick={(e) => {
                     e.preventDefault()
                     openPerson(p)
