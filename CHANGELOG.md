@@ -5,6 +5,16 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.19] - 2026-12-09
+
+### Changed
+
+- A profile's picture sits inside its banner's bottom-left corner, larger,
+  with the name starting right below the banner. The buttons share the name's
+  row and move under it together in a narrow column.
+- Profile pictures everywhere are squares with barely rounded corners.
+- Thread lines are easier to see on light themes.
+
 ## [0.3.18] - 2026-12-09
 
 ### Changed
