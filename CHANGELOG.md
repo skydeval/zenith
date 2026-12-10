@@ -5,6 +5,18 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.21] - 2026-12-10
+
+### Added
+
+- The search box in the top bar goes straight to a post: type its author's
+  handle and the post's ID, or paste a link to it, and "Go to post" is the
+  first choice.
+
+### Changed
+
+- Going to a post from Search finds it faster.
+
 ## [0.3.20] - 2026-12-09
 
 ### Added
