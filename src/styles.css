@@ -808,7 +808,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .screen-head h1, .screen-head h3 { font-family: var(--display); font-size: calc(1.125rem * var(--fs)); margin: 0; }
 
 .feed-tabs {
-  position: sticky; top: 0; z-index: 9;
+  position: sticky; top: 0; z-index: 8;
   display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none;
   padding: 0 8px; background: var(--surface); border-bottom: 1px solid var(--line);
 }
@@ -1421,6 +1421,8 @@ a.tag:hover { text-decoration: underline; }
 .col-head {
   flex: none; display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 4px 6px 4px 8px;
   border-bottom: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none;
+  /* Above everything in the column below it (sticky tabs are 8), so its menu is never covered; under the top bar (10) and its menus. */
+  position: relative; z-index: 9;
 }
 .col-title { flex: 1; min-width: 0; margin: 0 4px; font-family: var(--display); font-size: calc(1rem * var(--fs)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-title:focus { outline: none; }
