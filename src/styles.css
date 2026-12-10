@@ -1212,8 +1212,8 @@ a.tag:hover { text-decoration: underline; }
 .profile-bar { position: relative; display: flex; justify-content: flex-end; align-items: flex-start; flex-wrap: wrap; gap: 8px 14px; padding: 10px 16px 0; }
 .profile-bar .profile-actions { margin-left: 0; flex-wrap: wrap; justify-content: flex-end; }
 /* A square with barely rounded corners, ringed in the page colour. */
-.profile-avatar { padding: 3px; background: var(--bg); border-radius: 11px; line-height: 0; }
-.profile-avatar .avatar, .profile-avatar .avatar-btn { border-radius: 8px; }
+.profile-avatar { padding: 2px; background: var(--bg); border-radius: 10px; line-height: 0; }
+.profile-avatar .avatar, .profile-avatar .avatar-btn { border-radius: 8px; display: grid; }
 /* Keyboard focus colours the ring. */
 .profile-avatar:has(:focus-visible) { background: var(--accent); }
 .profile-avatar .avatar-btn:focus-visible { outline: none; }
