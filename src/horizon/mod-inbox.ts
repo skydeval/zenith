@@ -254,18 +254,37 @@ export async function appeal(src: string, subject: ActionedSubject['subject'], r
 
 export type InboxUnread = {reports: number; subjects: number; accountStatus: number}
 
-/** What's unread across every service: reports, actions on your content, and your standing. */
+/**
+ * What's unread across every service: reports, actions on your content, and
+ * your standing.
+ *
+ * A service's unread count counts its notifications, and it writes one only
+ * for some moderator actions (resolving or reopening a report, taking or
+ * reversing an action): an answer that only acknowledges, comments or
+ * escalates writes none, though the report itself is updated. So reports and
+ * actions are also counted from the service's own unread lists (anything
+ * changed since last seen; a report not yet touched since it was sent
+ * doesn't count), and the larger of the two is taken.
+ */
 export async function inboxUnread(): Promise<InboxUnread> {
   const c = getCurrentClients()
   const none = {reports: 0, subjects: 0, accountStatus: 0}
   if (!c?.did) return none
   const all = await Promise.all(
-    inboxServices().map((src) =>
-      call<{unreadCounts?: Partial<InboxUnread>}>(c, tools.ozone.inbox.getUnreadCount, {}, src).then(
-        (o): Partial<InboxUnread> => o.unreadCounts ?? {},
-        (): Partial<InboxUnread> => ({}),
-      ),
-    ),
+    inboxServices().map(async (src): Promise<Partial<InboxUnread>> => {
+      const [counts, reports, subjects] = await Promise.all([
+        call<{unreadCounts?: Partial<InboxUnread>}>(c, tools.ozone.inbox.getUnreadCount, {}, src).then((o) => o.unreadCounts ?? {}, () => ({}) as Partial<InboxUnread>),
+        call<{reports?: {createdAt: string; updatedAt: string}[]}>(c, tools.ozone.inbox.listReports, {filter: 'unread', limit: 50}, src).then(
+          (o) => (o.reports ?? []).filter((r) => r.updatedAt !== r.createdAt).length,
+          () => 0,
+        ),
+        call<{subjects?: unknown[]}>(c, tools.ozone.inbox.listActionedSubjects, {filter: 'unread', limit: 50}, src).then(
+          (o) => (o.subjects ?? []).length,
+          () => 0,
+        ),
+      ])
+      return {...counts, reports: Math.max(counts.reports ?? 0, reports), subjects: Math.max(counts.subjects ?? 0, subjects)}
+    }),
   )
   return all.reduce<InboxUnread>((sum, u) => ({reports: sum.reports + (u.reports ?? 0), subjects: sum.subjects + (u.subjects ?? 0), accountStatus: sum.accountStatus + (u.accountStatus ?? 0)}), none)
 }
