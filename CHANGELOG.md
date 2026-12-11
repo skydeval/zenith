@@ -5,6 +5,19 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.24] - 2026-12-11
+
+### Changed
+
+- The moderation shield shows a dot, not a number, when something in your
+  moderation inbox is new.
+
+### Fixed
+
+- The moderation shield's dot shows when a moderator answers your report
+  without resolving it (acknowledging, commenting or escalating it), and
+  when a moderator answers your report in an Umbrae group.
+
 ## [0.3.23] - 2026-12-11
 
 ### Fixed
