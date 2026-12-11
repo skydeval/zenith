@@ -161,6 +161,8 @@ main:focus { outline: none; }
 .navlink:hover { color: var(--fg); text-decoration: none; }
 .navlink.active { color: var(--accent); }
 .badge { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent2, var(--like)); color: var(--accent2-ink, #fff); font-size: calc(0.625rem * var(--fs)); font-weight: 700; line-height: 16px; text-align: center; }
+.badge.badge-dot { min-width: 0; width: 10px; height: 10px; padding: 0; top: 3px; right: 2px; box-shadow: 0 0 0 1.5px var(--surface); }
+.menu-link .badge.badge-dot { align-self: center; }
 /* No room to centre: the buttons first, then Zenith at the end, and on a phone just its mark. */
 @media (max-width: 900px) {
   .topbar { grid-template-columns: 1fr auto; }

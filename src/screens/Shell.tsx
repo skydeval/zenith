@@ -223,11 +223,10 @@ export function Shell(props: {children?: JSX.Element}) {
             <button type="button" class="navlink btn-plain" onClick={() => openRoute('/moderation')}>
               <ShieldIcon />
               <span class="sr">Moderation</span>
+              {/* A dot, no number: something new in the inbox (a moderator's answer, an action, your standing). */}
               <Show when={inboxUnreadTotal() > 0}>
-                <span class="badge" aria-hidden="true">
-                  {inboxUnreadTotal() > 99 ? '99+' : inboxUnreadTotal()}
-                </span>
-                <span class="sr">, {inboxUnreadTotal()} new</span>
+                <span class="badge badge-dot" aria-hidden="true" />
+                <span class="sr">, new</span>
               </Show>
             </button>
             <a href="/settings" class="navlink" classList={{active: settingsCurrent()}} aria-current={settingsCurrent() ? 'page' : undefined}>

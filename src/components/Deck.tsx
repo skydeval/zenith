@@ -339,14 +339,12 @@ export function scrollDeckHome() {
 }
 
 /* What's new beside a Go to item (a badge on its icon when folded), and said in its name. */
-function Count(props: {n?: () => number}) {
-  const n = () => props.n?.() ?? 0
+/* Something new behind a menu link: a dot, no number. */
+function NewDot(props: {when?: () => boolean}) {
   return (
-    <Show when={n() > 0}>
-      <span class="badge menu-link-count" aria-hidden="true">
-        {n() > 99 ? '99+' : n()}
-      </span>
-      <span class="sr">, {n()} new</span>
+    <Show when={props.when?.()}>
+      <span class="badge badge-dot menu-link-count" aria-hidden="true" />
+      <span class="sr">, new</span>
     </Show>
   )
 }
@@ -360,7 +358,7 @@ function GoTo() {
    * Home is the whole deck, never one column: it's never marked.
    */
   const path = (s: Box) => (s.kind === 'route' ? s.path.split('?')[0]! : undefined)
-  const items = (): Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void; current?: (s: Box) => boolean; count?: () => number}> => [
+  const items = (): Array<{label: string; icon: () => JSX.Element; href?: string; onSelect?: () => void; current?: (s: Box) => boolean; news?: () => boolean}> => [
     /* Home opens Following, or brings its column to the front. */
     {label: 'Home', icon: HomeIcon, href: '/', onSelect: scrollDeckHome},
     {label: 'Feeds', icon: HashIcon, href: '/feeds', current: (s) => path(s) === '/feeds'},
@@ -374,7 +372,7 @@ function GoTo() {
           ...(umbraeReadable() ? [{label: 'Communities', icon: PeopleIcon, href: '/communities', current: (s: Box) => path(s) === '/communities'}] : []),
           {label: 'Profile', icon: PersonIcon, href: profilePath(bridge.clients.handle), current: (s: Box) => path(s) === profilePath(bridge.clients.handle)},
           /* On a phone there's no top bar with its shield: Moderation tools are here, with what's new in the inbox. */
-          ...(phone() ? [{label: 'Moderation', icon: ShieldIcon, href: '/moderation', current: (s: Box) => !!path(s)?.startsWith('/moderation'), count: inboxUnreadTotal}] : []),
+          ...(phone() ? [{label: 'Moderation', icon: ShieldIcon, href: '/moderation', current: (s: Box) => !!path(s)?.startsWith('/moderation'), news: () => inboxUnreadTotal() > 0}] : []),
         ]),
     {label: 'Settings', icon: GearIcon, href: '/settings', current: (s) => !!path(s) && inSettings(path(s)!)},
   ]
@@ -405,7 +403,7 @@ function GoTo() {
                   <a href={href()} class="menu-link" classList={{active: here()}} aria-current={here() ? 'page' : undefined} title={open() ? undefined : it.label} onClick={() => it.onSelect?.()}>
                     {it.icon()}
                     <span class="menu-link-label">{it.label}</span>
-                    <Count n={it.count} />
+                    <NewDot when={it.news} />
                   </a>
                 )}
               </Show>
