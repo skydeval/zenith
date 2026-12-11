@@ -5,6 +5,21 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.23] - 2026-12-11
+
+### Fixed
+
+- Closing a column while its feed was still loading could stop the whole
+  page with "Something went wrong"; it closes as it should.
+- A column that swaps one feed for another (a profile's tabs) keeps its
+  refresh button.
+
+### Changed
+
+- When something goes wrong drawing Zenith Social, the notice offers Switch
+  account (with more than one account signed in) beside Reload, and says
+  where it broke in Firefox too.
+
 ## [0.3.22] - 2026-12-10
 
 ### Changed
