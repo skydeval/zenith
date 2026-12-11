@@ -270,6 +270,23 @@ export async function inboxUnread(): Promise<InboxUnread> {
   return all.reduce<InboxUnread>((sum, u) => ({reports: sum.reports + (u.reports ?? 0), subjects: sum.subjects + (u.subjects ?? 0), accountStatus: sum.accountStatus + (u.accountStatus ?? 0)}), none)
 }
 
+/**
+ * Your newest 100 Umbrae reports' states (open or closed), by report id. The
+ * service keeps no unread count for them (an Umbrae labeler notifies no
+ * one), so moderators' answers are found by comparing these with the states
+ * last seen. Undefined when the list can't be read.
+ */
+export async function umbraeReportStates(): Promise<Record<string, string> | undefined> {
+  const c = getCurrentClients()
+  if (!c?.did || !cairnPrimaryLabeler()) return undefined
+  try {
+    const out = (await getMyDirectReports(c.pdsClient, {limit: 100})) as {reports?: {id: number | string; state: string}[]}
+    return Object.fromEntries((out.reports ?? []).map((r) => [String(r.id), r.state]))
+  } catch {
+    return undefined
+  }
+}
+
 /** Mark sections seen at every service. Never throws. */
 export async function markInboxSeen(sections: ('reports' | 'subjects' | 'accountStatus')[]): Promise<void> {
   const c = getCurrentClients()

@@ -162,7 +162,7 @@ export function ModInbox() {
       </div>
       <div class="feed-tabs" role="group" aria-label="Inbox parts">
         <For each={[
-          {key: 'reports' as const, label: 'Your reports', news: () => unread().reports > 0},
+          {key: 'reports' as const, label: 'Your reports', news: () => unread().reports + unread().umbrae > 0},
           {key: 'account' as const, label: 'Your account', news: () => unread().subjects + unread().accountStatus > 0},
         ]}>
           {(t) => (
