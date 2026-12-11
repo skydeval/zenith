@@ -1,4 +1,4 @@
-import {createContext, useContext} from 'solid-js'
+import {createContext, onCleanup, type Setter, useContext} from 'solid-js'
 
 /*
  * The element a screen scrolls in. In the column deck each column scrolls
@@ -24,7 +24,19 @@ export function useScrollRoot() {
  * go back to its top and read it again (and whether it's at it now).
  */
 export type Refresher = {run: () => void; busy: () => boolean}
-export const ColumnRefresh = createContext<(r: Refresher | undefined) => void>()
+export const ColumnRefresh = createContext<Setter<Refresher | undefined>>()
+
+/**
+ * Makes `r` the column's refresh button until the calling component goes;
+ * then clears it, unless another feed has registered since (a profile's tabs
+ * swap feeds: the old one's going must not take the new one's button).
+ */
+export function useColumnRefresher(r: Refresher) {
+  const register = useContext(ColumnRefresh)
+  if (!register) return
+  register(() => r)
+  onCleanup(() => register((cur) => (cur === r ? undefined : cur)))
+}
 
 /*
  * Whether the layer a screen is in has finished sliding into place. A

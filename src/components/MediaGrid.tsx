@@ -6,7 +6,7 @@ import {directSourceUrl, playsAsDirectSource} from '#/horizon/video/playback'
 import {moderatePostView} from '../lib/moderation'
 import {displayName, postPath} from '../lib/paths'
 import type {Feed} from '../state/feed'
-import {ColumnRefresh, useScrollRoot} from '../state/scroll-root'
+import {useColumnRefresher, useScrollRoot} from '../state/scroll-root'
 import type {EmbedView, PostView} from '../types'
 import {placeStripes, stripeStyle} from '../lib/stripes'
 
@@ -54,15 +54,13 @@ export function MediaGrid(props: {feed: Feed; kind: 'images' | 'videos'; label: 
     return out
   })
 
-  const register = useContext(ColumnRefresh)
-  register?.({
+  useColumnRefresher({
     run: () => {
       scroll.scrollTo(0)
       void props.feed.refresh()
     },
     busy: () => props.feed.loading(),
   })
-  onCleanup(() => register?.(undefined))
 
   onMount(() => {
     props.feed.start()

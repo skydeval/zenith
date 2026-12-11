@@ -1144,9 +1144,9 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
           <button
             type="button"
             class="btn icon-btn col-btn col-refresh"
-            classList={{busy: refresher()!.busy()}}
+            classList={{busy: !!refresher()?.busy()}}
             aria-label={`Refresh ${baseName()}`}
-            aria-busy={refresher()!.busy()}
+            aria-busy={!!refresher()?.busy()}
             title="Refresh"
             onClick={() => refresher()?.run()}
           >

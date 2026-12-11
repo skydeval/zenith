@@ -4,7 +4,7 @@ import {AT_TOP_PX} from '../lib/notif-new'
 import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 
 import type {Feed, FeedPage} from '../state/feed'
-import {ColumnRefresh, useScrollRoot} from '../state/scroll-root'
+import {useColumnRefresher, useScrollRoot} from '../state/scroll-root'
 import {isPostView, type FeedItem} from '../types'
 import {focusAfter, focusNow} from '../lib/focus'
 import {announceDeck} from '../state/deck'
@@ -162,8 +162,7 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
   const trims = createMemo(() => trimSlices(props.feed.items(), sliceFor))
 
   /* The column's refresh button: back to the top, and the newest posts. */
-  const register = useContext(ColumnRefresh)
-  register?.({
+  useColumnRefresher({
     run: () => {
       const el = scroll.root()
       if (el) el.scrollTo({top: 0, behavior: scrollBehavior()})
@@ -173,7 +172,6 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
     },
     busy: () => props.feed.loading(),
   })
-  onCleanup(() => register?.(undefined))
 
   /*
    * The feed pattern: each post says its place (aria-posinset; the length
