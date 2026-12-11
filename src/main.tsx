@@ -78,18 +78,37 @@ function SignedIn(props: {session?: OAuthSession; bridge: Bridge}) {
   )
 }
 
+/*
+ * Where it broke: the first few places in the stack. Chrome's stack starts
+ * with the message itself, Firefox's with the first place, so only a line
+ * that isn't a place is skipped.
+ */
+function stackWhere(e: unknown) {
+  if (!(e instanceof Error)) return ''
+  const lines = (e.stack ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+  const places = /^at |@\S+:\d+:\d+$/.test(lines[0] ?? '') ? lines : lines.slice(1)
+  return places.slice(0, 3).join(' / ')
+}
+
 function CrashNote(props: {error: unknown}) {
   const e = props.error
   const message = e instanceof Error ? e.message : String(e)
-  const where = e instanceof Error ? (e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' / ') : ''
   console.error('[crash]', e)
   return (
     <div class="notice pad" role="alert">
       <p>Something went wrong drawing Zenith Social: {message}</p>
-      <p class="muted">{where}</p>
-      <button type="button" class="btn" onClick={() => location.reload()}>
-        Reload
-      </button>
+      <p class="muted">{stackWhere(e)}</p>
+      {/* Never stuck: the sign-in page doesn't start the app, and lists the signed-in accounts to open. */}
+      <div class="crash-actions">
+        <button type="button" class="btn" onClick={() => location.reload()}>
+          Reload
+        </button>
+        <Show when={knownAccounts().length > 1}>
+          <a class="btn" href="/sign-in">
+            Switch account
+          </a>
+        </Show>
+      </div>
     </div>
   )
 }

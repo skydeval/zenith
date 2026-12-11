@@ -124,6 +124,8 @@ main:focus { outline: none; }
 .btn:hover { border-color: var(--muted); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn:disabled { opacity: 0.5; cursor: default; }
+.crash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.crash-actions a.btn { text-decoration: none; display: inline-block; }
 /* Unavailable but still focusable (aria-disabled): looks like disabled, keeps focus where it was (WCAG 2.4.3). */
 [aria-disabled="true"]:is(button, .btn, a, [role="button"], [role="menuitem"], [role="switch"], [role="radio"], [role="tab"], input):not(.act) { opacity: 0.5; cursor: default; }
 .icon-btn { display: inline-grid; place-items: center; padding: 6px; border-color: transparent; background: transparent; }
