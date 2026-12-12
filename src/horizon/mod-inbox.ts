@@ -290,17 +290,39 @@ export async function inboxUnread(): Promise<InboxUnread> {
 }
 
 /**
- * Your newest 100 Umbrae reports' states (open or closed), by report id. The
- * service keeps no unread count for them (an Umbrae labeler notifies no
- * one), so moderators' answers are found by comparing these with the states
- * last seen. Undefined when the list can't be read.
+ * Your newest 100 Umbrae reports' times. The service keeps no unread count
+ * for them (an Umbrae labeler notifies no one), so moderators' answers are
+ * found by comparing these with when your reports were last seen
+ * ({@link reportsSeenAt}). Undefined when the list can't be read.
  */
-export async function umbraeReportStates(): Promise<Record<string, string> | undefined> {
+export async function umbraeReportTimes(): Promise<{createdAt: string; updatedAt?: string}[] | undefined> {
   const c = getCurrentClients()
   if (!c?.did || !cairnPrimaryLabeler()) return undefined
   try {
-    const out = (await getMyDirectReports(c.pdsClient, {limit: 100})) as {reports?: {id: number | string; state: string}[]}
-    return Object.fromEntries((out.reports ?? []).map((r) => [String(r.id), r.state]))
+    const out = (await getMyDirectReports(c.pdsClient, {limit: 100})) as {reports?: {createdAt: string; updatedAt?: string}[]}
+    return (out.reports ?? []).map((r) => ({createdAt: r.createdAt, ...(r.updatedAt ? {updatedAt: r.updatedAt} : {})}))
+  } catch {
+    return undefined
+  }
+}
+
+/* Earlier than any report, so asking with it moves nothing. */
+const LONG_AGO = '2000-01-01T00:00:00.000Z'
+
+/**
+ * When this account last opened its reports, on any device, as the
+ * operator's service keeps it. Its updateSeen keeps the later of the stored
+ * time and the one sent, and answers with the result, so sending a time
+ * long past reads it without changing it. Undefined when never seen or
+ * unreadable.
+ */
+export async function reportsSeenAt(): Promise<string | undefined> {
+  const c = getCurrentClients()
+  const primary = cairnPrimaryLabeler()
+  if (!c?.did || !primary) return undefined
+  try {
+    const out = await call<{seenAt?: string}>(c, tools.ozone.inbox.updateSeen, {seenAt: LONG_AGO, sections: ['reports']}, primary)
+    return out.seenAt && Date.parse(out.seenAt) > Date.parse(LONG_AGO) ? out.seenAt : undefined
   } catch {
     return undefined
   }

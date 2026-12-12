@@ -1,6 +1,6 @@
 import {createEffect, createRoot, createSignal, on} from 'solid-js'
 
-import {type InboxUnread, inboxUnread, markInboxSeen, umbraeReportStates} from '../horizon/mod-inbox'
+import {type InboxUnread, inboxUnread, markInboxSeen, reportsSeenAt, umbraeReportTimes} from '../horizon/mod-inbox'
 import {answeredSince} from '../lib/inbox-answered'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {umbraeReadable} from '../horizon/umbrae'
@@ -9,7 +9,7 @@ import {umbraeReadable} from '../horizon/umbrae'
  * The moderation inbox's unread counts, for the shield's badge and the
  * inbox's tab dots: read at start, every two minutes, and on coming back.
  * `umbrae` is Umbrae reports a moderator changed since you last opened your
- * reports, counted here (the service keeps no count for them).
+ * reports on any device, counted here (the service keeps no count for them).
  */
 export type InboxCounts = InboxUnread & {umbrae: number}
 
@@ -30,53 +30,45 @@ export const inboxUnreadTotal = () => {
 }
 
 /*
- * Each Umbrae report's state when this account last opened its reports, on
- * this device. With none kept yet, every closed report counts once.
+ * Before this, which Umbrae reports had been seen was kept per browser, so
+ * every other device (and the app) counted old answers as new. Drop it.
  */
-const seenKey = () => {
+function forgetOldSeen() {
   const did = getCurrentClients()?.did
-  return did ? `zenith:inbox-umbrae-seen:${did}` : undefined
-}
-function umbraeSeen(): Record<string, string> {
-  const key = seenKey()
   try {
-    const parsed = key ? (JSON.parse(localStorage.getItem(key) ?? '{}') as unknown) : {}
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, string>) : {}
+    if (did) localStorage.removeItem(`zenith:inbox-umbrae-seen:${did}`)
   } catch {
-    return {}
-  }
-}
-function setUmbraeSeen(states: Record<string, string>) {
-  const key = seenKey()
-  try {
-    if (key) localStorage.setItem(key, JSON.stringify(states))
-  } catch {
-    /* Storage blocked: the count comes back next time. */
+    /* Storage blocked: nothing kept to drop. */
   }
 }
 
 /* Bumped each time the reports are seen, so a read already under way doesn't bring the count back. */
 let seenGen = 0
+/* When the reports were last opened here, in case the service hasn't stored it yet when the next read comes. */
+let seenHere: string | undefined
+
+const later = (a: string | undefined, b: string | undefined) => (!a ? b : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b)
 
 export async function refreshInboxUnread(): Promise<void> {
   const gen = seenGen
-  const [services, states] = await Promise.all([
+  forgetOldSeen()
+  const [services, times, seenAt] = await Promise.all([
     inboxUnread().catch((): InboxUnread => state.unread()),
-    umbraeReadable() ? umbraeReportStates() : Promise.resolve(undefined),
+    umbraeReadable() ? umbraeReportTimes() : Promise.resolve(undefined),
+    umbraeReadable() ? reportsSeenAt() : Promise.resolve(undefined),
   ])
-  const umbrae = gen !== seenGen ? 0 : states ? answeredSince(states, umbraeSeen()) : state.unread().umbrae
+  const umbrae = gen !== seenGen ? 0 : times ? answeredSince(times, later(seenAt, seenHere)) : state.unread().umbrae
   state.setUnread({reports: services.reports, subjects: services.subjects, accountStatus: services.accountStatus, umbrae})
 }
 
 /** Mark a part of the inbox seen: its count clears at once, and at the services. */
 export async function seeInbox(part: 'reports' | 'account'): Promise<void> {
   const u = state.unread()
-  if (part === 'reports') seenGen++
-  state.setUnread(part === 'reports' ? {...u, reports: 0, umbrae: 0} : {...u, subjects: 0, accountStatus: 0})
-  if (part === 'reports' && umbraeReadable()) {
-    /* Seen as they are now (the reports already seen stay, so one missing from this read isn't counted again). */
-    void umbraeReportStates().then((states) => states && setUmbraeSeen({...umbraeSeen(), ...states}))
+  if (part === 'reports') {
+    seenGen++
+    seenHere = new Date().toISOString()
   }
+  state.setUnread(part === 'reports' ? {...u, reports: 0, umbrae: 0} : {...u, subjects: 0, accountStatus: 0})
   await markInboxSeen(part === 'reports' ? ['reports'] : ['subjects', 'accountStatus'])
 }
 

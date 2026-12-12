@@ -1,8 +1,17 @@
+/** An Umbrae report's times, as the service lists them. */
+export type ReportTimes = {createdAt: string; updatedAt?: string}
+
 /**
- * How many reports in `now` (report id to state, open or closed) a moderator
- * has answered since `seen` (the states when you last looked): closed or
- * reopened since, or closed and never seen.
+ * How many reports a moderator has answered since `seenAt` (when this
+ * account last opened its reports, on any device): changed after it, and
+ * changed at all since they were sent. With no `seenAt`, every answered
+ * report counts.
  */
-export function answeredSince(now: Record<string, string>, seen: Record<string, string>): number {
-  return Object.entries(now).filter(([id, state]) => (id in seen ? seen[id] !== state : state === 'closed')).length
+export function answeredSince(reports: ReportTimes[], seenAt: string | undefined): number {
+  const seen = seenAt ? Date.parse(seenAt) : NaN
+  return reports.filter((r) => {
+    if (!r.updatedAt || r.updatedAt === r.createdAt) return false
+    const updated = Date.parse(r.updatedAt)
+    return Number.isNaN(seen) || updated > seen
+  }).length
 }
