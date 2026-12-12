@@ -46,6 +46,7 @@ import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {getServedHiddenLists, type ServedHiddenList} from '#/horizon/umbrae/list-subscriptions'
 import {ProfileSharedLists} from './Community'
 import {FollowsYouPrivately, HiddenFaceSwitch, HiddenFaceWebsite, UmbraePinnedPost, useHiddenFace} from '../components/UmbraeProfile'
+import {ExceptedListsNote} from '../components/ExceptedLists'
 import {hiddenListAtView, hiddenListsVersion} from '../state/umbrae-lists'
 import {umbraeBlocks} from '../state/umbrae-blocks'
 import {isDirectBlocks} from '#/horizon/umbrae/lists'
@@ -492,6 +493,7 @@ export function Profile(props: {actor?: string}) {
                     <span class="pill profile-follows">Follows you</span>
                   </Show>
                   <FollowsYouPrivately did={p().did} blocked={false} />
+                  <ExceptedListsNote did={p().did} name={displayName(p())} />
                   </Show>
 
                 </div>

@@ -607,6 +607,8 @@ button.ep-icon-btn[aria-disabled="true"]:hover { background: none; }
 .profile-identity:empty { display: none; }
 .profile-follows { display: inline-block; margin-top: 6px; }
 .profile-follows + .profile-follows { margin-left: 6px; }
+.profile-excepted { font-family: inherit; background: none; cursor: pointer; }
+.profile-excepted:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Umbrae: the followers-only face's switch, and its website under the bio. */
 .btn.small { padding: 3px 10px; font-size: calc(0.8125rem * var(--fs)); }
 .profile-hidden-website { margin: 4px 0 0; }
