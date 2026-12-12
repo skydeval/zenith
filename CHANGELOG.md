@@ -5,6 +5,22 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.25] - 2026-12-11
+
+### Added
+
+- A profile shows "Block list excepted" when that account subscribes to a
+  block list you're on but follows you, so the list doesn't apply to you.
+  Press it to see the lists.
+
+### Fixed
+
+- Following someone now cancels a block list's block on them, as on
+  Bluesky, so their posts show in your threads again.
+- A blocked post in a thread says who blocked whom. A post hidden because
+  of a block between other people in the thread no longer says the
+  account blocked you.
+
 ## [0.3.24] - 2026-12-11
 
 ### Changed
