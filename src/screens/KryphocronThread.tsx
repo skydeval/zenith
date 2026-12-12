@@ -1,6 +1,7 @@
 import {useParams} from '@solidjs/router'
 import {usePinnedAnchor} from '../state/pin-anchor'
 import {yourRepliesFirst} from '../lib/your-replies-first'
+import {blockedItemText} from '../lib/blocked-text'
 import {createEffect, createMemo, createResource, createSignal, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
@@ -44,7 +45,7 @@ function Unavailable(props: {item: V2Item; waiting?: boolean}) {
     const t = props.item.value.$type
     /* Above a post you just wrote: the server hasn't caught up with it yet, so it's still coming, not gone. */
     if (props.waiting && t.endsWith('#threadItemNotFound')) return 'Loading the post this answers…'
-    if (t.endsWith('#threadItemBlocked')) return 'Post from an account you blocked or that blocked you.'
+    if (t.endsWith('#threadItemBlocked')) return blockedItemText(props.item.value)
     if (t.endsWith('#threadItemNoUnauthenticated')) return 'This post is only shown to signed-in readers.'
     return 'This post was deleted or is not available to you.'
   }

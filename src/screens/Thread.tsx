@@ -29,6 +29,7 @@ import {handlesIn, replyPlace} from '../lib/reply-place'
 import {focusAfter} from '../lib/focus'
 import {usePinnedAnchor} from '../state/pin-anchor'
 import {yourRepliesFirst} from '../lib/your-replies-first'
+import {blockedItemText} from '../lib/blocked-text'
 
 /*
  * A thread: parents above, the post, then replies in your
@@ -61,7 +62,7 @@ function Missing(props: {item: ThreadItem}) {
   const text = () => {
     switch (props.item.value.$type) {
       case 'app.bsky.unspecced.defs#threadItemBlocked':
-        return 'Post from an account you blocked or that blocked you.'
+        return blockedItemText(props.item.value)
       case 'app.bsky.unspecced.defs#threadItemNoUnauthenticated':
         return 'This post is only visible to signed-in users.'
       default:
